@@ -150,3 +150,9 @@ El arnés confirmó la limpieza de la línea base y del diagnóstico. Los sondeo
 ### Decisión sobre el rendimiento del reporte de ventas
 
 El usuario aceptó el p95 observado de 794,44 ms para el reporte de ventas de una empresa con 10.000 documentos en la corrida dirigida `sab-pgtest-a762fb4a19af`. El umbral automático de referencia sigue en 663,91 ms. El comparador registró el caso fuera de presupuesto y el usuario lo dio por cerrado para esta entrega. La decisión se limita a esa medición. [Medición dirigida de HTTP y reportes](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-a762fb4a19af-http-reportes.json)
+
+### Seguimiento de las correcciones
+
+Las correcciones se versionaron en `71a2ea4fe`. En ejecuciones dirigidas pasaron 68 de los 69 casos PHP que habían fallado y los nueve casos JavaScript del diagnóstico. El caso PHP restante corresponde a rendimiento. La medición con dos empresas también registró valores fuera de presupuesto en la repetición dirigida y queda consignada por separado de la aceptación anterior. [Resultados con dos empresas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-a762fb4a19af-dos-tenants.json)
+
+La verificación de Garage en Chrome se realiza en otra rama. Las auditorías de exactitud quedaron aplazadas por indicación del usuario, con 3.815 candidatos PHP y 2.495 JavaScript pendientes en su última medición. La batería definitiva queda a cargo del usuario mediante `php scripts/test_postgresql.php --skip-build --without-accounting`.
