@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 
 /** Focused schema verification, executed separately from the expanded fiscal suite. */
 /** @group postgres-integration */
-final class BankPaymentMysqlTest extends \PHPUnit\Framework\TestCase
+final class BankPaymentPostgresTest extends \PHPUnit\Framework\TestCase
 {
     private $fixture;
     protected function setUp(): void

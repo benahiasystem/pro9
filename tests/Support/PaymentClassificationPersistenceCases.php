@@ -579,7 +579,7 @@ trait PaymentClassificationPersistenceCases
     }
 
     /** @dataProvider fiscalChannelModes */
-    public function test_bank_commission_web_pos_and_garage_invoices_mysql(string $fiscalMode): void
+    public function test_bank_commission_web_pos_and_garage_invoices_postgresql(string $fiscalMode): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
         $db->table('companies')->update(['fiscal_emission_mode'=>$fiscalMode]);
@@ -603,7 +603,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(['4.640000000000'], $db->table('payment_commissions')->distinct()->pluck('amount')->all());
     }
 
-    public function test_bank_commission_purchase_and_expense_do_not_charge_fees_mysql(): void
+    public function test_bank_commission_purchase_and_expense_do_not_charge_fees_postgresql(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
         $bank=BankAccount::create(['bank_id'=>$db->table('banks')->value('id'),'description'=>'VES','number'=>'OUTFLOW-TEST',
@@ -629,7 +629,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(2,$db->table('global_payments')->count());
     }
 
-    public function test_purchase_settlement_bank_payment_uses_configured_account_without_receipt_commission_mysql(): void
+    public function test_purchase_settlement_bank_payment_uses_configured_account_without_receipt_commission_postgresql(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
         $bank=BankAccount::create(['bank_id'=>$db->table('banks')->value('id'),'description'=>'Liquidación VES',
@@ -673,7 +673,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(1,$db->table('global_payments')->count());
     }
 
-    public function test_bank_commission_concurrent_method_edit_mysql(): void
+    public function test_bank_commission_concurrent_method_edit_postgresql(): void
     {
         [$db, $app, $input] = $this->bootHkaFixture(false);
         $bankId=$db->table('banks')->value('id');
@@ -739,7 +739,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(4,$db->table('global_payments')->count());
     }
 
-    public function test_bank_commission_quotation_service_and_contract_mysql(): void
+    public function test_bank_commission_quotation_service_and_contract_postgresql(): void
     {
         [$db, $app, $input] = $this->bootHkaFixture(false);
         $account = BankAccount::create(['bank_id'=>$db->table('banks')->value('id'), 'description'=>'USD',
@@ -770,7 +770,7 @@ trait PaymentClassificationPersistenceCases
     }
 
     // ######## INICIO INTERMEDIACION AUTOMATICA DEL COBRO ########
-    public function test_bank_commission_uses_automatic_financial_intermediation_without_igtf_mysql(): void
+    public function test_bank_commission_uses_automatic_financial_intermediation_without_igtf_postgresql(): void
     {
         [$db, $app, $input] = $this->bootHkaFixture(false);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
@@ -817,7 +817,7 @@ trait PaymentClassificationPersistenceCases
 
     // ######## FIN INTERMEDIACION AUTOMATICA DEL COBRO ########
 
-    public function test_bank_commission_hotel_receipt_and_retry_mysql(): void
+    public function test_bank_commission_hotel_receipt_and_retry_postgresql(): void
     {
         [$db, $app, $input] = $this->bootHkaFixture(false);
         $responses = $this->createMock(\Illuminate\Contracts\Routing\ResponseFactory::class);
@@ -841,7 +841,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('0.200000000000', $db->table('payment_commissions')->value('amount'));
     }
 
-    public function test_bank_commission_invoice_receipt_and_retry_mysql(): void
+    public function test_bank_commission_invoice_receipt_and_retry_postgresql(): void
     {
         [$db, $app, $input] = $this->bootHkaFixture(false);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
@@ -9653,7 +9653,7 @@ trait PaymentClassificationPersistenceCases
         self::assertFalse($result['success']);self::assertSame(1,$db->table('purchases')->count());self::assertSame(1,$db->table('global_payments')->count());
     }
 
-    public function test_purchase_update_preserves_recorded_payment_after_reclassification_mysql(): void
+    public function test_purchase_update_preserves_recorded_payment_after_reclassification_postgresql(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(true);
         $id=$db->table('purchases')->insertGetId([
@@ -10665,7 +10665,7 @@ trait PaymentClassificationPersistenceCases
         unlink($file);
     }
 
-    public function test_classified_cash_mysql_open_close_and_reports_share_the_same_native_balances(): void
+    public function test_classified_cash_postgresql_open_close_and_reports_share_the_same_native_balances(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
         

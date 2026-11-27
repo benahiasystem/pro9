@@ -37,7 +37,7 @@ if ($vesDocumentsOnly) {
 }
 $referenceName = 'referencia_rendimiento_postgresql.json';
 if (!$phpunit && in_array($suite, ['all', 'performance'], true)) {
-    $evidence = $root.'/informes/evidencias/postgresql_17_implementacion/';
+    $evidence = $root.'/tests/Fixtures/PostgreSQL/';
     $inputs = [$referenceName];
     if ($suite === 'all') {
         $inputs = array_merge($inputs, ['casts_exactos_efectivos.json', 'esquema.json']);

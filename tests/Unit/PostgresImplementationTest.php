@@ -66,7 +66,7 @@ final class PostgresImplementationTest extends \Tests\TestCase
         self::assertSame(170011,(int)$this->control->selectOne('SHOW server_version_num')->server_version_num);
         self::assertStringContainsString('x86_64',$this->control->selectOne('SELECT version() AS version')->version);
         foreach (['pdo_pgsql','pgsql','gd','bcmath','intl','zip','pdo_sqlite','pcntl'] as $extension) self::assertTrue(extension_loaded($extension),$extension);
-        self::assertTrue(gd_info()['AVIF Support']);self::assertFalse(extension_loaded('pdo_mysql'));
+        self::assertTrue(gd_info()['AVIF Support']);self::assertSame(['pgsql'], array_values(array_diff(\PDO::getAvailableDrivers(), ['sqlite'])));
         foreach (['pg_dump','pg_restore','psql'] as $binary) {
             $p=new \Symfony\Component\Process\Process(['/usr/lib/postgresql/17/bin/'.$binary,'--version']);$p->mustRun();self::assertMatchesRegularExpression('/\b17\./',$p->getOutput());
         }

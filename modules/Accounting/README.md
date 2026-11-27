@@ -6,7 +6,7 @@ y códigos `SAB_*`. Los identificadores de origen y las huellas históricas
 conservan sus valores almacenados.
 
 Este módulo contiene la API y el dominio contable de Contabilidad Benahia. Se
-ejecuta dentro de SAB: Laravel 9, PHP 8.2, PostgreSQL 17 y conexión Hyn `tenant`.
+ejecuta dentro de SAB: Laravel 10, PHP 8.2, PostgreSQL 17 y conexión Hyn `tenant`.
 No incorpora otro servidor Laravel, otra tabla de usuarios ni otro login.
 
 La PWA TypeScript se desarrolla y compila en AWS, en
@@ -123,7 +123,7 @@ período y vuelve a comprobar que está abierto.
 
 Cada cierre conserva en `accounting_period_reviews` el balance de
 comprobación, la situación financiera, los resultados, los controles exactos,
-las explicaciones y su hash canónico SHA-256. MySQL impide modificar o eliminar
+las explicaciones y su hash canónico SHA-256. PostgreSQL impide modificar o eliminar
 estas revisiones. `periods/{id}/history` lista la historia;
 `periods/{id}/history/{review}` devuelve la revisión y su hash para consulta y
 descarga JSON. Los informes nuevos identifican las versiones de los períodos
@@ -177,7 +177,7 @@ traslado anual para consultar la posición del ejercicio cerrado.
 Un ajuste o cambio de controles posterior a preparar el conjunto invalida su
 base. `POST year-closings/{id}/cancel` retira la propuesta con motivo, conserva
 sus comprobantes como `withdrawn` y permite preparar otra. No elimina los
-antecedentes ni altera comprobantes contabilizados. MySQL protege la base,
+antecedentes ni altera comprobantes contabilizados. PostgreSQL protege la base,
 propuesta, identidades y snapshots de `accounting_year_closings`.
 
 `POST year-closings/{id}/reopening` prepara reversos de todas las fases y
@@ -296,7 +296,7 @@ en la sesión siguiente.
 
 ## Verificación aislada
 
-`phpunit.xml` exige una base MySQL y un host de pruebas específicos antes de
+`phpunit.xml` exige una base PostgreSQL y un host de pruebas específicos antes de
 crear o limpiar tablas. No ejecutar esta suite contra una instalación activa.
 `http_smoke.py` usa las credenciales ficticias del directorio privado
 `.accounting-isolated` y comprueba el contenedor y la marca del servidor de
@@ -427,7 +427,7 @@ permite recuperar su recibo; requiere servidor y no entra en la cola offline.
 `GET report-exports`, `/{id}` y `/{id}/rows` consultan el historial congelado.
 `/{id}/download/pdf|xlsx|csv` genera desde esos datos, conserva cada archivo y
 su huella y audita la descarga. Los registros listos y sus artefactos son
-inmutables en MySQL. Un archivo ausente o alterado se rechaza; no se reemplaza
+inmutables en PostgreSQL. Un archivo ausente o alterado se rechaza; no se reemplaza
 silenciosamente. Cada descarga exige acceso vigente, usa cabeceras privadas y
 carece de URL pública. El frontend verifica tamaño, tipo y SHA-256 antes de
 guardarlo. Editar el libro, catálogos o empresa después no reemplaza una copia
@@ -477,7 +477,7 @@ tenant de SAB. No requiere una API contable independiente.
   El detalle devuelve JSON como texto escapado, omitiendo credenciales y rutas
   privadas; las cifras decimales textuales conservan todos sus dígitos.
 - Los eventos nuevos usan huella v2 con codificación tipada y orden canónico,
-  estable tras el almacenamiento JSON de MySQL, e identidad del actor al
+  estable tras el almacenamiento JSON de PostgreSQL, e identidad del actor al
   producirse el evento. El verificador revisa contenido, secuencia, enlaces y
   cabecera. Los eventos v1 permanecen intactos y se identifican como históricos
   de verificación limitada; no se reescriben ni se certifican falsamente.

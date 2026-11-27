@@ -64,7 +64,7 @@ final class Classification
             return ['catalog'=>$catalog, 'id'=>(string)$method->id, 'description'=>$method->description, 'collection_kind'=>$kind, 'cash_currency_type_id'=>null];
         }
         // ######## INICIO TRAZABILIDAD CONFIGURACION DEL MEDIO ########
-        // A locking read observes the current catalog even after an earlier MySQL snapshot.
+        // A locking read observes the current catalog even after an earlier transaction snapshot.
         $taxId = $method->iva_rate_type_id;
         $tax = $taxId === null ? null : $method->getConnection()->table('cat_iva_rate_types')
             ->where('id', $taxId)->lockForUpdate()->first(['id', 'percentage']);

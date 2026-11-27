@@ -17,7 +17,7 @@ class ExactExtensionPersistenceTest extends TestCase
             config(['database.connections.'.$connection=>['driver'=>'sqlite','database'=>':memory:','prefix'=>'']]);
         }
         Schema::connection('system')->create('plans',function($table){
-            // SQLite DECIMAL uses binary floating point. Text emulates MySQL's string transport here.
+            // SQLite DECIMAL uses binary floating point. Text emulates exact decimal string transport here.
             $table->increments('id');$table->text('pricing');$table->text('sales_limit')->default('0');
             $table->json('calculation_snapshot')->nullable();$table->timestamps();
         });

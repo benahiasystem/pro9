@@ -10,10 +10,10 @@ class PostgresSourceManifestTest extends TestCase
     {
         require_once dirname(__DIR__,2).'/scripts/postgresql_source_manifest.php';
         $root=sys_get_temp_dir().'/sab-manifest-'.bin2hex(random_bytes(8));
-        $directory='informes/evidencias/postgresql_17_implementacion/';
+        $directory='tests/Fixtures/PostgreSQL/';
         $inputs=['app/source.php'=>'<?php return true;'];
         foreach (['esquema.json','referencia_rendimiento_postgresql.json','casts_exactos_efectivos.json'] as $name) $inputs[$directory.$name]='{"fixed":"'.$name.'"}';
-        $inputs[$directory.'resultados/generated.json']='{"result":true}';
+        $inputs['informes/evidencias/postgresql_17_implementacion/resultados/generated.json']='{"result":true}';
         try {
             foreach ($inputs as $path=>$bytes) {
                 if (!is_dir(dirname($root.'/'.$path))) mkdir(dirname($root.'/'.$path),0700,true);
@@ -22,7 +22,7 @@ class PostgresSourceManifestTest extends TestCase
             $files=\postgresqlSourceFiles($root,array_keys($inputs));
             self::assertCount(4,$files);
             foreach (array_slice($inputs,0,4,true) as $path=>$bytes) self::assertSame(hash('sha256',$bytes),$files[$path]);
-            self::assertArrayNotHasKey($directory.'resultados/generated.json',$files);
+            self::assertArrayNotHasKey('informes/evidencias/postgresql_17_implementacion/resultados/generated.json',$files);
             $reference=$directory.'referencia_rendimiento_postgresql.json';
             file_put_contents($root.'/'.$reference,'{"changed":true}');
             $after=\postgresqlSourceFiles($root,array_keys($inputs));

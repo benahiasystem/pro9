@@ -5,7 +5,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 use App\Support\Exact\Decimal;
 use Illuminate\Support\Facades\{DB, Schema};
 
-// Local comparison of backend consumers, not an HTTP/POS or MySQL latency certificate.
+// Local comparison of backend consumers, excludes HTTP and POS latency.
 $root = dirname(__DIR__);
 foreach (['CACHE_DRIVER'=>'array','SESSION_DRIVER'=>'array','QUEUE_CONNECTION'=>'sync'] as $key=>$value) {
     putenv($key.'='.$value); $_ENV[$key]=$value; $_SERVER[$key]=$value;
@@ -50,7 +50,7 @@ $filters = ['period'=>'between_dates','date_start'=>'2026-10-01','date_end'=>'20
 $samples = 7;
 foreach ($argv as $arg) if (str_starts_with($arg, '--samples=')) $samples = (int)substr($arg,10);
 if ($samples < 3 || $samples > 30) throw new InvalidArgumentException('Utilice de 3 a 30 muestras.');
-$report = ['runtime'=>PHP_VERSION,'database'=>'SQLite temporal en memoria','baseline_git_commit'=>$baselineCommit,'scope'=>'Consumidor backend; referencia anterior reproducida con el código Git indicado y modelos actuales. No mide transporte HTTP, MySQL ni POS.',
+$report = ['runtime'=>PHP_VERSION,'database'=>'SQLite temporal en memoria','baseline_git_commit'=>$baselineCommit,'scope'=>'Consumidor backend; referencia anterior reproducida con el código Git indicado y modelos actuales. Excluye transporte HTTP y POS.',
     'baseline_source_sha256'=>hash('sha256',$legacy), 'current_source_sha256'=>hash_file('sha256',$root.'/app/Support/Exact/Payables.php'), 'samples'=>$samples,'cases'=>[]];
 foreach ([1000,10000] as $count) {
     $db->table('purchases')->delete();

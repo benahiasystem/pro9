@@ -38,7 +38,7 @@ final class PriceLabelPostgresTest extends \PHPUnit\Framework\TestCase
         foreach ([-129,128] as $invalid) {
             try {
                 $db->transaction(fn ()=>$db->table('item_unit_types')->where('id',$unit->id)->update(['price_default'=>$invalid]));
-                self::fail('Se debe conservar el rango signed tinyint declarado en MySQL.');
+                self::fail('Se debe conservar el rango signed tinyint del esquema.');
             } catch (\Illuminate\Database\QueryException $exception) {
                 self::assertSame('23514',$exception->getCode());
             }

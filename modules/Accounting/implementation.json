@@ -258,7 +258,7 @@
       "listFiltersStableSequencePaginationAndDetail": true,
       "permission": "audit",
       "hashVersion": 2,
-      "mysqlJsonStableTypedEncoding": true,
+      "jsonStableTypedEncoding": true,
       "actorIdentityAtEvent": true,
       "legacyV1PreservedWithLimitedVerification": true,
       "integrityVerifier": "content, sequence, previous links and head; not certified electronic signature",

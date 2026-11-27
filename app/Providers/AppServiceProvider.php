@@ -69,7 +69,7 @@ class AppServiceProvider extends ServiceProvider
         // Se movió este método desde ForgotPasswordController para centralizar
         // la configuración de correo en el arranque de la aplicación.
         // Envuelto en try/catch: en boot() Hyn aun no resuelve el tenant y la
-        // conexion MySQL puede fallar con credenciales default. El bootstrap
+        // conexión central puede no estar disponible durante el arranque. El bootstrap
         // no debe romper la app si la BD no responde aqui.
         try {
             if (Schema::hasTable('configurations')) {

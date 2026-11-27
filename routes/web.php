@@ -1234,28 +1234,6 @@ if ($hostname) {
             Route::post('demo_environments/enable-cron', 'System\DemoEnvironmentController@enableCron')->name('system.demo.cron');
             Route::get('demo_environments/client/{client_id}', 'System\DemoEnvironmentController@client');
 
-            /*
-            Route::get('ajuste_claves_mysql', function(){
-
-                $sites = \App\Tenancy\Models\Website::all();
-                $passwords = [];
-                foreach($sites as $site){
-                    $contra =md5(sprintf(
-                                     '%s.%d',
-                                     \Config::get('app.key'),
-                                     $site->id
-                                 ));
-                    $temp = [
-                        'username'=>$site->uuid,
-                        'password'=>$contra,
-                        'query'=>"SET PASSWORD FOR '{$site->uuid}'@'%' = PASSWORD('$contra');"
-                    ];
-                    $passwords[] = $temp;
-                    \DB::update( $temp['query'] );
-                }
-            });
-            */
-
 
         });
     });

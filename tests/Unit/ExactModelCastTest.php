@@ -46,7 +46,7 @@ class ExactModelCastTest extends TestCase
 
     public static function reviewedFields(): array
     {
-        $report=json_decode(file_get_contents(dirname(__DIR__,2).'/informes/evidencias/postgresql_17_implementacion/casts_exactos_efectivos.json'),true,512,JSON_THROW_ON_ERROR);
+        $report=json_decode(file_get_contents(dirname(__DIR__,2).'/tests/Fixtures/PostgreSQL/casts_exactos_efectivos.json'),true,512,JSON_THROW_ON_ERROR);
         $cases=[];
         foreach ($report['fields'] as $field) $cases[$field['class'].'::'.$field['column']]=[$field];
         return $cases;

@@ -9,9 +9,9 @@ use PHPUnit\Framework\TestCase;
 
 // ######## INICIO CALCULOS EXACTOS SAB ########
 /** @group postgres-integration */
-class ExactMySqlContinuationTest extends TestCase
+class ExactPostgresContinuationTest extends TestCase
 {
-    public function test_tender_credit_check_and_reversal_use_the_same_mysql_fractions(): void
+    public function test_tender_credit_check_and_reversal_use_the_same_postgresql_fractions(): void
     {
         if (getenv('SAB_POSTGRES_TESTS') !== '1') $this->markTestSkipped('Requiere PostgreSQL temporal aislado.');
         $fixture=new class extends FiscalEmissionSchemaTest {

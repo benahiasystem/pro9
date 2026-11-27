@@ -105,14 +105,14 @@ Las reglas completas pertenecen a [emisión HKA](../../emitir-facturas-notas-hka
 ## Verificaciones
 
 - `tests/Unit/DocumentNumberDisplayTest.php`, `DocumentFileNameTest.php` y `tests/js/document-number-display.test.cjs`/`empty-series-display.test.cjs`: ocho dígitos, serie vacía, referencias, nombres públicos, adjuntos y colisiones ZIP. `HkaPayloadBuilderTest` comprueba que la presentación no altera números fiscales del snapshot.
-- `tests/Unit/FiscalEmissionSchemaTest.php`: MySQL temporal, instalación/persistencia y concurrencia real con `tests/Support/fiscal_payment_concurrency_worker.php`.
+- `tests/Unit/FiscalEmissionSchemaTest.php`: PostgreSQL temporal, instalación/persistencia y concurrencia real con `tests/Support/fiscal_payment_concurrency_worker.php`.
 - `test_iva_*`/`IvaRetentionPersistenceCases`, `HkaIvaRetentionPayloadTest`, `IvaRetentionHttpContractTest` y `tests/js/iva-retention-ui.test.cjs`: previsión, soporte, UUID/409, tasas/alícuotas, recuperación/reversión y cobros concurrentes. La aceptación visual integral de cada módulo en instalación nueva sigue pendiente en la evidencia del chat.
 - `tests/Unit/FiscalApiPaymentTransformTest.php`: compatibilidad del pago original, moneda propia, UUID y conversión con tasa explícita.
 - `tests/Unit/FiscalLineCalculationTest.php`: cálculo de líneas en servidor.
 - `tests/Unit/DocumentFiscalAuthorizationTest.php`: sucursal, administrador y autenticación.
 - `tests/Unit/HkaPayloadBuilderTest.php` y `tests/Fixtures/Hka`: fixtures saneados y condiciones de preparación.
 - `tests/Unit/HkaTransportTest.php`, `HkaResponseTest.php` y `HkaMailTest.php`: HTTP simulado, tiempos, aceptación/rechazo, identidad/control y distribución.
-- `tests/Unit/DocumentEditPolicyTest.php` y `DocumentUpdateRequestTest.php`: permiso de edición y preservación del contrato comercial; complementar con persistencia/concurrencia MySQL temporal.
+- `tests/Unit/DocumentEditPolicyTest.php` y `DocumentUpdateRequestTest.php`: permiso de edición y preservación del contrato comercial; complementar con persistencia/concurrencia PostgreSQL temporal.
 - `tests/js/fiscal-payment-ui.test.cjs`: clasificación y controles de cobro en fuentes.
 - `tests/js/hka-mail-ui.test.cjs` y `pos-hka-email.test.cjs`: entradas compartidas, validaciones, doble clic, bloqueo y errores visibles.
 

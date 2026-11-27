@@ -71,7 +71,7 @@ trait SourceHistoryIntegrationAssertions
         return compact('id', 'document', 'config');
     }
 
-    public function test_source_history_v2_verifies_after_mysql_json_normalization_and_preserves_actor_identity(): void
+    public function test_source_history_v2_verifies_after_postgresql_json_normalization_and_preserves_actor_identity(): void
     {
         $config = $this->invoiceConfiguration(); $doc = app(DocumentService::class)->create($config['input'], $this->admin->id);
         $history = app(SourceHistoryService::class); $row = SourceVersion::where('source_document_id', $doc->id)->firstOrFail();

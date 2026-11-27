@@ -11,7 +11,7 @@ return new class extends Migration {
     {
         Schema::table('accounting_audit_events', function (Blueprint $t) {
             // Existing evidence remains untouched. Its legacy byte serialization
-            // was not preserved by MySQL's JSON storage.
+            // was not preserved by the database JSON serialization.
             $t->unsignedTinyInteger('hash_version')->default(1);
             $t->string('actor_name')->nullable();
         });

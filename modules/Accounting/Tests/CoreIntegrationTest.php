@@ -1047,7 +1047,7 @@ final class CoreIntegrationTest extends TestCase
         $this->assertSame([3, 3], array_column($report['period_versions'], 'version'));
     }
 
-    public function test_a_close_revision_cannot_be_rewritten_or_deleted_in_mysql(): void
+    public function test_a_close_revision_cannot_be_rewritten_or_deleted_in_postgresql(): void
     {
         $service = app(\Modules\Accounting\Services\ClosingService::class);
         $period = Period::where('month', 1)->firstOrFail();

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 class RegularizeItemWarehouseForItems extends Command
 {
     /**
-     * Maximo de filas por INSERT. MySQL corta en 65.535 placeholders y cada
+     * Maximo de filas por INSERT. PostgreSQL admite hasta 65.535 parámetros y cada
      * fila usa 5 (item_id, warehouse_id, stock, created_at, updated_at).
      */
     private const INSERT_BATCH = 2000;

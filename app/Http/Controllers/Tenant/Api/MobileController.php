@@ -893,7 +893,7 @@ class MobileController extends Controller
     public function stats($startDate = null, $endDate = null)
     {
         // Sin orderBy: la consulta solo devuelve agregados y no lleva GROUP BY, asi que
-        // ordenar por una columna normal hace que MySQL responda el error 1140.
+        // ordenar por una columna sin agrupar invalida la consulta.
         $documents = Document::whereTypeUser();
         $sale_notes = SaleNote::whereTypeUser();
 

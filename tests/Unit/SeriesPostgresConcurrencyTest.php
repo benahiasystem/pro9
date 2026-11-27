@@ -6,7 +6,7 @@ use Symfony\Component\Process\Process;
 use Tests\Support\SeriesDatabaseTestCase;
 
 /** @group postgres-integration */
-class SeriesMySqlConcurrencyTest extends SeriesDatabaseTestCase
+class SeriesPostgresConcurrencyTest extends SeriesDatabaseTestCase
 {
     private $database;
     private $connection = [];

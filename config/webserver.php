@@ -18,7 +18,6 @@ return [
      * Apache2 is one of the most widely adopted webserver packages available.
      *
      * @see http://httpd.apache.org/docs/
-     * @see https://www.digitalocean.com/community/tutorials/how-to-install-linux-apache-mysql-php-lamp-stack-on-ubuntu
      */
     'apache2' => [
         /**

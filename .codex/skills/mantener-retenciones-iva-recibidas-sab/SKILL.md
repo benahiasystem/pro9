@@ -63,7 +63,7 @@ POST/GET/DELETE y conciliación pasaron en facturas de control completamente cob
 
 ## Verificación según el cambio
 
-- Servicio/esquema: `test_iva_*` de `FiscalEmissionSchemaTest` mediante `IvaRetentionPersistenceCases`, con `SAB_FISCAL_MYSQL_TESTS=1` en bases MySQL temporales propias. Cubrir previsión sin saldo, 75/100/perfiles, soporte/fecha, referencia/exceso, UUID, rollback y activación diferida.
+- Servicio/esquema: `test_iva_*` de `FiscalEmissionSchemaTest` mediante `IvaRetentionPersistenceCases`, con `SAB_POSTGRES_TESTS=1` en bases PostgreSQL temporales propias. Cubrir previsión sin saldo, 75/100/perfiles, soporte/fecha, referencia/exceso, UUID, rollback y activación diferida.
 - Concurrencia/recuperación: registro frente a registro/cobro, reversión frente a cobro, dos reversiones del mismo UUID, timeout/adopción, rechazo, conflicto y reversión tras ausencia. Comprobar saldo/crédito una vez y caja/payload intactos.
 - Moneda/HTTP: `HkaIvaRetentionPayloadTest`, `IvaRetentionHttpContractTest`, `HkaTransportTest`, `HkaPayloadBuilderTest`; base/IVA, alícuotas mixtas, tasas distintas, GET/DELETE JSON y 409/422.
 - UI/PDF: `tests/js/iva-retention-ui.test.cjs`, `received-retention-list.test.cjs`, `pos-hka-email.test.cjs`, `CurrentPdfRenderingTest` y `CurrentPdfTemplateContractTest`; reapertura, borradores, respuestas obsoletas, errores y entradas compartidas. Elegir regresiones de pagos/SPE afectadas.
