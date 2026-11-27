@@ -53,6 +53,7 @@ verifyRecovery(PHP_SAPI === 'cli' && getenv('APP_ENV') === 'testing'
     && getenv('DB_DATABASE') === (str_ends_with($project, '-destination') ? 'sab_infra_destination' : 'sab_infra_central'),
     'Use únicamente el proyecto Compose temporal del sondeo.');
 require dirname(__DIR__, 2).'/vendor/autoload.php';
+App\Support\ConsoleRuntimeUser::apply();
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $runtime = DB::connection('system');
@@ -67,10 +68,12 @@ if ($mode === 'seed') {
     verifyRecovery(!$destination, 'El fixture se genera sólo en el origen.');
     Http::fake(static function () { throw new RuntimeException('El sondeo no usa HTTP externo.'); });
     Auth::guard('admin')->setUser(User::firstOrFail());
+    $planId = $runtime->table('plans')->where('name', 'Ilimitado')->value('id');
+    verifyRecovery($planId !== null, 'Falta el plan Ilimitado en la instalación temporal.');
     foreach ($companies as $slug => $number) {
         $request = ClientRequest::create('/clients', 'POST', [
             'name' => 'Empresa recuperación '.$slug, 'email' => $slug.'@recovery.example.test', 'number' => $number,
-            'password' => 'Fictional-recovery-password-17', 'subdomain' => $slug, 'plan_id' => 1, 'plan_period_id' => 1,
+            'password' => 'Fictional-recovery-password-17', 'subdomain' => $slug, 'plan_id' => $planId, 'plan_period_id' => 1,
             'price' => '99', 'locked_emission' => false, 'enable_list_product' => true, 'type' => 'admin',
             'fiscal_environment' => 'demo', 'fiscal_emission_mode' => 'free_form', 'fiscal_configuration' => [],
             'fiscal_credentials' => null, 'modules' => [], 'levels' => [],
@@ -79,6 +82,7 @@ if ($mode === 'seed') {
         verifyRecovery($created['success'] ?? false, $created['message'] ?? 'Falló el alta temporal.');
         $website = Website::where('uuid', 'sab_recovery_'.$slug)->firstOrFail();
         $db = tenantRecoveryConnection($website);
+        $db->table('companies')->where('id', 1)->update(['trade_name' => 'Empresa recuperación '.$slug]);
         $db->table('users')->update(['api_token' => $token($slug), 'email_verified_at' => '2026-11-17 12:00:00']);
         $db->statement('CREATE TABLE recovery_amounts (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id), amount numeric(30,12) NOT NULL, snapshot json NOT NULL)');
         $db->table('recovery_amounts')->insert(['id' => 40, 'company_id' => 1,
@@ -87,13 +91,18 @@ if ($mode === 'seed') {
         SequenceSynchronizer::sync($db);
         recoveryFile('app/tenancy/tenants/'.$website->uuid.'/receipt.pdf', "%PDF-1.4\n% Fixture {$slug}\n%%EOF\n");
     }
-    recoveryFile('app/public/uploads/logos/recovery.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRj0AAAAASUVORK5CYII=', true));
+    recoveryFile('app/public/uploads/firms/recovery.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRj0AAAAASUVORK5CYII=', true));
     exit(0);
 }
 
 if ($mode === 'http') {
     verifyRecovery($destination && !$app->isDownForMaintenance(), 'HTTP sólo se comprueba al finalizar la recuperación.');
     foreach ($companies as $host => $number) {
+        $login = Http::withHeaders(['Host' => $host.'.recovery.example.test'])
+            ->timeout(30)->get('http://'.$project.'-http/login');
+        verifyRecovery($login->ok() && str_contains($login->body(), 'name="password"')
+            && str_contains($login->body(), 'Empresa recuperación '.$host),
+            'El acceso con vistas compiladas falló para '.$host.': '.$login->status());
         foreach ($companies as $user => $unused) {
             $response = Http::withHeaders(['Host' => $host.'.recovery.example.test'])->withToken($token($user))
                 ->acceptJson()->timeout(30)->get('http://'.$project.'-http/api/company');
@@ -101,19 +110,19 @@ if ($mode === 'http') {
             if ($host === $user) verifyRecovery(str_contains($response->body(), $number), 'HTTP no leyó la empresa esperada.');
         }
     }
-    echo json_encode(['same_tenant_200' => 2, 'cross_tenant_401' => 2], JSON_THROW_ON_ERROR);
+    echo json_encode(['tenant_login_cached_views_200' => 2, 'same_tenant_200' => 2, 'cross_tenant_401' => 2], JSON_THROW_ON_ERROR);
     exit(0);
 }
 
 verifyRecovery(in_array($mode, ['central', 'tenants'], true), 'Modo de sondeo inválido.');
-verifyRecovery($runtime->table('plans')->count() === 2 && $runtime->table('websites')->count() === 2, 'El rol runtime no puede leer ambos tenants y planes recuperados.');
+verifyRecovery($runtime->table('plans')->pluck('name')->all() === ['Ilimitado'] && $runtime->table('websites')->count() === 2, 'El rol runtime no puede leer ambas empresas y el plan recuperado.');
 $centralTables = recoveryData($central);
 $ledger = $centralTables['tenant_provisioning_runs'];
 unset($centralTables['tenant_provisioning_runs']);
 $result = ['central_data' => $centralTables, 'central_schema' => hash('sha256', json_encode(SchemaInspector::snapshot($central), JSON_THROW_ON_ERROR)),
     'ledger' => $ledger, 'ledger_count' => $central->table('tenant_provisioning_runs')->count()];
 if ($mode === 'tenants') {
-    $shared = storage_path('app/public/uploads/logos/recovery.png');
+    $shared = storage_path('app/public/uploads/firms/recovery.png');
     verifyRecovery(is_file($shared), 'Falta el upload compartido.');
     $result['shared_file_sha256'] = hash_file('sha256', $shared);
     if ($destination) verifyRecovery((fileperms($shared) & 0777) === 0644, 'Permisos del upload restaurado inválidos.');

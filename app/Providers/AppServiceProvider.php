@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Console\CacheExistingViews;
 use App\Models\System\PaymentOrder;
 use App\Models\Tenant\Document;
 use App\Models\Tenant\Purchase;
 use App\Observers\DocumentObserver;
 use App\Observers\PaymentOrderObserver;
 use App\Observers\PurchaseObserver;
+use Illuminate\Foundation\Console\ViewCacheCommand;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -83,6 +85,7 @@ class AppServiceProvider extends ServiceProvider
 	public function register()
 	{
 		$this->app->singleton(\App\Services\CentrifugoService::class);
+		$this->app->extend(ViewCacheCommand::class, static fn () => new CacheExistingViews());
 	}
 
     /**

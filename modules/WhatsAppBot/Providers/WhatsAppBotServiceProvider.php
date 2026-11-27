@@ -40,13 +40,16 @@ class WhatsAppBotServiceProvider extends ServiceProvider
 
         $sourcePath = __DIR__.'/../Resources/views';
 
-        $this->publishes([
-            $sourcePath => $viewPath
-        ], 'views');
+        if (is_dir($sourcePath)) {
+            $this->publishes([$sourcePath => $viewPath], 'views');
+        }
 
-        $this->loadViewsFrom(array_merge(array_map(function ($path) {
-            return $path . '/modules/whatsappbot';
-        }, Config::get('view.paths')), [$sourcePath]), 'whatsappbot');
+        $paths = array_map(
+            static fn (string $path): string => $path.'/modules/whatsappbot',
+            Config::get('view.paths')
+        );
+        $paths = array_values(array_filter([...$paths, $sourcePath], 'is_dir'));
+        $this->loadViewsFrom($paths, 'whatsappbot');
     }
 
     public function registerTranslations()
