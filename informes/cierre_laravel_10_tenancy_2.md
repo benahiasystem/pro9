@@ -1,0 +1,148 @@
+# Cierre de Laravel 10 y Tenancy 2 en SAB
+
+Rama `codex/cierre-laravel10-tenancy2` en worktree aislado.
+
+| Revisión | SHA Git | SHA-256 de fuentes del arnés |
+| --- | --- | --- |
+| Línea base | `96fe0310ec4c202e4ec8246491823d81a4620f3b` | `d54abc8cce6879dbca61209cb204aefad1c9b9aa1a7efd8a6a8198ebb76548aa` |
+| Código verificado | `62a7817e090baca6a0a4a01ce33b3a2bfa6cfa47` | `f4dbce76550ef67ac2e44db9d8aaf557ee90e16545f4a00da14dbf4402608cde` |
+
+## Verificación dirigida
+
+- Instalación central y reanudación con un administrador y el plan `Ilimitado`. Login central HTTP 200 con vistas compiladas y Redis PONG. Sondeo `php tests/Infrastructure/postgres_compose_probe.php`. [sab-infra-710a487d56da.json](evidencias/postgresql_17_implementacion/resultados/sab-infra-710a487d56da.json)
+- Alta desde panel y API, compensación, aislamiento y cambio de contexto del worker. La prueba integral verificó la reversión ante un fallo de activación. `php scripts/test_postgresql.php --skip-build --suite=install` pasó 19 pruebas y 2.346 aserciones. [sab-pgtest-591cec163636.xml](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-591cec163636.xml)
+- Recuperación desde un clúster temporal a otro. Se cotejaron 48 tablas centrales y 350 por empresa, adjuntos, permisos y secuencias. Los dos logins tenant con vistas compiladas y las solicitudes API con el token propio dieron 200. Los tokens cruzados dieron 401. Sondeo `php tests/Infrastructure/postgres_compose_probe.php --recovery`. [sab-infra-fed1d9ca101e.json](evidencias/postgresql_17_implementacion/resultados/sab-infra-fed1d9ca101e.json)
+- Artisan arrancó con la instalación aislada `composer install --no-dev`. Pasaron `package:discover` y `view:cache`, que compiló 939 plantillas.
+
+La línea base reprodujo el error de instalación por esperar dos planes, el error de recuperación por fijar `plan_id=1` y el fallo de `view:cache` al recorrer una ruta opcional inexistente. Los primeros sondeos también revelaron que el montaje de `.env` fallaba en un worktree limpio. El ensayo posterior de recuperación detectó que Artisan necesitaba ser propietario de la raíz de los archivos compartidos para aplicar sus permisos.
+
+## Batería PostgreSQL sin Contabilidad
+
+Se usaron los assets versionados y los tres archivos de `tests/Fixtures/PostgreSQL` del commit de partida en ambas corridas. Ese commit ya incluía los tres insumos. El blob de rendimiento coincide con `5520f5e8a` y los contratos vigentes de esquema y casts difieren de los históricos.
+
+Comando para la aceptación manual:
+
+```bash
+php scripts/test_postgresql.php --skip-build --without-accounting
+```
+
+Para el diagnóstico se quitó del entorno de Codex la variable `GIT_CONFIG_COUNT` con `env -u GIT_CONFIG_COUNT`. La línea base heredó esa variable. Sus verificaciones de navegador y diff fueron bloqueadas por el error `missing config value GIT_CONFIG_VALUE_0`. Se repitió la comprobación de facturación sobre el SHA inicial en un worktree temporal. Reprodujo el mismo `TypeError: this.isPaymentCurrencyBlocked is not a function` y confirmó el hash de fuentes de la línea base. [Reproducción de facturación en el SHA inicial](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-a8b1e69ed2e2-facturacion-navegador-repro.json).
+
+| Corrida | Pruebas PHP | Aserciones | Errores | Fallos | Salida |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Línea base | 2755 | 77117 | 51 | 19 | 1 |
+| Diagnóstico | 2755 | 77128 | 51 | 18 | 1 |
+
+Contabilidad excluyó 153 casos PHP en la línea base y 153 en diagnóstico. El JSON lista los identificadores. Se ejecutaron las fases de rendimiento HTTP, reportes y POS con el perfil que incluye los casos de documentos USD. El arnés aplica sus exclusiones fijas `browser-fixture` y `accounting-attachments`.
+
+- Línea base: [sab-pgtest-a8b1e69ed2e2.json](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-a8b1e69ed2e2.json), [sab-pgtest-a8b1e69ed2e2.xml](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-a8b1e69ed2e2.xml), [sab-pgtest-a8b1e69ed2e2-fuentes.json](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-a8b1e69ed2e2-fuentes.json).
+- Diagnóstico: [sab-pgtest-cf7ed2d80bfd.json](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-cf7ed2d80bfd.json), [sab-pgtest-cf7ed2d80bfd.xml](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-cf7ed2d80bfd.xml), [sab-pgtest-cf7ed2d80bfd-fuentes.json](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-cf7ed2d80bfd-fuentes.json).
+
+## Hallazgos para seguimiento
+
+Los 69 resultados de PHP con error o fallo coinciden por caso con la línea base. El POS superó el presupuesto en la línea base y pasó en el diagnóstico. En JavaScript se ejecutaron 1.395 pruebas y se repitieron los mismos nueve fallos. Todas las fases del diagnóstico se ejecutaron.
+
+Para reproducir un caso PHPUnit, ejecutar `php scripts/test_postgresql.php --skip-build -- --filter "Clase::método"` con la clase y el método de la fila. El nombre de cada conjunto de datos permite localizar el resultado específico en el JUnit del diagnóstico. Para rendimiento, ejecutar `php scripts/test_postgresql.php --skip-build --suite=performance` y consultar también los JSON `rendimiento-*` de la corrida.
+
+| Caso PHPUnit | Resultado y mensaje | Mismo caso en línea base |
+| --- | --- | --- |
+| `Tests\Unit\PostgresPerformanceTest::test_http_and_sales_report_p95_matches_the_postgresql_tenancy2_reference` | failure. El p95 supera el presupuesto de rendimiento. El JUnit contiene las mediciones por carga. | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_postgresql_schema_preserves_all_columns_nullability_defaults_and_identity_contracts` | failure. companies (tests/Unit/FiscalEmissionSchemaTest.php:268) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_igtf_settings_and_invoice_preserve_eight_decimal_rate` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/SpePersistenceCases.php:42) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_automatic_intermediation_matches_evaluation_quote_preview_and_initial_persistence` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/SpePersistenceCases.php:101) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_invoice_total_tendered_includes_igtf_and_preserves_the_actual_eight_twenty_change` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/SpePersistenceCases.php:387) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_inclusive_forty_dollars_preserve_exact_tax_and_cash_in_a_mixed_invoice` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/SpePersistenceCases.php:437) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_payment_quote_matches_persisted_invoice_and_rejects_stale_tax` | failure. Failed asserting that an array has the key 'quoted_tax_amount'. (tests/Support/SpePersistenceCases.php:515) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_retired_igtf_exception_is_rejected_across_entrypoints_without_partial_writes` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/IgtfRetirementPersistenceCases.php:20) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_iva_fiscal_ves_is_independent_from_usd_settlement_rate` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/IvaRetentionPersistenceCases.php:478) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_islr_different_rates_declared_authority_and_net_capability` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/IslrRetentionPersistenceCases.php:345) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_local_calculation_detects_new_igtf_configuration_from_another_connection` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:143) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_automatic_subscription_invoice_has_no_unverified_cash_receipt with data set "digital"` | failure. Failed asserting that two strings are identical. (tests/Support/PaymentClassificationPersistenceCases.php:1740) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_automatic_subscription_invoice_has_no_unverified_cash_receipt with data set "forma libre"` | failure. Failed asserting that two strings are identical. (tests/Support/PaymentClassificationPersistenceCases.php:1740) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_hotel_guest_report_scopes_users_and_preserves_original_document_amounts` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:4182) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_tip_report_preserves_exact_amount_and_filters_document_branch` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:4411) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_sales_reports_explain_rounding_without_mutating_document_snapshots` | error. Attempt to read property "textContent" on null (tests/Support/PaymentClassificationPersistenceCases.php:4661) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_pos_cash_documents_report_uses_cash_links_filters_and_exact_exports` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:4768) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_document_list_totals_use_supported_types_exact_fractions_and_separate_currencies` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Support/PaymentClassificationPersistenceCases.php:4867) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_document_sales_kpis_preserve_fractions_large_values_and_snapshot` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Support/PaymentClassificationPersistenceCases.php:4970) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_dashboard_sales_kpi_uses_exact_snapshot_and_exchange_rate` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Support/PaymentClassificationPersistenceCases.php:5059) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_customer_report_keeps_notes_currencies_and_filters_in_list_and_excel` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:5153) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_sale_note_report_projects_fractional_amounts_in_pages_pdf_and_excel` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "sale_notes" violates check constraint "sale_notes_currency_ves_check" (tests/Support/PaymentClassificationPersistenceCases.php:5260) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_quotation_report_uses_exact_snapshot_and_zeroes_voids_in_all_outputs` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "quotations" violates check constraint "quotations_currency_ves_check" (tests/Support/PaymentClassificationPersistenceCases.php:5320) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_order_consolidated_allocates_header_and_keeps_exact_usd_prices` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:7198) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_user_commission_uses_exact_profit_and_marks_cost_as_estimated` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:7388) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_detailed_profit_preserves_currency_exact_costs_and_exports` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:9715) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_sales_commission_separates_currencies_exactly_and_never_invents_fixed_currency` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:9802) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_pending_commission_keeps_currency_period_reversals_and_unknown_fixed_amount` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:9943) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_usd_invoice_installments_discount_ves_bank_receipt` | failure. Failed asserting that an array has the key 'payment_destination_id'. (tests/Support/PaymentClassificationPersistenceCases.php:11409) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_saved_credit_installments_preserve_cross_currency_receipt_through_conversion_and_pdf` | failure. invoice (tests/Support/PaymentClassificationPersistenceCases.php:11886) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_credit_invoice_from_sale_note_reuses_cross_currency_receipt_and_keeps_balance` | failure. Failed asserting that '<html>\n (tests/Support/PaymentClassificationPersistenceCases.php:12193) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_sale_note_mixed_currency_change_and_unrepresentable_change` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:12731) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_invoice_dollar_change_can_leave_cash_and_a_bolivar_bank_account` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:12907) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_invoice_mobile_payment_change_is_an_outflow_of_its_bank_account` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:12946) | Sí |
+| `Tests\Unit\FiscalEmissionSchemaTest::test_invoice_default_cash_change_leaves_the_open_general_cash_register` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Support/PaymentClassificationPersistenceCases.php:12981) | Sí |
+| `Tests\Unit\ClassifiedCreditPostgresTest::test_cash_credit_accumulator_keeps_original_fractions_before_display_rounding` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/ClassifiedCreditPostgresTest.php:38) | Sí |
+| `Tests\Unit\DashboardKpiPostgresTest::test_daily_points_preserve_the_original_fraction_and_a_separate_raw_total` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardKpiPostgresTest.php:46) | Sí |
+| `Tests\Unit\DashboardKpiPostgresTest::test_growth_totals_sum_fractions_before_the_monthly_projection` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardKpiPostgresTest.php:46) | Sí |
+| `Tests\Unit\DashboardPaymentMethodsPostgresTest::test_payment_categories_sum_original_fractions_before_the_total_is_rounded` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Unit/DashboardPaymentMethodsPostgresTest.php:41) | Sí |
+| `Tests\Unit\DashboardPaymentMethodsPostgresTest::test_notes_share_the_applied_amount_basis_and_exclude_changed_or_voided_parents` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "sale_notes" violates check constraint "sale_notes_currency_ves_check" (tests/Unit/DashboardPaymentMethodsPostgresTest.php:147) | Sí |
+| `Tests\Unit\DashboardRankingsPostgresTest::test_customer_ranking_converts_credit_notes_at_their_historical_rate` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardRankingsPostgresTest.php:61) | Sí |
+| `Tests\Unit\DashboardRankingsPostgresTest::test_small_periodic_sales_remain_positive_in_both_rankings` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardRankingsPostgresTest.php:61) | Sí |
+| `Tests\Unit\DashboardSalesPostgresTest::test_range_converts_the_original_fraction_before_the_final_rounding` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Unit/DashboardSalesPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardSalesPostgresTest::test_sale_note_globals_use_the_original_fraction_and_historical_rate` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "sale_notes" violates check constraint "sale_notes_currency_ves_check" (tests/Unit/DashboardSalesPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardSalesPostgresTest::test_net_sales_add_debits_subtract_credits_and_preserve_the_document_type_scope` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Unit/DashboardSalesPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardSalesPostgresTest::test_invalid_usd_rate_rolls_back_the_read_without_reusing_a_failed_snapshot` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Unit/DashboardSalesPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardSalesPostgresTest::test_materialized_chart_and_range_keep_fractions_across_multiple_batches` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Unit/DashboardSalesPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardSalesPostgresTest::test_historical_rate_fraction_cannot_be_silently_rounded_to_eight_places` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Unit/DashboardSalesPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardSeriesPostgresTest::test_weekday_chart_converts_the_original_usd_fraction_without_rounding_it_to_zero` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardSeriesPostgresTest.php:48) | Sí |
+| `Tests\Unit\DashboardSeriesPostgresTest::test_cash_flow_keeps_raw_period_totals_separate_from_rounded_daily_points` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardSeriesPostgresTest.php:48) | Sí |
+| `Tests\Unit\DashboardUtilityPostgresTest::test_utility_uses_the_original_usd_line_fraction_before_final_presentation` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardUtilityPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardUtilityPostgresTest::test_utility_converts_current_catalog_cost_and_adds_expenses_before_rounding` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardUtilityPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardUtilityPostgresTest::test_global_kpis_keep_the_original_sales_average_utility_and_settled_receivable` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardUtilityPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardUtilityPostgresTest::test_month_goal_uses_the_unrounded_goal_sales_and_daily_forecast` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardUtilityPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardUtilityPostgresTest::test_six_month_global_trend_keeps_empty_months_and_original_last_month_fraction` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardUtilityPostgresTest.php:42) | Sí |
+| `Tests\Unit\DashboardUtilityPostgresTest::test_zero_disabled_goal_keeps_its_sales_and_forecast_without_dividing_by_zero` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/DashboardUtilityPostgresTest.php:42) | Sí |
+| `Tests\Unit\ExactPostgresContinuationTest::test_tender_credit_check_and_reversal_use_the_same_postgresql_fractions` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/ExactPostgresContinuationTest.php:71) | Sí |
+| `Tests\Unit\ExactRateCastTest::test_stored_rate_cast_preserves_eight_decimal_digits_without_a_connection with data set "App\Models\Tenant\SaleNote::exchange_rate_sale"` | failure. Failed asserting that two strings are identical. (tests/Unit/ExactRateCastTest.php:31) | Sí |
+| `Tests\Unit\ExactRateCastTest::test_stored_rate_cast_preserves_eight_decimal_digits_without_a_connection with data set "Modules\FullSuscription\Models\Tenant\SuscriptionPlan::exchange_rate_sale"` | failure. Failed asserting that two strings are identical. (tests/Unit/ExactRateCastTest.php:31) | Sí |
+| `Tests\Unit\ExactRateCastTest::test_stored_rate_cast_preserves_eight_decimal_digits_without_a_connection with data set "Modules\FullSuscription\Models\Tenant\UserRelSuscriptionPlan::exchange_rate_sale"` | failure. Failed asserting that two strings are identical. (tests/Unit/ExactRateCastTest.php:31) | Sí |
+| `Tests\Unit\ExactRateCastTest::test_stored_rate_cast_preserves_eight_decimal_digits_without_a_connection with data set "Modules\Order\Models\OrderNote::exchange_rate_sale"` | failure. Failed asserting that two strings are identical. (tests/Unit/ExactRateCastTest.php:31) | Sí |
+| `Tests\Unit\ExactRateCastTest::test_stored_rate_cast_preserves_eight_decimal_digits_without_a_connection with data set "Modules\Suscription\Models\Tenant\SuscriptionPlan::exchange_rate_sale"` | failure. Failed asserting that two strings are identical. (tests/Unit/ExactRateCastTest.php:31) | Sí |
+| `Tests\Unit\ExactRateCastTest::test_stored_rate_cast_preserves_eight_decimal_digits_without_a_connection with data set "Modules\Suscription\Models\Tenant\UserRelSuscriptionPlan::exchange_rate_sale"` | failure. Failed asserting that two strings are identical. (tests/Unit/ExactRateCastTest.php:31) | Sí |
+| `Tests\Unit\InvoiceOtherTaxesPostgresTest::test_invoice_edit_preserves_omitted_other_tax_details_and_revalues_them_at_the_new_rate` | error. Illuminate\Validation\ValidationException: La moneda del documento debe ser bolívares (VES). (tests/Unit/InvoiceOtherTaxesPostgresTest.php:97) | Sí |
+| `Tests\Unit\PrepaymentConsumersPostgresTest::test_invoice_rejects_a_local_advance_for_another_customer_or_currency with data set #1` | failure. Failed asserting that an array has the key 'prepayments'. (tests/Unit/PrepaymentConsumersPostgresTest.php:82) | Sí |
+| `Tests\Unit\PrepaymentSelectionPostgresTest::test_invoice_selector_filters_by_buyer_currency_branch_and_environment` | error. Illuminate\Database\QueryException: SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation "documents" violates check constraint "documents_currency_ves_check" (tests/Unit/PrepaymentSelectionPostgresTest.php:158) | Sí |
+| `Tests\Unit\VenezuelaCurrencyTest::pos_defaults_to_ves_and_alternates_only_with_usd` | failure. index.vue (tests/Unit/VenezuelaCurrencyTest.php:79) | Sí |
+| `Tests\Unit\VenezuelaSourceContractTest::new_record_forms_default_to_venezuela_and_ves` | failure. /var/www/sab/resources/js/views/tenant/pos/index.vue (tests/Unit/VenezuelaSourceContractTest.php:57) | Sí |
+| `Tests\Unit\VenezuelaSourceContractTest::pos_keeps_payment_visible_and_document_selection_safe` | failure. Failed asserting that '<template>\n (tests/Unit/VenezuelaSourceContractTest.php:156) | Sí |
+
+Para reproducir un caso JavaScript, usar `node --test --test-name-pattern "<título>" tests/<archivo>` con el título y la ubicación mostrados. El TAP conserva el mensaje y la traza completos.
+
+| Caso JavaScript | Ubicación y mensaje | En línea base |
+| --- | --- | --- |
+| POS multiple payments accept only classified receipt methods and retain all entered payments | `tests/js/default-receipt-methods.test.cjs:252:1`. this.isCurrentPaymentDraft is not a function | Sí |
+| a new VES payment link requires a positive decimal in the supported range | `tests/js/invoice-payment-link-total.test.cjs:33:1`. paymentMethods.validateDataPayment is not a function | Sí |
+| reopening POS payments restores entered receipts instead of suggesting the gross total | `tests/js/iva-retention-ui.test.cjs:12:1`. testCodeFailure | Sí |
+| order conversion submits a normalized copy without losing credit installments or mutating the draft | `tests/js/order-invoice-receipts.test.cjs:43:1`. confirmInvoiceSourcePrice is not defined | Sí |
+| order conversion submits the currency and blocks unverified historical receipt IDs | `tests/js/order-invoice-receipts.test.cjs:170:1`. confirmInvoiceSourcePrice is not defined | Sí |
+| fast_payment_garage validates manual invoice receipts before projecting the amount | `tests/js/pos-manual-receipt-precision.test.cjs:10:5`. El importe fue `0.01` y la prueba esperaba `0.005`. | Sí |
+| technical service conversion submits an existing receipt without changing its data | `tests/js/technical-service-invoice-receipts.test.cjs:95:1`. confirmInvoiceSourcePrice is not defined | Sí |
+| technical service sends credit installments and keeps them in the draft when switching to cash | `tests/js/technical-service-invoice-receipts.test.cjs:111:1`. confirmInvoiceSourcePrice is not defined | Sí |
+| technical service without prior receipts submits the received currency and source rate | `tests/js/technical-service-invoice-receipts.test.cjs:122:1`. confirmInvoiceSourcePrice is not defined | Sí |
+
+| Verificación | Línea base | Diagnóstico | Reproducción o evidencia |
+| --- | ---: | ---: | --- |
+| sql | 0 | 0 | `php scripts/audit_postgresql.php` |
+| sintaxis | 0 | 0 | `php scripts/lint_postgresql.php (en el contenedor PHP de pruebas)` |
+| javascript | 1 | 1 | `node --test tests/js/*.test.cjs`. 1.386 pasaron y 9 fallaron en ambas corridas. [sab-pgtest-cf7ed2d80bfd-javascript.log](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-cf7ed2d80bfd-javascript.log) |
+| navegador | 1 | 0 | `python3 scripts/verify_storefront_bundle.py --output <nuevo.json>` |
+| dashboard-navegador | 1 | 0 | `python3 scripts/verify_dashboard_bundle.py --fixture <fixture-dashboard.json> --output <nuevo.json>` |
+| facturacion-navegador | 1 | 1 | `python3 scripts/verify_invoice_decimal_bundle.py --output <nuevo.json>`. TypeError: this.isPaymentCurrencyBlocked is not a function [sab-pgtest-cf7ed2d80bfd-facturacion-navegador.log](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-cf7ed2d80bfd-facturacion-navegador.log) |
+| exactitud-facturacion-php | 1 | 1 | `php scripts/audit_exact_calculations.php --check --scope=billing`. 5.446 candidatos pendientes y 5.192 errores de registro en facturación. El alcance y el listado de errores coinciden con la línea base. [sab-pgtest-cf7ed2d80bfd-exactitud-facturacion-php.log](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-cf7ed2d80bfd-exactitud-facturacion-php.log) |
+| exactitud-facturacion-javascript | 1 | 1 | `node scripts/audit_exact_calculations.cjs --check --scope=billing`. 3.828 candidatos pendientes y 3.692 errores de registro en facturación. El JSON es idéntico al de la línea base. [sab-pgtest-cf7ed2d80bfd-exactitud-facturacion-javascript.log](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-cf7ed2d80bfd-exactitud-facturacion-javascript.log) |
+| diff | 128 | 0 | `git diff --check` |
+| diff-index | 128 | 0 | `git diff --cached --check` |
+
+Los hallazgos de la batería se dejan para una tarea aparte. La aceptación definitiva queda pendiente de la corrida manual.
+
+El arnés confirmó la limpieza de la línea base y del diagnóstico. Los sondeos dirigidos también confirmaron la limpieza. Se comprobó que los contenedores, las redes y los volúmenes de estas corridas se retiraron.
