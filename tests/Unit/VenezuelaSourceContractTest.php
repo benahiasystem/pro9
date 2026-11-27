@@ -54,7 +54,7 @@ class VenezuelaSourceContractTest extends TestCase
             $path = resource_path("js/views/tenant/pos/{$file}");
             $source = (string) file_get_contents($path);
             self::assertStringContainsString('currency_type_id: "VES"', $source, $path);
-            self::assertStringContainsString('=== "VES" ? "USD" : "VES"', $source, $path);
+            self::assertStringContainsString("=== 'VES' ? 'USD' : 'VES'", $source, $path);
         }
     }
 
@@ -153,7 +153,7 @@ class VenezuelaSourceContractTest extends TestCase
         // ######## INICIO CONTRATO VISUAL POS VENEZUELA ########
         self::assertStringContainsString('(con IVA)', $itemForm);
         self::assertStringContainsString('Incluye IVA', $itemForm);
-        self::assertStringContainsString(' IVA = Bs.', $itemForm);
+        self::assertStringContainsString(' IVA = ${symbol} ${totalText}', $itemForm);
         self::assertStringNotContainsString('cliente debe tener RIF', $garagePayment);
         self::assertStringNotContainsString('cliente debe tener RUC', $garagePayment);
         // ######## FIN CONTRATO VISUAL POS VENEZUELA ########

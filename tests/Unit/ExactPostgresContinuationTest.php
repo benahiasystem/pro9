@@ -64,6 +64,9 @@ class ExactPostgresContinuationTest extends TestCase
             // compare that representation against the smaller authoritative debt.
             $db->table('configurations')->update(['auto_send_hka'=>false]);
             $vesOnly = getenv('SAB_TEST_INVOICES_VES_ONLY') === '1';
+            if (!$vesOnly) {
+                \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
+            }
             $rate = $vesOnly ? '2.00000000' : '3.00000000';
             $closingInput=array_replace($input,['external_id'=>(string)\Illuminate\Support\Str::uuid(),
                 'currency_type_id'=>$vesOnly ? 'VES' : 'USD','exchange_rate_sale'=>$rate,'payment_condition_id'=>'02','payments'=>[]]);

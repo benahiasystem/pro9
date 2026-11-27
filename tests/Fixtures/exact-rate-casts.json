@@ -38,7 +38,7 @@
     "file": "app/Models/Tenant/SaleNote.php",
     "class": "App\\Models\\Tenant\\SaleNote",
     "column": "exchange_rate_sale",
-    "source_sha256": "452a0cc2d01553cc2e1d23100f7166704662e7a0342016813b3afa7474757198",
+    "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6",
     "table": "sale_notes"
   },
   {
@@ -59,21 +59,21 @@
     "file": "modules/FullSuscription/Models/Tenant/SuscriptionPlan.php",
     "class": "Modules\\FullSuscription\\Models\\Tenant\\SuscriptionPlan",
     "column": "exchange_rate_sale",
-    "source_sha256": "e5f67c6d51ce08cf4012e8e85cea72d1690a4128e7af3140d6cb530e07ba02ec",
+    "source_sha256": "151483bc1803ab6b44836fb3e7174208ac61df9796c81dae4b9dd0192e126ac5",
     "table": "suscription_plans"
   },
   {
     "file": "modules/FullSuscription/Models/Tenant/UserRelSuscriptionPlan.php",
     "class": "Modules\\FullSuscription\\Models\\Tenant\\UserRelSuscriptionPlan",
     "column": "exchange_rate_sale",
-    "source_sha256": "087104003df3247b1863ff3eaee66a51397083df16e0c2397e3f6c9e1343a944",
+    "source_sha256": "edd27a817e6bf8e95ff5324720a4c40b8e2a8243067e3a3d51c9cfed66e7106d",
     "table": "user_rel_suscription_plans"
   },
   {
     "file": "modules/Order/Models/OrderNote.php",
     "class": "Modules\\Order\\Models\\OrderNote",
     "column": "exchange_rate_sale",
-    "source_sha256": "16812812668acc699c5d2e673847a16ae6e03c606df81ef6fec89f53ba6aa56e",
+    "source_sha256": "e40ae673b19b16f514a69ea862cd9181295034ffa1d8556d130af068c23d2a63",
     "table": "order_notes"
   },
   {
@@ -87,14 +87,14 @@
     "file": "modules/Suscription/Models/Tenant/SuscriptionPlan.php",
     "class": "Modules\\Suscription\\Models\\Tenant\\SuscriptionPlan",
     "column": "exchange_rate_sale",
-    "source_sha256": "9e8152a6da2e335a9941c63b6e7ef60418e19415e7540fde598eee5d54a49c1d",
+    "source_sha256": "4bd610e5943607b418b14d22cef367f5cd280dda87109cb143fcde4642dd2875",
     "table": "suscription_plans"
   },
   {
     "file": "modules/Suscription/Models/Tenant/UserRelSuscriptionPlan.php",
     "class": "Modules\\Suscription\\Models\\Tenant\\UserRelSuscriptionPlan",
     "column": "exchange_rate_sale",
-    "source_sha256": "d33e681a35e1a9d95dc814a9e003933580d59cff4df93bb462259958ee96c7f0",
+    "source_sha256": "ce012870c248f0059dbd11f7691603648acfcd2ab26b3c3689a41380a2d6dad3",
     "table": "user_rel_suscription_plans"
   }
 ]

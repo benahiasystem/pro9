@@ -1,0 +1,290 @@
+{
+    "postgres": {
+        "engine": "pgsql",
+        "server_version": "PostgreSQL 17.11 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+        "php_version": "8.2.35",
+        "samples": 30,
+        "warmups": 3,
+        "temporary_database_pattern": "sab_fiscal_test_*",
+        "profile_sql": false,
+        "resources_start": {
+            "cpu.stat": "usage_usec 3876723\nuser_usec 3132767\nsystem_usec 743955\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 168\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+            "cpu.pressure": "some avg10=0.08 avg60=0.05 avg300=0.01 total=92483\nfull avg10=0.08 avg60=0.05 avg300=0.01 total=92430",
+            "memory.current": "134410240",
+            "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+        },
+        "cases": {
+            "1000": {
+                "http_documents": {
+                    "p50_ms": 360.249478,
+                    "p95_ms": 397.574294,
+                    "queries_max": 48,
+                    "sql_max_ms": 106.48,
+                    "memory_peak_bytes": 10485760,
+                    "response_sha256": "2842e301b2640793d99b212bb488903a77349335a396839fc6b3f7ce20bac314",
+                    "samples_ms": [
+                        327.97372,
+                        331.100387,
+                        340.32036,
+                        342.175959,
+                        349.824757,
+                        349.868596,
+                        351.452984,
+                        352.592767,
+                        353.531562,
+                        353.744411,
+                        356.255413,
+                        356.751277,
+                        359.331663,
+                        359.816279,
+                        360.249478,
+                        363.356148,
+                        364.743564,
+                        365.655115,
+                        367.476221,
+                        372.962002,
+                        376.426065,
+                        377.625642,
+                        378.24813,
+                        380.588156,
+                        383.216104,
+                        387.236036,
+                        390.661751,
+                        391.173642,
+                        397.574294,
+                        404.639211
+                    ],
+                    "bootstrap_p95_ms": 196.785323,
+                    "handler_p95_ms": 209.050391,
+                    "bootstrap_cpu_p95_ms": 166.324,
+                    "handler_cpu_p95_ms": 121.137,
+                    "resources_before": {
+                        "cpu.stat": "usage_usec 4255328\nuser_usec 3414632\nsystem_usec 840696\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 192\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+                        "cpu.pressure": "some avg10=0.07 avg60=0.04 avg300=0.00 total=93646\nfull avg10=0.07 avg60=0.04 avg300=0.00 total=93593",
+                        "memory.current": "139862016",
+                        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+                    },
+                    "resources_after": {
+                        "cpu.stat": "usage_usec 13579840\nuser_usec 12316015\nsystem_usec 1263824\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 320\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+                        "cpu.pressure": "some avg10=0.11 avg60=0.06 avg300=0.01 total=204047\nfull avg10=0.11 avg60=0.06 avg300=0.01 total=203723",
+                        "memory.current": "184492032",
+                        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+                    }
+                },
+                "sales_report": {
+                    "p50_ms": 375.548759,
+                    "p95_ms": 461.749592,
+                    "queries_max": 70,
+                    "sql_max_ms": 132.57,
+                    "memory_peak_bytes": 10485760,
+                    "response_sha256": "1026b652ad6a28fdaceefbe4f59c914c16a372931bbe5ef2f6383a12cb9fd4a6",
+                    "samples_ms": [
+                        352.382812,
+                        352.501814,
+                        354.817891,
+                        358.400501,
+                        363.660527,
+                        366.049064,
+                        366.660197,
+                        368.449604,
+                        368.720436,
+                        370.684057,
+                        371.101048,
+                        372.807181,
+                        372.961492,
+                        372.963759,
+                        375.548759,
+                        376.67232,
+                        379.477194,
+                        379.739328,
+                        381.01267,
+                        382.561172,
+                        383.684464,
+                        397.95412,
+                        399.896361,
+                        407.726928,
+                        410.30073,
+                        434.198934,
+                        449.089055,
+                        449.353113,
+                        461.749592,
+                        510.702921
+                    ],
+                    "bootstrap_p95_ms": 228.117005,
+                    "handler_p95_ms": 254.47454,
+                    "bootstrap_cpu_p95_ms": 189.268,
+                    "handler_cpu_p95_ms": 150.598,
+                    "resources_before": {
+                        "cpu.stat": "usage_usec 13580839\nuser_usec 12316015\nsystem_usec 1264823\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 320\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+                        "cpu.pressure": "some avg10=0.11 avg60=0.06 avg300=0.01 total=204047\nfull avg10=0.11 avg60=0.06 avg300=0.01 total=203723",
+                        "memory.current": "184492032",
+                        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+                    },
+                    "resources_after": {
+                        "cpu.stat": "usage_usec 22825245\nuser_usec 21162001\nsystem_usec 1663244\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 449\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+                        "cpu.pressure": "some avg10=0.30 avg60=0.14 avg300=0.03 total=326250\nfull avg10=0.30 avg60=0.14 avg300=0.03 total=325926",
+                        "memory.current": "185167872",
+                        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+                    }
+                }
+            },
+            "10000": {
+                "http_documents": {
+                    "p50_ms": 376.081547,
+                    "p95_ms": 497.841775,
+                    "queries_max": 48,
+                    "sql_max_ms": 130.84,
+                    "memory_peak_bytes": 10485760,
+                    "response_sha256": "9323a435a91edbbb4cc644b8eb2e6dacdc94a3ea9b05cfd4a69e713e83872970",
+                    "samples_ms": [
+                        328.569959,
+                        329.447318,
+                        331.068533,
+                        335.764928,
+                        342.127066,
+                        344.015117,
+                        347.58791,
+                        349.731151,
+                        350.345562,
+                        354.17251,
+                        354.397836,
+                        354.575507,
+                        366.43946,
+                        367.255745,
+                        376.081547,
+                        381.368633,
+                        383.878131,
+                        387.425823,
+                        388.843924,
+                        404.967185,
+                        406.197981,
+                        411.268527,
+                        411.460222,
+                        438.609521,
+                        450.640762,
+                        456.588759,
+                        457.262682,
+                        488.206909,
+                        497.841775,
+                        533.335794
+                    ],
+                    "bootstrap_p95_ms": 227.978898,
+                    "handler_p95_ms": 270.98226,
+                    "bootstrap_cpu_p95_ms": 183.623,
+                    "handler_cpu_p95_ms": 138.754,
+                    "resources_before": {
+                        "cpu.stat": "usage_usec 24478492\nuser_usec 22659769\nsystem_usec 1818723\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 576\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+                        "cpu.pressure": "some avg10=0.07 avg60=0.11 avg300=0.02 total=338931\nfull avg10=0.07 avg60=0.11 avg300=0.02 total=338607",
+                        "memory.current": "185339904",
+                        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+                    },
+                    "resources_after": {
+                        "cpu.stat": "usage_usec 33079815\nuser_usec 30916287\nsystem_usec 2163528\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 706\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+                        "cpu.pressure": "some avg10=0.53 avg60=0.21 avg300=0.05 total=492802\nfull avg10=0.53 avg60=0.21 avg300=0.05 total=492309",
+                        "memory.current": "186499072",
+                        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+                    }
+                },
+                "sales_report": {
+                    "p50_ms": 505.185362,
+                    "p95_ms": 794.437312,
+                    "queries_max": 70,
+                    "sql_max_ms": 357.04,
+                    "memory_peak_bytes": 10485760,
+                    "response_sha256": "074f8ef84d7aab0d2fb59a40258813867c46f731a8fbbbd1418e0c70ab874bdb",
+                    "samples_ms": [
+                        397.356872,
+                        422.458868,
+                        422.608945,
+                        429.600985,
+                        429.733614,
+                        431.255395,
+                        433.64342,
+                        435.887975,
+                        440.557308,
+                        474.707005,
+                        490.814411,
+                        493.678359,
+                        501.570976,
+                        504.615662,
+                        505.185362,
+                        521.091528,
+                        528.542726,
+                        556.158892,
+                        556.44603,
+                        557.531765,
+                        559.946628,
+                        561.774454,
+                        573.094502,
+                        574.442058,
+                        574.62265,
+                        598.987141,
+                        624.079887,
+                        775.228526,
+                        794.437312,
+                        1080.093238
+                    ],
+                    "bootstrap_p95_ms": 380.194436,
+                    "handler_p95_ms": 430.068066,
+                    "bootstrap_cpu_p95_ms": 272.906,
+                    "handler_cpu_p95_ms": 225.564,
+                    "resources_before": {
+                        "cpu.stat": "usage_usec 33079815\nuser_usec 30916287\nsystem_usec 2163528\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 706\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+                        "cpu.pressure": "some avg10=0.53 avg60=0.21 avg300=0.05 total=492802\nfull avg10=0.53 avg60=0.21 avg300=0.05 total=492309",
+                        "memory.current": "186499072",
+                        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+                    },
+                    "resources_after": {
+                        "cpu.stat": "usage_usec 43557349\nuser_usec 40891923\nsystem_usec 2665425\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 884\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+                        "cpu.pressure": "some avg10=1.42 avg60=0.56 avg300=0.14 total=891041\nfull avg10=1.42 avg60=0.56 avg300=0.14 total=889876",
+                        "memory.current": "185868288",
+                        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+                    }
+                }
+            }
+        },
+        "resources_end": {
+            "cpu.stat": "usage_usec 43557349\nuser_usec 40891923\nsystem_usec 2665425\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 884\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+            "cpu.pressure": "some avg10=1.42 avg60=0.56 avg300=0.14 total=891041\nfull avg10=1.42 avg60=0.56 avg300=0.14 total=889876",
+            "memory.current": "185868288",
+            "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+        }
+    },
+    "reference_sha256": "9065bf7e15a7d4af23db5b27d89b3e3ad58817729ed43884bb7e773625e4e197",
+    "comparisons": [
+        {
+            "documents": 1000,
+            "workload": "http_documents",
+            "reference_p95_ms": 655.827639,
+            "postgres_p95_ms": 397.574294,
+            "budget_ms": 786.9931667999999,
+            "passed": true
+        },
+        {
+            "documents": 1000,
+            "workload": "sales_report",
+            "reference_p95_ms": 417.911308,
+            "postgres_p95_ms": 461.749592,
+            "budget_ms": 517.911308,
+            "passed": true
+        },
+        {
+            "documents": 10000,
+            "workload": "http_documents",
+            "reference_p95_ms": 527.430224,
+            "postgres_p95_ms": 497.841775,
+            "budget_ms": 632.9162687999999,
+            "passed": true
+        },
+        {
+            "documents": 10000,
+            "workload": "sales_report",
+            "reference_p95_ms": 553.257698,
+            "postgres_p95_ms": 794.437312,
+            "budget_ms": 663.9092376,
+            "passed": false
+        }
+    ],
+    "temporary_only": true,
+    "finished_at": "2026-11-27T05:26:16+00:00"
+}

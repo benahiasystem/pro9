@@ -36,6 +36,9 @@ final class DashboardSalesPostgresTest extends \PHPUnit\Framework\TestCase
 
     private function amount($db, $record, $total, string $currency='VES', string $rate='1'): void
     {
+        if ($currency === 'USD') {
+            \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
+        }
         $snapshot=$record->calculation_snapshot ?? D::snapshot([]);
         $snapshot['values']['total']=D::fraction($total);
         $snapshot['values']['exchange_rate_sale']=D::fraction($rate);

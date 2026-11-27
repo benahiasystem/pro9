@@ -138,6 +138,7 @@ final class PrepaymentSelectionPostgresTest extends \PHPUnit\Framework\TestCase
     {
         $source = $this->source();
         $db = (new \ReflectionProperty($this->fixture, 'db'))->getValue($this->fixture);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $customer = \App\Models\Tenant\Person::findOrFail($source->customer_id)->replicate();
         $customer->name = 'Comprador de otro anticipo';
         $customer->number = '22345678';

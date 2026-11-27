@@ -12,7 +12,7 @@ const tree = parser.parse(source.script.content, {sourceType:'module'})
 const component = tree.program.body.find(node => node.type === 'ExportDefaultDeclaration').declaration
 const methods = component.properties.find(node => node.key.name === 'methods').value
 const submit = methods.properties.find(node => node.key?.name === 'submit')
-const globals = {...load('resources/js/helpers/ensure-exchange-rate-sale.js'), ...load('resources/js/helpers/document-creation.js'),
+const globals = {...load('resources/js/helpers/confirm-invoice-source-price.js'), ...load('resources/js/helpers/ensure-exchange-rate-sale.js'), ...load('resources/js/helpers/document-creation.js'),
     ...load('resources/js/helpers/payment-classification.js'), ...load('resources/js/helpers/functions.js'),
     ...load('resources/js/helpers/exchange-rate-math.js'), _:require('lodash'), moment:()=>({format:()=> '2026-11-07'})}
 const run = vm.runInNewContext(`({${generate(submit).code}}).submit`,globals)

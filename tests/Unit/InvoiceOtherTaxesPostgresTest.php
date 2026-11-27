@@ -85,6 +85,7 @@ final class InvoiceOtherTaxesPostgresTest extends TestCase
 
         try {
             [$db, , $input] = (new ReflectionMethod($fixture, 'bootHkaFixture'))->invoke($fixture, false);
+            \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
             $db->table('companies')->update(['fiscal_emission_mode' => 'free_form']);
             $db->table('configurations')->update(['auto_send_hka' => false]);
             $input = array_replace($input, ['currency_type_id' => 'USD', 'exchange_rate_sale' => '10',

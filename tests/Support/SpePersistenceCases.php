@@ -13,6 +13,7 @@ trait SpePersistenceCases
     public function test_igtf_settings_and_invoice_preserve_eight_decimal_rate(): void
     {
         [$db, $app, $input] = $this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka' => false]);
         $company = Company::firstOrFail();
         $company->forceFill(['fiscal_emission_mode' => 'free_form'])->save();
@@ -69,6 +70,7 @@ trait SpePersistenceCases
     public function test_automatic_intermediation_matches_evaluation_quote_preview_and_initial_persistence(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $company=Company::firstOrFail();
         $company->forceFill(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>true,'igtf_rate'=>3])->save();
@@ -360,6 +362,7 @@ trait SpePersistenceCases
     public function test_invoice_total_tendered_includes_igtf_and_preserves_the_actual_eight_twenty_change(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $company=Company::firstOrFail();
         $company->forceFill(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>true,'igtf_rate'=>'3'])->save();
@@ -407,6 +410,7 @@ trait SpePersistenceCases
     public function test_inclusive_forty_dollars_preserve_exact_tax_and_cash_in_a_mixed_invoice(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();$D=\App\Support\Exact\Decimal::class;
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $company=Company::firstOrFail();
         $company->forceFill(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>true,'igtf_rate'=>'3'])->save();
@@ -485,6 +489,7 @@ trait SpePersistenceCases
     public function test_payment_quote_matches_persisted_invoice_and_rejects_stale_tax(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();$sent=[];$mode='confirmed';$this->fakeSpeHka($db,$app,$sent,$mode);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $company=Company::firstOrFail();$company->forceFill(['igtf_enabled'=>true,'igtf_rate'=>3])->save();
         FiscalProfileService::store($company,SpeProfiles::profile());
         if (!\Illuminate\Http\Request::hasMacro('validate')) {

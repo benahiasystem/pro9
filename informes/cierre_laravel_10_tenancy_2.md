@@ -146,3 +146,7 @@ Para reproducir un caso JavaScript, usar `node --test --test-name-pattern "<tít
 Los hallazgos de la batería se dejan para una tarea aparte. La aceptación definitiva queda pendiente de la corrida manual.
 
 El arnés confirmó la limpieza de la línea base y del diagnóstico. Los sondeos dirigidos también confirmaron la limpieza. Se comprobó que los contenedores, las redes y los volúmenes de estas corridas se retiraron.
+
+### Decisión sobre el rendimiento del reporte de ventas
+
+El usuario aceptó el p95 observado de 794,44 ms para el reporte de ventas de una empresa con 10.000 documentos en la corrida dirigida `sab-pgtest-a762fb4a19af`. El umbral automático de referencia sigue en 663,91 ms. El comparador registró el caso fuera de presupuesto y el usuario lo dio por cerrado para esta entrega. La decisión se limita a esa medición. [Medición dirigida de HTTP y reportes](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-a762fb4a19af-http-reportes.json)

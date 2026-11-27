@@ -24,6 +24,20 @@ final class FiscalTemporaryDatabases
         self::$owned[$name] = true;
     }
 
+    /** Reproduce el esquema de documentos históricos en una copia desechable del fixture. */
+    public static function useHistoricalSalesCurrencies(\Illuminate\Database\Connection $db): void
+    {
+        if (self::$ownerPid !== getmypid() || !isset(self::$owned[$db->getDatabaseName()])) {
+            throw new \LogicException('El esquema histórico requiere una base temporal propia.');
+        }
+        $db->transaction(static function () use ($db): void {
+            foreach (['documents', 'sale_notes', 'quotations', 'order_notes'] as $table) {
+                $db->statement("ALTER TABLE {$table} DROP CONSTRAINT IF EXISTS {$table}_currency_ves_check");
+            }
+            $db->statement('ALTER TABLE configurations DROP COLUMN IF EXISTS sales_documents_ves');
+        });
+    }
+
     public static function forget(string $name): void
     {
         unset(self::$owned[$name]);

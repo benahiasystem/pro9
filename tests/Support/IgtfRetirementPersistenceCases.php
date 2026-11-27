@@ -13,6 +13,7 @@ trait IgtfRetirementPersistenceCases
     public function test_retired_igtf_exception_is_rejected_across_entrypoints_without_partial_writes(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $company=Company::firstOrFail();$company->forceFill(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>true,'igtf_rate'=>3])->save();
         FiscalProfileService::store($company,SpeProfiles::profile());

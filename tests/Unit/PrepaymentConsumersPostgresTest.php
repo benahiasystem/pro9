@@ -71,6 +71,7 @@ final class PrepaymentConsumersPostgresTest extends \PHPUnit\Framework\TestCase
             $other->save();
             $input['customer_id'] = $other->id;
         } else {
+            \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($this->db);
             $input['currency_type_id'] = 'USD';
             $input['exchange_rate_sale'] = '40';
         }
