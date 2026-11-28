@@ -13,8 +13,8 @@ test('billing scope retains global findings and diagnostics with PHP JavaScript 
         excluded_methods:{'billing/Invoice.php':['Invoice::catalog']},decision:'Facturación explícita'}
     const before=JSON.stringify(rows)
     const result=scope.summary(rows,errors,files,policy)
-    assert.equal(result.pending,1);assert.equal(result.pending_outside_scope,3);assert.equal(result.registry_errors.length,2)
-    assert.equal(result.registry_errors_outside_scope,2);assert.equal(JSON.stringify(rows),before)
+    assert.equal(result.pending,1);assert.equal(result.pending_outside_scope,3);assert.equal(result.registry_errors.length,1)
+    assert.equal(result.registry_errors_outside_scope,3);assert.equal(JSON.stringify(rows),before)
     assert.equal(result.scanned_files.includes('billing/QuotationPreview.php'),false)
     assert.equal(result.scanned_files.includes('billing/Invoice.php'),true)
     const php=spawnSync('php',['-r',`require 'scripts/exact_audit_scope.php'; $p=json_decode(stream_get_contents(STDIN),true); echo json_encode(exactAuditScopeSummary(...$p));`],

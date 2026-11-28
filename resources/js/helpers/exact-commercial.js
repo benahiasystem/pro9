@@ -100,7 +100,7 @@ export function checkoutTotals(vm) {
     const config=vm.configuration || vm.config || {}
     const invoice = vm.form.document_type_id === '01'
     const input = vm.enabled_discount ? vm.discount_amount || '0' : '0'
-    const modeIsAmount = vm.discount_type !== '02'
+    const modeIsAmount = typeof vm.is_discount_amount === 'boolean' ? vm.is_discount_amount : vm.discount_type !== '02'
     const isAmount = invoice ? vm.is_discount_amount ?? modeIsAmount : modeIsAmount
     const discount = invoice ? exactInput(String(input).trim().replace(/\.$/, '')) : input
     const totals = commercialTotals(vm.form,{
@@ -121,6 +121,23 @@ export function checkoutTotals(vm) {
     }
     Object.assign(vm.form, totals)
     if (vm.setTotalPointsBySale) vm.setTotalPointsBySale(config)
+}
+
+export function isExactPositive(value) {
+    try {
+        return exactAmount(value).compare(0) > 0
+    } catch (_) {
+        return false
+    }
+}
+
+export function isExactPositiveInteger(value) {
+    try {
+        const amount = exactAmount(value)
+        return amount.compare(0) > 0 && amount.compare(amount.final(0)) === 0
+    } catch (_) {
+        return false
+    }
 }
 
 export function applyInvoiceCheckoutDiscount(vm) {

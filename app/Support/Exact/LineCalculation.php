@@ -63,7 +63,7 @@ final class LineCalculation
             $discount = (array) $discount;
             $onBase = ($discount['discount_type_id'] ?? '') === '00';
             $base = $onBase ? $gross : $price->multipliedBy($quantity);
-            $factor = isset($discount['percentage']) ? Decimal::of(Decimal::input($discount['percentage'], 'items.discounts.percentage'))->dividedBy(100) : Decimal::inputRational($discount['factor'] ?? 0,'items.discounts.factor');
+            $factor = isset($discount['percentage']) ? Decimal::inputRational($discount['percentage'], 'items.discounts.percentage')->dividedBy(100) : Decimal::inputRational($discount['factor'] ?? 0,'items.discounts.factor');
             $amount = !empty($discount['is_amount']) || !empty($discount['from_global_distribution'])
                 ? Decimal::inputRational($discount['amount_exact'] ?? $discount['amount_without_rounded'] ?? $discount['amount'] ?? 0,'items.discounts.amount')
                 : $base->multipliedBy($factor);

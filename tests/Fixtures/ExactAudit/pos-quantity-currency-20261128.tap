@@ -1,0 +1,172 @@
+TAP version 13
+# Subtest: index.vue: blurCalculateQuantity conserva la tasa al cambiar la cantidad en ambas monedas
+ok 1 - index.vue: blurCalculateQuantity conserva la tasa al cambiar la cantidad en ambas monedas
+  ---
+  duration_ms: 80.723432
+  type: 'test'
+  ...
+# Subtest: index.vue: blurCalculateQuantity2 conserva la tasa al cambiar la cantidad en ambas monedas
+ok 2 - index.vue: blurCalculateQuantity2 conserva la tasa al cambiar la cantidad en ambas monedas
+  ---
+  duration_ms: 39.435172
+  type: 'test'
+  ...
+# Subtest: index.vue: editar el total conserva el precio ingresado y su moneda documental
+ok 3 - index.vue: editar el total conserva el precio ingresado y su moneda documental
+  ---
+  duration_ms: 6.636086
+  type: 'test'
+  ...
+# Subtest: fast.vue: blurCalculateQuantity conserva la tasa al cambiar la cantidad en ambas monedas
+ok 4 - fast.vue: blurCalculateQuantity conserva la tasa al cambiar la cantidad en ambas monedas
+  ---
+  duration_ms: 35.657601
+  type: 'test'
+  ...
+# Subtest: fast.vue: blurCalculateQuantity2 conserva la tasa al cambiar la cantidad en ambas monedas
+ok 5 - fast.vue: blurCalculateQuantity2 conserva la tasa al cambiar la cantidad en ambas monedas
+  ---
+  duration_ms: 22.606617
+  type: 'test'
+  ...
+# Subtest: garage.vue: blurCalculateQuantity conserva la tasa al cambiar la cantidad en ambas monedas
+ok 6 - garage.vue: blurCalculateQuantity conserva la tasa al cambiar la cantidad en ambas monedas
+  ---
+  duration_ms: 22.008464
+  type: 'test'
+  ...
+# Subtest: garage.vue: blurCalculateQuantity2 conserva la tasa al cambiar la cantidad en ambas monedas
+ok 7 - garage.vue: blurCalculateQuantity2 conserva la tasa al cambiar la cantidad en ambas monedas
+  ---
+  duration_ms: 24.503186
+  type: 'test'
+  ...
+# Subtest: garage.vue: editar el total conserva el precio ingresado y su moneda documental
+ok 8 - garage.vue: editar el total conserva el precio ingresado y su moneda documental
+  ---
+  duration_ms: 5.326232
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue: el descuento de factura usa la base original y conserva otros ajustes
+ok 9 - fast_payment.vue: el descuento de factura usa la base original y conserva otros ajustes
+  ---
+  duration_ms: 15.928079
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue: el descuento monetario conserva los doce decimales sobre importes grandes
+ok 10 - fast_payment.vue: el descuento monetario conserva los doce decimales sobre importes grandes
+  ---
+  duration_ms: 4.153991
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue: el descuento con IVA incluido se valida contra su base gravada
+ok 11 - fast_payment.vue: el descuento con IVA incluido se valida contra su base gravada
+  ---
+  duration_ms: 4.673694
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue: el descuento de factura usa la base original y conserva otros ajustes
+ok 12 - fast_payment_garage.vue: el descuento de factura usa la base original y conserva otros ajustes
+  ---
+  duration_ms: 7.62446
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue: el descuento monetario conserva los doce decimales sobre importes grandes
+ok 13 - fast_payment_garage.vue: el descuento monetario conserva los doce decimales sobre importes grandes
+  ---
+  duration_ms: 1.220015
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue: el descuento con IVA incluido se valida contra su base gravada
+ok 14 - fast_payment_garage.vue: el descuento con IVA incluido se valida contra su base gravada
+  ---
+  duration_ms: 2.045533
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue: el porcentaje de factura se aplica a la base y no se compara como monto
+ok 15 - fast_payment_garage.vue: el porcentaje de factura se aplica a la base y no se compara como monto
+  ---
+  duration_ms: 1.652527
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue: el descuento monetario de notas compara decimales y no texto
+ok 16 - fast_payment_garage.vue: el descuento monetario de notas compara decimales y no texto
+  ---
+  duration_ms: 3.390278
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue: el modo porcentual de nota se aplica sobre la base exacta
+ok 17 - fast_payment_garage.vue: el modo porcentual de nota se aplica sobre la base exacta
+  ---
+  duration_ms: 1.98932
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue: notas rechazan descuentos negativos, inválidos o superiores a 100% sin alterar el total
+ok 18 - fast_payment_garage.vue: notas rechazan descuentos negativos, inválidos o superiores a 100% sin alterar el total
+  ---
+  duration_ms: 0.525385
+  type: 'test'
+  ...
+# Subtest: payment.vue: el descuento de factura usa la base original y conserva otros ajustes
+ok 19 - payment.vue: el descuento de factura usa la base original y conserva otros ajustes
+  ---
+  duration_ms: 9.753311
+  type: 'test'
+  ...
+# Subtest: payment.vue: el descuento monetario conserva los doce decimales sobre importes grandes
+ok 20 - payment.vue: el descuento monetario conserva los doce decimales sobre importes grandes
+  ---
+  duration_ms: 1.271094
+  type: 'test'
+  ...
+# Subtest: payment.vue: el descuento con IVA incluido se valida contra su base gravada
+ok 21 - payment.vue: el descuento con IVA incluido se valida contra su base gravada
+  ---
+  duration_ms: 3.500862
+  type: 'test'
+  ...
+# Subtest: payment.vue: el porcentaje de factura se aplica a la base y no se compara como monto
+ok 22 - payment.vue: el porcentaje de factura se aplica a la base y no se compara como monto
+  ---
+  duration_ms: 2.205188
+  type: 'test'
+  ...
+# Subtest: payment.vue: el descuento monetario de notas compara decimales y no texto
+ok 23 - payment.vue: el descuento monetario de notas compara decimales y no texto
+  ---
+  duration_ms: 2.028581
+  type: 'test'
+  ...
+# Subtest: payment.vue: el modo porcentual de nota se aplica sobre la base exacta
+ok 24 - payment.vue: el modo porcentual de nota se aplica sobre la base exacta
+  ---
+  duration_ms: 0.816542
+  type: 'test'
+  ...
+# Subtest: payment.vue: notas rechazan descuentos negativos, inválidos o superiores a 100% sin alterar el total
+ok 25 - payment.vue: notas rechazan descuentos negativos, inválidos o superiores a 100% sin alterar el total
+  ---
+  duration_ms: 0.257395
+  type: 'test'
+  ...
+# Subtest: remounting the POS invoice checkout preserves its original discount mode and amount
+ok 26 - remounting the POS invoice checkout preserves its original discount mode and amount
+  ---
+  duration_ms: 43.990857
+  type: 'test'
+  ...
+# Subtest: Garage cambia una venta mixta a USD con la tasa de la captura y conserva lo recibido en Bs.
+ok 27 - Garage cambia una venta mixta a USD con la tasa de la captura y conserva lo recibido en Bs.
+  ---
+  duration_ms: 324.575929
+  type: 'test'
+  ...
+1..27
+# tests 27
+# suites 0
+# pass 27
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2679.394247

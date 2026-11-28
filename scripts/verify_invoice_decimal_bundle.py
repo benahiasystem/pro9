@@ -32,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=pathlib.Path, required=True)
     parser.add_argument('--ves-invoices-only', action='store_true', help='Comprueba facturas en VES y conserva los cobros y precios en USD.')
+    parser.add_argument('--without-garage', action='store_true', help='Comprueba factura, POS y Pago rápido sin ejecutar comprobaciones de Garage.')
     args = parser.parse_args()
     args.output = args.output.resolve()
     screenshot = args.output.with_suffix('.png')
@@ -54,8 +55,16 @@ def main():
     required += ['resources/js/views/tenant/documents/partials/lots_group.vue']
     required += ['resources/js/helpers/fiscal-note.js', 'resources/js/views/tenant/documents/note.vue']
     required += ['resources/js/views/tenant/pos/partials/payment.vue']
-    required += ['resources/js/mixins/payment-settlement-summary.js', 'resources/js/views/tenant/pos/partials/fast_payment_garage.vue']
-    required += ['resources/js/mixins/pos-local-quantity.js', 'resources/js/views/tenant/pos/garage.vue']
+    required += ['resources/js/mixins/payment-settlement-summary.js']
+    required += ['resources/js/mixins/pos-local-quantity.js']
+    garage_sources = {
+        'resources/js/views/tenant/pos/garage.vue',
+        'resources/js/views/tenant/pos/partials/fast_payment_garage.vue',
+        'resources/js/views/tenant/pos/partials/multiple_payment_garage.vue',
+    }
+    if not args.without_garage:
+        required += ['resources/js/views/tenant/pos/partials/fast_payment_garage.vue',
+                     'resources/js/views/tenant/pos/garage.vue']
     required += ['resources/js/mixins/pos-cart-additions.js', 'resources/js/views/tenant/pos/index.vue']
     required += ['resources/js/views/tenant/pos/fast.vue', 'resources/js/views/tenant/pos/partials/fast_payment.vue']
     required += ['resources/js/views/tenant/sale_notes/partials/option_documents.vue']
@@ -68,6 +77,7 @@ def main():
     required += [f'modules/{name}/Resources/assets/js/payment_receipt/ModalGenerateCPE.vue'
                  for name in ['Suscription', 'FullSuscription']]
     stale = [name for name, digest in sources.get('files', {}).items()
+             if not (args.without_garage and name in garage_sources)
              if not (ROOT / name).is_file() or hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest]
     if sources.get('version') != 1 or not sources.get('files') or stale or any(name not in sources['files'] for name in required):
         parser.error('El bundle no incluye las fuentes actuales de facturación: ' + ', '.join(stale))
@@ -102,7 +112,8 @@ localStorage.setItem('userType','admin');localStorage.setItem('customers','[]');
 <script>
 document.addEventListener('DOMContentLoaded',async()=>{
  const vesInvoicesOnly=__VES_INVOICES_ONLY__;
- const checks=[],assert=(ok,label)=>{if(!ok)throw new Error(label);checks.push(label)};
+  const checks=[],assert=(ok,label)=>{if(!ok)throw new Error(label);checks.push(label)};
+  const verifyGarage=__VERIFY_GARAGE__;
  const wait=()=>new Promise(resolve=>setTimeout(resolve,100));let wrapper,rows;
  try{
   for(let attempt=0;attempt<180 && !document.getElementById('main-wrapper').__vue__;attempt++)await wait();
@@ -562,7 +573,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     'compiled POS summary recognizes positive exact invoice bases and tax projected as zero');
   const roundingInvoice={...tinyInvoice,total:'0.005',
     calculation_snapshot:{version:1,values:{total:{n:'99999999999',d:'20000000000000'}}}};
-  assert(formatCart(roundingInvoice,'total')==='0.00' && formatCart({...roundingInvoice,document_type_id:'80',total:'1.005'},'total')==='1.00',
+  assert(formatCart(roundingInvoice,'total')==='0.00' && formatCart({...roundingInvoice,document_type_id:'80',total:'1.005'},'total')==='1.01',
     'compiled POS summary rounds an invoice from its fraction and a sales note from its scalar');
   await posMethods.clickPayment.call({form:tinyInvoice,refreshScaleTotals:()=>true,asignPlateNumberToItems:async()=>{},
     validateRestrictSaleItemsCpe:()=>({success:true}),validateRestrictSellerDiscount:()=>({success:true}),
@@ -584,11 +595,17 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const seller=new Vue({
     data:()=>({form:{document_type_id:'01',discounts:[{factor:'0.07'}]},typeUser:'seller',
       configuration:{restrict_seller_discount:true,sellers_discount_limit:7},showDialogDiscountPermission:false,totalDiscountPercentage:0}),
-    methods:{validateRestrictSellerDiscount:posMethods.validateRestrictSellerDiscount},
+    methods:{getDiscountPercentages:posMethods.getDiscountPercentages,
+      validateRestrictSellerDiscount:posMethods.validateRestrictSellerDiscount},
   });
   assert(seller.validateRestrictSellerDiscount().success && !seller.showDialogDiscountPermission,'compiled POS accepts the exact invoice discount limit of 7 percent');
   seller.form.discounts=[{factor:'0.070000000001'}];
   assert(!seller.validateRestrictSellerDiscount().success && seller.showDialogDiscountPermission,'compiled POS requires authorization above the exact invoice discount limit');
+  seller.form.document_type_id='80';
+  seller.form.discounts=[{factor:'0.070000000001'}];
+  seller.showDialogDiscountPermission=false;
+  assert(!seller.validateRestrictSellerDiscount().success && seller.showDialogDiscountPermission,
+    'compiled POS requires authorization for a sales note exceeding the exact seller discount limit');
   seller.$destroy();
   const checkoutDraft={document_type_id:'01',currency_type_id:'VES',
     items:[{affectation_igv_type_id:'20',total_base_igv:'120',total_value:'120'}],discounts:[],charges:[]};
@@ -607,8 +624,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
   checkoutReopened.enabled_discount=false;checkoutReopened.changeEnabledDiscount();
   assert(checkoutDraft.total==='120' && !checkoutDraft.discounts.length,'compiled POS removes the invoice discount when switched off');
   checkoutReopened.$destroy();
-  const garageDefinition=Vue.options.components['tenant-pos-garage'];
+  const garageDefinition=verifyGarage ? Vue.options.components['tenant-pos-garage'] : null;
   const garageMethods=(garageDefinition?.options||garageDefinition)?.methods;
+  if(verifyGarage){
   assert(!!garageMethods?.updateLocalPosTotal,'compiled Garage registers its invoice amount editor');
   const gross='123456789.123456789012', unitPrice='0.987654321019';
   const garage=new Vue({
@@ -645,7 +663,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   assert(!costDraft.localPosStockChecks[0].inputError && costDraft.form.items[0].unit_price==='0.5',
     'compiled Garage accepts an invoice unit price equal to the converted cost');
   costDraft.$destroy();
-  for(const [name,component] of [['POS',posDefinition],['Garage',garageDefinition],['POS rápido',Vue.options.components['tenant-pos-fast']]]) {
+  }
+  for(const [name,component] of [['POS',posDefinition],...(verifyGarage?[['Garage',garageDefinition]]:[]),['POS rápido',Vue.options.components['tenant-pos-fast']]]) {
     const options=component?.options||component,methods=options?.methods;
     assert(options?.render.toString().includes('updateUnitPriceDraft'),name+' renders the invoice price input handler');
     const refreshed=[{id:17,sale_unit_price:'0.666666666667',
@@ -688,8 +707,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
 
   for(const [name,definition,action,delta,n,d,initial,nInitial,dInitial,amount,priceN,priceD] of [
     ['POS',posDefinition,'changeCartQuantity',1,'7','3','1.333333333333','4','3','1','3','7'],
-    ['Garage',garageDefinition,'decrementItem',-1,'1','3','1.333333333333','4','3','1','3','1'],
-    ['Garage subprecision',garageDefinition,'decrementItem',-1,'1','3000000000000','1','3000000000001','3000000000000','0.000000000001','3','1'],
+    ...(verifyGarage?[
+      ['Garage',garageDefinition,'decrementItem',-1,'1','3','1.333333333333','4','3','1','3','1'],
+      ['Garage subprecision',garageDefinition,'decrementItem',-1,'1','3000000000000','1','3000000000001','3000000000000','0.000000000001','3','1'],
+    ]:[]),
   ]) {
     const methods=(definition?.options||definition).methods;
     const row={item_id:1,quantity:initial,unit_type_id:'KGM',affectation_igv_type_id:'20',discounts:[],charges:[],
@@ -708,7 +729,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
       saved.quantity_input?.unit_price.n===priceN && saved.quantity_input?.unit_price.d===priceD,
       'compiled '+name+' quantity button checks and saves the adjusted rational quantity');
   }
-  const garagePayment=(garageDefinition?.options||garageDefinition).components.FastPayment;
+  const garagePayment=verifyGarage ? (garageDefinition?.options||garageDefinition).components.FastPayment : null;
+  if(verifyGarage){
   const garageCheckout=garagePayment.options||garagePayment;
   const garageCustomer={all_customers:[{id:7},{id:'9007199254740992'}],form:{customer_id:7},
     customerById:garageCheckout.methods.customerById,inputDiscountAmount(){}};
@@ -719,7 +741,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   garageCheckout.watch.customer.handler.call(garageCustomer,null);
   assert(keptCustomer && selectedAdjacent && garageCustomer.form.customer_id===null && garageCustomer.all_customers.length===3,
     'compiled Garage matches, selects and clears the customer while preserving bigint identity');
-  for(const [name,checkoutDefinition] of [['POS',posDefinition],['Garage',garagePayment]]){
+  }
+  for(const [name,checkoutDefinition] of [['POS',posDefinition],...(verifyGarage?[['Garage',garagePayment]]:[])]){
     const clickPayment=(checkoutDefinition?.options||checkoutDefinition)?.methods?.clickPayment;
     for(const row of [
       {quantity:'9007199254740993.1',unit_type_id:'UND'},
@@ -743,18 +766,20 @@ document.addEventListener('DOMContentLoaded',async()=>{
   assert(/["']rows-items["']\s*:\s*(?:[\w$]+\.)?form\.items\.length/.test(fastOptions.render.toString()),
     'compiled quick checkout passes the live cart line count');
   const fastPayment=fastOptions.components.FastPayment;
-  const garageRateLabel=(garagePayment.options||garagePayment).computed.ivaPercentageLabel;
-  const rateLabel=(percentageIgv)=>garageRateLabel.call({form:{document_type_id:'01',currency_type_id:'VES'},percentageIgv});
-  assert(rateLabel('0')==='0' && rateLabel('0.1625')==='16.25',
-    'compiled Garage preserves zero and fractional IVA rates on a VES invoice');
-  for(const [label,panel] of [['POS rápido',fastPayment],['Garage',garagePayment]]){
+  if(verifyGarage){
+    const garageRateLabel=(garagePayment.options||garagePayment).computed.ivaPercentageLabel;
+    const rateLabel=(percentageIgv)=>garageRateLabel.call({form:{document_type_id:'01',currency_type_id:'VES'},percentageIgv});
+    assert(rateLabel('0')==='0' && rateLabel('0.1625')==='16.25',
+      'compiled Garage preserves zero and fractional IVA rates on a VES invoice');
+  }
+  for(const [label,panel] of [['POS rápido',fastPayment],...(verifyGarage?[['Garage',garagePayment]]:[])]){
     const options=panel.options||panel;
     const state={all_series:[{id:1,document_type_id:'01'},{id:2,document_type_id:'01'}],
       form:{document_type_id:'01',currency_type_id:'VES',series_id:'2'}};
     options.methods.filterSeries.call(state,false);
     assert(state.form.series_id===2,'compiled '+label+' keeps the invoice series through an ID representation change');
   }
-  for(const [name,panel] of [['POS',posPayment],['POS rápido',fastPayment],['Garage',garagePayment]]){
+  for(const [name,panel] of [['POS',posPayment],['POS rápido',fastPayment],...(verifyGarage?[['Garage',garagePayment]]:[])]){
     const options=panel.options||panel;
     const checkoutMix=options.mixins.find(mixin=>mixin.methods?.checkoutValue);
     const checkoutSummary=new Vue({mixins:[checkoutMix],methods:{money:options.methods.money},data:()=>({
@@ -1018,7 +1043,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   document.getElementById('sab-invoice-result').textContent=JSON.stringify({ok:true,checks,errors:window.invoiceErrors});
  }catch(error){document.getElementById('sab-invoice-result').textContent=JSON.stringify({ok:false,checks,error:String(error),errors:window.invoiceErrors});}
 });
-</script></body></html>'''.replace('CSS', css).replace('ENTRY', entry['file']).replace('__VES_INVOICES_ONLY__', json.dumps(args.ves_invoices_only))
+</script></body></html>'''.replace('CSS', css).replace('ENTRY', entry['file']).replace('__VES_INVOICES_ONLY__', json.dumps(args.ves_invoices_only)).replace('__VERIFY_GARAGE__', json.dumps(not args.without_garage))
     unexpected = []
 
     class Handler(http.server.BaseHTTPRequestHandler):

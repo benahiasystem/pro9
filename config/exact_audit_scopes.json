@@ -1,7 +1,7 @@
 {
     "version": 1,
     "billing": {
-        "decision": "El usuario limitó la revisión de cálculos exactos a facturación; los hallazgos globales se conservan sin aprobar los demás módulos.",
+        "decision": "El usuario limitó la revisión de cálculos exactos a facturación; Garage se incluye y Contabilidad permanece excluida. Los hallazgos globales no aprueban otros módulos.",
         "excluded_files": [
             "app/CoreFacturalo/Requests/Inputs/DispatchInput.php",
             "app/CoreFacturalo/Templates/pdf/partials/quotation_narrow_items.blade.php",
@@ -24,6 +24,9 @@
                 "InventoryKardexServiceProvider::devolution",
                 "InventoryKardexServiceProvider::purchase_item_delete",
                 "InventoryKardexServiceProvider::rememberPurchaseWarehouseMovement"
+            ],
+            "app/Models/Tenant/Item.php": [
+                "Item::getReportValuedKardexCollection"
             ]
         },
         "required_files": [

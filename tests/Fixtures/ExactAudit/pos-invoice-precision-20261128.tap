@@ -1,0 +1,202 @@
+TAP version 13
+# Subtest: POS rápido checks the exact invoice increment at the stock boundary before updating the cart
+ok 1 - POS rápido checks the exact invoice increment at the stock boundary before updating the cart
+  ---
+  duration_ms: 200.557087
+  type: 'test'
+  ...
+# Subtest: POS and Garage invoice quantity buttons check stock with the same rational quantity they save
+ok 2 - POS and Garage invoice quantity buttons check stock with the same rational quantity they save
+  ---
+  duration_ms: 305.996253
+  type: 'test'
+  ...
+# Subtest: POS invoice seller authorization uses the exact configured discount boundary
+ok 3 - POS invoice seller authorization uses the exact configured discount boundary
+  ---
+  duration_ms: 34.659566
+  type: 'test'
+  ...
+# Subtest: POS sales note retains the existing seller discount behavior
+ok 4 - POS sales note retains the existing seller discount behavior
+  ---
+  duration_ms: 29.674261
+  type: 'test'
+  ...
+# Subtest: POS sales note checks its seller discount boundary with exact fractions
+ok 5 - POS sales note checks its seller discount boundary with exact fractions
+  ---
+  duration_ms: 36.000234
+  type: 'test'
+  ...
+# Subtest: POS uses the unrounded invoice discount rate calculated at checkout
+ok 6 - POS uses the unrounded invoice discount rate calculated at checkout
+  ---
+  duration_ms: 229.204565
+  type: 'test'
+  ...
+# Subtest: index: a real POS click calculates IVA from the original net price and currency
+ok 7 - index: a real POS click calculates IVA from the original net price and currency
+  ---
+  duration_ms: 194.54036
+  type: 'test'
+  ...
+# Subtest: index: repeated clicks conserve large decimal quantities and one third snapshots
+ok 8 - index: repeated clicks conserve large decimal quantities and one third snapshots
+  ---
+  duration_ms: 74.998026
+  type: 'test'
+  ...
+# Subtest: garage: a real POS click calculates IVA from the original net price and currency
+ok 9 - garage: a real POS click calculates IVA from the original net price and currency
+  ---
+  duration_ms: 124.778144
+  type: 'test'
+  ...
+# Subtest: garage: repeated clicks conserve large decimal quantities and one third snapshots
+ok 10 - garage: repeated clicks conserve large decimal quantities and one third snapshots
+  ---
+  duration_ms: 62.428261
+  type: 'test'
+  ...
+# Subtest: fast: a real POS click calculates IVA from the original net price and currency
+ok 11 - fast: a real POS click calculates IVA from the original net price and currency
+  ---
+  duration_ms: 91.006909
+  type: 'test'
+  ...
+# Subtest: fast: repeated clicks conserve large decimal quantities and one third snapshots
+ok 12 - fast: repeated clicks conserve large decimal quantities and one third snapshots
+  ---
+  duration_ms: 52.286371
+  type: 'test'
+  ...
+# Subtest: POS selection and display preserve raw price precision without overwriting it with cents
+ok 13 - POS selection and display preserve raw price precision without overwriting it with cents
+  ---
+  duration_ms: 32.915501
+  type: 'test'
+  ...
+# Subtest: index: opening and confirming a VES invoice price keeps the selected warehouse fraction
+ok 14 - index: opening and confirming a VES invoice price keeps the selected warehouse fraction
+  ---
+  duration_ms: 34.422562
+  type: 'test'
+  ...
+# Subtest: index: catalog thirds survive selection; typing the same decimal creates a distinct finite price
+ok 15 - index: catalog thirds survive selection; typing the same decimal creates a distinct finite price
+  ---
+  duration_ms: 57.498365
+  type: 'test'
+  ...
+# Subtest: index: presentation selection retains parent identity and the selected original price
+ok 16 - index: presentation selection retains parent identity and the selected original price
+  ---
+  duration_ms: 115.629288
+  type: 'test'
+  ...
+# Subtest: index: editing a large price compares the original purchase cost without binary arithmetic
+ok 17 - index: editing a large price compares the original purchase cost without binary arithmetic
+  ---
+  duration_ms: 24.267446
+  type: 'test'
+  ...
+# Subtest: garage: opening and confirming a VES invoice price keeps the selected warehouse fraction
+ok 18 - garage: opening and confirming a VES invoice price keeps the selected warehouse fraction
+  ---
+  duration_ms: 36.451471
+  type: 'test'
+  ...
+# Subtest: garage: catalog thirds survive selection; typing the same decimal creates a distinct finite price
+ok 19 - garage: catalog thirds survive selection; typing the same decimal creates a distinct finite price
+  ---
+  duration_ms: 29.06045
+  type: 'test'
+  ...
+# Subtest: garage: presentation selection retains parent identity and the selected original price
+ok 20 - garage: presentation selection retains parent identity and the selected original price
+  ---
+  duration_ms: 84.707677
+  type: 'test'
+  ...
+# Subtest: garage: editing a large price compares the original purchase cost without binary arithmetic
+ok 21 - garage: editing a large price compares the original purchase cost without binary arithmetic
+  ---
+  duration_ms: 21.657
+  type: 'test'
+  ...
+# Subtest: fast: opening and confirming a VES invoice price keeps the selected warehouse fraction
+ok 22 - fast: opening and confirming a VES invoice price keeps the selected warehouse fraction
+  ---
+  duration_ms: 17.444603
+  type: 'test'
+  ...
+# Subtest: fast: catalog thirds survive selection; typing the same decimal creates a distinct finite price
+ok 23 - fast: catalog thirds survive selection; typing the same decimal creates a distinct finite price
+  ---
+  duration_ms: 22.154728
+  type: 'test'
+  ...
+# Subtest: fast: presentation selection retains parent identity and the selected original price
+ok 24 - fast: presentation selection retains parent identity and the selected original price
+  ---
+  duration_ms: 64.965975
+  type: 'test'
+  ...
+# Subtest: fast: editing a large price compares the original purchase cost without binary arithmetic
+ok 25 - fast: editing a large price compares the original purchase cost without binary arithmetic
+  ---
+  duration_ms: 17.808894
+  type: 'test'
+  ...
+# Subtest: global price lists replace their own fractional source A → B → A → original
+ok 26 - global price lists replace their own fractional source A → B → A → original
+  ---
+  duration_ms: 28.153846
+  type: 'test'
+  ...
+# Subtest: table price chips send the parent presentation and preserve quantity and price fractions
+ok 27 - table price chips send the parent presentation and preserve quantity and price fractions
+  ---
+  duration_ms: 16.83171
+  type: 'test'
+  ...
+# Subtest: the POS table and variation selector print decimal prices from their original catalog values
+ok 28 - the POS table and variation selector print decimal prices from their original catalog values
+  ---
+  duration_ms: 18.174266
+  type: 'test'
+  ...
+# Subtest: minimum price uses the original fraction at the rounded boundary
+ok 29 - minimum price uses the original fraction at the rounded boundary
+  ---
+  duration_ms: 0.312658
+  type: 'test'
+  ...
+# Subtest: the POS invoice price menu distinguishes a presentation just above one physical unit
+ok 30 - the POS invoice price menu distinguishes a presentation just above one physical unit
+  ---
+  duration_ms: 18.415107
+  type: 'test'
+  ...
+# Subtest: stock checks include other prices and exact presentation factors of the same product
+ok 31 - stock checks include other prices and exact presentation factors of the same product
+  ---
+  duration_ms: 0.503942
+  type: 'test'
+  ...
+# Subtest: a manually edited POS price takes precedence over a prior list and compares cost exactly
+ok 32 - a manually edited POS price takes precedence over a prior list and compares cost exactly
+  ---
+  duration_ms: 38.310033
+  type: 'test'
+  ...
+1..32
+# tests 32
+# suites 0
+# pass 32
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4510.605439

@@ -256,7 +256,7 @@ import {appliedReceiptAmount,exactAmount,exactSum} from '../../../../helpers/exc
 import {sameInvoiceRecordId} from '../../../../helpers/invoice-lots'
 import {posInvoiceQuantityError, samePosId} from '../../../../helpers/pos-invoice-line'
 
-import {applyInvoiceCheckoutDiscount, checkoutTotals} from '../../../../helpers/exact-commercial'
+import {applyInvoiceCheckoutDiscount, checkoutTotals, isExactPositive, isExactPositiveInteger} from '../../../../helpers/exact-commercial'
 
 import documentCreationMixin from "@mixins/document-creation"
 import IgtfPaymentFields from "../../documents/partials/igtf_fields.vue"
@@ -635,15 +635,18 @@ export default {
         },
         inputDiscountAmount() {
             if (this.form.document_type_id === '01') return applyInvoiceCheckoutDiscount(this)
-            if (this.enabled_discount) {
-                if (this.discount_amount && !isNaN(this.discount_amount) && parseFloat(this.discount_amount) > 0) {
-                    if (this.discount_amount >= this.form.total) {
-                        return this.$message.error("El monto de descuento debe ser menor al total de venta")
-                    }
-                }
+            if (!this.enabled_discount) return
+            try {
+                const discount = exactAmount(this.discount_amount || '0')
+                if (discount.compare(0) < 0) throw new Error('El descuento no puede ser negativo.')
+                if (this.discount_type === '01' && discount.compare(this.form.total) >= 0)
+                    throw new Error('El monto de descuento debe ser menor al total de venta')
+                if (this.discount_type !== '01' && discount.compare(100) > 0)
+                    throw new Error('El porcentaje de descuento no puede superar 100.')
+                this.reCalculateTotal()
+            } catch (error) {
+                return this.$message.error(error.message)
             }
-            this.deleteDiscountGlobal()
-            this.reCalculateTotal()
         },
         isExonerated() {
 
@@ -1044,12 +1047,12 @@ export default {
                     invoiceQuantityError = posInvoiceQuantityError(item)
                     return Boolean(invoiceQuantityError)
                 }
-                if (Number(item.quantity) == 0) {
+                if (!isExactPositive(item.quantity)) {
                     errorZeroQuantity = true
                     return true;
                 }
 
-                if (unit_type_notAllowed.includes(item.unit_type_id) && !Number.isInteger(Number(item.quantity))) {
+                if (unit_type_notAllowed.includes(item.unit_type_id) && !isExactPositiveInteger(item.quantity)) {
                     errorFloatQuantity =  true
                     return  true
                 }

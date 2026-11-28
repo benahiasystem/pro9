@@ -740,29 +740,18 @@ export default {
         },
         inputDiscountAmount() {
             if (this.form.document_type_id === '01') return applyInvoiceCheckoutDiscount(this)
-
-            if (this.enabled_discount) {
-
-                if (this.discount_amount && !isNaN(this.discount_amount) && parseFloat(this.discount_amount) > 0) {
-
-                    if(this.is_discount_amount)
-                    {
-                        if (this.discount_amount >= this.form.total)
-                            return this.$message.error("El monto de descuento debe ser menor al total de venta")
-                    }
-
-                    this.deleteDiscountGlobal()
-                    this.reCalculateTotal()
-
-                } else {
-
-                    // this.discount_amount = 0
-                    // this.deleteDiscountGlobal()
-                    this.reCalculateTotal()
-
-                }
-
+            if (!this.enabled_discount) return
+            try {
+                const discount = exactAmount(this.discount_amount || '0')
+                if (discount.compare(0) < 0) throw new Error('El descuento no puede ser negativo.')
+                if (this.is_discount_amount && discount.compare(this.form.total) >= 0)
+                    throw new Error('El monto de descuento debe ser menor al total de venta')
+                if (!this.is_discount_amount && discount.compare(100) > 0)
+                    throw new Error('El porcentaje de descuento no puede superar 100.')
+                this.reCalculateTotal()
                 invoiceDiscountByDraft.delete(this.form)
+            } catch (error) {
+                return this.$message.error(error.message)
             }
         },
         isExonerated() {
@@ -1035,14 +1024,7 @@ export default {
         },
         getDiscountPercentages()
         {
-            if(this.form.discounts)
-            {
-                return _.sumBy(this.form.discounts, (discount)=>{
-                    return discount.factor * 100
-                })
-            }
-
-            return 0
+            return exactSum((this.form.discounts || []).map(discount => exactValue(discount, 'factor'))).times(100)
         },
         tokenValidated()
         {
@@ -1052,18 +1034,13 @@ export default {
         {
             if(this.configuration.restrict_seller_discount && this.typeUser !== 'admin')
             {
-                const invoice = this.form.document_type_id === '01'
-                const percentage = invoice
-                    ? exactSum((this.form.discounts || []).map(discount => exactValue(discount, 'factor'))).times(100)
-                    : this.getDiscountPercentages()
+                const percentage = this.getDiscountPercentages()
                 const limit = this.configuration.sellers_discount_limit
-                const exceedsLimit = invoice
-                    ? limit != null && limit !== '' && percentage.compare(limit) > 0
-                    : percentage > parseFloat(limit)
+                const exceedsLimit = limit != null && limit !== '' && percentage.compare(limit) > 0
 
                 if(exceedsLimit && !this.form.token_validated_for_discount)
                 {
-                    this.totalDiscountPercentage = invoice ? percentage.decimal(2) : _.round(percentage, 2)
+                    this.totalDiscountPercentage = percentage.decimal(2)
                     this.showDialogDiscountPermission = true
 
                     return {

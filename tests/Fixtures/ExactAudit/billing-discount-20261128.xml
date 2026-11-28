@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="" tests="1" assertions="26" errors="0" warnings="0" failures="0" skipped="0" time="17.467429">
+    <testsuite name="Unit" tests="1" assertions="26" errors="0" warnings="0" failures="0" skipped="0" time="17.467429">
+      <testsuite name="Tests\Unit\BillingPdfDiscountPostgresTest" file="/var/www/sab/tests/Unit/BillingPdfDiscountPostgresTest.php" tests="1" assertions="26" errors="0" warnings="0" failures="0" skipped="0" time="17.467429">
+        <testcase name="test_invoice_formats_display_a_positive_discount_below_column_precision" class="Tests\Unit\BillingPdfDiscountPostgresTest" classname="Tests.Unit.BillingPdfDiscountPostgresTest" file="/var/www/sab/tests/Unit/BillingPdfDiscountPostgresTest.php" line="16" assertions="26" time="17.467429"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

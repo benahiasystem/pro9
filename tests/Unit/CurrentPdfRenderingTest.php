@@ -1703,6 +1703,34 @@ class CurrentPdfRenderingTest extends TestCase
         }
     }
 
+    public function test_invoice_pdf_shows_positive_exact_taxed_base_when_legacy_column_rounds_to_zero(): void
+    {
+        $document = $this->documentFixture();
+        $document->items->first()->additional_information = [];
+        $document->items->first()->attributes = [];
+        $document->prepayments = new Collection();
+        $document->guides = new Collection();
+        $document->payments = new Collection();
+        $document->fee = new Collection();
+        $base = \App\Support\Exact\Decimal::of(1)->dividedBy('11600000000000');
+        $document->total_value = '0';
+        $document->total_igv = '0';
+        $document->total_taxed = '0';
+        $document->total = '0.335';
+        $document->calculation_snapshot = \App\Support\Exact\Decimal::snapshot([
+            'total_value' => $base,
+            'total_taxed' => $base,
+            'total_igv' => $base->multipliedBy('0.16'),
+            'total' => '0.335',
+        ]);
+        $company = new Fluent(['name' => 'Emisor de prueba', 'number' => 'J123456789', 'logo' => null]);
+
+        $html = (new Template())->pdf('Plantilla_personalizable', 'invoice', $company, $document, 'ticket');
+
+        self::assertStringContainsString('Base imponible:', $html);
+        self::assertMatchesRegularExpression('/Base imponible:[\s\S]{0,250}?0\.00/', $html);
+    }
+
     private function documentFixture(): CurrentPdfDocumentFixture
     {
         $location = new Fluent(['description' => 'Caracas']);

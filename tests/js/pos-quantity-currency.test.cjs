@@ -9,9 +9,19 @@ const generate = require('@babel/generator').default
 const load = require('./helpers/load-module.cjs')
 const {calculateRowItem} = load(path.resolve('resources/js/helpers/functions.js'))
 const {ensurePosRate} = load(path.resolve('resources/js/helpers/pos-exchange-rate.js'))
-const {applyInvoiceCheckoutDiscount, checkoutTotals} = load(path.resolve('resources/js/helpers/exact-commercial.js'))
+const {applyInvoiceCheckoutDiscount, checkoutTotals, isExactPositiveInteger, isExactPositive} = load(path.resolve('resources/js/helpers/exact-commercial.js'))
+const {exactAmount} = load(path.resolve('resources/js/helpers/exchange-rate-math.js'))
 const {applyPosScalePrices} = load(path.resolve('resources/js/helpers/pos-scale-prices.js'))
 const {suggestRemainingPayment} = load(path.resolve('resources/js/helpers/document-creation.js'))
+
+test('POS valida cantidades con decimal exacto, incluso sobre el entero seguro', () => {
+    assert.equal(isExactPositiveInteger('9007199254740992.1'), false)
+    assert.equal(isExactPositiveInteger('9007199254740993'), true)
+    assert.equal(isExactPositiveInteger('0.5'), false)
+    assert.equal(isExactPositive('9007199254740992.1'), true)
+    assert.equal(isExactPositive('0'), false)
+    assert.equal(isExactPositive('cantidad'), false)
+})
 
 for (const file of ['index.vue', 'fast.vue', 'garage.vue']) {
     const component = compiler.parseComponent(fs.readFileSync(`resources/js/views/tenant/pos/${file}`, 'utf8'))
@@ -77,7 +87,7 @@ for (const file of ['fast_payment.vue', 'fast_payment_garage.vue', 'payment.vue'
     const names = ['inputDiscountAmount', 'changeEnabledDiscount', 'reCalculateTotal', 'calculatePayments', 'refreshScaleTotals', 'clickPayment']
     const source = methods.properties.filter(node => names.includes(node.key.name)).map(node => generate(node).code).join(',')
     const run = vm.runInNewContext(`({${source}})`, {
-        applyInvoiceCheckoutDiscount, checkoutTotals, suggestRemainingPayment, applyPosScalePrices, invoiceDiscountByDraft:new WeakMap(),
+        applyInvoiceCheckoutDiscount, checkoutTotals, exactAmount, suggestRemainingPayment, applyPosScalePrices, invoiceDiscountByDraft:new WeakMap(),
     })
 
     function checkout(total, mode = 'amount') {
@@ -167,6 +177,90 @@ for (const file of ['fast_payment.vue', 'fast_payment_garage.vue', 'payment.vue'
             assert.equal(state.form.total, '4.55')
         })
     }
+
+    if (file === 'fast_payment_garage.vue' || file === 'payment.vue') {
+        test(`${file}: el descuento monetario de notas compara decimales y no texto`, () => {
+            const state = checkout('100')
+            state.form.document_type_id = '80'
+            state.discount_amount = '9'
+            state.deleteDiscountGlobal = () => {}
+            assert.equal(state.inputDiscountAmount(), undefined)
+            assert.deepEqual(state.errors, [])
+            assert.equal(state.form.total, '91')
+
+            state.form.total = '99'
+            state.discount_amount = '100'
+            assert.equal(state.inputDiscountAmount(), undefined)
+            assert.match(state.errors.at(-1), /menor al total/)
+            assert.equal(state.form.total, '99')
+
+            state.form.items = [{affectation_igv_type_id:'20',total_base_igv:'9007199254740993',total_value:'9007199254740993'}]
+            state.form.total = '9007199254740993'
+            state.discount_amount = '9007199254740992'
+            assert.equal(state.inputDiscountAmount(), undefined)
+            assert.equal(state.form.total, '1')
+
+            state.form.items = [{affectation_igv_type_id:'20',total_base_igv:'0.000000000002',total_value:'0.000000000002'}]
+            state.form.total = '0.000000000002'
+            state.discount_amount = '0.000000000001'
+            assert.equal(state.inputDiscountAmount(), undefined)
+            assert.equal(state.form.total, '0.000000000001')
+        })
+
+        test(`${file}: el modo porcentual de nota se aplica sobre la base exacta`, () => {
+            const state = checkout('200', 'percentage')
+            state.form.document_type_id = '80'
+            state.form.items = [{affectation_igv_type_id:'20',total_base_igv:'200',total_value:'200'}]
+            state.discount_amount = '10'
+            state.deleteDiscountGlobal = () => {}
+            assert.equal(state.inputDiscountAmount(), undefined)
+            assert.deepEqual(state.errors, [])
+            assert.equal(state.form.discounts.at(-1).amount, '20')
+            assert.equal(state.form.total, '180')
+
+            if (file === 'fast_payment_garage.vue') {
+                const smallTotal = checkout('10', 'percentage')
+                smallTotal.form.document_type_id = '80'
+                smallTotal.form.items = [{affectation_igv_type_id:'20',total_base_igv:'10',total_value:'10'}]
+                smallTotal.discount_amount = '20'
+                smallTotal.deleteDiscountGlobal = () => {}
+                assert.equal(smallTotal.inputDiscountAmount(), undefined)
+                assert.deepEqual(smallTotal.errors, [])
+                assert.equal(smallTotal.form.discounts.at(-1).amount, '2')
+                assert.equal(smallTotal.form.total, '8')
+            }
+        })
+
+        test(`${file}: notas rechazan descuentos negativos, inválidos o superiores a 100% sin alterar el total`, () => {
+            for (const [amount, mode] of [['-1','amount'],['1x','amount'],['101','percentage']]) {
+                const state = checkout('100', mode)
+                state.form.document_type_id = '80'
+                state.discount_amount = amount
+                state.deleteDiscountGlobal = () => {}
+                const originalDiscounts = state.form.discounts
+                state.inputDiscountAmount()
+                assert.equal(state.errors.length, 1, `${amount} ${mode}`)
+                assert.equal(state.form.total, '100', `${amount} ${mode}`)
+                assert.equal(state.form.discounts, originalDiscounts, `${amount} ${mode}`)
+            }
+        })
+
+        test(`${file}: un error al recalcular el descuento conserva ajustes anteriores`, () => {
+            const state = checkout('116')
+            state.form.document_type_id = '08'
+            state.form.items = [{affectation_igv_type_id:'10',quantity:'1',unit_price:'116',total_value:'116',total:'116',
+                total_taxed:'100',total_base_igv:'100',total_igv:'16',total_discount:'0',discounts:[]}]
+            state.form.discounts = [{discount_type_id:'03',amount:'1'}]
+            state.configuration = {global_discount_type_id:'02'}
+            state.discount_type = '01'
+            state.is_discount_amount = true
+            state.discount_amount = '110'
+            assert.equal(state.inputDiscountAmount(), undefined)
+            assert.deepEqual(Array.from(state.form.discounts,row=>row.discount_type_id), ['03'])
+            assert.equal(state.form.total, '116')
+            assert.match(state.errors[0], /descuento/i)
+        })
+    }
 }
 
 test('remounting the POS invoice checkout preserves its original discount mode and amount', () => {
@@ -213,7 +307,7 @@ test('remounting the POS invoice checkout preserves its original discount mode a
         assert.equal(reopened.is_discount_amount, isAmount)
         assert.equal(reopened.discount_amount, '10')
         assert.equal(reopened.selectDocumentType('80'), true)
-        assert.equal(form.total, '94')
+        assert.equal(form.total, isAmount ? '94' : '94.1')
         assert.equal(reopened.selectDocumentType('01'), true)
         assert.equal(form.total, isAmount ? '115' : '113')
         assert.equal(form.discounts[0].amount_exact.n, isAmount ? '10' : '12')

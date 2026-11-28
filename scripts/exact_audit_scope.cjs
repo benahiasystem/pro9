@@ -36,7 +36,11 @@ function contains(file,entry) {
 function summary(rows,registryErrors,scannedFiles,entry) {
     const selected=rows.filter(row=>contains(row.file,entry) && !entry.excluded_methods?.[row.file]?.includes(row.symbol))
     const pending=selected.filter(row=>row.status==='pending').length
-    const errors=registryErrors.filter(error=>!error.source?.file || contains(error.source.file,entry)),files=scannedFiles.filter(file=>contains(file,entry))
+    const errors=registryErrors.filter(error=>{
+        if (!error.source?.file) return true
+        if (!contains(error.source.file,entry)) return false
+        return !entry.excluded_methods?.[error.source.file]?.includes(error.source.symbol)
+    }),files=scannedFiles.filter(file=>contains(file,entry))
     if(!files.length)throw new Error('No se escanearon fuentes del alcance obligatorio')
     return {name:'billing',decision:entry.decision,scanned_files:files,candidates:selected.length,pending,
         pending_outside_scope:rows.filter(row=>row.status==='pending').length-pending,registry_errors:errors,

@@ -85,3 +85,60 @@ test('invoice variations refresh an equivalent ID and presentation uses exact ke
     assert.equal(state.isSelectedPrice({id: '9007199254740993'}), false)
     assert.equal(state.isSelectedPrice({id: 9007199254740992}), false)
 })
+
+test('invoice extra catalog selections preserve ID identity and array boundaries', () => {
+    const path = 'resources/js/views/tenant/documents/partials/item.vue'
+    const handlers = methods(path, ['setExtraElements'])
+    const catalogs = {
+        colors: 'setExtraColors',
+        CatItemUnitsPerPackage: 'setExtraCatItemUnitsPerPackage',
+        CatItemMoldProperty: 'setExtraCatItemMoldProperty',
+        CatItemUnitBusiness: 'setExtraCatItemUnitBusiness',
+        CatItemStatus: 'setExtraCatItemStatus',
+        CatItemPackageMeasurement: 'setExtraCatItemPackageMeasurement',
+        CatItemMoldCavity: 'setExtraCatItemMoldCavity',
+        CatItemProductFamily: 'setExtraCatItemProductFamily',
+        CatItemSize: 'setExtraCatItemSize',
+    }
+    const options = [
+        {id: '7', label: 'string id'},
+        {id: 7, label: 'number id'},
+        {id: '9007199254740993', label: 'large string id'},
+        {id: 9007199254740992, label: 'large number id'},
+    ]
+    const labelsById = new Map(options.map(option => [option.id, option.label]))
+    const commits = []
+    const state = {
+        ...handlers,
+        canShowExtraData: true,
+        extra_temp: {preserved: true},
+        form: {item: {extra: {original: true}}},
+        clearExtraInfoItem() {},
+        $store: {commit: (name, value) => commits.push([name, value])},
+    }
+    for (const name of Object.keys(catalogs)) state[name] = options
+
+    const setSelections = ids => {
+        commits.length = 0
+        state.setExtraElements(Object.fromEntries(Object.keys(catalogs).map(name => [name, ids])))
+        assert.equal(commits.length, 10, 'mold property is committed twice by the current method')
+        for (const [catalog, commit] of Object.entries(catalogs)) {
+            const matches = commits.filter(([name]) => name === commit)
+            assert.equal(matches.length, catalog === 'CatItemMoldProperty' ? 2 : 1, catalog)
+            for (const [, selected] of matches) {
+                assert.deepEqual(Array.from(selected, option => option.label), ids.map(id => labelsById.get(id)), catalog)
+            }
+        }
+    }
+
+    setSelections([7, '9007199254740993'])
+    setSelections([])
+    setSelections(['7', 9007199254740992])
+    assert.deepEqual(state.form.item.extra, {preserved: true})
+
+    const commitsBeforeHidden = commits.length
+    state.canShowExtraData = false
+    state.setExtraElements(Object.fromEntries(Object.keys(catalogs).map(name => [name, []])))
+    assert.equal(commits.length, commitsBeforeHidden)
+    assert.deepEqual(state.form.item.extra, {preserved: true})
+})
