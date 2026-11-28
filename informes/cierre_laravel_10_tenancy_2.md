@@ -156,3 +156,36 @@ El usuario aceptó el p95 observado de 794,44 ms para el reporte de ventas de un
 Las correcciones se versionaron en `71a2ea4fe`. En ejecuciones dirigidas pasaron 68 de los 69 casos PHP que habían fallado y los nueve casos JavaScript del diagnóstico. El caso PHP restante corresponde a rendimiento. La medición con dos empresas también registró valores fuera de presupuesto en la repetición dirigida y queda consignada por separado de la aceptación anterior. [Resultados con dos empresas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-a762fb4a19af-dos-tenants.json)
 
 La verificación de Garage en Chrome se realiza en otra rama. Las auditorías de exactitud quedaron aplazadas por indicación del usuario, con 3.815 candidatos PHP y 2.495 JavaScript pendientes en su última medición. La batería definitiva queda a cargo del usuario mediante `php scripts/test_postgresql.php --skip-build --without-accounting`.
+
+### Corrida final solicitada en `develop` — 2026-11-28
+
+El usuario solicitó integrar esta rama en `develop` y ejecutar la batería final al terminar. La rama `codex/cierre-laravel10-tenancy2` se integró en `develop`; la ejecución se hizo desde el commit `f9d1ed80fcca7b8841e1be7611db1d393c647b9d` con:
+
+```bash
+php scripts/test_postgresql.php --skip-build --without-accounting
+```
+
+El run ID fue `sab-pgtest-84fda576508b`, con PostgreSQL 17.11. El arnés terminó con código 1 y `source_unchanged: true`. La aceptación global no pasó por la fase de rendimiento y las dos auditorías de exactitud. El informe de máquina indica `cleanup_ok: true`; eliminó el contenedor, la red y el volumen temporales.
+
+**Pruebas funcionales.** Pasaron 416 pruebas fiscales (34.409 aserciones) y 2.355 pruebas generales (57.536 aserciones). Contabilidad quedó excluida de la selección PHP. SQL, sintaxis PHP (4.100 archivos), JavaScript (1.428 pruebas), los tres chequeos de navegador (`navegador`, `dashboard-navegador` y `facturacion-navegador`) y `diff`/`diff-index` pasaron. Los avisos deprecados indicados abajo no cambiaron el resultado de las pruebas que los emitieron.
+
+**Rendimiento.** Fallaron las dos pruebas PHPUnit de rendimiento, con ocho comparaciones sobre el presupuesto p95:
+
+| Carga | Referencia p95 | Medición p95 | Presupuesto |
+| --- | ---: | ---: | ---: |
+| 1.000, reporte de ventas, una empresa | 417,91 ms | 1.277,26 ms | 517,91 ms |
+| 10.000, documentos HTTP, una empresa | 527,43 ms | 1.379,29 ms | 632,92 ms |
+| 10.000, reporte de ventas, una empresa | 553,26 ms | 1.294,59 ms | 663,91 ms |
+| 1.000, catálogo POS | 410,17 ms | 710,05 ms | 510,17 ms |
+| 10.000, catálogo POS | 270,90 ms | 677,06 ms | 370,90 ms |
+| Empresa A, 1.000, documentos HTTP | 896,68 ms | 1.797,59 ms | 1.076,01 ms |
+| Empresa A, 10.000, reporte de ventas | 1.134,46 ms | 1.493,89 ms | 1.361,35 ms |
+| Empresa B, 1.000, documentos HTTP | 873,28 ms | 1.730,49 ms | 1.047,93 ms |
+
+Esto documenta el resultado de esta corrida, sin alterar la decisión previa del usuario sobre la medición dirigida de 794,44 ms. Evidencia: [HTTP y reportes](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-84fda576508b-http-reportes.json), [POS](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-84fda576508b-pos.json) y [dos empresas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-84fda576508b-dos-tenants.json).
+
+**Auditorías de exactitud en alcance `billing`.** PHP encontró 1.919 candidatos pendientes de 6.724 y 1.919 errores de registro clasificados como `invalid_or_stale_review`; JavaScript encontró 1.038 pendientes de 4.757 y 1.038 errores de registro de la misma clase. Ambas salidas registran cero errores de análisis y cero fuentes sin cobertura. Estos pendientes están dentro del alcance de facturación; la corrida no aprueba las auditorías. Se dejan documentados para atenderlos en una tarea aparte.
+
+**Avisos deprecados.** Durante casos funcionales que pasaron, PHP 8.2 reportó `strlen(null)` en `app/CoreFacturalo/Facturalo.php:485` y `trim(null)` en `app/CoreFacturalo/Requests/Inputs/DocumentUpdateInput.php:172` y `modules/FullSuscription/Services/SuscriptionDocumentService.php:217`.
+
+Las evidencias completas están en `evidencias/postgresql_17_implementacion/resultados/`: [resumen JSON de la corrida](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-84fda576508b.json), [JUnit](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-84fda576508b.xml), [auditoría PHP](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-84fda576508b-exactitud-facturacion-php.log), [auditoría JavaScript](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-84fda576508b-exactitud-facturacion-javascript.log) y los registros por fase. La batería se ejecutó con `--skip-build`; validó el bundle existente y no compiló assets.
