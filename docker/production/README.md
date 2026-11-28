@@ -18,4 +18,76 @@ En una ventana de mantenimiento, detén los productores de escrituras y drena la
 
 Ensaya la recuperación con otro proyecto, otro bucket vacío y las claves originales. Restaura la central y los tenants con `sab:restore-central` y `sab:restore-tenant` desde el paquete de bases. Extrae el ZIP individual de cada empresa del respaldo de archivos. Ejecuta `sab:restore-storage UUID RUTA` para cotejar el catálogo y luego repite con `--apply` y `SAB_STORAGE_RECOVERY=true` en el entorno de recuperación. Usa el ámbito `_system` con el ZIP global para los recursos gráficos compartidos. Comprueba autorización, documentos y adjuntos de dos empresas antes de habilitar tráfico. Conserva el candidato anterior y su compatibilidad con el esquema. Si el candidato nuevo recibió escrituras, preserva primero esas escrituras y objetos antes de cambiar de revisión.
 
-Las imágenes se construyen y verifican fuera de GitHub Actions. En una revisión manual del candidato, ejecuta `composer audit --locked --no-dev` dentro de su imagen PHP. La batería completa de PostgreSQL se ejecuta aparte con `php scripts/test_postgresql.php`. El arranque conserva Laravel 10 y Vue 2. Mantén las integraciones deshabilitadas hasta acreditar su aceptación.
+Para una revisión manual del candidato, ejecuta `composer audit --locked --no-dev` dentro de su imagen PHP. La batería completa de PostgreSQL se ejecuta aparte con `php scripts/test_postgresql.php`. El arranque conserva Laravel 10 y Vue 2. Mantén las integraciones deshabilitadas hasta acreditar su aceptación.
+
+## Despliegue automático desde prod
+
+El workflow `production.yml` construye ambas imágenes de cada revisión de `prod` y publica
+`php-<SHA>` y `nginx-<SHA>` en el único repositorio privado `sab` de Docker Hub Personal.
+Compose usa los digests del manifiesto. Conserva las imágenes y el paquete de la revisión activa,
+de las revisiones candidatas pendientes y de la última revisión sana anterior.
+
+### Habilitación inicial
+
+1. Crea el repositorio privado en Docker Hub y dos tokens personales. Guarda el token de escritura
+   como parámetro estándar `SecureString` en `/sab/production/dockerhub-push` y el token de
+   solo lectura en `/etc/sab/dockerhub-pull.token`, con propietario root y modo 0600.
+   Conserva el entorno de Laravel en `/etc/sab/runtime.env`, las credenciales de migración
+   en `/etc/sab/db-admin.env` y los demás archivos privados en el servidor.
+2. Crea un bucket S3 privado en la región de EC2, con bloqueo de acceso público. Configura el
+   proveedor OIDC de GitHub y el rol de entrega con audiencia `sts.amazonaws.com` y el
+   sujeto exacto de `benahiasystem/pro9` para `refs/heads/prod`. Concede al rol lectura del
+   parámetro de publicación, escritura de objetos en el prefijo `releases/`,
+   `ssm:SendCommand` solo para la instancia y el documento `SAB-DeployProduction`, y
+   `ssm:GetCommandInvocation` para consultar el resultado. La instancia necesita su perfil de
+   SSM, lectura del prefijo `releases/` y salida HTTPS hacia Docker Hub.
+3. En EC2 instala Docker Compose v2, AWS CLI, jq, curl y flock. Instala `sab-deploy.sh` como
+   `/usr/local/sbin/sab-deploy`, propietario root y modo 0755. Copia `deploy.env.example`
+   a `/etc/sab/deploy.env`, llena sus valores y aplica modo 0600. Registra `deploy-ssm.yml`
+   como el documento de comando `SAB-DeployProduction` y comprueba que el agente soporte
+   la interpolación `ENV_VAR` (SSM Agent 3.3.2746.0 o superior).
+4. Registra la línea base conservando el Compose y las imágenes exactas que ya están
+   atendiendo tráfico. Como root, crea
+   `/var/lib/sab-deploy/releases/<SHA_ACTIVO>/0-0/` con `compose.yml`,
+   `docker/centrifugo/config.json` y `manifest.json`. El manifiesto contiene `sha`,
+   `php` y `nginx` (referencias completas por digest), `compose` y `centrifugo`
+   (SHA-256 de ambos archivos), y `schema` (salida de `schema-fingerprint.sh`
+   en un checkout limpio de la revisión cuyo esquema está aplicado). Verifica que las
+   imágenes del punto de retorno estén disponibles localmente y ejecuta las comprobaciones
+   de producción. Guarda `<SHA_ACTIVO>/0-0` en `/var/lib/sab-deploy/active` y
+   la huella en `/var/lib/sab-deploy/schema`. Mantén el directorio privado de root.
+   Para la línea base de EC2 con imágenes locales `sab-php:<SHA_CORTO>` y
+   `sab-nginx:<SHA_CORTO>`, registra esas etiquetas (nueve caracteres) en `php` y
+   `nginx`, y el ID SHA-256 exacto de cada imagen local en `php_id` y `nginx_id`.
+   Conserva ambas imágenes locales y las capas de red e infraestructura de `/etc/sab`.
+   El despliegue aplica esas capas en su orden actual y fija al final la pareja de imágenes
+   de SAB. Conserva también las imágenes auxiliares en el servidor.
+5. Configura estas variables de GitHub Actions a nivel de repositorio.
+   `SAB_AWS_REGION`, `SAB_DEPLOY_ROLE_ARN`, `SAB_RELEASE_BUCKET`, `SAB_INSTANCE_ID`,
+   `SAB_DOCKERHUB_USER` y `SAB_IMAGE_PLATFORM` (`linux/amd64` o `linux/arm64`).
+   En GitHub Free usa el runner estándar y un presupuesto que detenga el uso facturable.
+   Habilita el workflow en producción tras ensayar el flujo con una instancia y Supabase de pruebas.
+
+### Ventanas de mantenimiento y recuperación
+
+Si cambia la huella de migraciones, la ejecución muestra la clave de entrega y conserva la
+revisión activa. En EC2, ejecuta `sab-deploy prepare <clave>` para descargar el candidato.
+Bloquea las escrituras en el proxy o mediante otro control persistente, detén el scheduler,
+drena y detén ambos workers, y respalda antes de migrar. Usa el Compose y los digests
+del candidato con los mismos argumentos de producción y ejecuta desde `maintenance`
+`php artisan migrate --database=central_migrator --force` y
+`php artisan tenancy:migrate --force`. Mantén bloqueado el tráfico de escritura
+si falla cualquiera de los comandos. Mantén el bloqueo de exclusión de EC2
+(`/var/lib/sab-deploy/deploy.lock` con `flock`) durante respaldo, migración y
+registro de la nueva huella. Reemplaza `schema` con la huella del candidato solo
+después de que terminen ambas migraciones y libera el bloqueo antes de reintentar
+la ejecución original en GitHub. Verifica que el SHA sigue siendo la punta de
+`prod` antes de comenzar la ventana y coordina que no se actualice durante la ventana.
+Reabre las escrituras tras comprobar el candidato.
+
+Si un comando SSM se interrumpe durante la activación, comprueba primero que ya terminó.
+`sab-deploy recover <clave-activa>` repone la entrega anterior cuando su esquema
+coincide con la huella registrada. `sab-deploy resume <clave-interrumpida>`
+reintenta el candidato ya descargado tras corregir el fallo. Si ninguna versión
+validada es compatible con el esquema, mantén el bloqueo de escrituras y sigue el
+procedimiento de recuperación de datos.
