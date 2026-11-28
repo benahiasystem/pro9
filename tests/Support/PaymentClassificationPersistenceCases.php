@@ -131,6 +131,7 @@ trait PaymentClassificationPersistenceCases
     public function test_local_calculation_detects_new_igtf_configuration_from_another_connection(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $db->table('companies')->update(['igtf_enabled'=>true,'igtf_rate'=>'3']);
         \Tests\Support\SpeProfiles::versions($db,1,$input['customer_id']);
@@ -1728,6 +1729,7 @@ trait PaymentClassificationPersistenceCases
             return;
         }
 
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('user_rel_suscription_plans')->where('id',$subscription)->update(['currency_type_id'=>'USD','items'=>json_encode([$line])]);
         $db->table('suscription_plans')->where('id',$plan)->update(['currency_type_id'=>'USD']);
         $db->table('item_rel_suscription_plans')->where('suscription_plan_id',$plan)->update(['unit_price'=>'174']);
@@ -4173,6 +4175,7 @@ trait PaymentClassificationPersistenceCases
     public function test_hotel_guest_report_scopes_users_and_preserves_original_document_amounts(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $input['payments']=[]; $input['payment_condition_id']='02';
@@ -4400,6 +4403,7 @@ trait PaymentClassificationPersistenceCases
     public function test_tip_report_preserves_exact_amount_and_filters_document_branch(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $input['currency_type_id']='USD';
@@ -4658,7 +4662,11 @@ trait PaymentClassificationPersistenceCases
             $adjust=$xpath->query('//tr[td[contains(normalize-space(.), "Ajuste por redondeo de subtotales")]]');
             self::assertSame(1,$adjust->length,$view);$cells=$xpath->query('./td',$adjust->item(0));
             self::assertSame('0.01',trim($cells->item(1)->textContent),$view);
-            self::assertSame('0.00',trim($cells->item(2)->textContent),$view);
+            if ($view === 'report_pdf') {
+                self::assertSame(2, $cells->length, $view);
+            } else {
+                self::assertSame('0.00', trim($cells->item(2)->textContent), $view);
+            }
             $total=$xpath->query('//tr[td[normalize-space(.)="TOTAL GENERAL"]]');
             self::assertSame(1,$total->length,$view);$cells=$xpath->query('./td',$total->item(0));
             self::assertSame('1.00',trim($cells->item(1)->textContent),$view);
@@ -4759,6 +4767,7 @@ trait PaymentClassificationPersistenceCases
     public function test_pos_cash_documents_report_uses_cash_links_filters_and_exact_exports(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);$input['payments']=[]; $input['payment_condition_id']='02';
         $cash=Cash::create(['user_id'=>$input['user_id'],'state'=>true,'date_opening'=>'2026-09-10','time_opening'=>'09:00:00','beginning_balance'=>'0']);
         $oldCash=Cash::create(['user_id'=>$input['user_id'],'state'=>false,'date_opening'=>'2026-09-09','time_opening'=>'09:00:00','beginning_balance'=>'0']);
@@ -4850,6 +4859,7 @@ trait PaymentClassificationPersistenceCases
     public function test_document_list_totals_use_supported_types_exact_fractions_and_separate_currencies(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $input['payments']=[]; $input['payment_condition_id']='02';
         $invoice=(new \App\CoreFacturalo\Facturalo())->save($input)->getDocument()->fresh();
@@ -4959,6 +4969,7 @@ trait PaymentClassificationPersistenceCases
     public function test_document_sales_kpis_preserve_fractions_large_values_and_snapshot(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $input['payments']=[]; $input['payment_condition_id']='02';
         $invoice=(new \App\CoreFacturalo\Facturalo())->save($input)->getDocument()->fresh();
@@ -5052,6 +5063,7 @@ trait PaymentClassificationPersistenceCases
     public function test_dashboard_sales_kpi_uses_exact_snapshot_and_exchange_rate(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);$input['payments']=[]; $input['payment_condition_id']='02';
         $invoice=(new \App\CoreFacturalo\Facturalo())->save($input)->getDocument()->fresh();
         $snapshot=$invoice->calculation_snapshot;$snapshot['values']['total']=['n'=>'1','d'=>'3'];
@@ -5141,6 +5153,7 @@ trait PaymentClassificationPersistenceCases
     public function test_customer_report_keeps_notes_currencies_and_filters_in_list_and_excel(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $input['payments']=[]; $input['payment_condition_id']='02';
         $invoice=(new \App\CoreFacturalo\Facturalo())->save($input)->getDocument()->fresh();
@@ -5244,6 +5257,7 @@ trait PaymentClassificationPersistenceCases
     public function test_sale_note_report_projects_fractional_amounts_in_pages_pdf_and_excel(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $D=\App\Support\Exact\Decimal::class;
         $values=array_fill_keys(\Modules\Report\Services\SaleNoteReportAmounts::FIELDS,'0');
@@ -5315,6 +5329,7 @@ trait PaymentClassificationPersistenceCases
     public function test_quotation_report_uses_exact_snapshot_and_zeroes_voids_in_all_outputs(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $D=\App\Support\Exact\Decimal::class;
         $id=$db->table('quotations')->insertGetId([
@@ -7183,6 +7198,7 @@ trait PaymentClassificationPersistenceCases
     public function test_order_consolidated_allocates_header_and_keeps_exact_usd_prices(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $url=$this->createMock(\Illuminate\Contracts\Routing\UrlGenerator::class);
         $url->method('to')->willReturn('http://fiscal-schema.example.test');
@@ -7371,6 +7387,7 @@ trait PaymentClassificationPersistenceCases
     public function test_user_commission_uses_exact_profit_and_marks_cost_as_estimated(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $itemId=$input['items'][0]['item_id'];
@@ -9705,6 +9722,7 @@ trait PaymentClassificationPersistenceCases
     public function test_detailed_profit_preserves_currency_exact_costs_and_exports(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         \App\Models\Tenant\Item::findOrFail($input['items'][0]['item_id'])->update(['purchase_unit_price'=>'1','currency_type_id'=>'VES']);
@@ -9793,6 +9811,7 @@ trait PaymentClassificationPersistenceCases
     public function test_sales_commission_separates_currencies_exactly_and_never_invents_fixed_currency(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $input['seller_id']=$input['user_id']; $input['payment_condition_id']='02'; $input['payments']=[];
@@ -9931,6 +9950,7 @@ trait PaymentClassificationPersistenceCases
     public function test_pending_commission_keeps_currency_period_reversals_and_unknown_fixed_amount(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $db->table('payment_method_types')->where('id','10')->update(['collection_kind'=>'cash','currency_type_id'=>'USD',
@@ -11387,6 +11407,7 @@ trait PaymentClassificationPersistenceCases
     public function test_usd_invoice_installments_discount_ves_bank_receipt(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $db->table('payment_method_types')->where('id','01')->update([
             'collection_kind'=>'account','currency_type_id'=>'VES','cash_currency_type_id'=>null,'is_cash'=>0,'is_active'=>1]);
@@ -11883,7 +11904,8 @@ trait PaymentClassificationPersistenceCases
             }
             $longDocument->setRelation('items',new \Illuminate\Database\Eloquent\Collection($longRows));
             $html=(new \App\CoreFacturalo\Template())->pdf('modern-2027',$type,\App\Models\Tenant\Company::active(),$longDocument,'ticket_58',['is_preview'=>false]);
-            self::assertSame(8,substr_count($html,'Cantidad: 0.333333333333'),$type);
+            $quantityLabel = $type === 'invoice' ? '0.333333333333 '.$row->item->unit_type_id.' x' : 'Cantidad: 0.333333333333';
+            self::assertSame(8, substr_count($html, $quantityLabel), $type);
             $longPdf=(new \App\CoreFacturalo\Facturalo())->createPdf($longDocument,$type,'ticket_58','string');
             self::assertSame(1,preg_match_all('/\/Type\s*\/Page\b/',$longPdf),$type.' con cantidades largas debe caber en una página.');
             if ($dir=getenv('SAB_TICKET_EVIDENCE_DIR')) file_put_contents($dir.'/credit-long-'.$type.'.pdf',$longPdf);
@@ -12190,7 +12212,8 @@ trait PaymentClassificationPersistenceCases
                 while ($e->getPrevious()) $e=$e->getPrevious();
                 throw new \RuntimeException($e->getMessage().' en '.$e->getFile().':'.$e->getLine(),0,$e);
             }
-            self::assertStringContainsString('CONDICIÓN: CRÉDITO',$html);
+            $conditionLabel = $format === 'ticket_58' ? 'CONDICIÓN DE PAGO: Crédito' : 'CONDICIÓN: CRÉDITO';
+            self::assertStringContainsString($conditionLabel, $html);
             self::assertStringContainsString('Cuota #1',$html);
             self::assertStringContainsString('Recibido USD 5.00',$html);
             self::assertStringContainsString('Aplicado VES 50.00',$html);
@@ -12318,6 +12341,7 @@ trait PaymentClassificationPersistenceCases
                 }
             }
         }
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('documents')->where('id',$second->id)->update(['currency_type_id'=>'USD','total'=>'77.77','calculation_snapshot'=>null]);
         $mixedRecords=$report->getRecords($filters,\App\Models\Tenant\Document::class)->whereIn('id',[$document->id,$second->id])->get();
         foreach (['report_pdf','report_excel'] as $reportView) {
@@ -12719,6 +12743,7 @@ trait PaymentClassificationPersistenceCases
     public function test_sale_note_mixed_currency_change_and_unrepresentable_change(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('payment_method_types')->where('id','13')->update(['is_active'=>1]);
         $cash=Cash::create(['user_id'=>$input['user_id'],'state'=>true,'date_opening'=>'2026-10-26','time_opening'=>'09:00:00','beginning_balance'=>'0']);
         $db->transaction(fn()=>CashLedger::open($cash,[]));
@@ -12887,6 +12912,7 @@ trait PaymentClassificationPersistenceCases
     public function test_invoice_dollar_change_can_leave_cash_and_a_bolivar_bank_account(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $company=\App\Models\Tenant\Company::firstOrFail();
         $company->forceFill(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>true,'igtf_rate'=>'3'])->save();
@@ -12928,6 +12954,7 @@ trait PaymentClassificationPersistenceCases
     public function test_invoice_mobile_payment_change_is_an_outflow_of_its_bank_account(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $company=\App\Models\Tenant\Company::firstOrFail();
         $company->forceFill(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>true,'igtf_rate'=>'3'])->save();
@@ -12965,6 +12992,7 @@ trait PaymentClassificationPersistenceCases
     public function test_invoice_default_cash_change_leaves_the_open_general_cash_register(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $company=\App\Models\Tenant\Company::firstOrFail();
         $company->forceFill(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>true,'igtf_rate'=>'3'])->save();

@@ -403,6 +403,42 @@ test('record refresh discards an obsolete detail response after an awaited item 
     await first;
     assert.equal(ctx.record.id, 14);
 });
+test('a newer request for the same document wins over an older drawer response', async () => {
+    const ctx = context(drawer.component);
+    const older = deferred(), newer = deferred();
+    const responses = [older.promise, newer.promise];
+    ctx.$http.get = () => responses.shift();
+
+    const first = ctx.loadRecord();
+    const second = ctx.loadRecord();
+    newer.resolve({ data: { data: { id: 13, number: 'NEW', items: [{}] } } });
+    await second;
+    older.resolve({ data: { data: { id: 13, number: 'OLD', items: [{}] } } });
+    await first;
+
+    assert.equal(ctx.record.number, 'NEW');
+});
+test('closing the drawer invalidates an in-flight detail response', async () => {
+    const ctx = context(drawer.component);
+    const pending = deferred();
+    ctx.$http.get = () => pending.promise;
+    const original = ctx.record;
+    const first = ctx.loadRecord();
+    drawer.component.watch.showDrawer.call(ctx, false);
+    pending.resolve({ data: { data: { id: 13, number: 'LATE', items: [{}] } } });
+    await first;
+
+    assert.equal(ctx.record, original);
+});
+test('the drawer applies its initial snapshot only to the matching document', async () => {
+    const ctx = context(drawer.component);
+    ctx.initialRow = { id: 13, number: 'SNAPSHOT', state_type_description: 'Saved state' };
+    ctx.$http.get = async () => ({ data: { data: { id: 13, number: '', items: [{}] } } });
+    await ctx.loadRecord();
+
+    assert.equal(ctx.record.number, 'SNAPSHOT');
+    assert.equal(ctx.record.state_type_description, 'Saved state');
+});
 test('options refresh cannot restore a previous window session or reopen dispatch generation', async () => {
     const ctx = context(options.component);
     const pending = deferred();

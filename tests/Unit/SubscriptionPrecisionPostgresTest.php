@@ -46,11 +46,16 @@ final class SubscriptionPrecisionPostgresTest extends TestCase
             if ($adjustment !== null) {
                 $db->table('cat_charge_discount_types')->insert(['id' => '91', 'active' => true, 'base' => true, 'level' => 'item', 'type' => 'charge', 'description' => 'Cargo de prueba']);
                 $row['affectation_igv_type_id'] = '20';
-                $row['discounts'] = $adjustment === 'tiny' ? [] : [[
+                $row['discounts'] = in_array($adjustment, ['tiny', 'factor'], true) ? [] : ($adjustment === 'factor-discount'
+                    ? [['discount_type_id' => '00', 'description' => 'Descuento', 'is_amount' => false,
+                        'factor' => ['n' => '1', 'd' => '3'], 'amount' => '999']]
+                    : [[
                     'discount_type_id' => '00', 'description' => 'Descuento', 'is_amount' => $adjustment === 'fixed',
                     'percentage' => $adjustment === 'fixed' ? '2' : '10', 'amount' => '999', 'amount_exact' => ['n' => '999', 'd' => '1'], 'factor' => '9',
-                ]];
-                $row['charges'] = [['charge_type_id' => '91', 'description' => 'Cargo', 'percentage' => $adjustment === 'tiny' ? '0.000000000001' : '5', 'factor' => '9', 'amount' => '999']];
+                ]]);
+                $row['charges'] = $adjustment === 'factor'
+                    ? [['charge_type_id' => '91', 'description' => 'Cargo', 'factor' => ['n' => '1', 'd' => '3'], 'amount' => '999']]
+                    : ($adjustment === 'factor-discount' ? [] : [['charge_type_id' => '91', 'description' => 'Cargo', 'percentage' => $adjustment === 'tiny' ? '0.000000000001' : '5', 'factor' => '9', 'amount' => '999']]);
             }
             $row['quantity'] = '__exact_quantity__';
             $row['unit_price'] = '__exact_price__';
@@ -110,6 +115,10 @@ final class SubscriptionPrecisionPostgresTest extends TestCase
             'plan descuento fijo y cargo' => [true, '3', '0', '599999999999999.97', '623.9999999999999685', '0', '623.9999999999999685', 'fixed', '6', '29.9999999999999985'],
             'JSON cargo de porcentaje mínimo' => [false, '3', '0', '599999999999999.97', '600.0000000000059699999999999997', '0', '600.0000000000059699999999999997', 'tiny', '0', '0.0000000000059999999999999997'],
             'plan cargo de porcentaje mínimo' => [true, '3', '0', '599999999999999.97', '600.0000000000059699999999999997', '0', '600.0000000000059699999999999997', 'tiny', '0', '0.0000000000059999999999999997'],
+            'JSON factor racional de cargo' => [false, '3', '0', '599999999999999.97', '799.99999999999996', '0', '799.99999999999996', 'factor', '0', '199.99999999999999'],
+            'plan factor racional de cargo' => [true, '3', '0', '599999999999999.97', '799.99999999999996', '0', '799.99999999999996', 'factor', '0', '199.99999999999999'],
+            'JSON factor racional de descuento' => [false, '3', '0', '599999999999999.97', '399.99999999999998', '0', '399.99999999999998', 'factor-discount', '199.99999999999999', '0'],
+            'plan factor racional de descuento' => [true, '3', '0', '599999999999999.97', '399.99999999999998', '0', '399.99999999999998', 'factor-discount', '199.99999999999999', '0'],
         ];
     }
 }

@@ -62,7 +62,12 @@ function exactAuditScopeSummary(array $rows,array $registryErrors,array $scanned
         && !in_array($row['symbol'] ?? null, $policy['excluded_methods'][$row['file']] ?? [], true)));
     $pending=count(array_filter($selected,static fn($row)=>$row['status']==='pending'));
     // A malformed diagnostic cannot be silently assigned outside billing.
-    $errors=array_values(array_filter($registryErrors,static fn($error)=>empty($error['source']['file']) || exactAuditScopeContains($error['source']['file'],$policy)));
+    $errors=array_values(array_filter($registryErrors,static function($error) use ($policy): bool {
+        if (empty($error['source']['file'])) return true;
+        if (!exactAuditScopeContains($error['source']['file'],$policy)) return false;
+        $excludedMethods=$policy['excluded_methods'][$error['source']['file']] ?? [];
+        return !in_array($error['source']['symbol'] ?? null,$excludedMethods,true);
+    }));
     $files=array_values(array_filter($scannedFiles,static fn($file)=>exactAuditScopeContains($file,$policy)));
     if (!$files) throw new RuntimeException('No se escanearon fuentes del alcance obligatorio.');
     return ['name'=>'billing','decision'=>$policy['decision'],'scanned_files'=>$files,'candidates'=>count($selected),'pending'=>$pending,

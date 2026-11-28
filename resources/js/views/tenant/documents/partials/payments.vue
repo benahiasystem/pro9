@@ -439,7 +439,7 @@ import {convertExact} from '../../../../helpers/local-payment-quote'
                 this.syncPaymentMethod(row)
                 if (row.tenderedEdited && previousCurrency && previousCurrency !== row.currency_type_id && row.tendered_amount) {
                     try {
-                        row.tendered_amount = convertExact(row.tendered_amount, previousCurrency, row.currency_type_id, row.exchange_rate).final(2)
+                        row.tendered_amount = convertExact(row.tendered_amount, previousCurrency, row.currency_type_id, row.exchange_rate).decimal()
                     } catch (_) {
                         row.tendered_amount = ''
                     }

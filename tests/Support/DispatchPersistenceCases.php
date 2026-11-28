@@ -418,6 +418,16 @@ trait DispatchPersistenceCases
         self::assertSame('32.00',$pricedPayload['documentoElectronico']['detallesItems'][0]['valorIVA']);
         self::assertSame('232.00',$pricedPayload['documentoElectronico']['detallesItems'][0]['valorTotalItem']);
         self::assertSame('G',$pricedPayload['documentoElectronico']['detallesItems'][0]['codigoImpuesto']);
+        $large=$priced;
+        $large['total_weight']='99999999999999.99';
+        $large['items'][0]['item']['unit_price']='99999999999999.99';
+        $large['items'][0]['item']['valuation']=['unit_value'=>'99999999999999.99','total_value'=>'99999999999999.99',
+            'percentage_igv'=>'0','total_igv'=>'0','total'=>'99999999999999.99','iva_rate'=>['code'=>'E']];
+        $largePayload=(new \App\Services\Fiscal\HkaDispatchPayloadBuilder)->build($large,$d->emission->operation_key)['documentoElectronico'];
+        self::assertSame('99999999999999.99 KG',$largePayload['guiaDespacho']['pesoOVolumenTotal']);
+        self::assertSame('99999999999999.9900',$largePayload['detallesItems'][0]['precioUnitario']);
+        self::assertSame('99999999999999.99',$largePayload['detallesItems'][0]['precioItem']);
+        self::assertSame('99999999999999.99',$largePayload['detallesItems'][0]['valorTotalItem']);
         \App\Models\Tenant\Configuration::first()->forceFill(['enabled_price_items_dispatch'=>false])->save();
         self::assertSame('C62',$payload['detallesItems'][0]['unidadMedida']);
         self::assertStringStartsWith('%PDF-',app(HkaDispatchPdf::class)->download($d));

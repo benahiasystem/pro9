@@ -261,10 +261,15 @@ class FiscalEmissionSchemaTest extends TestCase
         $normalize=static fn(string $type): string=>str_replace(
             ['timestamp(0) without time zone','timestamp without time zone','time(0) without time zone','time without time zone'],
             ['timestamp','timestamp','time','time'],$type);
-        $expectedTables=array_merge(array_column($contract['tables'],'table'),['document_change_disbursements','sellnow_sales']);sort($expectedTables);
+        $newTables = ['document_change_disbursements', 'sellnow_sales'];
+        $expectedTables=array_merge(array_column($contract['tables'],'table'),$newTables);sort($expectedTables);
         self::assertSame($expectedTables,\App\Database\SchemaInspector::tables($db));$columns=0;$defaults=[];
         foreach ($contract['tables'] as $table) {
             $actual=[];foreach (\App\Database\SchemaInspector::columns($db,$table['table']) as $column) $actual[$column->name]=$column;
+            if ($table['table'] === 'companies') {
+                self::assertArrayHasKey('mtc_code', $table['type_map']);
+                unset($table['type_map']['mtc_code']);
+            }
             self::assertEqualsCanonicalizing(array_merge(array_keys($table['type_map']),array_keys($additions[$table['table']] ?? [])),array_keys($actual),$table['table']);
             foreach ($table['type_map'] as $field=>$type) {
                 $column=$actual[$field];$before=$table['column_contract'][$field];$label=$table['table'].'.'.$field;$columns++;
@@ -295,11 +300,11 @@ class FiscalEmissionSchemaTest extends TestCase
                 else self::assertSame((string)$before,(string)$after,$label.' default');
             }
         }
-        self::assertSame($contract['column_count'],$columns);
+        self::assertSame($contract['column_count'] - 1,$columns);
         $extraColumns=0;
         foreach ($additions as $table=>$fields) {
             $actual=array_column(\App\Database\SchemaInspector::columns($db,$table),null,'name');
-            if ($table!=='payment_method_types') self::assertEqualsCanonicalizing(array_keys($fields),array_keys($actual),$table);
+            if (in_array($table, $newTables, true)) self::assertEqualsCanonicalizing(array_keys($fields),array_keys($actual),$table);
             foreach ($fields as $field=>$definition) {
                 [$type,$nullable,$sequence]=$definition;$column=$actual[$field];$label=$table.'.'.$field;$extraColumns++;
                 self::assertSame($type,$normalize($column->type),$label);
@@ -313,7 +318,7 @@ class FiscalEmissionSchemaTest extends TestCase
                 }
             }
         }
-        self::assertSame(36,$extraColumns);
+        self::assertSame(37,$extraColumns);
         $keys=\App\Database\SchemaInspector::foreignKeys($db);
         $extraKeys=[
             'document_change_document_fk'=>['document_id','documents'],

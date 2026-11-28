@@ -24,7 +24,7 @@ function invoice() {
         fee:[], discounts:[], charges:[], total_prepayment:'0', currency_type_id:'VES', payment_condition_id:'01', total:'0'},
         config:{}, enabled_discount_global:false, isExportInvoice:false, total_global_charge:'0', invoiceGlobalChargeSource:null, isUpdateDocument:false}),
         computed:{collectionTarget(){return creation.collectionTarget(this.form)},activeInvoicePayments:component.computed.activeInvoicePayments},
-        methods:{...Object.fromEntries(['calculateTotal','calculatePayments','setTotalDefaultPayment','chargeGlobal','invoiceGlobalChargeExact','setInvoiceGlobalCharge',
+        methods:{...Object.fromEntries(['calculateTotal','updateConsumptionSurcharge','calculatePayments','setTotalDefaultPayment','chargeGlobal','invoiceGlobalChargeExact','setInvoiceGlobalCharge',
             'setPendingAmount','calculateFee','getTotal','clickCancel','clickRemoveItem','markPaymentEdited'].map(k=>[k,component.methods[k]])), setTotalPointsBySale(){}}});
     return state;
 }

@@ -84,6 +84,12 @@ class ReportDocumentController extends Controller
         if ($classType == SaleNote::class) {
             return (new SaleNoteCollection($records->paginate(config('tenant.items_per_page'))))->response($request);
         }
+        $records->without('group')->with([
+            'items' => static fn ($query) => $query->without(['affectation_igv_type', 'price_type']),
+            'invoice' => static fn ($query) => $query->without('operation_type'),
+            'user' => static fn ($query) => $query->without('establishment'),
+            'seller' => static fn ($query) => $query->without('establishment'),
+        ]);
         return (new DocumentCollection($records->paginate(config('tenant.items_per_page'))))->response($request);
         });
 

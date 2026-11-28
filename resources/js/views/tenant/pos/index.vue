@@ -1458,6 +1458,7 @@
 </style>
 <script>
 import {selectPosCatalogPrice, selectPosOriginalPrice, commitPosManualPrice, posInvoiceQuantityError, samePosId} from "../../../helpers/pos-invoice-line"
+import {isExactPositive, isExactPositiveInteger} from "../../../helpers/exact-commercial"
 import {withoutDraftRetentions} from "@helpers/document-creation"
 import {documentTotals} from "../../../helpers/exact-document"
 import {isValidPosRate, restorePosDraftRate, refreshPosRate, ensurePosRate} from "../../../helpers/pos-exchange-rate"
@@ -2681,11 +2682,11 @@ export default {
                     invoiceQuantityError = posInvoiceQuantityError(item)
                     return Boolean(invoiceQuantityError)
                 }
-                if (Number(item.quantity) == 0) {
+                if (!isExactPositive(item.quantity)) {
                     errorZeroQuantity = true
                     return true;
                 }
-                if (unit_type_notAllowed.includes(item.unit_type_id) && !Number.isInteger(Number(item.quantity))) {
+                if (unit_type_notAllowed.includes(item.unit_type_id) && !isExactPositiveInteger(item.quantity)) {
                     errorFloatQuantity =  true
                     return  true
                 }
@@ -2850,9 +2851,7 @@ export default {
             }
         },
         cartSummaryMoney(field) {
-            if (this.form.document_type_id === '01') return this.money(this.cartSummaryValue(field));
-            const amount = parseFloat(this.form[field]);
-            return (isNaN(amount) ? 0 : amount).toFixed(2);
+            return this.money(this.cartSummaryValue(field));
         },
         /**
          * Precio unitario (con IGV) de una fila del carrito.

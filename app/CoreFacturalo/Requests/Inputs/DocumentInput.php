@@ -420,7 +420,7 @@ class DocumentInput
                     ];
                     // Solo productores internos pueden aportar el porcentaje exacto como objeto PHP.
                     if (($row['percentage'] ?? null) instanceof \Brick\Math\BigRational) {
-                        $charges[array_key_last($charges)]['percentage'] = \App\Support\Exact\Decimal::represent($row['percentage']);
+                        $charges[array_key_last($charges)]['percentage'] = \App\Support\Exact\Decimal::fraction($row['percentage']);
                     }
                 }
                 return $charges;

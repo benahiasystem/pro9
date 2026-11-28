@@ -116,7 +116,9 @@ test('fast checkout applies a directly entered amount to a new cash receipt only
  assert.equal(ctx.form.payments.length,1);assert.equal(ctx.form.payments[0].payment,'0.3');
  assert.equal(ctx.form.payments[0].payment_method_type_id,'14');assert.equal(ctx.form.payments[0].payment_destination_id,'cash');
  ctx.enter_amount='0.10';await component.methods.enterAmount.call(ctx);assert.equal(ctx.form.payments[0].payment,'0.1');
- ctx.form.payments=[];ctx.payment_destinations=[];await component.methods.enterAmount.call(ctx);
+ ctx.form.payments=[];ctx.enter_amount='0';await component.methods.enterAmount.call(ctx);
+ assert.equal(ctx.form.payments.length,0);assert.equal(ctx.amount,'0');
+ ctx.form.payments=[];ctx.enter_amount='0.10';ctx.payment_destinations=[];await component.methods.enterAmount.call(ctx);
  assert.equal(ctx.form.payments.length,0);assert.match(warnings[0],/Agregar pagos/);
 });
 test('fast checkout preserves an authorized series and selects a series for a replaced form',()=>{

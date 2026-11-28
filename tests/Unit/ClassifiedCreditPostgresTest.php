@@ -26,6 +26,7 @@ final class ClassifiedCreditPostgresTest extends \PHPUnit\Framework\TestCase
     public function test_cash_credit_accumulator_keeps_original_fractions_before_display_rounding(): void
     {
         [$db,,$base]=(new \ReflectionMethod($this->fixture,'bootHkaFixture'))->invoke($this->fixture);
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $db->table('configurations')->update(['auto_send_hka'=>false]);
         $base['payment_condition_id']='02';$base['payments']=[];

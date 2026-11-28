@@ -33,7 +33,7 @@ final class SaleNoteInvoiceInventory
         $additionalComponents = [];
         $sourceWarehouses = [];
         foreach (SaleNote::whereIn('id',$noteIds)->orderBy('id')->lockForUpdate()->get() as $note) {
-            $noteAvailable=[]; $noteGlobal=[];
+            $noteAvailable=[]; $noteGlobal=[]; $notePacks=[];
             $individualSources = [];
             $billedWarehouses = [];
             $lines=$note->items()->lockForUpdate()->get();
@@ -54,6 +54,7 @@ final class SaleNoteInvoiceInventory
                 $expected[$line->item_id]=D::of($expected[$line->item_id] ?? 0)->plus($quantity);
                 if ($pack) {
                     $packs[$item->id][]=$line;
+                    $notePacks[$item->id][]=$line;
                     foreach ($pack['components'] as $component) {
                         $key=$component['item_id'].':'.$pack['warehouse_id'];
                         $expectedPhysical[$key]=D::of($expectedPhysical[$key] ?? 0)->plus($quantity->multipliedBy(D::of($component['quantity'])));
@@ -111,7 +112,7 @@ final class SaleNoteInvoiceInventory
             foreach (Dispatch::where('reference_sale_note_id',$note->id)->whereNotNull('reference_document_id')->with('items','reference_document')->lockForUpdate()->get() as $order) {
                 if (!$order->reference_document || in_array((string)$order->reference_document->state_type_id,['09','11'],true)) continue;
                 foreach ($order->items as $line) {
-                    if (isset($packs[$line->item_id])) FiscalAmounts::error('items','El paquete ya fue asociado a una orden facturada.');
+                    if (isset($notePacks[$line->item_id])) FiscalAmounts::error('items','El paquete ya fue asociado a una orden facturada.');
                     $remaining=$line->exactValue('quantity');
                     foreach ($noteAvailable as $key=>$balance) {
                         if (!str_starts_with($key,$line->item_id.':') || !$remaining->isPositive()) continue;

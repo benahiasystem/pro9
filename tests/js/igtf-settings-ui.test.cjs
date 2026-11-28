@@ -64,6 +64,21 @@ test('document payment without a method prompts for selection without sending a 
     assert.equal(row.loading,false);
 });
 
+test('changing a draft payment currency preserves the exact tender through a round trip', () => {
+    const {load}=runtime(), component=load('resources/js/views/tenant/documents/partials/payments.vue').default;
+    const row={currency_type_id:'VES',payment_method_type_id:'usd',tendered_amount:'10.299',
+        exchange_rate:'10',tenderedEdited:true,errors:{}};
+    const ctx={payment_method_types:[{id:'usd',currency_type_id:'USD'},{id:'ves',currency_type_id:'VES'}],
+        syncPaymentMethod(value){value.currency_type_id=this.payment_method_types.find(method=>method.id===value.payment_method_type_id).currency_type_id},
+        suggestTenderedAmount(){}};
+
+    component.methods.changePaymentMethod.call(ctx,row);
+    assert.equal(row.tendered_amount,'1.0299');
+    row.payment_method_type_id='ves';
+    component.methods.changePaymentMethod.call(ctx,row);
+    assert.equal(row.tendered_amount,'10.299');
+});
+
 test('order conversion quotes the actual customer, invoice total and draft receipts', () => {
     const {load}=runtime();
     const mixin=load('resources/js/mixins/fiscal-payment-settings.js').default;

@@ -37,6 +37,9 @@ final class DashboardKpiPostgresTest extends \PHPUnit\Framework\TestCase
 
     private function invoice(string $price, string $date, bool $periodicUsd=false)
     {
+        if ($periodicUsd) {
+            \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($this->db);
+        }
         $input=array_replace($this->input,['external_id'=>(string)\Illuminate\Support\Str::uuid(),
             'date_of_issue'=>$date,'payments'=>[],'payment_condition_id'=>'02',
             'currency_type_id'=>$periodicUsd ? 'USD' : 'VES','exchange_rate_sale'=>$periodicUsd ? '0.01500000' : '1']);

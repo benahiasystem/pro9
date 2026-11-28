@@ -1,5 +1,6 @@
 <?php
 namespace App\Services\Fiscal;
+use App\Support\Exact\Decimal as D;
 
 /** Frozen delivery snapshot -> HKA 04. A dispatch does not create invoice payments or taxes. */
 final class HkaDispatchPayloadBuilder
@@ -11,7 +12,7 @@ final class HkaDispatchPayloadBuilder
         $id=['tipoDocumento'=>'04','serie'=>$s['series'],'numeroDocumento'=>(string)$s['number'],
             'fechaEmision'=>\Carbon\Carbon::parse($s['date_of_issue'])->format('d/m/Y'),'horaEmision'=>\Carbon\Carbon::parse($s['time_of_issue'])->format('h:i:s a'),
             'tipoTransaccion'=>'01','tipoDeVenta'=>'Interna','moneda'=>'VES','sucursal'=>(string)($s['establishment']['code'] ?? ''),'transaccionId'=>HkaPayloadBuilder::transactionId($operation)];
-        $guide=['esGuiaDespacho'=>'1','motivoTraslado'=>$s['reason_description'],'pesoOVolumenTotal'=>number_format($s['total_weight'],2,'.','').' '.$s['unit_type_id']];
+        $guide=['esGuiaDespacho'=>'1','motivoTraslado'=>$s['reason_description'],'pesoOVolumenTotal'=>D::represent($s['total_weight'],2,true).' '.$s['unit_type_id']];
         $data=$s['hka_data'] ?? [];
         if ($s['transfer_reason_type_id']==='21') {
             if (!trim($data['service_description'] ?? '')) FiscalAmounts::error('hka_data.service_description','Describa el servicio de reparación o perfeccionamiento.');
@@ -31,14 +32,14 @@ final class HkaDispatchPayloadBuilder
             if (!$unit) FiscalAmounts::error('items','Falta la equivalencia de unidad HKA conservada.');
             // Real DEMO 2026-10-13: quantity-only guides accept 0 unit price and no Totales node.
             $line=['numeroLinea'=>(string)($index+1),'indicadorBienoServicio'=>'1','descripcion'=>$row['name_product_pdf'] ?: $row['item']['description'],
-                'cantidad'=>number_format($row['quantity'],4,'.',''),'unidadMedida'=>$unit,'precioUnitario'=>'0.0000','precioItem'=>'0.00'];
-            if ((float)($row['item']['unit_price'] ?? 0)>0) {
+                'cantidad'=>D::represent($row['quantity'],4,true),'unidadMedida'=>$unit,'precioUnitario'=>'0.0000','precioItem'=>'0.00'];
+            if (D::of($row['item']['unit_price'] ?? 0)->isGreaterThan(0)) {
                 $valuation=$row['item']['valuation'] ?? null;
                 if (!$valuation || !in_array($valuation['iva_rate']['code'] ?? null,['G','R','A','E'],true)) FiscalAmounts::error('items','Falta la valorización conservada de la orden.');
-                $line['precioUnitario']=number_format($valuation['unit_value'],4,'.','');
-                $line['precioItem']=number_format($valuation['total_value'],2,'.','');
-                $line+=['codigoImpuesto'=>$valuation['iva_rate']['code'],'tasaIVA'=>number_format($valuation['percentage_igv'],2,'.',''),
-                    'valorIVA'=>number_format($valuation['total_igv'],2,'.',''),'valorTotalItem'=>number_format($valuation['total'],2,'.','')];
+                $line['precioUnitario']=D::represent($valuation['unit_value'],4,true);
+                $line['precioItem']=D::represent($valuation['total_value'],2,true);
+                $line+=['codigoImpuesto'=>$valuation['iva_rate']['code'],'tasaIVA'=>D::represent($valuation['percentage_igv'],2,true),
+                    'valorIVA'=>D::represent($valuation['total_igv'],2,true),'valorTotalItem'=>D::represent($valuation['total'],2,true)];
             }
             $rows[]=$line;
         }

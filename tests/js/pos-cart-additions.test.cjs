@@ -54,7 +54,7 @@ for (const view of ['index', 'garage']) {
     const addMethods = componentMethods(view, [
         'clickAddItem', 'clickPayment', 'clickClearCart', 'initForm', 'setDefaultDataPriceSelected',
         'selectVariationFromModal', 'searchItemsBarcode', 'enabledSearchItemsBarcode',
-        'getQuantityFromElectronicScale', 'getUnitPriceFromElectronicScale', 'setDataToElectronicScaleData', 'getResponseValidate',
+        'getQuantityFromElectronicScale', 'getUnitPriceFromElectronicScale', 'setDataToElectronicScaleData', 'getResponseValidate', 'priceOptionsCount',
     ])
 
     function checkout() {
@@ -398,4 +398,42 @@ for (const view of ['index', 'garage']) {
         assert.match(requests[0], /search_items/)
     })
 }
+
+test('Garage counts only valid positive prices when rendering price options', () => {
+    const count = componentMethods('garage', ['priceOptionsCount']).priceOptionsCount
+    assert.equal(count.call({}, null), 0)
+    assert.equal(count.call({}, { item_unit_types: {} }), 0)
+    assert.equal(count.call({}, { item_unit_types: [{ prices: [null, {}, { price: 'bad' }, { price: '0' }, { price: '-1' }, { price: '0.01' }, { price: '2' }] }] }), 2)
+})
+
+test('Garage price rows render only for positive numeric catalog amounts', () => {
+    const template = compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/pos/garage.vue', 'utf8')).template.content
+    const expressions = [...template.matchAll(/v-if="(Number\(price\.price\) > 0)"/g)].map(match => match[1])
+    assert.equal(expressions.length, 2)
+    for (const expression of expressions) {
+        const visible = value => vm.runInNewContext(expression, { price: { price: value } })
+        assert.equal(visible('bad'), false)
+        assert.equal(visible('0'), false)
+        assert.equal(visible('-0.01'), false)
+        assert.equal(visible('0.01'), true)
+    }
+})
+
+test('fast and Garage reject negative invoice quantity and total before collecting', async () => {
+    for (const view of ['fast', 'garage']) {
+        const clickPayment = componentMethods(view, ['clickPayment']).clickPayment
+        for (const item of [{ aux_quantity: -1, total: 1 }, { aux_quantity: 1, total: -1 }]) {
+            const errors = []
+            const ctx = {
+                form: { items: [item], exchange_rate_sale: '1', subtotal: '1', customer_id: 1 },
+                isPaymentCurrencyBlocked: () => false,
+                posPaymentBlocked: false,
+                posBarcodePending: false,
+                $message: { error: message => errors.push(message) },
+            }
+            await clickPayment.call(ctx)
+            assert.deepEqual(errors, ['Cantidad negativa o incorrecta'], `${view}: ${JSON.stringify(item)}`)
+        }
+    }
+})
 

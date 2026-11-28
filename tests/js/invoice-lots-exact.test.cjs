@@ -87,3 +87,14 @@ test('Vue reacts to incomplete lot inputs and recovers after a valid decimal is 
     state.lotsGroup[0].compromise_quantity='0,3';await Vue.nextTick();assert.equal(state.toAttend,'0')
     state.$destroy()
 })
+
+test('invoice lot selection completion sums exact source quantities', () => {
+    const Vue=require('vue')
+    const {methods:computed}=component('resources/js/views/tenant/documents/partials/lots_group.vue',['quantityCompleted','sourceLots'],'computed')
+    const rows=[{id:1,quantity:'0.1',checked:true},{id:2,quantity:'0.2',checked:true}]
+    const state=new Vue({data:()=>({exactQuantities:true,quantity:'0.3',lotsGroup:rows}),computed})
+    assert.equal(state.quantityCompleted,true)
+    rows[1].checked=false
+    assert.equal(state.quantityCompleted,false)
+    state.$destroy()
+})

@@ -69,22 +69,40 @@ $compose=['docker','compose','--env-file','/dev/null','--project-name',$runId,'-
 $report=$root.'/informes/evidencias/postgresql_17_implementacion/resultados';if (!is_dir($report)) mkdir($report,0755,true);
 file_put_contents($report.'/'.$runId.'-fuentes.json',json_encode($source,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR).PHP_EOL);
 function command(array $command,array $environment,?string $output=null): int {
-    $process=proc_open($command,[0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,$environment);
-    if (!is_resource($process)) throw new RuntimeException('No se pudo ejecutar el proceso de pruebas.');
-    $target=$output ? fopen($output,'w') : STDOUT;
-    stream_set_blocking($pipes[1],false);stream_set_blocking($pipes[2],false);
-    while (!feof($pipes[1]) || !feof($pipes[2])) {
-        $read=[];foreach ([1,2] as $index) if (!feof($pipes[$index])) $read[]=$pipes[$index];
-        if (!$read) break;$write=$except=null;
-        if (@stream_select($read,$write,$except,1)===false) {
-            $message=error_get_last()['message'] ?? 'No se pudo leer la salida del proceso.';
-            if (str_contains($message,'Interrupted system call')) continue;
-            throw new RuntimeException($message);
-        }
-        foreach ($read as $stream) { $bytes=stream_get_contents($stream);if ($bytes!=='') fwrite($stream===$pipes[1] ? $target : STDERR,$bytes); }
+    // Preserve the host's inherited environment exactly. Reconstructing it from
+    // getenv() drops empty GIT_CONFIG_VALUE_n entries and makes every Git-based
+    // source fingerprint fail inside this harness. Apply only this runner's
+    // overrides for the duration of the child process, then restore them.
+    $restore=[];
+    foreach ($environment as $name=>$value) {
+        $current=getenv($name);
+        if ($current===$value) continue;
+        $restore[$name]=$current;
+        putenv($name.'='.$value);
     }
-    fclose($pipes[1]);fclose($pipes[2]);if ($output) fclose($target);
-    return proc_close($process);
+    try {
+        $process=proc_open($command,[0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        if (!is_resource($process)) throw new RuntimeException('No se pudo ejecutar el proceso de pruebas.');
+        $target=$output ? fopen($output,'w') : STDOUT;
+        stream_set_blocking($pipes[1],false);stream_set_blocking($pipes[2],false);
+        while (!feof($pipes[1]) || !feof($pipes[2])) {
+            $read=[];foreach ([1,2] as $index) if (!feof($pipes[$index])) $read[]=$pipes[$index];
+            if (!$read) break;$write=$except=null;
+            if (@stream_select($read,$write,$except,1)===false) {
+                $message=error_get_last()['message'] ?? 'No se pudo leer la salida del proceso.';
+                if (str_contains($message,'Interrupted system call')) continue;
+                throw new RuntimeException($message);
+            }
+            foreach ($read as $stream) { $bytes=stream_get_contents($stream);if ($bytes!=='') fwrite($stream===$pipes[1] ? $target : STDERR,$bytes); }
+        }
+        fclose($pipes[1]);fclose($pipes[2]);if ($output) fclose($target);
+        return proc_close($process);
+    } finally {
+        foreach ($restore as $name=>$value) {
+            if ($value===false) putenv($name);
+            else putenv($name.'='.$value);
+        }
+    }
 }
 $cleaned=false;$started=false;$cleanupOk=true;
 $cleanup=static function () use (&$cleaned,&$started,&$cleanupOk,$compose,$environment,$cache): bool {

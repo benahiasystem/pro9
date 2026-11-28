@@ -80,7 +80,7 @@ test('export recalculation includes header charges once and updates payment tota
             clearGlobalDistributionDiscounts(){},verifyRecalculateTotalTaxed:()=>false,
             setTotalDefaultPayment(){paymentTotals.push(this.form.total)},setPendingAmount(){},calculateFee(){},setTotalPointsBySale(){},
             chargeGlobal:()=>assert.fail('Domestic automatic charges must not run for export')};
-        for(const method of ['sumDiscountsNoBaseByItem','discountGlobalItems','deleteDiscountGlobal','setGlobalDiscount','applyExportGlobalCharge',
+        for(const method of ['sumDiscountsNoBaseByItem','discountGlobalItems','deleteDiscountGlobal','setGlobalDiscount','applyExportGlobalCharge','updateConsumptionSurcharge',
             'invoiceGlobalDiscountExact','invoiceGlobalChargeExact','setInvoiceGlobalCharge'])
             ctx[method]=(...args)=>c.methods[method].apply(ctx,args);
         for(let i=0;i<3;i++)c.methods.calculateTotal.call(ctx);
@@ -88,13 +88,65 @@ test('export recalculation includes header charges once and updates payment tota
         assert.equal(ctx.form.total_exportation,net);assert.equal(ctx.form.total_value,net);assert.equal(ctx.form.total,net);
         assert.equal(ctx.form.total_igv,'0');assert.equal(ctx.form.total_charge,'5');
         assert.deepEqual(paymentTotals,[net,net,net]);
-        assert.deepEqual(ctx.form.charges.map(row=>[row.charge_type_id,row.amount]),[['62','2'],['50','3']]);
+        assert.deepEqual(Array.from(ctx.form.charges,row=>[row.charge_type_id,row.amount]),[['62','2'],['50','3']]);
         ctx.total_global_charge=0.03;c.methods.calculateTotal.call(ctx);
-        assert.deepEqual(ctx.form.charges.map(row=>row.amount),['0.012','0.018']);
+        assert.deepEqual(Array.from(ctx.form.charges,row=>row.amount),['0.012','0.018']);
         assert.equal(ctx.form.total,enabledDiscount?'90.03':'100.03');
         ctx.total_global_charge=0;c.methods.calculateTotal.call(ctx);
         assert.equal(ctx.form.total,enabledDiscount?'90':'100');assert.equal(ctx.form.total_charge,'0');assert.equal(ctx.form.charges.length,0);
     }
+});
+test('the consumption surcharge follows the current exact invoice base and remains separate from export charges',()=>{
+    const ctx={isExportInvoice:false,is_restaurant_active:true,is_consumption_charge:true,restaurant_tip_factor:'10',consumptionChargeManuallyChanged:true,
+        enabled_discount_global:false,recordDiscountsGlobal:false,prepayment_deduction:false,enabledPointSystem:false,
+        total_global_charge:'0',config:{active_allowance_charge:false},form:{items:[{affectation_igv_type_id:'20',quantity:'1',unit_price:'100',
+            total_value:'100',total:'100',total_base_igv:'100',total_igv:'0',total_charge:'0',total_discount:'0',discounts:[]}],
+            discounts:[],charges:[],prepayments:[],total_prepayment:'0'},
+        setTotalDefaultPayment(){},setPendingAmount(){},calculateFee(){},setTotalPointsBySale(){}};
+        for(const name of ['calculateTotal','updateConsumptionSurcharge','applyExportGlobalCharge','chargeGlobal','invoiceGlobalChargeExact','setInvoiceGlobalCharge'])
+        ctx[name]=c.methods[name].bind(ctx);
+    assert.equal(ctx.calculateTotal(),true);
+    assert.equal(ctx.total_consumption_charge,'10');assert.equal(ctx.form.total,'110');
+    ctx.form.items.push({affectation_igv_type_id:'20',quantity:'1',unit_price:'100',total_value:'100',total:'100',
+        total_base_igv:'100',total_igv:'0',total_charge:'0',total_discount:'0',discounts:[]});
+    assert.equal(ctx.calculateTotal(),true);
+    assert.equal(ctx.total_consumption_charge,'20');assert.equal(ctx.form.total,'220');
+    ctx.restaurant_tip_factor='7.5';assert.equal(ctx.calculateTotal(),true);
+    assert.equal(ctx.total_consumption_charge,'15');assert.equal(ctx.form.total,'215');
+    ctx.isExportInvoice=true;ctx.total_global_charge='0';assert.equal(ctx.calculateTotal(),true);
+    assert.deepEqual(Array.from(ctx.form.charges,row=>row.charge_type_id),['46']);
+    assert.equal(ctx.form.total,'215');
+});
+test('restoring a historical consumption surcharge keeps its exact factor and export amount separate',()=>{
+    const ctx={isExportInvoice:true,is_restaurant_active:false,is_consumption_charge:true,restaurant_tip_factor:'25',consumptionChargeManuallyChanged:false,
+        enabled_discount_global:false,recordDiscountsGlobal:false,prepayment_deduction:false,total_global_charge:'5',
+        config:{active_allowance_charge:false},form:{items:[{affectation_igv_type_id:'20',quantity:'1',unit_price:'100',total_value:'100',total:'100',
+            total_base_igv:'100',total_igv:'0',total_charge:'0',total_discount:'0',discounts:[]}],discounts:[],
+            charges:[{charge_type_id:'46',amount:'10',amount_exact:{n:'10',d:'1'},factor:'0.1'},
+                {charge_type_id:'50',amount:'5',amount_exact:{n:'5',d:'1'}}],prepayments:[],total_prepayment:'0'},
+        setTotalDefaultPayment(){},setPendingAmount(){},calculateFee(){},setTotalPointsBySale(){}};
+    for(const name of ['calculateTotal','updateConsumptionSurcharge','applyExportGlobalCharge','invoiceGlobalChargeExact','setInvoiceGlobalCharge'])
+        ctx[name]=c.methods[name].bind(ctx);
+    assert.equal(ctx.calculateTotal(),true);
+    assert.equal(ctx.total_consumption_charge,'10');
+    assert.equal(ctx.form.total,'115');
+    assert.deepEqual(Array.from(ctx.form.charges,row=>row.charge_type_id),['46','50']);
+    assert.deepEqual(Array.from(ctx.form.charges,row=>row.amount),['10','5']);
+});
+test('recalculating a historical consumption surcharge preserves a factor beyond twelve decimals',()=>{
+    const factor='0.1234567890123';
+    const ctx={is_consumption_charge:true,consumptionChargeManuallyChanged:false,restaurant_tip_factor:'12.34567890123',
+        form:{items:[{affectation_igv_type_id:'20',quantity:'1',unit_price:'1000000',total_value:'1000000',total:'1000000',
+            total_base_igv:'1000000',total_igv:'0',total_charge:'0',total_discount:'0',discounts:[]}],discounts:[],
+            charges:[{charge_type_id:'46',factor,amount:'123456.789012',amount_exact:{n:'1234567890123',d:'10000000'}}],
+            prepayments:[],total_prepayment:'0'}};
+    const first=c.methods.updateConsumptionSurcharge.call(ctx);
+    const firstAmount=ctx.form.charges.find(row=>row.charge_type_id==='46').amount_exact;
+    const second=c.methods.updateConsumptionSurcharge.call(ctx);
+    const charge=ctx.form.charges.find(row=>row.charge_type_id==='46');
+    assert.equal(first.decimal(),'123456.7890123');assert.equal(second.decimal(),'123456.7890123');
+    assert.equal(charge.factor.n,'1234567890123');assert.equal(charge.factor.d,'10000000000000');
+    assert.deepEqual(charge.amount_exact,firstAmount);
 });
 test('loading an existing export preserves its rate, collections and object-serialized header adjustments',async()=>{
     const ctx={documentId:1,isUpdateDocument:true,isGeneratedFromExternal:false,table:null,currency_types:[{id:'USD'}],customers:[],form:{discounts:[]},
@@ -107,6 +159,7 @@ test('loading an existing export preserves its rate, collections and object-seri
         clearGlobalDistributionDiscounts(){},verifyRecalculateTotalTaxed:()=>false,
         setTotalDefaultPayment(){},setPendingAmount(){},calculateFee(){},setTotalPointsBySale(){},
         chargeGlobal:()=>assert.fail('Automatic domestic charges cannot replace saved export charges')};
+    ctx.updateConsumptionSurcharge=c.methods.updateConsumptionSurcharge.bind(ctx);
     Object.defineProperty(ctx,'isExportInvoice',{get:()=>['0201','0202','0203'].includes(ctx.form.operation_type_id)});
     for(const method of ['restoreFiscalOptions','sumDiscountsNoBaseByItem','discountGlobalItems','deleteDiscountGlobal','setGlobalDiscount','applyExportGlobalCharge',
         'prepareDataGlobalDiscount','calculateTotal','changeDateOfIssue','invoiceGlobalDiscountExact','setInvoiceGlobalDiscount',

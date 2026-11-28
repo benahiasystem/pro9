@@ -3075,6 +3075,7 @@ export default {
             restaurant_tip_factor: 0,
             is_consumption_charge   : false,
             total_consumption_charge : 0,
+            consumptionChargeManuallyChanged: false,
             consigneds:[],
             consigned_addresses:[],
             customerSearchTerm: '',
@@ -4607,6 +4608,14 @@ export default {
                 data.pending_amount_prepayment || 0;
             this.form.payment_method_type_id = data.payment_method_type_id;
             this.form.charges = Object.values(data.charges || []);
+            const savedConsumptionCharge = this.form.charges.find(charge => charge.charge_type_id === '46');
+            this.is_consumption_charge = Boolean(savedConsumptionCharge);
+            this.consumptionChargeManuallyChanged = false;
+            this.total_consumption_charge = savedConsumptionCharge
+                ? exactAmount(savedConsumptionCharge.amount_exact ?? savedConsumptionCharge.amount ?? '0').decimal() : '0';
+            if (savedConsumptionCharge?.factor != null) {
+                this.restaurant_tip_factor = exactAmount(savedConsumptionCharge.factor).times(100).decimal();
+            }
             // this.form.discounts = this.prepareDataGlobalDiscount(data);
             // this.form.discounts = data.discounts || [];
             this.form.seller_id = data.seller_id;
@@ -4636,7 +4645,8 @@ export default {
                 ? data.invoice.operation_type_id
                 : data.operation_type_id;
             if (this.isExportInvoice) {
-                this.setInvoiceGlobalCharge(exactSum(this.form.charges.map(charge => exactAmount(charge.amount_exact ?? charge.amount ?? '0'))));
+                this.setInvoiceGlobalCharge(exactSum(this.form.charges.filter(charge=>charge.charge_type_id==='50')
+                    .map(charge=>exactAmount(charge.amount_exact ?? charge.amount ?? '0'))));
             } else if (!this.config.active_allowance_charge) {
                 this.setInvoiceGlobalCharge(exactSum(this.form.charges.filter(charge=>charge.charge_type_id==='50')
                     .map(charge=>exactAmount(charge.amount_exact ?? charge.amount ?? '0'))));
@@ -5756,6 +5766,7 @@ export default {
                 return false;
             }
             if (this.prepayment_deduction) this.discountGlobalPrepayment();
+            this.updateConsumptionSurcharge();
             if (this.isExportInvoice) this.applyExportGlobalCharge();
             else this.chargeGlobal();
             Object.assign(this.form, documentTotals(this.form.items, this.form.discounts, this.form.charges, this.form.total_prepayment, this.form.prepayments));
@@ -5796,13 +5807,31 @@ export default {
         applyExportGlobalCharge() {
             const amount = this.invoiceGlobalChargeExact();
             const base = exactValue(documentTotals(this.form.items, this.form.discounts), 'total_value');
-            const charges = this.form.charges.length ? this.form.charges : [{charge_type_id: '50', description: 'Cargos globales', amount: '1'}];
-            const weights = charges.map(row => exactAmount(row.amount_exact ?? row.amount ?? '0'));
+            const retained = this.form.charges.filter(row => row.charge_type_id === '46');
+            const charges = this.form.charges.filter(row => row.charge_type_id !== '46');
+            const weighted = charges.length ? charges : [{charge_type_id: '50', description: 'Cargos globales', amount: '1'}];
+            const weights = weighted.map(row => exactAmount(row.amount_exact ?? row.amount ?? '0'));
             const sum = exactSum(weights);
-            this.form.charges = amount.compare(0) > 0 ? charges.map((charge, index) => {
-                const share = amount.times(sum.compare(0) > 0 ? weights[index] : 1).dividedBy(sum.compare(0) > 0 ? sum : charges.length);
+            const distributed = amount.compare(0) > 0 ? weighted.map((charge, index) => {
+                const share = amount.times(sum.compare(0) > 0 ? weights[index] : 1).dividedBy(sum.compare(0) > 0 ? sum : weighted.length);
                 return {...charge, amount: share.decimal(), amount_exact: share.fraction(), base: base.decimal(), factor: base.compare(0) > 0 ? share.dividedBy(base).decimal() : '0'};
             }) : [];
+            this.form.charges = [...retained, ...distributed];
+        },
+        updateConsumptionSurcharge() {
+            const existing = this.form.charges.find(row => row.charge_type_id === '46');
+            const retained = this.form.charges.filter(row => row.charge_type_id !== '46');
+            const baseCharges = retained.filter(row => row.charge_type_id !== '50');
+            const base = exactValue(documentTotals(this.form.items, this.form.discounts, baseCharges, this.form.total_prepayment, this.form.prepayments), 'total');
+            const factor = existing && !this.consumptionChargeManuallyChanged
+                ? exactAmount(existing.factor ?? '0')
+                : exactAmount(this.restaurant_tip_factor || '0').dividedBy(100);
+            const amount = this.is_consumption_charge ? base.times(factor) : exactAmount(0);
+            this.total_consumption_charge = amount.decimal();
+            this.form.charges = retained;
+            if (amount.compare(0) > 0) this.form.charges.push({charge_type_id: '46', description: 'Recargo al consumo y/o propinas',
+                base: base.decimal(), amount: amount.decimal(), amount_exact: amount.fraction(), factor: factor.fraction()});
+            return amount;
         },
         chargeGlobal() {
             const others = this.form.charges.filter(row => row.charge_type_id !== '50');
@@ -5814,12 +5843,7 @@ export default {
                 base: base.decimal(), amount: amount.decimal(), amount_exact: amount.fraction(), factor: base.compare(0) > 0 ? amount.dividedBy(base).decimal() : '0'});
         },
         chargeConsumptionSurcharge() {
-            this.form.charges = this.form.charges.filter(row => row.charge_type_id !== '46');
-            const base = exactValue(documentTotals(this.form.items, this.form.discounts, this.form.charges, this.form.total_prepayment, this.form.prepayments), 'total');
-            const amount = this.is_consumption_charge ? base.times(this.restaurant_tip_factor || '0').dividedBy(100) : exactAmount(0);
-            this.total_consumption_charge = amount.decimal();
-            if (amount.compare(0) > 0) this.form.charges.push({charge_type_id: '46', description: 'Recargo al consumo y/o propinas',
-                base: base.decimal(), amount: amount.decimal(), amount_exact: amount.fraction(), factor: exactAmount(this.restaurant_tip_factor).dividedBy(100).decimal()});
+            this.consumptionChargeManuallyChanged = true;
             this.calculateTotal();
         },
         // ######## FIN CALCULOS EXACTOS SAB ########
@@ -6381,6 +6405,7 @@ export default {
             }
 
             this.is_consumption_charge = false;
+            this.consumptionChargeManuallyChanged = false;
             let saleCreated = false;
             let path = `/${this.resource}`;
             if (this.isUpdate) {

@@ -472,6 +472,7 @@ trait IvaRetentionPersistenceCases
     public function test_iva_fiscal_ves_is_independent_from_usd_settlement_rate(): void
     {
         [$db,$app,$input] = $this->bootIvaFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $bank=$this->enableUsdRetentionBank($db);
         $input['currency_type_id']='USD';$input['exchange_rate_sale']='10.00000000';$input['payments'][0]['payment_method_type_id']='13';
         $input['payments'][0]['financial_intermediation']='financial_institution';$input['payments'][0]['payment_destination_id']=$bank;

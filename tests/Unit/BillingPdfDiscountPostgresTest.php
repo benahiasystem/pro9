@@ -61,9 +61,9 @@ final class BillingPdfDiscountPostgresTest extends TestCase
             $missing = [];
             foreach ([
                 'default' => ['a4', 'a5', 'ticket_58'],
-                'modern-2027' => ['a4', 'ticket', 'ticket_58'],
-                'Plantilla_personalizable' => ['a4', 'ticket', 'ticket_58'],
-                'marca_de_agua' => ['ticket', 'ticket_50', 'ticket_58'],
+                'modern-2027' => ['a4', 'a5', 'ticket', 'ticket_58'],
+                'Plantilla_personalizable' => ['a4', 'a5', 'ticket', 'ticket_58'],
+                'marca_de_agua' => ['a5', 'ticket', 'ticket_50', 'ticket_58'],
             ] as $design => $formats) {
                 foreach ($formats as $format) {
                     foreach (['guardada' => $invoice, 'vista previa' => $preview] as $context => $document) {

@@ -12,6 +12,7 @@ $image=$name.'-php:17.11';
 $source=postgresqlSourceManifest($root);
 function prepareInfraProject(string $root,string $name,string $directory,string $image,string $database): array {
     foreach (['data','storage/framework/views','storage/framework/cache/data','storage/framework/sessions','storage/logs','storage/app','bootstrap-cache','bcv','php-build/docker','transfer'] as $path) mkdir($directory.'/'.$path,0700,true);
+    chmod($directory.'/transfer',0755); // The private destination mount is read by the Artisan user.
     file_put_contents($directory.'/bcv/.env',"API_TOKEN=fictional-test-only\n");
     $buildInputs=[];
     foreach (['docker/php.Dockerfile','docker/php-entrypoint.sh'] as $file) {
@@ -31,7 +32,7 @@ function prepareInfraProject(string $root,string $name,string $directory,string 
         'postgres'=>['command'=>['postgres','-D','/etc/postgresql','-c','sab.test_run='.$name],'mem_limit'=>'768m','cpus'=>2,'volumes'=>[$directory.'/data:/var/lib/postgresql/data']],
         'php'=>['image'=>$environment['SAB_INFRA_PHP_IMAGE'],'build'=>['context'=>$directory.'/php-build','dockerfile'=>'docker/php.Dockerfile'],'mem_limit'=>'1536m','cpus'=>2,'volumes'=>[
             $root.':/var/www/sab:ro',$directory.'/storage:/var/www/sab/storage',
-            $directory.'/bootstrap-cache:/var/www/sab/bootstrap/cache',$directory.'/app.env:/var/www/sab/.env:ro',
+            $directory.'/bootstrap-cache:/var/www/sab/bootstrap/cache',
             $directory.'/transfer:/sab-transfer:ro']],
         'nginx'=>['mem_limit'=>'128m','cpus'=>1],'redis'=>['mem_limit'=>'128m','cpus'=>1]],
         'networks'=>['default'=>['internal'=>true],'bcv'=>['internal'=>true]]],JSON_UNESCAPED_SLASHES));
@@ -74,10 +75,15 @@ function recoverInfra(array $source,array $sourceEnv,array $destination,array $d
     if ($after['ledger_count']!==$before['ledger_count']+4) throw new RuntimeException('Faltan las operaciones de recuperación de los tenants.');
     unset($before['ledger'],$before['ledger_count'],$after['ledger'],$after['ledger_count']);
     if ($after!==$before) throw new RuntimeException('Difieren las tablas, esquemas o archivos de la recuperación integral.');
+    $cli($destination,$destinationEnv,['artisan','view:cache']);
     $cli($destination,$destinationEnv,['artisan','up']);
     runInfra(array_merge($destination,['up','-d','--no-deps','--wait','--wait-timeout','90','php','redis','centrifugo']),$destinationEnv);
     runInfra(array_merge($destination,['run','-d','--rm','--no-deps','--name',$destinationName.'-http','nginx']),$destinationEnv);
-    $http=$probe($destination,$destinationEnv,'http');
+    try {
+        $http=$probe($destination,$destinationEnv,'http');
+    } finally {
+        runInfra(['docker','rm','-f',$destinationName.'-http'],$destinationEnv);
+    }
     return ['source_cluster'=>$origination,'destination_cluster'=>$recovery,'archive_sha256'=>hash_file('sha256',$directory.'/transfer/integral.zip'),
         'central_tables'=>count($central['central_data'])+1,'central_schema_sha256'=>$central['central_schema'],
         'tenant_tables'=>array_map(static fn($tenant)=>count($tenant['data']),$after['tenants']),
@@ -105,16 +111,20 @@ try {
     runInfra(array_merge($compose,['up','-d','--no-deps','--force-recreate','--wait','--wait-timeout','90','postgres']),$environment);
     if ($sql('SELECT id FROM persistence_probe')!=='17') throw new RuntimeException('No persistieron los datos.');
     $sql('DROP TABLE persistence_probe');
-    runInfra(array_merge($compose,['run','--rm','--no-deps','php','php','artisan','sab:install-postgres']),$environment);
-    runInfra(array_merge($compose,['run','--rm','--no-deps','php','php','artisan','sab:install-postgres','--resume']),$environment);
-    if ($sql('SELECT count(*) FROM users')!=='1' || $sql('SELECT count(*) FROM plans')!=='2') throw new RuntimeException('Semillas incompletas o duplicadas.');
+    foreach ([[],['--resume']] as $options) {
+        runInfra(array_merge($compose,['run','--rm','--no-deps','php','php','artisan','sab:install-postgres'],$options),$environment);
+        if ($sql('SELECT email FROM users')!=='admin@gmail.com' || $sql('SELECT name FROM plans')!=='Ilimitado') {
+            throw new RuntimeException('Semillas incompletas o duplicadas.');
+        }
+    }
+    runInfra(array_merge($compose,['run','--rm','--no-deps','php','php','artisan','view:cache']),$environment);
     runInfra(array_merge($compose,['up','-d','--no-deps','--wait','--wait-timeout','90','php','redis','centrifugo']),$environment);
     runInfra(array_merge($compose,['run','-d','--rm','--no-deps','--name',$name.'-http','nginx']),$environment);$httpStarted=true;
     $status=runInfra(array_merge($compose,['exec','-T','php','php','-r',
         '$url="http://'.$name.'-http/login";$context=stream_context_create(["http"=>["header"=>"Host: central.recovery.example.test\\r\\nAccept: text/html\\r\\n","ignore_errors"=>true,"timeout"=>30]]);$body=file_get_contents($url,false,$context);echo ($http_response_header[0] ?? "missing");if ($body===false || !str_contains($http_response_header[0] ?? ""," 200 ")) exit(1);']),$environment);
     if (runInfra(array_merge($compose,['exec','-T','redis','redis-cli','ping']),$environment)!=='PONG') throw new RuntimeException('Redis temporal no respondió.');
     $report=['run_id'=>$name,'version'=>$version,'roles'=>$roles,'persistence_after_recreate'=>true,'installation_and_resume'=>true,'central_migrations'=>(int)$sql('SELECT count(*) FROM migrations'),
-        'nginx_fpm_http'=>$status,'redis'=>'PONG','centrifugo_health'=>'healthy','temporary_only'=>true];
+        'view_cache'=>true,'nginx_fpm_http'=>$status,'redis'=>'PONG','centrifugo_health'=>'healthy','temporary_only'=>true];
     }
     $code=0;
 } catch (Throwable $error) {
