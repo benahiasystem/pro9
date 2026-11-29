@@ -43,7 +43,9 @@ de las revisiones candidatas pendientes y de la última revisión sana anterior.
    SSM, lectura del prefijo `releases/` y salida HTTPS hacia Docker Hub.
 3. En EC2 instala Docker Compose v2, AWS CLI, jq, curl y flock. Instala `sab-deploy.sh` como
    `/usr/local/sbin/sab-deploy`, propietario root y modo 0755. Copia `deploy.env.example`
-   a `/etc/sab/deploy.env`, llena sus valores y aplica modo 0600. Registra `deploy-ssm.yml`
+   a `/etc/sab/deploy.env`, llena sus valores y aplica modo 0600. Usa en `SAB_COMPOSE_ENV_FILE` el archivo
+   privado de interpolación que emplea la pila activa. En EC2 con origen directo
+   es `/etc/sab/direct-compose.env`. Configura solo las capas aplicadas a la pila activa. Registra `deploy-ssm.yml`
    como el documento de comando `SAB-DeployProduction` y comprueba que el agente soporte
    la interpolación `ENV_VAR` (SSM Agent 3.3.2746.0 o superior).
 4. Registra la línea base conservando el Compose y las imágenes exactas que ya están

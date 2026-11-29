@@ -5,6 +5,11 @@ umask 077
 readonly state=/var/lib/sab-deploy
 readonly config=/etc/sab
 source "$config/deploy.env"
+readonly compose_env=${SAB_COMPOSE_ENV_FILE:-"$config/compose.env"}
+[[ "$compose_env" == "$config/"* && -f "$compose_env" ]] || {
+    echo 'Archivo de entorno de Compose inválido.' >&2
+    exit 1
+}
 : "${AWS_REGION:?}" "${RELEASE_BUCKET:?}" "${DOCKERHUB_USER:?}" "${SAB_HEALTH_URL:?}"
 export AWS_REGION
 
@@ -82,7 +87,7 @@ services:
 YAML
     layers+=(-f "$path/release-images.yml")
     SAB_RUNTIME_ENV_FILE="$config/runtime.env" SAB_PHP_IMAGE="$php_image" SAB_NGINX_IMAGE="$nginx_image" \
-        docker compose -p sab-production --env-file "$config/compose.env" "${layers[@]}" "$@"
+        docker compose -p sab-production --env-file "$compose_env" "${layers[@]}" "$@"
 }
 
 activate() {
