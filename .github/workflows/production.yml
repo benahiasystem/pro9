@@ -18,7 +18,6 @@ jobs:
     env:
       AWS_REGION: ${{ vars.SAB_AWS_REGION }}
       AWS_ROLE_ARN: ${{ vars.SAB_DEPLOY_ROLE_ARN }}
-      AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/sab-oidc
       RELEASE_BUCKET: ${{ vars.SAB_RELEASE_BUCKET }}
       INSTANCE_ID: ${{ vars.SAB_INSTANCE_ID }}
       DOCKERHUB_USER: ${{ vars.SAB_DOCKERHUB_USER }}
@@ -62,6 +61,7 @@ jobs:
             exit 0
           fi
           umask 077
+          export AWS_WEB_IDENTITY_TOKEN_FILE="$RUNNER_TEMP/sab-oidc"
           export DOCKER_CONFIG
           DOCKER_CONFIG=$(mktemp -d)
           trap 'rm -rf "$DOCKER_CONFIG"; rm -f "$RUNNER_TEMP/sab-oidc"' EXIT
