@@ -19,7 +19,7 @@ test('reopening POS payments restores entered receipts instead of suggesting the
             $refs:{enter_amount:{$el:{getElementsByTagName:()=>[input],querySelector:()=>input}}}};
         await component.methods.setInitialAmount.call(ctx);
         assert.equal(ctx.amount,'104',file);assert.equal(ctx.enter_amount,'104',file);assert.deepEqual(ctx.form.payments,rows);
-        const restore={...settlement.methods,form:{total:116,payments:[]},$set:(o,k,v)=>o[k]=v,inputAmount(){this.recalculated=true}};
+        const restore={...settlement.methods,form:{total:116,payments:file==='fast_payment_garage'?[]:rows},$set:(o,k,v)=>o[k]=v,inputAmount(){this.recalculated=true}};
         const key=file==='fast_payment_garage'?'form_pos_garage':'form_pos';
         const restored=load(`resources/js/views/tenant/pos/partials/${file}.vue`,{localStorage:{getItem:requested=>requested===key?JSON.stringify({payment_condition_id:'01',payments:rows}):null}});
         restored.methods.getFormPosLocalStorage.call(restore);

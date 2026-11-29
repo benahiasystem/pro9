@@ -34,6 +34,9 @@ final class DashboardPaymentMethodsPostgresTest extends \PHPUnit\Framework\TestC
     /** Controlled historical headers/receipts exercise the report reader, not receipt admission. */
     private function document(string $amount, string $date, string $currency='VES', string $rate='1'): int
     {
+        if ($currency === 'USD') {
+            \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($this->db);
+        }
         $input=$this->input; $input['external_id']=(string)\Illuminate\Support\Str::uuid();
         $document=(new \App\CoreFacturalo\Facturalo())->save($input)->getDocument();
         $snapshot=$document->calculation_snapshot;
@@ -138,6 +141,7 @@ final class DashboardPaymentMethodsPostgresTest extends \PHPUnit\Framework\TestC
 
     public function test_notes_share_the_applied_amount_basis_and_exclude_changed_or_voided_parents(): void
     {
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($this->db);
         foreach ([[false,'05','1/3'],[true,'05','100'],[false,'11','100']] as [$changed,$state,$amount]) {
             $controller=new \App\Http\Controllers\Tenant\SaleNoteController();
             $note=\App\Models\Tenant\SaleNote::create($controller->mergeData(array_replace($this->input,[

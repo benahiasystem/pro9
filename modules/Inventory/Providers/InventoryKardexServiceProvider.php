@@ -805,9 +805,10 @@ class InventoryKardexServiceProvider extends ServiceProvider
             $warehouse = $this->findWarehouse($devolution_item->devolution->establishment_id);
 
             //$this->createInventory($devolution_item->item_id, $factor * $devolution_item->quantity, $warehouse->id);
-            $this->createInventoryKardex($devolution_item->devolution, $devolution_item->item_id, -$devolution_item->quantity, $warehouse->id);
+            $quantity = ExactDecimal::of($devolution_item->quantity)->negated();
+            $this->createInventoryKardex($devolution_item->devolution, $devolution_item->item_id, $quantity, $warehouse->id);
 
-            $this->updateStock($devolution_item->item_id, -$devolution_item->quantity, $warehouse->id);
+            $this->updateStock($devolution_item->item_id, $quantity, $warehouse->id);
 
             // Lotes de vencimiento (cabecera)
             $lots_group = $devolution_item->item->IdLoteSelected
@@ -830,16 +831,14 @@ class InventoryKardexServiceProvider extends ServiceProvider
                         if (!$lot) {
                             continue;
                         }
-                        $qty = isset($item['compromise_quantity'])
-                            ? (float) $item['compromise_quantity']
-                            : (float) $devolution_item->quantity;
-                        $lot->quantity = $lot->quantity - $qty;
+                        $qty = ExactDecimal::of($item['compromise_quantity'] ?? $devolution_item->quantity);
+                        $lot->quantity = $lot->exactValue('quantity')->minus($qty);
                         $lot->save();
                     }
                 } elseif (is_numeric($lots_group)) {
                     $lot = ItemLotsGroup::find($lots_group);
                     if ($lot) {
-                        $lot->quantity = $lot->quantity - $devolution_item->quantity;
+                        $lot->quantity = $lot->exactValue('quantity')->minus($devolution_item->quantity);
                         $lot->save();
                     }
                 }

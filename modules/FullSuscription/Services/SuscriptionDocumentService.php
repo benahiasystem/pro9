@@ -287,10 +287,11 @@ trait SuscriptionDocumentService
             }
             $fixed = $type === 'discount' && !empty($row['is_amount']);
             $input = $row['percentage'] ?? ($fixed ? ($row['amount'] ?? null) : null);
-            if ($input === null && !$fixed && isset($row['factor'])) {
-                $input = \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::inputRational($row['factor'], 'items.adjustments.factor')->multipliedBy(100));
-            }
-            $value = \App\Support\Exact\Decimal::of(\App\Support\Exact\Decimal::input($input, 'items.adjustments.value'));
+            $factor = $input === null && !$fixed && isset($row['factor'])
+                ? \App\Support\Exact\Decimal::inputRational($row['factor'], 'items.adjustments.factor') : null;
+            $value = $factor === null
+                ? \App\Support\Exact\Decimal::of(\App\Support\Exact\Decimal::input($input, 'items.adjustments.value'))
+                : $factor->multipliedBy(100);
             if ($value->isNegative()) FiscalAmounts::error('items', 'El ajuste de la suscripción no puede ser negativo.');
             $record = [$field => $id, 'description' => $row['description'] ?? '', 'base' => '0', 'amount' => '0', 'factor' => '0'];
             if ($fixed) {
@@ -298,8 +299,8 @@ trait SuscriptionDocumentService
                 $record += ['is_amount' => true, 'amount_exact' => \App\Support\Exact\Decimal::fraction($amount)];
                 $record['amount'] = \App\Support\Exact\Decimal::represent($amount);
             } else {
-                $record['factor'] = \App\Support\Exact\Decimal::represent($value->dividedBy(100));
-                $record['percentage'] = $type === 'charge' ? $value : \App\Support\Exact\Decimal::represent($value);
+                $factor ??= $value->dividedBy(100);
+                $record['factor'] = \App\Support\Exact\Decimal::fraction($factor);
             }
             $result[] = $record;
         }

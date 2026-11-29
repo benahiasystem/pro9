@@ -54,7 +54,7 @@ description: Mantener series, correlativos y grupos de dispositivos de SAB para 
 ## Verificación
 
 - `SeriesNumberingTest`: inicios 100/101 para Factura, crédito, débito, entrega, NV e internos; reversión, duplicados, permisos, sucursales/tenants, grupos y contingencia; series omitidas/null/vacías/espacios, duplicados entre modalidades y emisión 1/2 independiente por sucursal.
-- `SeriesMySqlConcurrencyTest` con `SAB_FISCAL_MYSQL_TESTS=1`: dos procesos contra una base aleatoria temporal; guardados automáticos distintos y números explícitos duplicados; serie vacía concurrente en una sucursal y en dos sucursales. No usar una base real.
+- `SeriesPostgreSQLConcurrencyTest` con `SAB_POSTGRES_TESTS=1`: dos procesos contra una base aleatoria temporal; guardados automáticos distintos y números explícitos duplicados; serie vacía concurrente en una sucursal y en dos sucursales. No usar una base real.
 - `FiscalEmissionSchemaTest` con esa variable: instalación/seeding/integridad/rollback/repetición, ausencia de tablas retiradas y persistencia comercial con el modelo de series.
 - `FiscalIdentityTest` y `FiscalPdfDataTest`: control propio y representación independiente de serie/número; `FiscalEmissionSettingsTest` conserva autenticación/cifrado HKA.
 - `node --test tests/js/*.test.cjs`: filtros, alta/cancelación/errores y grupos. Validar las fuentes Vue sin compilar; aplicar [frontend-build](../frontend-build/SKILL.md).

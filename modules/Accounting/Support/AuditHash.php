@@ -4,7 +4,7 @@ namespace Modules\Accounting\Support;
 
 use Brick\Math\BigDecimal;
 
-/** Versioned encoding, stable across MySQL JSON key order/number formatting. */
+/** Versioned encoding, stable across JSON key order and number formatting. */
 final class AuditHash
 {
     private static function node(mixed $value): array

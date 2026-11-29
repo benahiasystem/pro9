@@ -18,8 +18,8 @@ final class ExactAuditScopeTest extends \PHPUnit\Framework\TestCase
         $result=\exactAuditScopeSummary($rows,$errors,['billing/Invoice.php','billing/nested/Pdf.php','purchases/Purchase.php'],$policy);
         self::assertSame($before,$rows);self::assertSame(1,$result['candidates']);self::assertSame(1,$result['pending']);
         self::assertSame(['billing/Invoice.php'],$result['scanned_files']);
-        self::assertSame(2,$result['pending_outside_scope']);self::assertSame([$errors[0],$errors[2]],$result['registry_errors']);
-        self::assertSame(1,$result['registry_errors_outside_scope']);
+        self::assertSame(2,$result['pending_outside_scope']);self::assertSame([$errors[2]],$result['registry_errors']);
+        self::assertSame(2,$result['registry_errors_outside_scope']);
         self::assertFalse(\exactAuditScopeContains('billingSibling/Invoice.php',$policy));
         self::assertFalse(\exactAuditScopeContains('billing/nested/Pdf.php',$policy));
         self::assertFalse(\exactAuditScopeContains('billing/deep/Pdf.php',['patterns'=>['billing/*.php']]));

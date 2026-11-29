@@ -76,7 +76,7 @@ class VenezuelaCurrencyTest extends TestCase
             );
 
             self::assertStringContainsString('currency_type_id: "VES"', $source, $file);
-            self::assertStringContainsString('=== "VES" ? "USD" : "VES"', $source, $file);
+            self::assertStringContainsString("=== 'VES' ? 'USD' : 'VES'", $source, $file);
         }
     }
 

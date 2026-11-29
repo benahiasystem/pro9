@@ -72,6 +72,24 @@ class ExactCalculationTest extends TestCase
         self::assertSame('299', Decimal::represent(Decimal::read($line, 'total')->multipliedBy(3)));
     }
 
+    public function test_fractional_percentages_remain_exact_for_large_line_adjustments(): void
+    {
+        $percentage = Decimal::fraction(Decimal::of(100)->dividedBy(3));
+        $line = LineCalculation::calculate(['quantity'=>'1','unit_price'=>'1000000000000000',
+            'discounts'=>[['discount_type_id'=>'00','percentage'=>$percentage]],
+            'charges'=>[['charge_type_id'=>'91','percentage'=>$percentage]]], '0');
+
+        self::assertTrue(Decimal::read($line, 'total_discount')->isEqualTo(Decimal::of(1000000000000000)->dividedBy(3)));
+        self::assertTrue(Decimal::read($line, 'total_charge')->isEqualTo(Decimal::of(1000000000000000)->dividedBy(3)));
+
+        $chargesMethod = new \ReflectionMethod(\App\CoreFacturalo\Requests\Inputs\DocumentInput::class, 'charges');
+        $charges = $chargesMethod->invoke(null, ['charges'=>[[
+            'charge_type_id'=>'91','description'=>'Cargo','factor'=>'0','amount'=>'0','base'=>'100',
+            'percentage'=>Decimal::of(100)->dividedBy(3),
+        ]]]);
+        self::assertSame($percentage, $charges[0]['percentage']);
+    }
+
     public function test_installments_keep_original_shares_and_discard_stale_weights_after_manual_changes(): void
     {
         $amounts=Decimal::allocate('100',[1,1,1]);

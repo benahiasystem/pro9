@@ -131,7 +131,7 @@ class Facturalo
             $inputs['establishment_id'] = EstablishmentInput::validatedId($inputs['establishment_id'] ?? null);
             $inputs = \App\Services\Fiscal\PrepaymentReference::prepare($inputs);
         }
-        // Acquire the serialization lock before any consistent read creates a MySQL snapshot.
+        // Acquire the serialization lock before any consistent read creates a transaction snapshot.
         if (in_array($this->type,['credit','debit'],true)) \App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
         if (!in_array($this->type, ['invoice', 'credit', 'debit'], true)) {
             \App\Services\ThirdPartyInvoicePolicy::assertInput($inputs);

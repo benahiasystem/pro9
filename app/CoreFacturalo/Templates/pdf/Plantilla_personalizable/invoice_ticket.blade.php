@@ -643,7 +643,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
         @endforeach
     @endif
 
-    @if($document->total_exportation > 0)
+    @if(\App\Support\Exact\PdfAmounts::read($document, 'total_exportation')->isPositive())
         <tr>
             <td colspan="{{ $colspan_label }}" class="text-right font-bold desc">OP.
                 EXPORTACIÓN: {{ $document->currency_type->symbol }}</td>
@@ -652,7 +652,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     @endif
 
 
-    @if($document->total_exonerated > 0)
+    @if(\App\Support\Exact\PdfAmounts::read($document, 'total_exonerated')->isPositive())
         <tr>
             <td colspan="{{ $colspan_label }}" class="text-right font-bold desc">Total exento: {{ $document->currency_type->symbol }}</td>
             <td class="text-right font-bold desc">{{ \App\Support\Exact\Decimal::format(\App\Support\Exact\PdfAmounts::read($document, 'total_exonerated'), 2) }}</td>
@@ -660,13 +660,13 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     @endif
 
     @if ($document->document_type_id === '07')
-        @if($document->total_taxed >= 0)
+        @if(!\App\Support\Exact\PdfAmounts::read($document, 'total_taxed')->isNegative())
             <tr>
                 <td colspan="{{ $colspan_label }}" class="text-right font-bold desc">Base imponible: {{ $document->currency_type->symbol }}</td>
                 <td class="text-right font-bold desc">{{ \App\Support\Exact\Decimal::format(\App\Support\Exact\PdfAmounts::read($document, 'total_taxed'), 2) }}</td>
             </tr>
         @endif
-    @elseif($document->total_taxed > 0)
+    @elseif(\App\Support\Exact\PdfAmounts::read($document, 'total_taxed')->isPositive())
         <tr>
             <td colspan="{{ $colspan_label }}" class="text-right font-bold desc">Base imponible: {{ $document->currency_type->symbol }}</td>
             <td class="text-right font-bold desc">{{ \App\Support\Exact\Decimal::format(\App\Support\Exact\PdfAmounts::read($document, 'total_taxed'), 2) }}</td>
@@ -691,7 +691,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
         $invoiceDiscountWithIgv = $specialTicketTotals['discount'] ?? \App\Support\Exact\PdfAmounts::read($document, 'total_discount_with_igv');
         // ######## FIN TOTALES FISCALES DEL TICKET ########
     @endphp
-    @if($document->subtotal > 0)
+    @if(\App\Support\Exact\PdfAmounts::read($document, 'subtotal')->isPositive())
         @php
             $labelSubtotal = $invoiceDiscountWithIgv->isPositive() ? 'SUMA DE IMPORTES' : 'SUBTOTAL';
             $subtotal = $specialTicketTotals['subtotal'] ?? ($invoiceDiscountWithIgv->isPositive() ? \App\Support\Exact\PdfAmounts::read($document, 'subtotal')->plus($invoiceDiscountWithIgv) : \App\Support\Exact\PdfAmounts::read($document, 'subtotal'));

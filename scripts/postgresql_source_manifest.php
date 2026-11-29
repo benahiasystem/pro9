@@ -20,7 +20,7 @@ function postgresqlSourceManifest(string $root): array
 function postgresqlSourceFiles(string $root,array $paths): array
 {
     $files=[];
-    $fixedInputs=array_map(static fn($name)=>'informes/evidencias/postgresql_17_implementacion/'.$name,
+    $fixedInputs=array_map(static fn($name)=>'tests/Fixtures/PostgreSQL/'.$name,
         ['esquema.json','referencia_rendimiento_postgresql.json','casts_exactos_efectivos.json']);
     foreach (array_unique($paths) as $path) {
         if (!preg_match('~^(?:app/|modules/|database/|config/|routes/|resources/|tests/|scripts/|docker/|\.github/|\.gitattributes$|public/build/|public/porto-ecommerce/assets/js/(?:cart|main)\.js$|vite\.config\.js$|modules_statuses\.json$|composer\.(?:json|lock)$|package(?:-lock)?\.json$|phpunit\.xml$|docker-compose[^/]*\.yml$)~',$path)

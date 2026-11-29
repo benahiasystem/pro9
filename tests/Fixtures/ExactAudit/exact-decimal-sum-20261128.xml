@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests\Unit\ExactExtensionPersistenceTest" file="/home/benahia/benahia/pro/Pro9-worktrees/cierre-laravel10-tenancy2/tests/Unit/ExactExtensionPersistenceTest.php" tests="1" assertions="3" errors="0" warnings="0" failures="0" skipped="0" time="0.259933">
+    <testcase name="test_snapshot_cache_invalidates_and_sum_keeps_small_denominators" class="Tests\Unit\ExactExtensionPersistenceTest" classname="Tests.Unit.ExactExtensionPersistenceTest" file="/home/benahia/benahia/pro/Pro9-worktrees/cierre-laravel10-tenancy2/tests/Unit/ExactExtensionPersistenceTest.php" line="86" assertions="3" time="0.259933"/>
+  </testsuite>
+</testsuites>

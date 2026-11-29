@@ -8,7 +8,7 @@ Laravel, servidor de API, tabla de usuarios ni autenticación paralela.
   `/api/login`. La verificación de operaciones críticas es adicional al login.
 - Persistencia: conexión `tenant` de SAB; tablas propias `accounting_*`.
   Cada libro se delimita por organización y empresa, con claves compuestas.
-- Compatibilidad actual: Laravel 9, PHP 8.2 y MySQL 5.7 de SAB. No actualizar
+- Compatibilidad actual: Laravel 10, PHP 8.2 y PostgreSQL 17 de SAB. No actualizar
   las dependencias globales como consecuencia de añadir este módulo.
 - Trabajo autorizado en `develop`, dentro del worktree aislado de contabilidad. No cambiar, limpiar ni guardar los cambios ajenos del original.
 - Todas las pruebas deben usar bases, red, caché y almacenamiento aislados.

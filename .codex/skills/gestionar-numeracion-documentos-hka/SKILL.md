@@ -32,7 +32,7 @@ Conservar la evidencia ligada al UUID e intento actuales en el JSON de emisión.
 
 Sólo la ausencia acreditada en ambas consultas permite el reintento existente después de30 segundos. Timeout, respuesta incompleta o identidad contradictoria conservan incertidumbre y bloqueo, sin afirmar duplicidad. Distinguir autorización de reenvío y ausencia de la operación actual: esta última puede permitir anulación exclusivamente local aun con conflicto, respetando las dependencias comerciales y sin llamar a Anular sobre la operación ajena.
 
-Verificar `HkaCreditNumberingTest`, los casos MySQL `test_note_numbering_*` de `FiscalEmissionSchemaTest` y `tests/js/hka-emission-ui.test.cjs`; los comprobantes y controles concretos de evidencia permanecen en el informe.
+Verificar `HkaCreditNumberingTest`, los casos PostgreSQL `test_note_numbering_*` de `FiscalEmissionSchemaTest` y `tests/js/hka-emission-ui.test.cjs`; los comprobantes y controles concretos de evidencia permanecen en el informe.
 
 ## Pruebas de nuevas operaciones
 

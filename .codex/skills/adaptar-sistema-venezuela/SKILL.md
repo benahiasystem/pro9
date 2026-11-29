@@ -37,7 +37,7 @@ description: Coordinar y documentar SAB para instalaciones nuevas en Venezuela, 
 1. Usar `reconstruir-migraciones-tenant` al modificar el esquema inicial; comparar instalaciones temporales completas, sin copiar un tenant real.
 2. Mantener una migración por cada tabla de aplicación y excluir la tabla técnica `migrations`.
 3. Crear todas las tablas sin claves foráneas y agregarlas en una migración final para evitar errores de orden o ciclos.
-4. Conservar comentarios, tipos, defaults, índices, motores y collations mediante el DDL efectivo de MySQL.
+4. Conservar comentarios, tipos, defaults, índices, motores y collations mediante el DDL efectivo de PostgreSQL.
 5. Cargar los catálogos vigentes mediante `TenantMigrationDataSeeder`, antes de `TenancyMockDataSeeder`. No transformar registros existentes ni conservar estados transitorios de módulos.
 6. No conservar referencias a migraciones incrementales retiradas; los contratos deben localizar la migración consolidada por nombre de tabla.
 

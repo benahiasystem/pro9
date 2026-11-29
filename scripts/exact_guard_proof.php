@@ -17,6 +17,11 @@ function exactAuditGuardProof(\PhpParser\Node $node): ?string
 {
     if (exactAuditRenderedDecimal($node)) return 'rendered_exact_decimal';
     if (exactAuditLiteralIntegerArithmetic($node)) return 'literal_integer_arithmetic';
+    if ($node instanceof \PhpParser\Node\Expr\StaticCall && $node->name instanceof \PhpParser\Node\Identifier
+        && strtolower((string)$node->name) === 'sum' && $node->class instanceof \PhpParser\Node\Name) {
+        $class=$node->class instanceof \PhpParser\Node\Name\FullyQualified ? $node->class : $node->class->getAttribute('resolvedName');
+        if ($class && strtolower((string)$class) === 'app\\support\\exact\\decimal') return 'exact_decimal_sum';
+    }
     // PHP + with an array literal can only union arrays (or fail with TypeError).
     // This does not approve arithmetic nested inside its keys or values.
     if (($node instanceof \PhpParser\Node\Expr\BinaryOp\Plus || $node instanceof \PhpParser\Node\Expr\AssignOp\Plus)
@@ -43,6 +48,9 @@ function exactAuditGuardProof(\PhpParser\Node $node): ?string
     $equal = $strict || $node instanceof \PhpParser\Node\Expr\BinaryOp\Equal || $node instanceof \PhpParser\Node\Expr\BinaryOp\NotEqual;
     if (!$equal) return null;
     foreach ([$node->left, $node->right] as $operand) {
+        $other = $operand === $node->left ? $node->right : $node->left;
+        if ($strict && $operand instanceof \PhpParser\Node\Scalar\String_ && preg_match('/^\d+$/', $operand->value)
+            && exactAuditIdentifierField($other)) return 'strict_identifier_equality';
         if ($operand instanceof \PhpParser\Node\Scalar\String_ && !is_numeric($operand->value) && $operand->value !== '') return 'nonnumeric_string_equality';
         if ($strict && $operand instanceof \PhpParser\Node\Scalar\String_ && $operand->value === '') return 'strict_empty_string_guard';
         if ($strict && $operand instanceof \PhpParser\Node\Expr\ConstFetch && in_array(strtolower($operand->name->toString()), ['null','true','false'], true)) return 'strict_type_guard';
@@ -50,6 +58,23 @@ function exactAuditGuardProof(\PhpParser\Node $node): ?string
             && $operand->name instanceof \PhpParser\Node\Identifier && strtolower((string)$operand->name) === 'class') return 'class_name_equality';
     }
     return null;
+}
+
+/** Strictly compared ID fields select catalog/document codes; they are not amounts. */
+function exactAuditIdentifierField(\PhpParser\Node $node): bool
+{
+    if ($node instanceof \PhpParser\Node\Expr\Variable && is_string($node->name)) return (bool) preg_match('/(?:^|_)id$/i', $node->name);
+    if ($node instanceof \PhpParser\Node\Expr\PropertyFetch && $node->name instanceof \PhpParser\Node\Identifier) {
+        return (bool) preg_match('/(?:^|_)id$/i', (string) $node->name);
+    }
+    if ($node instanceof \PhpParser\Node\Expr\Cast\String_) return exactAuditIdentifierField($node->expr);
+    if ($node instanceof \PhpParser\Node\Expr\BinaryOp\Coalesce
+        && ($node->right instanceof \PhpParser\Node\Expr\ConstFetch
+            && strtolower($node->right->name->toString()) === 'null'
+            || $node->right instanceof \PhpParser\Node\Scalar\String_ && $node->right->value === '')) {
+        return exactAuditIdentifierField($node->left);
+    }
+    return false;
 }
 
 /** Literal-only integer operations, exact at every intermediate step on 64-bit PHP and JS. */

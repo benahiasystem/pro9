@@ -116,8 +116,8 @@ test('web invoice shows why USD cash has zero IGTF and applies 3% for an eligibl
 function formMethods() {
     const declaration = parser.parse(formSource.script.content, {sourceType:'module'}).program.body.find(node => node.type === 'ExportDefaultDeclaration').declaration
     const methods = declaration.properties.find(node => node.key?.name === 'methods').value.properties
-    return vm.runInNewContext(`({${['initForm', 'calculateTotal'].map(name => generate(methods.find(node => node.key?.name === name)).code).join(',')}})`, {
-        documentTotals, moment:require('moment'), window:{salesDocumentsVes:false},
+    return vm.runInNewContext(`({${['initForm', 'calculateTotal', 'updateConsumptionSurcharge'].map(name => generate(methods.find(node => node.key?.name === name)).code).join(',')}})`, {
+        documentTotals, exactAmount, exactValue, moment:require('moment'), window:{salesDocumentsVes:false},
     })
 }
 

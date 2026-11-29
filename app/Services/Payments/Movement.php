@@ -144,7 +144,7 @@ final class Movement
         if ($source instanceof \Modules\Hotel\Models\HotelRentItemPayment) $parent=$parent->hotel_rent;
         $currency = $source->currency_type_id ?? ($source instanceof \Modules\Hotel\Models\HotelRentItemPayment ? $parent->getDefaultCurrency() : $parent->currency_type_id);
         if (!in_array($currency, ['VES','USD'], true)) Classification::error('currency_type_id', 'El movimiento debe identificar su moneda recibida VES/USD.');
-        // Use a current locking read even if a relation was previously loaded in an older MySQL snapshot.
+        // Use a current locking read even if a relation was previously loaded in an older transaction snapshot.
         $method = $opening ? null : ($source instanceof ExpensePayment ? $source->expense_method_type
             : ($global->relationLoaded('lockedReceiptMethods')
                 ? $global->getRelation('lockedReceiptMethods')->find($db, $source->payment_method_type_id)

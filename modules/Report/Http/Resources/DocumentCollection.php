@@ -24,7 +24,7 @@ class DocumentCollection extends ResourceCollection
         $documents->filter(fn ($row) => $row->document_type_id === '01')->loadMissing('affected_documents.document');
         // ########## INICIO CAMBIO POSTGRESQL 17
         $customers=\App\Models\Tenant\Person::whereIn('id',$this->collection->pluck('customer_id')->unique()->all())
-            ->with(['district','department','province'])->get()->keyBy('id')->all();
+            ->withOnly(['district','department','province'])->get()->keyBy('id')->all();
         // ######### FIN CAMBIO POSTGRESQL 17
         $itemIds = $documents->flatMap(fn ($document) => $document->items->pluck('item_id'))
             ->filter()->unique()->values();
@@ -47,6 +47,8 @@ class DocumentCollection extends ResourceCollection
                 $affected_document = $row->note->affected_document ? $row->note->affected_document->number_full : \App\Services\Fiscal\FiscalIdentity::numberFull($series, $number);
             }
 
+            $customer = $row->customer;
+            $fiscalIdentity = $row->fiscal_identity;
             $signal = $row->document_type_id;
             $state = $row->state_type_id;
 
@@ -73,24 +75,24 @@ class DocumentCollection extends ResourceCollection
                 'fiscal_environment_description' => $row->fiscal_environment_type->description,
                 'date_of_issue' => $row->date_of_issue->format('Y-m-d'),
                 'date_of_due' => (in_array($row->document_type_id, ['01'])) ? $row->invoice->date_of_due->format('Y-m-d') : null,
-                'serie' => $row->fiscal_identity['series'],
-                'fiscal_identity' => $row->fiscal_identity,
-                'number' => $row->fiscal_identity['document_number'],
-                'customer_name' => $row->customer->name,
-                'customer_number' => format_person_identity_document($row->customer),
+                'serie' => $fiscalIdentity['series'],
+                'fiscal_identity' => $fiscalIdentity,
+                'number' => $fiscalIdentity['document_number'],
+                'customer_name' => $customer->name,
+                'customer_number' => format_person_identity_document($customer),
                 'currency_type_id' => $row->currency_type_id,
                 'district' => $stablishment_info['district'],
                 'department' => $stablishment_info['department'],
                 'province' => $stablishment_info['province'],
-                'client_direction' => $row->customer->name,
-                'ruc' => $row->customer->number,
+                'client_direction' => $customer->name,
+                'ruc' => $customer->number,
                 'note_sale' => $row->sale_note?$row->sale_note->number_full:'',
                 'date_sale' => $row->sale_note?$row->sale_note->date_of_issue->format('Y-m-d'):'',
                 'payment_form' => \App\Services\Payments\ReceiptPresentation::firstMethod($row->payments),
                 'payment_method' => $payment_description,
-                'series' => $row->fiscal_identity['series'],
+                'series' => $fiscalIdentity['series'],
                 'establishment_id' => $row->establishment_id,
-                'alone_number' => $row->fiscal_identity['document_number'],
+                'alone_number' => $fiscalIdentity['document_number'],
                 'purchase_order' => $row->purchase_order,
                 'guides' => !empty($row->guides)?(array)$row->guides:null,
 
@@ -125,12 +127,13 @@ class DocumentCollection extends ResourceCollection
                 'web_platforms' => $web_platforms,
                 'plate_number' => $row->plate_number,
                 'items' => $row->items->map(function($row, $key) {
+                    $quantity = \App\Support\Exact\Decimal::read($row, 'quantity');
                     return [
                         'key' => $key + 1,
                         'id' => $row->id,
                         'description' => $row->item->description,
-                        'quantity' => \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::read($row, 'quantity')),
-                        'quantity_fraction' => \App\Support\Exact\Decimal::fraction(\App\Support\Exact\Decimal::read($row, 'quantity'))
+                        'quantity' => \App\Support\Exact\Decimal::represent($quantity),
+                        'quantity_fraction' => \App\Support\Exact\Decimal::fraction($quantity)
                     ];
                 }),
 

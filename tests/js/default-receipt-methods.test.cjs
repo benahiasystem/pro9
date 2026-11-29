@@ -258,6 +258,8 @@ test('POS multiple payments accept only classified receipt methods and retain al
     const run=(group,name)=>vm.runInNewContext(`({${generate(group.properties.find(node=>node.key?.name===name)).code}}).${name}`)
     const ctx={payment_method_types:[{id:'09',collection_kind:'account',is_active:true},{id:'04',collection_kind:'cash',is_active:true},{id:'01',collection_kind:'credit',is_active:true},{id:'07',collection_kind:'unclassified',is_active:true}],draftPayments:[{payment_method_type_id:'09',payment:'2'},{payment_method_type_id:'04',payment:'3'}],payments:[],enabled_payments:false,clonePayments:rows=>rows.map(row=>({...row})),events:[],$emit(...args){this.events.push(args)}}
     assert.deepEqual(Array.from(run(computed,'receiptMethods').call(ctx),x=>x.id),['09','04'])
+    ctx.parentOwnsPayments=false
+    ctx.isCurrentPaymentDraft=run(methods,'isCurrentPaymentDraft').bind(ctx)
     run(methods,'accept').call(ctx)
     assert.deepEqual(ctx.payments.map(x=>x.payment_method_type_id),['09','04'])
     assert.ok(ctx.events.some(event=>event[0]==='setPaymentMethod' && event[1]===null))

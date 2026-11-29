@@ -93,6 +93,42 @@ test('fallo sin tasa bloquea el cálculo y permite recuperar mediante reintento'
     assert.equal(ensurePosRate(ctx), true)
 })
 
+test('ignora un error de tasa tardío tras reemplazar el formulario', async () => {
+    const ctx = component(), pending = deferred()
+    ctx.searchExchangeRateByDate = () => pending.promise
+    const request = refreshPosRate(ctx)
+    ctx.form = {exchange_rate_sale:null, date_of_issue:'2026-11-01'}
+    pending.reject(new Error('solicitud obsoleta'))
+    assert.equal(await request, null)
+    assert.equal(ctx.exchangeRateError, '')
+    assert.equal(ctx.posRatePending, false)
+})
+
+test('ignora un error de tasa tardío tras cambiar la fecha', async () => {
+    const ctx = component(), pending = deferred()
+    ctx.searchExchangeRateByDate = () => pending.promise
+    const request = refreshPosRate(ctx)
+    ctx.form.date_of_issue = '2026-11-01'
+    pending.reject(new Error('solicitud de otra fecha'))
+    assert.equal(await request, null)
+    assert.equal(ctx.exchangeRateError, '')
+    assert.equal(ctx.posRatePending, false)
+})
+
+test('un error de tasa descartado no cambia el estado de la solicitud nueva', async () => {
+    const ctx = component(), first = deferred(), second = deferred()
+    let count = 0
+    ctx.searchExchangeRateByDate = () => ++count === 1 ? first.promise : second.promise
+    const old = refreshPosRate(ctx), latest = refreshPosRate(ctx)
+    first.reject(new Error('respuesta anterior'))
+    assert.equal(await old, null)
+    assert.equal(ctx.exchangeRateError, '')
+    assert.equal(ctx.posRatePending, true)
+    second.resolve('40')
+    assert.equal(await latest, '40.00000000')
+    assert.equal(ctx.posRatePending, false)
+})
+
 for (const file of ['index.vue', 'fast.vue', 'garage.vue']) {
     const vue = compiler.parseComponent(fs.readFileSync(`resources/js/views/tenant/pos/${file}`, 'utf8'))
     const ast = parser.parse(vue.script.content, {sourceType:'module'})

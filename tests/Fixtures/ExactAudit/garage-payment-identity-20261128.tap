@@ -1,0 +1,184 @@
+TAP version 13
+# Subtest: Garage mantiene el estado vigente al confirmar una nota de venta
+ok 1 - Garage mantiene el estado vigente al confirmar una nota de venta
+  ---
+  duration_ms: 31.825394
+  type: 'test'
+  ...
+# Subtest: Garage no cancela si paymentState ya apunta a otro borrador
+ok 2 - Garage no cancela si paymentState ya apunta a otro borrador
+  ---
+  duration_ms: 5.138858
+  type: 'test'
+  ...
+# Subtest: Garage no cancela si paymentState cambia durante la confirmación
+ok 3 - Garage no cancela si paymentState cambia durante la confirmación
+  ---
+  duration_ms: 4.535854
+  type: 'test'
+  ...
+# Subtest: Garage no cancela si solo se reemplaza form durante la confirmación
+ok 4 - Garage no cancela si solo se reemplaza form durante la confirmación
+  ---
+  duration_ms: 5.179634
+  type: 'test'
+  ...
+# Subtest: Garage no limpia si solo se reemplaza form durante la espera de cancelación
+ok 5 - Garage no limpia si solo se reemplaza form durante la espera de cancelación
+  ---
+  duration_ms: 4.95925
+  type: 'test'
+  ...
+# Subtest: POS rápido descarta el POST si cambia solo el estado vigente de pago
+ok 6 - POS rápido descarta el POST si cambia solo el estado vigente de pago
+  ---
+  duration_ms: 39.913612
+  type: 'test'
+  ...
+# Subtest: POS rápido descarta el catálogo si cambia solo el estado vigente de pago
+ok 7 - POS rápido descarta el catálogo si cambia solo el estado vigente de pago
+  ---
+  duration_ms: 5.629888
+  type: 'test'
+  ...
+# Subtest: payment.vue impide dos envíos mientras espera la evaluación fiscal
+ok 8 - payment.vue impide dos envíos mientras espera la evaluación fiscal
+  ---
+  duration_ms: 21.334472
+  type: 'test'
+  ...
+# Subtest: payment.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 01
+ok 9 - payment.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 01
+  ---
+  duration_ms: 2.93878
+  type: 'test'
+  ...
+# Subtest: payment.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 80
+ok 10 - payment.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 80
+  ---
+  duration_ms: 1.380919
+  type: 'test'
+  ...
+# Subtest: payment.vue confirma una venta vigente una sola vez
+ok 11 - payment.vue confirma una venta vigente una sola vez
+  ---
+  duration_ms: 2.847365
+  type: 'test'
+  ...
+# Subtest: payment.vue conserva el borrador si hay edicion durante el POST
+ok 12 - payment.vue conserva el borrador si hay edicion durante el POST
+  ---
+  duration_ms: 8.181618
+  type: 'test'
+  ...
+# Subtest: payment.vue conserva el borrador si hay desmontaje durante el POST
+ok 13 - payment.vue conserva el borrador si hay desmontaje durante el POST
+  ---
+  duration_ms: 1.761247
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue impide dos envíos mientras espera la evaluación fiscal
+ok 14 - fast_payment.vue impide dos envíos mientras espera la evaluación fiscal
+  ---
+  duration_ms: 2.963657
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 01
+ok 15 - fast_payment.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 01
+  ---
+  duration_ms: 1.068709
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 80
+ok 16 - fast_payment.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 80
+  ---
+  duration_ms: 1.372556
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue confirma una venta vigente una sola vez
+ok 17 - fast_payment.vue confirma una venta vigente una sola vez
+  ---
+  duration_ms: 1.241457
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue conserva el borrador si hay edicion durante el POST
+ok 18 - fast_payment.vue conserva el borrador si hay edicion durante el POST
+  ---
+  duration_ms: 2.902198
+  type: 'test'
+  ...
+# Subtest: fast_payment.vue conserva el borrador si hay desmontaje durante el POST
+ok 19 - fast_payment.vue conserva el borrador si hay desmontaje durante el POST
+  ---
+  duration_ms: 1.73505
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue impide dos envíos mientras espera la evaluación fiscal
+ok 20 - fast_payment_garage.vue impide dos envíos mientras espera la evaluación fiscal
+  ---
+  duration_ms: 4.580353
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 01
+ok 21 - fast_payment_garage.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 01
+  ---
+  duration_ms: 1.016407
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 80
+ok 22 - fast_payment_garage.vue no vincula otra caja ni reinicia la venta nueva ante respuesta tardía de 80
+  ---
+  duration_ms: 1.585426
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue confirma una venta vigente una sola vez
+ok 23 - fast_payment_garage.vue confirma una venta vigente una sola vez
+  ---
+  duration_ms: 0.948038
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue conserva el borrador si hay edicion durante el POST
+ok 24 - fast_payment_garage.vue conserva el borrador si hay edicion durante el POST
+  ---
+  duration_ms: 2.606315
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue conserva el borrador si hay desmontaje durante el POST
+ok 25 - fast_payment_garage.vue conserva el borrador si hay desmontaje durante el POST
+  ---
+  duration_ms: 1.23892
+  type: 'test'
+  ...
+# Subtest: ocultar opciones no cancela la venta siguiente tras un éxito
+ok 26 - ocultar opciones no cancela la venta siguiente tras un éxito
+  ---
+  duration_ms: 31.866415
+  type: 'test'
+  ...
+# Subtest: la cancelación rápida no limpia ni reinicia una venta reemplazada durante la espera
+ok 27 - la cancelación rápida no limpia ni reinicia una venta reemplazada durante la espera
+  ---
+  duration_ms: 14.23078
+  type: 'test'
+  ...
+# Subtest: payment.vue no cancela durante un envío o tras reemplazar el borrador
+ok 28 - payment.vue no cancela durante un envío o tras reemplazar el borrador
+  ---
+  duration_ms: 30.708881
+  type: 'test'
+  ...
+# Subtest: fast_payment_garage.vue no cancela durante un envío o tras reemplazar el borrador
+ok 29 - fast_payment_garage.vue no cancela durante un envío o tras reemplazar el borrador
+  ---
+  duration_ms: 25.378322
+  type: 'test'
+  ...
+1..29
+# tests 29
+# suites 0
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 809.858525

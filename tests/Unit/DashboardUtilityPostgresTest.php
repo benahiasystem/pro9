@@ -28,6 +28,9 @@ final class DashboardUtilityPostgresTest extends \PHPUnit\Framework\TestCase
     private function invoice(array $options=[]): array
     {
         [$db,$app,$input]=(new \ReflectionMethod($this->fixture,'bootHkaFixture'))->invoke($this->fixture,false);
+        if (($options['currency'] ?? 'VES') === 'USD') {
+            \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
+        }
         $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
         $item=Item::findOrFail($input['items'][0]['item_id']);
         $item->currency_type_id=$options['item_currency'] ?? 'VES';

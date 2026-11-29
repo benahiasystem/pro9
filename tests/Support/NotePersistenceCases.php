@@ -167,7 +167,7 @@ trait NotePersistenceCases
         $db->table('document_note_adjustments')->update(['status'=>'pending']);
         NoteAdjustment::resumeInvoice($invoice);
         self::assertSame(['applied','applied'],$db->table('document_note_adjustments')->orderBy('id')->pluck('status')->all());
-        // MySQL repeatable-read may have an earlier snapshot of credits in the outer transaction.
+        // A repeatable read may have an earlier snapshot of credits in the outer transaction.
         foreach ([[$invoice,'1'],[$note,'0']] as [$document,$value]) {
             $snapshot=$document->fresh()->calculation_snapshot;
             foreach (['total_igv','total_value'] as $field) $snapshot['values'][$field]=\App\Support\Exact\Decimal::fraction($value);

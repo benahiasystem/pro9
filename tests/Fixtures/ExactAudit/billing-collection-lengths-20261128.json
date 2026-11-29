@@ -1,0 +1,24 @@
+{
+  "cases": {
+    "23f7eac779b128c4024fdcb0": {
+      "line": 231,
+      "symbol": "prepareDataGlobalDiscount",
+      "operation": "native_===",
+      "expression": "discounts.length === 1",
+      "kind": "typed ternary",
+      "file": "resources/js/components/secondary/ListRestrictItems.vue",
+      "sha256": "df788bd20b22b69cd20a277d4c0ca3a0255e1ac134678f55057f42130264dd2b"
+    },
+    "ccae5b7d968acc71bf15ed0a": {
+      "line": 1157,
+      "symbol": "normalizeOptions",
+      "operation": "native_===",
+      "expression": "options.length === 1",
+      "kind": "Array.isArray",
+      "file": "resources/js/views/tenant/documents/index.vue",
+      "sha256": "640ae39a96d6d5dd6c7a164c03e77e4f946f0dc79f5bb041bc5b4869e3ba3ce2"
+    }
+  },
+  "positive_controls": 7,
+  "negative_controls": 13
+}

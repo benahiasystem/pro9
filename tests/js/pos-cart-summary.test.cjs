@@ -53,6 +53,6 @@ test('POS invoice cart rounds the payable amount directly from the exact fractio
     view.form.document_type_id = '80'
     assert.deepEqual(amounts(view), {rows: ['Total exento Bs. 0.01', 'TOTAL Bs. 0.01'], pay: 'Bs. 0.01'})
     view.form.total = '1.005'
-    assert.deepEqual(amounts(view), {rows: ['Total exento Bs. 0.01', 'TOTAL Bs. 1.00'], pay: 'Bs. 1.00'})
+    assert.deepEqual(amounts(view), {rows: ['Total exento Bs. 0.01', 'TOTAL Bs. 1.01'], pay: 'Bs. 1.01'})
     view.$destroy()
 })

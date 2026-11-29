@@ -10,7 +10,7 @@ use App\CoreFacturalo\Facturalo;
 use Illuminate\Support\Str;
 
 $root=dirname(__DIR__); $host=$argv[1] ?? '';
-if (!$host || getenv('SAB_POSTGRES_TESTS') !== '1') exit("Specify a source host and explicitly enable isolated MySQL tests.\n");
+if (!$host || getenv('SAB_POSTGRES_TESTS') !== '1') exit("Specify a source host and explicitly enable isolated PostgreSQL tests.\n");
 $app=require $root.'/bootstrap/app.php';$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $hostname=App\Tenancy\Models\Hostname::where('fqdn',$host)->firstOrFail();
 app(App\Tenancy\Environment::class)->tenant($hostname->website);

@@ -52,6 +52,13 @@ final class DashboardRankingsPostgresTest extends \PHPUnit\Framework\TestCase
         $input['items'][0]=array_replace($input['items'][0],['item_id'=>$item->id,'item'=>$item->toArray(),
             'quantity'=>$options['quantity'] ?? '1','unit_price'=>$options['price'] ?? '1','affectation_igv_type_id'=>'20']);
         foreach (['price_input','quantity_input'] as $field) if (isset($options[$field])) $input['items'][0][$field]=$options[$field];
+        if (isset($options['price_currency'])) {
+            $input['items'][0]['price_input']=[
+                'amount'=>$options['price_input_amount'] ?? $options['price'] ?? '1',
+                'currency_type_id'=>$options['price_currency'],
+                'includes_iva'=>true,
+            ];
+        }
         if (isset($options['presentation'])) $input['items'][0]['item']['presentation']=$options['presentation'];
         if (isset($options['discounts'])) $input['discounts']=$options['discounts'];
         if (isset($options['person'])) {
@@ -101,13 +108,16 @@ final class DashboardRankingsPostgresTest extends \PHPUnit\Framework\TestCase
 
     public function test_customer_ranking_converts_credit_notes_at_their_historical_rate(): void
     {
-        [$invoice,$input]=$this->invoice(['currency'=>'USD','rate'=>'2']);$line=$invoice->items->first();
+        [$invoice,$input]=$this->invoice(['currency'=>'VES','rate'=>'2','price'=>'1','price_currency'=>'USD']);
+        self::assertSame('VES',$invoice->currency_type_id);
+        self::assertTrue($invoice->exactValue('total')->isEqualTo('2'));
+        $line=$invoice->items->first();
         $note=(new \ReflectionMethod($this->fixture,'noteInput'))->invoke($this->fixture,$input,$invoice,'07','09',
             [['affected_document_item_id'=>$line->id,'adjustment_amount'=>'0.1']]);
         (new \App\CoreFacturalo\Facturalo())->save($note);
         $rows=(new DashboardSalePurchase())->data($this->filters())['top_customers'];
-        self::assertCount(1,$rows);self::assertSame('1.80',$rows[0]['total']);
-        self::assertTrue(D::readRequired($rows[0],'total')->isEqualTo('1.8'));
+        self::assertCount(1,$rows);self::assertSame('1.90',$rows[0]['total']);
+        self::assertTrue(D::readRequired($rows[0],'total')->isEqualTo('1.9'));
     }
 
     public function test_customer_order_uses_original_totals_when_both_display_as_zero(): void
@@ -121,8 +131,10 @@ final class DashboardRankingsPostgresTest extends \PHPUnit\Framework\TestCase
 
     public function test_small_periodic_sales_remain_positive_in_both_rankings(): void
     {
-        $this->invoice(['currency'=>'USD','rate'=>'0.01500000','price'=>'0.333333333333',
-            'price_input'=>['amount'=>'0.005','currency_type_id'=>'VES','includes_iva'=>true]]);
+        [$invoice]=$this->invoice(['currency'=>'VES','rate'=>'0.01500000','price'=>'0.333333333333',
+            'price_currency'=>'USD','price_input_amount'=>['n'=>'1','d'=>'3']]);
+        self::assertSame('VES',$invoice->currency_type_id);
+        self::assertTrue($invoice->exactValue('total')->isEqualTo('0.005'));
         $result=(new DashboardSalePurchase())->data($this->filters());
         self::assertCount(1,$result['items_by_sales']);self::assertCount(1,$result['top_customers']);
         foreach ([$result['items_by_sales'][0],$result['top_customers'][0]] as $row) {

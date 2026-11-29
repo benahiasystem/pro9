@@ -8,6 +8,12 @@ function guardProof(node, templateTextNodes = new Set(), undefinedNodes = new Se
     if (node.type !== 'BinaryExpression' || !['===','!==','==','!='].includes(node.operator)) return null
     for (const operand of [node.left, node.right]) {
         if (['===','!=='].includes(node.operator) && operand.type === 'StringLiteral' && operand.value === '') return 'strict_empty_string_guard'
+        // Numeric-looking strings are also safe when a strict comparison is
+        // explicitly against an identifier field. Do not extend this proof to
+        // loose equality or to arithmetic expressions around that field.
+        const other = operand === node.left ? node.right : node.left
+        if (['===','!=='].includes(node.operator) && operand.type === 'StringLiteral'
+            && /^\d+$/.test(operand.value) && identifierField(other)) return 'strict_identifier_equality'
         if (['===','!=='].includes(node.operator) && operand.type === 'StringLiteral' && operand.value.trim() !== '' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(operand.value.trim())) return 'nonnumeric_string_equality'
         // Abstract equality against nonnumeric text cannot compare numeric amounts:
         // string/number coercion yields NaN. Hex, Infinity and whitespace are excluded.
@@ -25,6 +31,15 @@ function guardProof(node, templateTextNodes = new Set(), undefinedNodes = new Se
         }
     }
     return null
+}
+
+function identifierField(node) {
+    if (node?.type === 'Identifier') return /(?:^|_)id$/i.test(node.name)
+    if (['MemberExpression','OptionalMemberExpression'].includes(node?.type)) {
+        const property=node.computed && node.property?.type==='StringLiteral' ? node.property.value : node.property?.name
+        return typeof property==='string' && /(?:^|_)id$/i.test(property)
+    }
+    return false
 }
 
 /** Prove every intermediate with BigInt; never coerce a string or a dynamic operand. */

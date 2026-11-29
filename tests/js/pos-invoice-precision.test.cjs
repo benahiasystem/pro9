@@ -86,14 +86,40 @@ test('POS invoice seller authorization uses the exact configured discount bounda
     ctx.form.token_validated_for_discount=false
     ctx.typeUser='admin'
     assert.equal(ctx.validateRestrictSellerDiscount().success,true)
+    ctx.typeUser='seller'
+    ctx.form.discounts=[{factor:'0.50'}]
+    for (const limit of [null,'']) {
+        ctx.configuration.sellers_discount_limit=limit
+        ctx.showDialogDiscountPermission=false
+        assert.equal(ctx.validateRestrictSellerDiscount().success,true)
+        assert.equal(ctx.showDialogDiscountPermission,false)
+    }
 })
 
 test('POS sales note retains the existing seller discount behavior',()=>{
     const validate=methods('partials/payment',['getDiscountPercentages','validateRestrictSellerDiscount'])
-    const ctx={...validate,form:{document_type_id:'80',discounts:[{factor:0.08}]},
+    const ctx={...validate,form:{document_type_id:'80',discounts:[{factor:'0.08'}]},
         configuration:{restrict_seller_discount:true,sellers_discount_limit:7},typeUser:'seller'}
     assert.equal(ctx.validateRestrictSellerDiscount().success,false)
-    assert.equal(ctx.totalDiscountPercentage,8)
+    assert.equal(ctx.totalDiscountPercentage,'8')
+})
+
+test('POS sales note checks its seller discount boundary with exact fractions',()=>{
+    const validate=methods('partials/payment',['getDiscountPercentages','validateRestrictSellerDiscount'])
+    const ctx={...validate,form:{document_type_id:'80',discounts:[]},
+        configuration:{restrict_seller_discount:true,sellers_discount_limit:'7'},typeUser:'seller'}
+    for (const [factors, permitted] of [
+        [['0.07'],true],
+        [['0.069999999999'],true],
+        [['0.03','0.040000000001'],false],
+        [['0.070000000001'],false],
+    ]) {
+        ctx.form.discounts=factors.map(factor=>({factor}))
+        ctx.showDialogDiscountPermission=false
+        assert.equal(ctx.validateRestrictSellerDiscount().success,permitted)
+        assert.equal(ctx.showDialogDiscountPermission,!permitted)
+    }
+    assert.equal(ctx.totalDiscountPercentage,'7')
 })
 
 test('POS uses the unrounded invoice discount rate calculated at checkout', () => {

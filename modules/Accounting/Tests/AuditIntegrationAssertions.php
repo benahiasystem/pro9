@@ -9,7 +9,7 @@ use Modules\Accounting\Support\{TenantDB as DB, AuditHash};
 
 trait AuditIntegrationAssertions
 {
-    public function test_versioned_audit_hash_survives_mysql_json_order_and_numbers_and_preserves_actor_identity(): void
+    public function test_versioned_audit_hash_survives_postgresql_json_order_and_numbers_and_preserves_actor_identity(): void
     {
         $event = app(AuditService::class)->record($this->admin->id, 'test.audit', 'company', $this->a->id, ['z' => ['texto' => 'Tasa · Mérida', 'number' => 1.0, 'small' => 0.0000001, 'large' => 9.0e20], 'amount' => '9007199254740993.12', 'items' => [null, true, false, (object) [], []]]);
         $stored = (array) DB::table('accounting_audit_events')->where('id', $event['id'])->first();

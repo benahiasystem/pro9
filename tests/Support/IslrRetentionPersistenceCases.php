@@ -338,6 +338,7 @@ trait IslrRetentionPersistenceCases
     public function test_islr_different_rates_declared_authority_and_net_capability():void
     {
         [$db,$app,$input,$state]=$this->bootIslrFixture();
+        \Tests\Support\FiscalTemporaryDatabases::useHistoricalSalesCurrencies($db);
         $bank=$this->enableUsdRetentionBank($db);
         $input['payments'][0]['financial_intermediation']='financial_institution';$input['payments'][0]['payment_destination_id']=$bank;
         unset($input['iva_retention_prevision']);$input['currency_type_id']='USD';$input['payments'][0]['payment_method_type_id']='13';$input['exchange_rate_sale']='10.12345678';

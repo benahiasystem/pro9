@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Console\CacheExistingViews;
 use App\Models\System\PaymentOrder;
 use App\Models\Tenant\Document;
 use App\Models\Tenant\Purchase;
 use App\Observers\DocumentObserver;
 use App\Observers\PaymentOrderObserver;
 use App\Observers\PurchaseObserver;
+use Illuminate\Foundation\Console\ViewCacheCommand;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -69,7 +71,7 @@ class AppServiceProvider extends ServiceProvider
         // Se movió este método desde ForgotPasswordController para centralizar
         // la configuración de correo en el arranque de la aplicación.
         // Envuelto en try/catch: en boot() Hyn aun no resuelve el tenant y la
-        // conexion MySQL puede fallar con credenciales default. El bootstrap
+        // conexión central puede no estar disponible durante el arranque. El bootstrap
         // no debe romper la app si la BD no responde aqui.
         try {
             if (Schema::hasTable('configurations')) {
@@ -101,6 +103,7 @@ class AppServiceProvider extends ServiceProvider
         ], $cleanup);
         // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
 
+		$this->app->extend(ViewCacheCommand::class, static fn () => new CacheExistingViews());
 	}
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Tenant;
 
 use App\Models\Tenant\Catalogs\UnitType;
+use App\Models\Tenant\Item;
 use App\Traits\SunatItemCodeTrait;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,18 @@ class ItemRequest extends FormRequest
     protected function prepareForValidation()
     {
         $this->prepareSunatItemCode();
+
+        // ########## INICIO CAMBIO NELSON: RETIRO CÓDIGO SUNAT
+        // El editor reenvía el código oculto al guardar. Si coincide con un
+        // valor heredado, omítelo para que la edición conserve el dato actual.
+        $code = $this->input('item_code');
+        $id = $this->input('id');
+        if ($code !== null && !self::isValidSunatItemCode($code)
+            && filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false
+            && Item::whereKey($id)->value('item_code') === $code) {
+            unset($this['item_code']);
+        }
+        // ######### FIN CAMBIO NELSON: RETIRO CÓDIGO SUNAT
     }
 
     public function rules()

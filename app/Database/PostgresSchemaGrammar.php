@@ -106,7 +106,7 @@ SQL;
     protected function typeTimestamp(Fluent $column)
     {
         $type=parent::typeTimestamp($column);
-        // MySQL CURRENT_TIMESTAMP is evaluated at the statement, including inside a transaction.
+        // This default is evaluated at the statement, including inside a transaction.
         if ($column->useCurrent) {
             $now = ($column->precision ?? 0) === 0
                 ? "date_trunc('second', statement_timestamp())"

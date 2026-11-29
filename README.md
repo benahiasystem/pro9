@@ -22,61 +22,18 @@ el nombre con el que se produjeron para mantener su trazabilidad.
 
 ## Manuales de Instalación
 
-### Migración de una instalación Docker existente
+### Traslado de una instalación PostgreSQL
 
-El proyecto Compose y sus contenedores ahora usan el prefijo `sab`; las rutas de
-trabajo también cambiaron a `/var/www/sab`. El cambio del nombre de proyecto hace
-que Compose busque volúmenes nuevos. No iniciar la nueva pila antes de migrar los
-datos, ni ejecutar `docker compose down -v`.
+Identifique la configuración efectiva de Compose, los volúmenes `postgres_data`,
+`postgres_config` y Redis, y el almacenamiento de archivos de los tenants.
+Conserve los originales hasta verificar la restauración.
 
-1. En el directorio y configuración de la instalación anterior, identifique los
-   nombres reales de los volúmenes MySQL y Redis con `docker inspect` sobre los
-   contenedores antiguos y sus montajes. El nombre puede variar por `-p`,
-   `COMPOSE_PROJECT_NAME` u otros overrides; no suponga que el prefijo es fijo.
-2. Detenga la pila anterior con su configuración original, sin eliminar volúmenes.
-   Guarde y compruebe un respaldo restaurable de MySQL y Redis. Conserve los
-   volúmenes originales y el respaldo para una reversión.
-3. Confirme el nombre efectivo del proyecto Compose y de sus volúmenes: por
-   defecto son `sab`, `sab_mysql_data` y `sab_redis_data`. Si los destinos ya
-   existen, deténgase y determine su procedencia; no los sobrescriba. Para los
-   nombres predeterminados, cree los volúmenes vacíos con las etiquetas de Compose:
-
-   ```bash
-   docker volume create --label com.docker.compose.project=sab --label com.docker.compose.volume=mysql_data sab_mysql_data
-   docker volume create --label com.docker.compose.project=sab --label com.docker.compose.volume=redis_data sab_redis_data
-   ```
-
-   Si usa otro nombre de proyecto, sustituya tanto los nombres de volumen como
-   la etiqueta `com.docker.compose.project` por los valores efectivos.
-4. Con los servicios detenidos, copie cada volumen por separado. Sustituya los
-   marcadores por los nombres reales, sin incluir caracteres `<>`:
-
-   ```bash
-   docker run --rm --network none -v <origen>:/origen:ro -v <destino>:/destino alpine:3.20 \
-   sh -ec 'set -o pipefail; test -z "$(ls -A /destino)"; cd /origen; tar cf - . | (cd /destino && tar xpf -)'
-   docker run --rm --network none -v <origen>:/origen:ro -v <destino>:/destino:ro alpine:3.20 \
-     sh -ec 'diff -r /origen /destino'
-   ```
-
-   El primer comando rechaza destinos no vacíos; repítalo para MySQL y Redis.
-   Compare también permisos y propiedad antes de arrancar:
-
-   ```bash
-   docker run --rm --network none -v <origen>:/origen:ro -v <destino>:/destino:ro alpine:3.20 \
-     sh -ec '(cd /origen && find . -exec stat -c "%n %u %g %a" {} + | sort) >/tmp/origen; (cd /destino && find . -exec stat -c "%n %u %g %a" {} + | sort) >/tmp/destino; diff -u /tmp/origen /tmp/destino'
-   ```
-
-   Una copia de archivos no reemplaza la prueba de restauración del respaldo.
-5. Configure `APP_NAME=SAB` en el `.env` existente. Actualice automatizaciones y variables `PRO9_*` propias de pruebas a `SAB_*`,
-   así como referencias a contenedores e imágenes. Arranque la nueva pila, ejecute
-   `docker compose exec -T php php artisan config:clear` y compruebe integridad,
-   acceso a tenants y recuperación de operaciones Hotel pendientes. Mantenga la
-   instalación sin escrituras durante la validación inicial. Si falla en esa
-   etapa, detenga la nueva pila y vuelva a la configuración y volúmenes anteriores.
-   Si SAB ya recibió escrituras, antes de revertir es necesario respaldarlas y
-   migrarlas o restaurarlas a la instalación anterior: volver directamente a los
-   volúmenes antiguos las perdería. Conserve el respaldo y los originales hasta
-   validar la migración.
+Prepare el respaldo integral con `php artisan bk:bd --quiesced` durante el
+corte de escrituras y con los trabajos detenidos. Configure el destino con la
+misma versión de PostgreSQL y las claves de la instalación. Restaure los
+paquetes de SAB mediante `sab:restore-central` y `sab:restore-tenant`, según
+corresponda, y compruebe el acceso central, los dominios y los archivos de
+cada empresa antes de habilitar escrituras.
 
 <!-- ######## INICIO API BCV EN DOCKER ######## -->
 ### API BCV exclusiva para SAB
@@ -265,7 +222,6 @@ Cambiar Contraseña root: [enlace](https://manual.pro8.uio.la/devs/devops/Manual
 
 Iniciar servicios docker: [Guía](https://manual.pro8.uio.la/devs/devops/Manuales-adicionales/Doker/Iniciar-servicios "Clic")<br>
 Guía generar backup: [Guía](https://manual.pro8.uio.la/devs/devops/Manuales-adicionales/Doker/Generar-backup "Clic")<br>
-Restauración de Mysql|Docker: [Guía](https://manual.pro8.uio.la/devs/devops/Manuales-adicionales/Doker/Restauracion-MySQL "Clic")<br>
 
 ### Servidores
 

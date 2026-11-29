@@ -86,7 +86,7 @@ final class SchemaBuilderKeyRangePostgresTest extends \PHPUnit\Framework\TestCas
     }
 
     /** @dataProvider shortBusinessIntegers */
-    public function test_short_business_integers_preserve_their_original_mysql_domains(string $method,string $minimum,string $maximum): void
+    public function test_short_business_integers_preserve_their_original_postgresql_domains(string $method,string $minimum,string $maximum): void
     {
         $this->db->getSchemaBuilder()->create('schema_key_probe',fn($table)=>$table->$method('business_count'));
         foreach([$minimum,$maximum] as $value)$this->db->table('schema_key_probe')->insert(['business_count'=>$value]);

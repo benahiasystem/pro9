@@ -1,10 +1,13 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const path = require('node:path')
 const vm = require('node:vm')
 const compiler = require('vue-template-compiler')
 const parser = require('@babel/parser')
 const generate = require('@babel/generator').default
+const load = require('./helpers/load-module.cjs')
+const {isExactPositive, isExactPositiveInteger} = load(path.resolve('resources/js/helpers/exact-commercial.js'))
 
 for (const file of ['payment.vue', 'fast_payment.vue', 'fast_payment_garage.vue']) {
     const component = compiler.parseComponent(fs.readFileSync(`resources/js/views/tenant/pos/partials/${file}`, 'utf8'))
@@ -14,6 +17,7 @@ for (const file of ['payment.vue', 'fast_payment.vue', 'fast_payment_garage.vue'
     const click = vm.runInNewContext(`({${generate(method).code}}).clickPayment`, {
         moment: () => ({format: () => '2026-11-21', isSame: () => true}),
         exactValue: () => ({compare: () => 1}), posInvoiceQuantityError: () => null,
+        isExactPositive, isExactPositiveInteger,
         withoutDraftRetentions: value => value, withoutPosScalePrices: value => value,
     })
 

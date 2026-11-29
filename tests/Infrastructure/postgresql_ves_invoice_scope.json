@@ -199,7 +199,7 @@
     "Tests\\Unit\\FiscalEmissionSchemaTest::test_free_form_invoices_credit_and_debit_match_cash_products_and_local_pdfs": "Conserva facturas y notas VES, pago USD de una nota, controles físicos y resolución de PDF.",
     "Tests\\Unit\\FiscalEmissionSchemaTest::test_credit_invoice_confirmation_preserves_full_receivable_and_later_collection": "Conserva la cuenta por cobrar y su abono posterior con factura VES.",
     "Tests\\Unit\\FiscalEmissionSchemaTest::test_credit_invoice_discount_and_charge_preserve_exact_totals_and_declaration": "Comprueba descuento, cargo, saldo y declaración fiscal con factura VES.",
-    "Tests\\Unit\\ExactMySqlContinuationTest::test_tender_credit_check_and_reversal_use_the_same_mysql_fractions": "Cierra la factura VES con un recibo USD y conserva la fracción del ajuste de liquidación.",
+    "Tests\\Unit\\ExactPostgresContinuationTest::test_tender_credit_check_and_reversal_use_the_same_postgresql_fractions": "Cierra la factura VES con un recibo USD y conserva la fracción del ajuste de liquidación.",
     "Tests\\Unit\\FiscalEmissionSchemaTest::test_exact_calculations_survive_postgresql_reads_grouping_discounts_and_rollback with data set \"digital\"": "Conserva agrupaciones, rollback y el reporte de saldos con una factura fraccional VES.",
     "Tests\\Unit\\FiscalEmissionSchemaTest::test_exact_calculations_survive_postgresql_reads_grouping_discounts_and_rollback with data set \"forma libre\"": "Conserva agrupaciones, rollback y el reporte de saldos con una factura fraccional VES.",
     "Tests\\Unit\\FiscalEmissionSchemaTest::test_spe_buyer_and_commercial_issuer_matrix_in_common_web_pos_garage_persistence": "Conserva compradores, emisores, Web, POS y Garage, contado, crédito y recuperación con factura VES.",

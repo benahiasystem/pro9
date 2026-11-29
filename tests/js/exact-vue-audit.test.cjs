@@ -61,6 +61,22 @@ test('classification proof never exempts arithmetic, numeric comparisons or coer
     }
 })
 
+test('strict numeric code comparisons on identifier fields are controls, not decimal arithmetic', () => {
+    for (const expression of [
+        "form.document_type_id === '01'",
+        "row.affectation_igv_type_id !== '10'",
+        "'03' === payment_condition_id",
+        "row['state_type_id'] === '11'"
+    ]) assert.equal(proof(parser.parseExpression(expression)), 'strict_identifier_equality', expression)
+    for (const expression of [
+        "price === '01'",
+        "amount === '0'",
+        "row.document_type_id == '01'",
+        "round(total / 3, 2) === '01'",
+        "(row.document_type_id + 0) === '01'"
+    ]) assert.equal(proof(parser.parseExpression(expression)), null, expression)
+})
+
 test('strict empty string guards preserve zero and never approve loose coercion', () => {
     for (const source of ['amount === ""','"" !== amount']) assert.equal(proof(parser.parseExpression(source)),'strict_empty_string_guard')
     for (const source of ['amount == ""','amount != ""','amount === "0"','amount === "1e-12"','amount < ""']) assert.equal(proof(parser.parseExpression(source)),null,source)

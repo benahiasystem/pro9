@@ -70,7 +70,7 @@ return [
          * Enable this flag in case you're using a driver that does not support
          * database username or database name with a length of more than 32 characters.
          *
-         * This should be enabled for MySQL, but not for MariaDB and PostgreSQL.
+         * Keep this disabled with PostgreSQL.
          */
         'uuid-limit-length-to-32' => env('LIMIT_UUID_LENGTH_32', false),
 
@@ -169,7 +169,7 @@ return [
     'db' => [
         /**
          * The default connection to use; this overrules the Laravel database.default
-         * configuration setting. In Laravel this is normally configured to 'mysql'.
+         * configuration setting. SAB uses the system connection.
          * You can set a environment variable to override the default database
          * connection to - for instance - the tenant connection 'tenant'.
          */

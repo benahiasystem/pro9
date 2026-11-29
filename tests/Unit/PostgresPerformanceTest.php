@@ -18,7 +18,7 @@ final class PostgresPerformanceTest extends TestCase
         $single = $this->measureWorkloads($workloads, 'http-reportes');
 
         $root = dirname(__DIR__, 2);
-        $reference = $root.'/informes/evidencias/postgresql_17_implementacion/referencia_rendimiento_postgresql.json';
+        $reference = $root.'/tests/Fixtures/PostgreSQL/referencia_rendimiento_postgresql.json';
         [$baseline, $hash] = $this->readReference($reference);
         $reports = $this->runBenchmark('benchmark_postgresql_tenants.php');
         self::assertSame(['a', 'b'], array_keys($baseline['tenants']));
@@ -50,7 +50,7 @@ final class PostgresPerformanceTest extends TestCase
     {
         if (getenv('SAB_POSTGRES_TESTS') !== '1') $this->markTestSkipped('Requiere el ejecutor PostgreSQL temporal.');
         $root = dirname(__DIR__, 2);
-        $reference = $root.'/informes/evidencias/postgresql_17_implementacion/referencia_rendimiento_postgresql.json';
+        $reference = $root.'/tests/Fixtures/PostgreSQL/referencia_rendimiento_postgresql.json';
         [$baseline, $hash] = $this->readReference($reference);
         $postgres = $this->runBenchmark('benchmark_postgresql_http.php', $workloads);
         $referenceSection = $label === 'pos' ? 'pos' : 'single';
