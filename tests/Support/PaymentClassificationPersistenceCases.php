@@ -4613,6 +4613,27 @@ trait PaymentClassificationPersistenceCases
         mkdir(config('view.compiled'),0777,true);$app->register(\Illuminate\View\ViewServiceProvider::class);
         $app['view']->addNamespace('report',base_path('modules/Report/Resources/views'));
         $app->register(\Illuminate\Translation\TranslationServiceProvider::class);
+        $request = \Illuminate\Http\Request::create('/reports/sales/records?period=month');
+        $paginator = new \Illuminate\Pagination\LengthAwarePaginator(
+            $records->slice(2)->values(), 3, 2, 2, ['path' => $request->url()]
+        );
+        $db->enableQueryLog();
+        $db->flushQueryLog();
+        try {
+            $page = (new \Modules\Report\Http\Resources\DocumentCollection($paginator))
+                ->preserveQuery()->response($request)->getData(true);
+            $queries = array_column($db->getQueryLog(), 'query');
+        } finally {
+            $db->disableQueryLog();
+        }
+        self::assertSame([$ids[2]], array_column($page['data'], 'id'));
+        self::assertSame(['n' => '1', 'd' => '3'], $page['data'][0]['report_total_fractions']['total']);
+        self::assertSame([2, 3, 3, 3], array_map(fn ($field) => $page['meta'][$field], ['current_page', 'from', 'to', 'total']));
+        self::assertSame($request->url().'?period=month&page=1', $page['links']['prev']);
+        self::assertNull($page['links']['next']);
+        self::assertSame([], array_values(array_filter($queries, static fn ($sql) =>
+            str_contains($sql, '"document_emissions"') || str_contains($sql, '"creation_key"')
+        )));
         $company=\App\Models\Tenant\Company::firstOrFail();$establishment=\App\Models\Tenant\Establishment::findOrFail($input['establishment_id']);
         $filters=['seller_id'=>null,'person_id'=>null,'user_type'=>'admin'];$categories=collect();$categories_services=collect();
         $source=file_get_contents(base_path('modules/Report/Resources/views/documents/report_pdf.blade.php')).

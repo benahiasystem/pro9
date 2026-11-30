@@ -4,12 +4,36 @@
 namespace Modules\Report\Http\Resources;
 
 use Illuminate\Http\Resources\Json\ResourceCollection;
+use Illuminate\Http\Resources\Json\PaginatedResourceResponse;
 use \App\CoreFacturalo\Helpers\Template\ReportHelper;
 use App\CoreFacturalo\Helpers\Template\TemplateHelper;
 use Modules\Item\Models\WebPlatform;
 
 class DocumentCollection extends ResourceCollection
 {
+    protected function preparePaginatedResponse($request)
+    {
+        if ($this->preserveAllQueryParameters) {
+            $this->resource->appends($request->query());
+        } elseif ($this->queryParameters !== null) {
+            $this->resource->appends($this->queryParameters);
+        }
+
+        return (new class($this) extends PaginatedResourceResponse {
+            protected function paginationInformation($request)
+            {
+                // Keep the page size for from/to without serializing models again.
+                $paginator = clone $this->resource->resource;
+                $paginator->setCollection(collect($paginator->items())->map(static fn () => null));
+                $paginated = $paginator->toArray();
+
+                return [
+                    'links' => $this->paginationLinks($paginated),
+                    'meta' => $this->meta($paginated),
+                ];
+            }
+        })->toResponse($request);
+    }
 
 
     public function toArray($request) {
