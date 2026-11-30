@@ -189,3 +189,44 @@ Esto documenta el resultado de esta corrida, sin alterar la decisión previa del
 **Avisos deprecados.** Durante casos funcionales que pasaron, PHP 8.2 reportó `strlen(null)` en `app/CoreFacturalo/Facturalo.php:485` y `trim(null)` en `app/CoreFacturalo/Requests/Inputs/DocumentUpdateInput.php:172` y `modules/FullSuscription/Services/SuscriptionDocumentService.php:217`.
 
 Las evidencias completas están en `evidencias/postgresql_17_implementacion/resultados/`: [resumen JSON de la corrida](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-84fda576508b.json), [JUnit](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-84fda576508b.xml), [auditoría PHP](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-84fda576508b-exactitud-facturacion-php.log), [auditoría JavaScript](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-84fda576508b-exactitud-facturacion-javascript.log) y los registros por fase. La batería se ejecutó con `--skip-build`; validó el bundle existente y no compiló assets.
+
+## Repetición de las pruebas de rendimiento en develop
+
+Se ejecutó tres veces `php scripts/test_postgresql.php --skip-build --suite=performance` sobre `dd1053d91` con PostgreSQL 17.11 y PHP 8.2.35. Se mantuvieron la referencia, los presupuestos, los límites Docker y la concurrencia. Cada escenario midió 30 solicitudes después de tres calentamientos.
+
+| Ruta | Empresa concurrente | Documentos | Límite p95 (ms) | Corrida original | Repetición 1 | Repetición 2 | Repetición 3 | Con corrección 1 | Con corrección 2 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Listado de documentos | — | 1000 | 786,99 | 713,40 | **877,27** | 390,18 | 309,30 | 414,22 | **1663,90** |
+| Reporte de ventas | — | 1000 | 517,91 | **1277,26** | 459,57 | 424,64 | 314,07 | 362,71 | **1337,07** |
+| Listado de documentos | — | 10000 | 632,92 | **1379,29** | **893,70** | 443,31 | 619,07 | 334,75 | **743,09** |
+| Reporte de ventas | — | 10000 | 663,91 | **1294,59** | **1544,25** | 389,41 | 593,70 | 284,82 | 380,36 |
+| Listado de documentos | a | 1000 | 1076,01 | **1797,59** | 474,09 | 441,55 | 526,30 | 350,78 | 796,82 |
+| Reporte de ventas | a | 1000 | 1534,61 | 1518,98 | 464,31 | 573,95 | 723,78 | 279,36 | 871,54 |
+| Listado de documentos | a | 10000 | 1934,95 | 1729,45 | 436,89 | 380,90 | 1673,95 | 427,62 | 1586,19 |
+| Reporte de ventas | a | 10000 | 1361,35 | **1493,89** | 336,14 | 410,70 | **2071,08** | 893,82 | 587,71 |
+| Listado de documentos | b | 1000 | 1047,93 | **1730,49** | 465,06 | 447,83 | 503,29 | 473,35 | 784,27 |
+| Reporte de ventas | b | 1000 | 1609,68 | 1508,05 | 468,33 | 633,81 | 691,10 | 278,11 | 866,10 |
+| Listado de documentos | b | 10000 | 1780,36 | 1681,29 | 442,04 | 376,97 | 1660,62 | 447,28 | 1572,50 |
+| Reporte de ventas | b | 10000 | 1526,76 | 1459,80 | 328,03 | 396,17 | **2109,65** | 860,44 | 584,52 |
+| Catálogo POS | — | 1000 | 510,17 | **710,05** | 233,91 | 258,92 | **1740,19** | **1301,73** | 238,22 |
+| Catálogo POS | — | 10000 | 370,90 | **677,06** | 232,37 | 273,64 | **1739,30** | 363,78 | 233,13 |
+
+En negrita, las mediciones que superaron el presupuesto. Los JUnit y los JSON con las 14 comparaciones se guardaron bajo estos identificadores:
+
+- Repetición 1, 11/14 comparaciones dentro del presupuesto. [JUnit](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-0b2c0842de4a-performance.xml), [documentos y ventas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-0b2c0842de4a-http-reportes.json), [dos empresas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-0b2c0842de4a-dos-tenants.json) y [POS](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-0b2c0842de4a-pos.json).
+- Repetición 2, 14/14 comparaciones dentro del presupuesto. [JUnit](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-67864779a828-performance.xml), [documentos y ventas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-67864779a828-http-reportes.json), [dos empresas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-67864779a828-dos-tenants.json) y [POS](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-67864779a828-pos.json).
+- Repetición 3, 10/14 comparaciones dentro del presupuesto. [JUnit](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-df494823841e-performance.xml), [documentos y ventas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-df494823841e-http-reportes.json), [dos empresas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-df494823841e-dos-tenants.json) y [POS](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-df494823841e-pos.json).
+
+La tercera repetición coincidió con una carga del host de 16,83 y presión de CPU de 53,02 % en 60 segundos, en una máquina con ocho CPU lógicas. POS con 10.000 documentos registró 28 consultas en las tres repeticiones. Su p95 HTTP pasó de 273,60 ms en la segunda a 1.739,30 ms en la tercera y el p95 de arranque pasó de 183,8 a 1.188,8 ms. La presión observada y el cambio entre corridas del mismo código son evidencia de variabilidad del entorno. Estas mediciones no atribuyen el retraso a una consulta particular.
+
+### Corrección del reporte de ventas
+
+El [perfil SQL con una empresa](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-321ce908f6e7-http-reportes.json) encontró 20 consultas de existencia de notas registradas y 20 consultas de emisión por cada página de 20 documentos. Laravel volvía a convertir todos los modelos al preparar los metadatos del paginador y ejecutaba el accesor de editabilidad. Se corrigió la respuesta del reporte para generar los metadatos sin volver a serializar los modelos, conservando el tamaño de página, el intervalo y los enlaces. Se detuvo la corrida de perfil después de guardar los datos de una empresa.
+
+Pasaron cuatro regresiones dirigidas con 110 aserciones para paginación e importes exactos del reporte, listado de documentos, precios del catálogo POS y aislamiento PostgreSQL. La regresión del reporte también verificó que la paginación no emite las consultas de notas y emisión. El perfil confirmó que el costo eliminado correspondía a llamadas repetidas, por lo que no se añadió un índice.
+
+La primera corrida posterior al cambio aprobó 13 de 14 comparaciones. El reporte pasó de 70 a 30 consultas con una empresa y de 71 a 31 con dos. Los hashes de la respuesta del reporte con una empresa coinciden con la segunda repetición previa al cambio. Los p95 con una empresa fueron 362,71 y 284,82 ms. El único fallo fue POS con 1.000 documentos, a 1.301,73 ms frente al límite de 510,17 ms. El arranque de esa carga alcanzó 894,92 ms. [JUnit](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-a222abbea487-performance.xml), [documentos y ventas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-a222abbea487-http-reportes.json), [dos empresas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-a222abbea487-dos-tenants.json) y [POS](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-a222abbea487-pos.json).
+
+La segunda corrida posterior al cambio aprobó 11 de 14 comparaciones. POS y las ocho cargas con dos empresas pasaron. En una empresa quedaron fuera del presupuesto el listado de 1.000 y 10.000 documentos y el reporte de 1.000. El reporte mantuvo la reducción de 40 consultas por página. [JUnit](evidencias/postgresql_17_implementacion/resultados/sab-pgtest-e6e147b8947d-performance.xml), [documentos y ventas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-e6e147b8947d-http-reportes.json), [dos empresas](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-e6e147b8947d-dos-tenants.json) y [POS](evidencias/postgresql_17_implementacion/resultados/rendimiento-sab-pgtest-e6e147b8947d-pos.json).
+
+La aceptación sigue pendiente de dos corridas consecutivas con las 14 comparaciones dentro del presupuesto, en un host con carga estable. La evidencia de esta sección corresponde a rendimiento. Las auditorías de exactitud y Contabilidad se tratan por separado.
