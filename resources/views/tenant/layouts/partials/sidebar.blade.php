@@ -74,6 +74,24 @@ try {
 $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_devolutions', 'inventory_report_kardex', 'inventory_report', 'inventory_report_valued_kardex'])->isEmpty() && in_array('inventory_transfers', $vc_module_levels);
 ?>
 <aside id="sidebar-left" class="sidebar-left {{ ($showInSidebar && $canShowBranchSelector && $showMultiUser) ? 'show-both-selectors' : (($showInSidebar && ($canShowBranchSelector || $showMultiUser)) ? 'show-branch-selector' : 'no-branch-selector') }}">
+    <div class="sidebar-header sidebar-header-mobile">
+        <a href="{{route('tenant.dashboard.index')}}" class="logo pt-2 pt-md-0 logo-container-sidebar">
+            @if($vc_company->logo)
+                <img src="{{ asset('storage/uploads/logos/' . $vc_company->logo) }}" alt="Logo" class="logo-light"
+                    style="{{ $vc_company->logo_dark ? '' : '--show-light-logo: block;' }}" />
+            @else
+                <img src="{{ asset('logo/tulogo.png') }}" alt="Logo" />
+            @endif
+
+            @if($vc_company->logo_dark)
+                <img src="{{ asset('storage/uploads/logos/' . $vc_company->logo_dark) }}" alt="Logo"
+                    class="logo-dark" />
+            @endif
+        </a>
+        <button type="button" class="d-md-none tenant-mobile-close" data-mobile-close aria-label="Cerrar módulos">
+            <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+    </div>
     <div class="sidebar-header sidebar-header-desktop">
         <div class="logo-container-sidebar pe-2">
             <a href="{{ route('tenant.dashboard.index') }}" class="logo pt-2 pt-md-0">
@@ -96,17 +114,13 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-layout-sidebar-right-collapse fa-angle-right"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" /><path d="M9 4v16" /><path class="path-right" d="M14 10l2 2l-2 2" /></svg>
             </div>
         </div>
-        <div class="d-md-none toggle-sidebar-left" data-toggle-class="sidebar-left-opened" data-target="html"
-            data-fire-event="sidebar-left-opened">
-            <i class="fas fa-times"></i>
-        </div>
     </div>
 
     @if ($canShowBranchSelector || $showMultiUser)
         <div class="establishment-selector-container mb-2" id="sidebar-selectors-container" style="display: {{ $showInSidebar ? 'block' : 'none' }};">
             @if ($canShowBranchSelector)
                 <div class="form-group mb-1 form-establishment" id="sidebar-establishment-selector-container" style="display: {{ $showInSidebar ? 'block' : 'none' }};">
-                    <label class="control-label mt-1">Cambiar sucursal</label>
+                    <label for="sidebar-establishment-selector" class="control-label mt-1">Cambiar sucursal</label>
                     <select
                         class="el-input__inner input-select-establishment"
                         name="establishment_selector"
@@ -182,25 +196,6 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
         </div>
     @endif
     <div class="nano">
-        <div class="sidebar-header sidebar-header-mobile">
-            <a href="{{route('tenant.dashboard.index')}}" class="logo pt-2 pt-md-0 logo-container-sidebar">
-                @if($vc_company->logo)
-                    <img src="{{ asset('storage/uploads/logos/' . $vc_company->logo) }}" alt="Logo" class="logo-light"
-                        style="{{ $vc_company->logo_dark ? '' : '--show-light-logo: block;' }}" />
-                @else
-                    <img src="{{ asset('logo/tulogo.png') }}" alt="Logo" />
-                @endif
-
-                @if($vc_company->logo_dark)
-                    <img src="{{ asset('storage/uploads/logos/' . $vc_company->logo_dark) }}" alt="Logo"
-                        class="logo-dark" />
-                @endif
-            </a>
-            <div class="d-md-none toggle-sidebar-left" data-toggle-class="sidebar-left-opened" data-target="html"
-                data-fire-event="sidebar-left-opened">
-                <i class="fas fa-times"></i>
-            </div>
-        </div>
         <div class="nano-content nano-content-mobile pt-0">
             <nav id="menu" class="nav-main" role="navigation">
                 <section id="sidebar-favorites" class="sidebar-favorites" aria-label="Accesos favoritos">
@@ -2006,28 +2001,30 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
     .sidebar-only-active #menu > .nav-main-mobile {
         display: none !important;
     }
-    html.sidebar-left-collapsed .sidebar-favorites-header,
-    html.sidebar-left-collapsed .sidebar-pinned-empty,
-    html.sidebar-left-collapsed .sidebar-preferences-status {
-        display: none;
-    }
-    html.sidebar-left-collapsed .sidebar-preferences-retry {
-        display: none;
-    }
-    html.sidebar-left-collapsed .sidebar-favorites {
-        margin: 5px 0;
-        padding: 3px 0;
-        border-color: transparent;
-        background: transparent;
-    }
-    html.sidebar-left-collapsed .sidebar-left .sidebar-favorites a.nav-link {
-        padding-right: 0 !important;
-    }
-    html.sidebar-left-collapsed .sidebar-left .sidebar-pinned-items > li.nav-item-with-action > .nav-action {
-        display: none;
-    }
-    html.sidebar-left-collapsed .sidebar-left .nano.hovered .sidebar-pinned-items > li.nav-item-with-action > .nav-action {
-        display: inline-flex;
+    @media (min-width: 768px) {
+        html.sidebar-left-collapsed .sidebar-favorites-header,
+        html.sidebar-left-collapsed .sidebar-pinned-empty,
+        html.sidebar-left-collapsed .sidebar-preferences-status {
+            display: none;
+        }
+        html.sidebar-left-collapsed .sidebar-preferences-retry {
+            display: none;
+        }
+        html.sidebar-left-collapsed .sidebar-favorites {
+            margin: 5px 0;
+            padding: 3px 0;
+            border-color: transparent;
+            background: transparent;
+        }
+        html.sidebar-left-collapsed .sidebar-left .sidebar-favorites a.nav-link {
+            padding-right: 0 !important;
+        }
+        html.sidebar-left-collapsed .sidebar-left .sidebar-pinned-items > li.nav-item-with-action > .nav-action {
+            display: none;
+        }
+        html.sidebar-left-collapsed .sidebar-left .nano.hovered .sidebar-pinned-items > li.nav-item-with-action > .nav-action {
+            display: inline-flex;
+        }
     }
 </style>
 

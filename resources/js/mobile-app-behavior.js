@@ -5,20 +5,22 @@
  * pero Safari en iOS lo ignora desde iOS 10: el pellizco y el doble toque
  * siguen ampliando la página. Estos manejadores lo bloquean.
  *
- * Solo actúa en anchos de celular; en tablet y escritorio el zoom del
- * navegador se conserva intacto.
+ * El layout principal del negocio permite los gestos nativos del navegador.
+ * En los demás layouts, estos bloqueos solo se aplican en celular.
  */
 
 const MOBILE_QUERY = '(max-width: 767.98px)';
 
-const isMobile = () => window.matchMedia(MOBILE_QUERY).matches;
+const mobileMedia = window.matchMedia(MOBILE_QUERY);
+const isMobile = () => mobileMedia.matches;
+const isTenantLayout = () => document.documentElement.classList.contains('tenant-app-layout');
 
 // Pellizco en iOS: eventos propietarios gesture* de Safari
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(type => {
     document.addEventListener(
         type,
         event => {
-            if (isMobile()) event.preventDefault();
+            if (isMobile() && !isTenantLayout()) event.preventDefault();
         },
         { passive: false }
     );
@@ -31,7 +33,7 @@ let last_touch_end = 0;
 document.addEventListener(
     'touchend',
     event => {
-        if (!isMobile()) return;
+        if (!isMobile() || isTenantLayout()) return;
         const now = Date.now();
         if (now - last_touch_end <= 300) event.preventDefault();
         last_touch_end = now;
@@ -43,7 +45,7 @@ document.addEventListener(
 // fuerza 16px en los campos conocidos; si el zoom igual ocurre (campos de
 // terceros), se restaura la escala al salir del campo.
 document.addEventListener('focusout', () => {
-    if (!isMobile()) return;
+    if (!isMobile() || isTenantLayout()) return;
     if (window.visualViewport && window.visualViewport.scale > 1) {
         window.scrollTo(window.scrollX, window.scrollY);
     }
@@ -323,9 +325,13 @@ const actualizarBloqueoScroll = () => {
         document.body.classList.remove('el-popup-parent--hidden');
     }
 
-    if (!isMobile()) return;
+    const root = document.documentElement;
+    const panelAbierto = isTenantLayout() && (
+        root.classList.contains('sidebar-left-opened') || root.classList.contains('options-user-mobile-opened')
+    );
+    const bloquear = isMobile() && (abierto || panelAbierto);
 
-    if (abierto && scrollGuardado === null) {
+    if (bloquear && scrollGuardado === null) {
         scrollGuardado = window.scrollY || document.documentElement.scrollTop || 0;
         document.body.style.position = 'fixed';
         document.body.style.top = `-${scrollGuardado}px`;
@@ -335,7 +341,7 @@ const actualizarBloqueoScroll = () => {
         return;
     }
 
-    if (!abierto && scrollGuardado !== null) {
+    if (!bloquear && scrollGuardado !== null) {
         const volverA = scrollGuardado;
         scrollGuardado = null;
         document.body.style.position = '';
@@ -388,6 +394,10 @@ const iniciar = () => {
         attributes: true,
         attributeFilter: ['class', 'style']
     });
+    if (isTenantLayout()) {
+        document.addEventListener('tenant-mobile-panel-change', actualizarBloqueoScroll);
+        mobileMedia.addEventListener('change', actualizarBloqueoScroll);
+    }
     actualizarBloqueoScroll();
 };
 

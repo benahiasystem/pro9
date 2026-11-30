@@ -8,7 +8,7 @@
     $visual->sidebar_margin = property_exists($visual, 'sidebar_margin') ? (bool)$visual->sidebar_margin : true;
     $sidebar_mode = isset($vc_compact_sidebar) ? ($vc_compact_sidebar->sidebar_mode ?? 'light') : 'light';
 @endphp
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="fixed no-mobile-device custom-scroll
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="tenant-app-layout fixed no-mobile-device custom-scroll
         sidebar-white sidebar-light {{ $sidebar_mode === 'dark' ? 'sidebarMode-dark' : 'sidebarMode-light' }}
         {{ $visual->sidebar_margin ? 'sidebar-left-floating' : 'sidebar-left-fixed' }}
         {{$vc_compact_sidebar->compact_sidebar == true
@@ -37,7 +37,7 @@
     <script>window.salesDocumentsVes = @json(\App\Services\SalesDocumentCurrency::usesBolivars());</script>
     {{-- ######## FIN MONEDA DOCUMENTAL DE VENTAS ######## --}}
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $vc_company->title_web ?: $vc_company->trade_name }}</title>
     <meta name="googlebot" content="noindex">
@@ -111,11 +111,6 @@
             opacity: 0;
             transition: opacity 0.5s ease-in-out;
             transition: overflow 0.3s;
-        }
-
-        html.sidebar-left-opened,
-        html.options-user-mobile-opened {
-            overflow: hidden !important;
         }
 
         body.visible {
@@ -313,7 +308,7 @@
     <script src="{{ asset('js/rsvp-3.1.0.min.js') }}"></script>
     {{-- <script src="{{ asset('js/vendor.js') }}"></script> --}}
     <!-- Theme Base, Components and Settings -->
-    <script src="{{asset('porto-light/js/theme.js')}}"></script>
+    <script src="{{ asset('porto-light/js/theme.js') }}?v={{ filemtime(public_path('porto-light/js/theme.js')) }}"></script>
 
     <!-- Theme Custom -->
     <script src="{{asset('porto-light/js/custom.js')}}"></script>

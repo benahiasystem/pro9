@@ -1429,3 +1429,231 @@
         width: 90% !important;
     }
 }
+
+@media (max-width: 767.98px) {
+    html.tenant-app-layout {
+        --tenant-mobile-bar: calc(60px + env(safe-area-inset-top));
+        --tenant-mobile-announcement: 0px;
+        --tenant-mobile-header: calc(var(--tenant-mobile-bar) + var(--tenant-mobile-announcement));
+        --tenant-mobile-left: max(10px, env(safe-area-inset-left));
+        --tenant-mobile-right: max(10px, env(safe-area-inset-right));
+    }
+
+    html.tenant-app-layout:has(.tenant-header-announcement) {
+        --tenant-mobile-announcement: 44px;
+    }
+
+    html.tenant-app-layout #main-wrapper.content-body {
+        margin: 0;
+        padding: calc(var(--tenant-mobile-header) + 5px) var(--tenant-mobile-right)
+            calc(76px + env(safe-area-inset-bottom)) var(--tenant-mobile-left) !important;
+    }
+
+    .tenant-app-layout #main-wrapper > .header {
+        position: static;
+        height: auto;
+    }
+
+    .tenant-app-layout #main-wrapper > .header > .logo-container {
+        display: grid;
+        grid-template-columns: minmax(44px, 1fr) minmax(0, 2fr) minmax(44px, 1fr);
+        grid-template-rows: 60px var(--tenant-mobile-announcement);
+        align-items: center;
+        box-sizing: border-box;
+        height: var(--tenant-mobile-header);
+        margin: 0;
+        padding: env(safe-area-inset-top) var(--tenant-mobile-right) 0 var(--tenant-mobile-left);
+        background-color: var(--color-surface, var(--light-color, #fff));
+    }
+
+    .tenant-app-layout .header .logo-container-mobile {
+        display: flex;
+        justify-content: center;
+        position: static;
+        transform: none;
+        grid-area: 1 / 2;
+        width: 100%;
+        height: auto;
+    }
+
+    .tenant-app-layout .header .logo-container-mobile .logo {
+        min-width: 0;
+        margin: 0;
+        padding: 0 !important;
+    }
+
+    .tenant-app-layout .header .logo-container-mobile img {
+        max-width: 100%;
+    }
+
+    /* Conserva el contraste de logotipos blancos sobre fondos claros. */
+    html.tenant-app-layout:not(.dark) :is(.logo-container-mobile, .sidebar-header-mobile) img {
+        filter: drop-shadow(0 0 1px #475569) drop-shadow(0 1px 1px #475569);
+    }
+
+    .tenant-app-layout .tenant-header-announcement {
+        grid-area: 2 / 1 / 2 / -1;
+        min-width: 0;
+        margin: 0 !important;
+        text-align: center;
+    }
+
+    .tenant-app-layout .tenant-header-announcement img {
+        max-width: 100% !important;
+        max-height: 40px !important;
+        object-fit: contain;
+    }
+
+    .tenant-app-layout :is([data-mobile-panel], [data-mobile-close]) {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        position: static;
+        gap: 4px;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 4px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        font-size: 14px;
+        cursor: pointer;
+    }
+
+    .tenant-app-layout .tenant-mobile-modules {
+        grid-area: 1 / 1;
+        justify-self: start;
+        flex-direction: column;
+        font-size: 11px;
+        line-height: 1.1;
+    }
+
+    .tenant-app-layout .options-user-mobile {
+        grid-area: 1 / 3;
+        justify-self: end;
+    }
+
+    .tenant-app-layout #main-wrapper > .header > .header-right,
+    html.tenant-app-layout #sidebar-left {
+        position: fixed;
+        inset: 0;
+        width: 100% !important;
+        min-width: 0;
+        height: 100vh !important;
+        height: 100dvh !important;
+        max-height: none;
+        margin: 0;
+        padding: max(8px, env(safe-area-inset-top)) var(--tenant-mobile-right)
+            max(12px, env(safe-area-inset-bottom)) var(--tenant-mobile-left) !important;
+        box-sizing: border-box;
+        z-index: 1040 !important;
+        overflow: hidden auto !important;
+        overscroll-behavior: contain;
+        touch-action: manipulation;
+        visibility: hidden;
+        transition: none;
+    }
+
+    html.tenant-app-layout.sidebar-left-opened #sidebar-left,
+    html.tenant-app-layout.options-user-mobile-opened #main-wrapper > .header > .header-right {
+        visibility: visible;
+    }
+
+    html.tenant-app-layout.sidebar-left-opened #sidebar-left {
+        touch-action: manipulation;
+    }
+
+    html.tenant-app-layout.sidebar-left-opened #sidebar-left .nano,
+    html.tenant-app-layout.sidebar-left-opened #sidebar-left .nano > .nano-content {
+        touch-action: manipulation;
+    }
+
+    .tenant-app-layout #sidebar-left .sidebar-header-mobile,
+    .tenant-app-layout #tenant-mobile-account .user-content {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+
+    .tenant-app-layout #sidebar-left .sidebar-header-mobile {
+        display: flex !important;
+        border-radius: 8px;
+    }
+
+    html.tenant-app-layout #sidebar-left .sidebar-header-mobile .logo-container-sidebar {
+        display: flex !important;
+    }
+
+    .tenant-app-layout .sidebar-header-mobile [data-mobile-close] {
+        margin-inline-start: auto;
+    }
+
+    .tenant-app-layout #tenant-mobile-account .user-content {
+        background-color: var(--color-surface, var(--light-color, #f7f8fa));
+    }
+
+    .tenant-app-layout #sidebar-left .sidebar-header-desktop {
+        display: none !important;
+    }
+
+    /* Los selectores de la cabecera de escritorio viven en el menú lateral en móvil. */
+    html.tenant-app-layout #sidebar-left :is(
+        #sidebar-selectors-container,
+        #sidebar-establishment-selector-container,
+        #sidebar-multi-user-selector-container
+    ) {
+        display: block !important;
+    }
+
+    html.tenant-app-layout #sidebar-left #sidebar-establishment-icon-wrapper {
+        display: none !important;
+    }
+
+    .tenant-app-layout #sidebar-left .nano-content-mobile {
+        margin-top: 0;
+    }
+
+    .tenant-app-layout #sidebar-left .more-config-mobile {
+        min-height: 50px;
+    }
+
+    .tenant-app-layout #main-wrapper .header-right > :not(#tenant-mobile-account) {
+        display: none !important;
+    }
+
+    html.tenant-app-layout #main-wrapper #tenant-mobile-account {
+        display: flex !important;
+        flex-direction: column;
+        min-width: 0;
+        height: auto;
+        max-height: none;
+        overflow: visible !important;
+        touch-action: manipulation;
+    }
+
+    .tenant-app-layout #tenant-mobile-account .profile-info {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .tenant-app-layout #tenant-mobile-account .user-profile-content {
+        min-width: 0;
+    }
+
+    html.tenant-app-layout.dark #main-wrapper > .header > .logo-container,
+    html.tenant-app-layout.dark #main-wrapper > .header > .header-right,
+    html.tenant-app-layout.dark #tenant-mobile-account .pendingWork-container,
+    html.tenant-app-layout.dark #tenant-mobile-account .user-content {
+        background-color: var(--color-surface, #20252d);
+        color: var(--color-text, #f2f4f8);
+    }
+
+    .tenant-app-layout.dark #tenant-mobile-account .profile-info .name {
+        color: inherit;
+    }
+
+    .tenant-app-layout :is(.pos, .garage) .hyo .pos-m-search {
+        top: calc(var(--tenant-mobile-header) - 8px);
+    }
+}

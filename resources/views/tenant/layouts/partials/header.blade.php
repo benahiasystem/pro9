@@ -1,30 +1,15 @@
 <header class="header">
     <div class="logo-container">
-        <div class="d-md-none toggle-sidebar-left" data-toggle-class="sidebar-left-opened" data-target="html"
-            data-fire-event="sidebar-left-opened">
-            <div style="width: 24px; height: 24px; display: flex; align-items: center;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                    class="icon icon-tabler icons-tabler-outline icon-tabler-grid-dots">
-                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                    <path d="M5 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                    <path d="M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                    <path d="M19 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                    <path d="M5 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                    <path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                    <path d="M19 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                    <path d="M5 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                    <path d="M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                    <path d="M19 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                </svg>
-            </div>
-            <h2>Modulos</h2>
-        </div>
+        <button type="button" class="d-md-none tenant-mobile-modules" data-mobile-panel="modules"
+            aria-controls="sidebar-left" aria-expanded="false">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+            <span>Módulos</span>
+        </button>
         <tenant-dialog-header-menu></tenant-dialog-header-menu>
 
         @if ($tenant_show_ads && $url_tenant_image_ads)
-            <div class="ms-3 me-3">
-                <img src="{{$url_tenant_image_ads}}" style="max-height: 50px; max-width: 500px;">
+            <div class="ms-3 me-3 tenant-header-announcement">
+                <img src="{{$url_tenant_image_ads}}" alt="Anuncio" style="max-height: 50px; max-width: 500px;">
             </div>
         @endif
 
@@ -47,16 +32,17 @@
             </a>
         </div>
 
-        <div class="options-user-mobile">
-            <i class="fas fa-bars"></i>
-        </div>
+        <button type="button" class="options-user-mobile d-md-none" data-mobile-panel="account"
+            aria-controls="tenant-mobile-account" aria-expanded="false" aria-label="Cuenta">
+            <i class="fas fa-user" aria-hidden="true"></i>
+        </button>
     </div>
     <div class="header-right">
-        <div class="dropdown-menu-mobile" style="display: none;">
+        <div id="tenant-mobile-account" class="dropdown-menu-mobile" style="display: none;">
             <div class="user-content">
-                <div class="close-container-user">
-                    <i class="fas fa-times"></i>
-                </div>
+                <button type="button" class="close-container-user" data-mobile-close aria-label="Cerrar cuenta">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
                 <div>
 
                 </div>
