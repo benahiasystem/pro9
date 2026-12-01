@@ -126,7 +126,11 @@
                     </button>
                 </div>
             </div>
-            <div class="row">
+            <div v-if="silentPrintUrl" class="mt-3">
+                <el-button icon="el-icon-printer" :loading="silentPrintBusy"
+                           :disabled="loading || silentPrintBusy" @click="printExistingTicket">
+                    Imprimir ticket sin diálogo
+                </el-button>
             </div>
             <div class="row mt-3">
                 <div class="col-md-12">
@@ -221,6 +225,8 @@
 </template>
 
 <script>
+import { buhoprinter } from '@mixins/buhoprinter';
+import { getTicketPrinter } from '../../../../utils/qzTrayPrinting';
 import {documentPdf} from "@mixins/document-pdf";
 import {documentEmail} from "@mixins/document-email";
 import {documentFiscal} from "@mixins/document-fiscal";
@@ -231,6 +237,7 @@ import QrApi from '@viewsModuleQrApi/QrApiTemplate.vue'
 import QrChatWsapp from '@viewsModuleQrChatBuho/ButtonSend.vue'
 
 export default {
+    mixins: [buhoprinter],
     props: {
         showDialog: {},
         recordId: {},
@@ -255,6 +262,7 @@ export default {
             ...documentPdf.data(),
             ...documentFiscal.data(),
             recordRequestSequence: 0,
+            silentPrintBusy: false,
             titleDialog: null,
             loading: false,
             resource: 'documents',
@@ -286,6 +294,14 @@ export default {
         this.initForm()
     },
     computed: {
+        silentPrintUrl() {
+            if (!this.form.id || getTicketPrinter().provider !== 'qz') return null;
+            if (this.usesHkaPdf('ticket')) {
+                const ticket = this.form.pdf_downloads?.ticket;
+                return ticket?.available ? ticket.url : null;
+            }
+            return this.form.print_ticket_58;
+        },
         fiscalRecord() {
             return this.form;
         },
@@ -365,6 +381,16 @@ export default {
         },
     },
     methods: {
+        async printExistingTicket() {
+            const url = this.silentPrintUrl;
+            if (!url || this.loading || this.silentPrintBusy) return;
+            this.silentPrintBusy = true;
+            try {
+                await this.printDocument(url);
+            } finally {
+                this.silentPrintBusy = false;
+            }
+        },
         ...documentPdf.methods,
         ...documentFiscal.methods,
         refreshFiscalDocument() {

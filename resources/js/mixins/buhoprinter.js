@@ -17,6 +17,7 @@ import {
     getClientPublicIp,
     displayError,
 } from '../utils/buhoFunctions';
+import { getTicketPrinter, printQzTicket } from '../utils/qzTrayPrinting';
 
 // Cache módulo-nivel para print_destination. Se carga una vez por sesión de página.
 // null = no cargado aún | true = Centralizado (backend) | false = Directo (BuhoPrinter local)
@@ -144,6 +145,21 @@ export const buhoprinter = {
          * @param {string|null} printerName - Nombre de la impresora destino (null = predeterminada)
          */
         async printDocument(url, printerName = null) {
+            const ticketPrinter = getTicketPrinter();
+            if (ticketPrinter.provider === 'qz') {
+                try {
+                    await printQzTicket(this.$http, url, ticketPrinter.name);
+                    this.$notify({ title: '', message: 'Ticket enviado a QZ Tray.', type: 'success' });
+                } catch (error) {
+                    this.$notify({
+                        title: 'QZ Tray',
+                        message: error.response?.data?.message || error.message || 'No se pudo enviar el ticket.',
+                        type: 'error',
+                    });
+                }
+                return;
+            }
+
             const isCentralized = await this._resolvePrintDestination();
 
             if (isCentralized) {

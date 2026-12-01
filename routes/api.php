@@ -159,7 +159,6 @@ if ($hostname) {
         Route::post('configurations/generateDispatch', 'Tenant\ConfigurationController@generateDispatch');
 
         // Contenido de los certificados de qz tray
-        Route::get('certificates-qztray/private', 'Tenant\CertificateQzTrayController@private');
         Route::get('certificates-qztray/digital', 'Tenant\CertificateQzTrayController@digital');
 
     });

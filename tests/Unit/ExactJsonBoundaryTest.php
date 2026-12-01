@@ -49,6 +49,23 @@ JSON;
             JsonDecimals::decode('{"s":"a\\\\b 1.2","id":92233720368547758080,"a":[-0.000,2E+12,null,false]}'));
     }
 
+    public function test_large_qz_signature_payload_survives_decimal_middleware(): void
+    {
+        $message = json_encode([
+            'call' => 'print',
+            'params' => ['data' => [['data' => base64_encode('%PDF-' . str_repeat('A', 350000))]]],
+            'timestamp' => 1796142247000,
+        ], JSON_THROW_ON_ERROR);
+        $body = '{"message":' . json_encode($message, JSON_THROW_ON_ERROR) . ',"amount":0.123456789012}';
+        $request = Request::create('/certificates-qztray/sign', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], $body);
+
+        (new PreserveJsonDecimals())->handle($request, function (Request $request) use ($message) {
+            self::assertSame($message, $request->input('message'));
+            self::assertSame('0.123456789012', $request->input('amount'));
+            return new Response();
+        });
+    }
+
     public function test_required_reads_recover_fraction_without_projected_column(): void
     {
         self::assertSame('1/3', (string)Decimal::readRequired(['calculation_snapshot'=>Decimal::snapshot(['total'=>'1/3'])], 'total'));
