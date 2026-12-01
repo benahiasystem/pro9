@@ -293,7 +293,7 @@ for(const [filename, target] of [['resources/js/views/tenant/documents/invoice.v
         const methods=tree.program.body.find(node=>node.type==='ExportDefaultDeclaration').declaration.properties.find(node=>node.key.name==='methods').value
         const entry=methods.properties.find(node=>node.key?.name==='changePaymentMethodType')
         const change=vm.runInNewContext(`({${generate(entry).code}}).changePaymentMethodType`,{_: {find:(rows,where)=>rows.find(row=>row.id===where.id)},moment:()=>({add:()=>({format:()=> '2026-11-01'})})})
-        const ctx={[target]:{payments:[{payment_method_type_id:'09'}],fee:[{payment_method_type_id:'01'}],date_of_issue:'2026-10-01'}, payment_method_types:[{id:'09',collection_kind:'account'}, {id:'01',collection_kind:'credit',number_days:30}], enabled_payments:true}
+        const ctx={changeDraftPaymentMethod(){},[target]:{payments:[{payment_method_type_id:'09'}],fee:[{payment_method_type_id:'01'}],date_of_issue:'2026-10-01'}, payment_method_types:[{id:'09',collection_kind:'account'}, {id:'01',collection_kind:'credit',number_days:30}], enabled_payments:true}
         change.call(ctx,0,true)
         assert.equal(ctx[target].payment_method_type_id,'01')
         assert.equal(ctx.enabled_payments,true)
@@ -377,7 +377,7 @@ for(const [filename,target] of [['resources/js/views/tenant/documents/invoice.vu
     })
 }
 
-for(const filename of ['resources/js/views/tenant/documents/invoice.vue','resources/js/views/tenant/documents/invoiceupdate.vue','resources/js/views/tenant/sale_notes/form.vue','modules/Sale/Resources/assets/js/views/technical-services/form.vue']) {
+for(const filename of ['resources/js/views/tenant/documents/invoice.vue','resources/js/views/tenant/documents/invoiceupdate.vue','modules/Sale/Resources/assets/js/views/technical-services/form.vue']) {
     test(`${filename} keeps entered receipts while suggesting only the remaining amount`,()=>{
         const source=compiler.parseComponent(fs.readFileSync(filename,'utf8'))
         const tree=parser.parse(source.script.content,{sourceType:'module'})

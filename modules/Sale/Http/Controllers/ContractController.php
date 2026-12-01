@@ -254,8 +254,9 @@ class ContractController extends Controller
                 $this->contract->items()->create($row);
             }
 
-            $payments = $existing ? \App\Services\Payments\ExistingReceipts::synchronize($this->contract, $data['payments'], $previousCurrency) : $data['payments'];
-            $this->savePayments($this->contract, $payments);
+            $preserveAll = $existing && $request->boolean('preserve_existing_payments');
+            $payments = $existing ? \App\Services\Payments\ExistingReceipts::synchronize($this->contract, $data['payments'], $previousCurrency, $preserveAll) : $data['payments'];
+            $this->savePayments($this->contract, $payments, $preserveAll);
 
             $this->setFilename();
             $this->createPdf($this->contract, "a4", $this->contract->filename);
@@ -581,12 +582,16 @@ class ContractController extends Controller
     }
 
 
-    private function savePayments($contract, $payments){
+    private function savePayments($contract, $payments, bool $checkBalance = false){
 
         foreach ($payments as $payment) {
 
             // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
             $values = \App\Services\Payments\ReceiptAmounts::forMethod($payment['payment_method_type_id'] ?? null, $contract->currency_type_id, $contract->exchange_rate_sale, $payment);
+            if ($checkBalance) {
+                $balance = \App\Services\Payments\AppliedReceiptBalance::values($contract, false, true);
+                \App\Services\Payments\AppliedReceiptBalance::assertFits($balance, $values);
+            }
             $record_payment = $contract->payments()->make(array_replace($payment, $values));
             $record_payment->calculation_snapshot = $values['calculation_snapshot'];
             $record_payment->save();

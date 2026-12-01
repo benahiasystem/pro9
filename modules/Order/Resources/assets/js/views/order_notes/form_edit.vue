@@ -80,6 +80,20 @@
                                 </div>
                             </div>
 
+                            <div class="col-lg-2">
+                                <div class="form-group" :class="{'has-danger': errors.exchange_rate_sale}">
+                                    <label class="control-label">Tasa VES por USD
+                                        <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
+                                        <el-tooltip class="item" effect="dark" content="Tipo de cambio del día" placement="top-end">
+                                            <i class="fa fa-info-circle"></i>
+                                        </el-tooltip>
+                                        <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
+                                    </label>
+                                    <el-input v-model="form.exchange_rate_sale"></el-input>
+                                    <small class="form-control-feedback" v-if="errors.exchange_rate_sale" v-text="errors.exchange_rate_sale[0]"></small>
+                                </div>
+                            </div>
+
                             <!-- <div class="col-lg-6">
                                 <div class="form-group" :class="{'has-danger': errors.exchange_rate_sale}">
                                     <label class="control-label">Descripcion
@@ -103,25 +117,13 @@
                             <div class="col-lg-2">
                                 <div class="form-group" :class="{'has-danger': errors.currency_type_id}">
                                     <label class="control-label">Moneda</label>
-                                    <el-select v-model="form.currency_type_id" @change="changeCurrencyType">
+                                    <el-select v-model="form.currency_type_id" :disabled="form.prepayments.some(row => !row.draftKey)" @change="changeCurrencyType">
                                         <el-option v-for="option in currency_types" :key="option.id" :value="option.id" :label="option.description"></el-option>
                                     </el-select>
                                     <small class="form-control-feedback" v-if="errors.currency_type_id" v-text="errors.currency_type_id[0]"></small>
                                 </div>
                             </div>
-                            <div class="col-lg-2">
-                                <div class="form-group" :class="{'has-danger': errors.exchange_rate_sale}">
-                                    <label class="control-label">Tipo de cambio
-                                        <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
-                                        <el-tooltip class="item" effect="dark" content="Tipo de cambio del día" placement="top-end">
-                                            <i class="fa fa-info-circle"></i>
-                                        </el-tooltip>
-                                        <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
-                                    </label>
-                                    <el-input v-model="form.exchange_rate_sale"></el-input>
-                                    <small class="form-control-feedback" v-if="errors.exchange_rate_sale" v-text="errors.exchange_rate_sale[0]"></small>
-                                </div>
-                            </div>
+
 
                             <div class="col-lg-6">
                                 <div class="form-group" :class="{'has-danger': errors.observation}">
@@ -264,6 +266,13 @@
                                     <div class="order-edit-summary__row order-edit-summary__total" v-if="form.total > 0"><b>TOTAL A PAGAR:</b><span>{{ currency_type.symbol }} {{ form.total }}</span></div>
                                 </div>
                             </div>
+                            <!-- ######## INICIO PAGOS REFERENCIALES EN EDICION DEL PEDIDO ######## -->
+                            <commercial-edit-payments v-if="form.items.length || form.prepayments.length"
+                                :rows="form.prepayments" :methods="payment_method_types" :destinations="payment_destinations"
+                                :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale"
+                                :summary="draftPaymentSummary" referential @add="clickAddPayment" @remove="removeDraftPrepayment"
+                                @method-changed="changeDraftPaymentMethod" @received-edited="markDraftPaymentEdited" />
+                            <!-- ######## FIN PAGOS REFERENCIALES EN EDICION DEL PEDIDO ######## -->
                             <div class="col-12 order-edit-actions">
                                 <el-button @click.prevent="close()">Cancelar</el-button>
                                 <el-button class="submit" type="primary" native-type="submit" :loading="loading_submit" v-if="form.items.length > 0">Guardar cambios</el-button>
@@ -323,9 +332,12 @@
     import {functions, exchangeRate} from '@mixins/functions'
     import {calculateRowItem} from '@helpers/functions'
     import Logo from '@views/companies/logo.vue'
+    import CommercialEditPayments from '@components/CommercialEditPayments.vue'
+    import commercialDraftPayments from '@mixins/commercial-draft-payments'
+    import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment-classification'
 
     export default {
-        components: {OrderNoteFormItem, OrderNoteFormItemEdit, PersonForm, OrderNoteOptions, Logo},
+        components: {CommercialEditPayments, OrderNoteFormItem, OrderNoteFormItemEdit, PersonForm, OrderNoteOptions, Logo},
         props: {
             'resourceId': {
                 required: true,
@@ -340,7 +352,8 @@
                 required: true,
             },
         },
-        mixins: [functions, exchangeRate],
+        draftPaymentCollection: "prepayments",
+        mixins: [commercialDraftPayments, functions, exchangeRate],
         data() {
             return {
                 type:  'edit',
@@ -364,6 +377,7 @@
                 currency_type: {},
                 orderNoteNewId: null,
                 payment_method_types: [],
+                payment_destinations: [],
                 activePanel: 0,
                 loading_search:false,
                 showDialogEditItem: false,
@@ -383,6 +397,7 @@
                     this.form.currency_type_id = (this.currency_types.length > 0)?this.currency_types[0].id:null
                     this.form.establishment_id = (this.establishments.length > 0)?this.establishments[0].id:null
                     this.payment_method_types = response.data.payment_method_types
+                    this.payment_destinations = response.data.payment_destinations || []
 
                     this.changeEstablishment()
                     this.changeDateOfIssue()
@@ -454,7 +469,8 @@
                                 this.clickRemoveItem(index)
                                 this.$eventHub.$emit('reloadDataItems', null)
 
-                                this.$http.post(`/${this.resource}/update`, this.form).then(response => {
+                                const {prepayments, ...form} = this.form
+                                this.$http.post(`/${this.resource}/update`, form).then(response => {
                                     if (response.data.success) {
                                         this.isUpdate()
                                     }
@@ -492,7 +508,9 @@
                 if (this.resourceId) {
                     await this.$http.get(`/${this.resource}/record2/${this.resourceId}`)
                         .then(response => {
-                            this.form = response.data.data.order_note;
+                            const order = response.data.data.order_note;
+                            const drafts = this.form.prepayments.filter(row => row.draftKey)
+                            this.form = {...order, prepayments: [...Object.values(order.prepayments || {}), ...drafts]};
                         })
                 }
             },
@@ -532,6 +550,7 @@
                         this.form.description = data.description
                         this.form.shipping_address = data.shipping_address
                         this.form.items = data.items
+                        this.form.prepayments = Object.values(data.prepayments || {})
                         this.form.observation = data.observation
                         this.form.additional_data = this.prepareAdditionalData(data)
                         this.calculateTotal()
@@ -567,6 +586,7 @@
                 this.form = {
                     id: 0,
                     description: '',
+                    prepayments: [],
                     prefix:'PD',
                     establishment_id: null,
                     date_of_issue: moment().format('YYYY-MM-DD'),
@@ -727,6 +747,23 @@
                 this.form.subtotal = _.round(total, 2)
                 this.form.total = _.round(total, 2)
              },
+            // ######## INICIO ANTICIPOS NUEVOS EN EDICION ########
+            clickAddPayment() {
+                const method = defaultCashForCurrency(this.payment_method_types, this.form.currency_type_id)
+                const row = {
+                    date_of_payment: moment().format('YYYY-MM-DD'),
+                    payment_method_type_id: method?.id || null,
+                    payment_destination_id: method && this.payment_destinations.some(destination => destination.id === 'cash') ? 'cash' : null,
+                    reference: null,
+                    payment: null,
+                }
+                this.form.prepayments.push(row)
+                this.registerDraftPayment(row)
+            },
+            removeDraftPrepayment(index) {
+                if (this.form.prepayments[index]?.draftKey) this.form.prepayments.splice(index, 1)
+            },
+            // ######## FIN ANTICIPOS NUEVOS EN EDICION ########
             async submit() {
                 // await this.changePaymentMethodType(false)
 
@@ -736,8 +773,11 @@
                 if(this.form.date_of_issue > this.form.delivery_date)
                     return this.$message.error('La fecha de emisión no puede ser posterior a la de entrega');
 
+                const additional_prepayments = this.validatedDraftPaymentPayload(this.form.prepayments.filter(row => row.draftKey))
+                if (!additional_prepayments) return
+                const {prepayments, ...form} = this.form
                 this.loading_submit = true
-                await this.$http.post(`/${this.resource}/update`, this.form).then(response => {
+                await this.$http.post(`/${this.resource}/update`, {...form, additional_prepayments, previous_prepayment_count: prepayments.filter(row => !row.draftKey).length}).then(response => {
                     if (response.data.success) {
                         this.resetForm();
                         this.orderNoteNewId = response.data.data.id;
@@ -749,7 +789,9 @@
                     }
                 }).catch(error => {
                     if (error.response.status === 422) {
-                        this.errors = error.response.data;
+                        this.errors = error.response.data.errors || error.response.data;
+                        const message = paymentValidationMessage(error.response.data) || Object.values(this.errors).flat().find(value => typeof value === 'string');
+                        if (message) this.$message.error(message);
                     }
                     else {
                         this.$message.error(error.response.data.message);

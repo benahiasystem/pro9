@@ -1,6 +1,9 @@
 // ######## INICIO CALCULOS EXACTOS COTIZACIONES ########
 import {exactAmount, exactValue} from './exchange-rate-math'
 import {isRecordedReceipt} from './payment-classification'
+import {draftPaymentAmount} from './draft-payment-balance'
+
+export {summarizeDraftPayments as summarizeQuotationPayments, suggestDraftPayment as suggestQuotationPayment} from './draft-payment-balance'
 
 export function normalizeQuotationPrices(row, item) {
     const valid = value => {
@@ -22,10 +25,10 @@ export function validateQuotationPayments(payments, form) {
     for (let index = payments.length - 1; index >= 0; index--) {
         const row = payments[index]
         try {
-            const amount = isRecordedReceipt(row) ? exactValue(row, 'payment') : exactAmount(row.payment)
+            const amount = draftPaymentAmount(row)
             if (amount.compare(0) === 0 && !isRecordedReceipt(row)) payments.splice(index, 1)
             else if (amount.compare(0) <= 0) errors++
-            else sum = sum.plus(amount)
+            else sum = sum.plus(amount.fraction())
         } catch (_) { errors++ }
     }
     let exceeds = true

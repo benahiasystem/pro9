@@ -27,7 +27,7 @@ final class ExistingReceipts
         }
     }
 
-    public static function synchronize($document, array $payments, $previousCurrency): array
+    public static function synchronize($document, array $payments, $previousCurrency, bool $preserveAll = false): array
     {
         $existing = $document->payments()->lockForUpdate()->get()->keyBy('id');
         if ($existing->isNotEmpty() && (string)$previousCurrency !== (string)$document->currency_type_id) {
@@ -58,6 +58,11 @@ final class ExistingReceipts
             }
             if (!$same) Classification::error('payments', 'Para modificar un cobro registrado, elimínelo y registre uno nuevo.');
         }
+        // ######## INICIO CONSERVACION DE COBROS EN EDICION ########
+        if ($preserveAll && count($seen) !== $existing->count()) {
+            Classification::error('payments', 'Los cobros registrados cambiaron. Recargue el documento antes de guardar.');
+        }
+        // ######## FIN CONSERVACION DE COBROS EN EDICION ########
         foreach ($existing as $record) {
             if (isset($seen[(string)$record->id])) continue;
             if (method_exists($record, 'cashDocumentPayments')) $record->cashDocumentPayments()->delete();

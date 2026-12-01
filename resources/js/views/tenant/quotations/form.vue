@@ -101,7 +101,7 @@
                 <form autocomplete="off" @submit.prevent="submit">
                     <div class="form-body m-3 m-md-4">
                         <div class="row mt-1">
-                            <div class="pb-2" :class="{'col-lg-6': currency_types.length > 1, 'col-lg-8': currency_types.length <= 1}">
+                            <div class="col-lg-8 pb-2">
                                 <div
                                     class="form-group position-relative"
                                     :class="{
@@ -167,25 +167,31 @@
                                     </template>
 
                                 </div>
-                                <div
-                                    v-if="customer_addresses.length > 0"
-                                    class="form-group"
-                                >
-                                    <label
-                                        class="control-label font-weight-bold text-info"
-                                        >Dirección</label
-                                    >
-                                    <el-select
-                                        v-model="form.customer_address_id"
-                                    >
-                                        <el-option
-                                            v-for="(option, addressIndex) in customer_addresses"
-                                            :key="option.id != null ? option.id : 'principal-' + addressIndex"
-                                            :value="option.id"
-                                            :label="option.address"
-                                        ></el-option>
-                                    </el-select>
+                                <!-- ######## INICIO DIRECCION Y TASA DE COTIZACION ######## -->
+                                <div class="row g-2">
+                                    <div v-if="customer_addresses.length" :class="currency_types.length > 1 ? 'col-12 col-sm-7' : 'col-12'">
+                                        <div class="form-group">
+                                            <label class="control-label font-weight-bold text-info">Dirección</label>
+                                            <el-select v-model="form.customer_address_id">
+                                                <el-option
+                                                    v-for="(option, addressIndex) in customer_addresses"
+                                                    :key="option.id != null ? option.id : 'principal-' + addressIndex"
+                                                    :value="option.id"
+                                                    :label="option.address"
+                                                ></el-option>
+                                            </el-select>
+                                        </div>
+                                    </div>
+                                    <div v-if="currency_types.length > 1" class="col-12 col-sm-5 ms-sm-auto">
+                                        <div class="form-group" :class="{'has-danger': errors.exchange_rate_sale}">
+                                            <label for="quotation-exchange-rate" class="control-label">Tasa VES por USD</label>
+                                            <el-input id="quotation-exchange-rate" v-model="form.exchange_rate_sale" inputmode="decimal" />
+                                            <small v-if="errors.exchange_rate_sale" class="form-control-feedback"
+                                                v-text="errors.exchange_rate_sale[0]"></small>
+                                        </div>
+                                    </div>
                                 </div>
+                                <!-- ######## FIN DIRECCION Y TASA DE COTIZACION ######## -->
                             </div>
 
                             <div class="col-6 col-sm-4" :class="{'col-lg-2': currency_types.length > 1, 'col-lg-4': currency_types.length <= 1}">
@@ -233,6 +239,7 @@
                                     <label class="control-label">Moneda</label>
                                     <el-select
                                         v-model="form.currency_type_id"
+                                        :disabled="form.payments.some(row => row.id)"
                                         @change="changeCurrencyType"
                                     >
                                         <el-option
@@ -246,36 +253,6 @@
                                         class="form-control-feedback"
                                         v-if="errors.currency_type_id"
                                         v-text="errors.currency_type_id[0]"
-                                    ></small>
-                                </div>
-                            </div>
-                            <div v-if="currency_types.length > 1" class="col-sm-4 col-lg-2">
-                                <div
-                                    class="form-group"
-                                    :class="{
-                                        'has-danger': errors.exchange_rate_sale
-                                    }"
-                                >
-                                    <label class="control-label"
-                                        >Tipo de cambio
-                                        <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
-                                        <el-tooltip
-                                            class="item"
-                                            effect="dark"
-                                            content="Tipo de cambio del día"
-                                            placement="top-end"
-                                        >
-                                            <i class="fa fa-info-circle"></i>
-                                        </el-tooltip>
-                                        <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
-                                    </label>
-                                    <el-input
-                                        v-model="form.exchange_rate_sale"
-                                    ></el-input>
-                                    <small
-                                        class="form-control-feedback"
-                                        v-if="errors.exchange_rate_sale"
-                                        v-text="errors.exchange_rate_sale[0]"
                                     ></small>
                                 </div>
                             </div>
@@ -1281,151 +1258,72 @@
                                 </h3>
                             </div>
 
-                            <template
-                                v-if="form.items.length > 0"
-                            >
-
-                            <div
-                                class="p-2 payments-div"
-                                style="margin-left: auto;"
-                            >
-                                <h4>Pagos:</h4>
-                                <table>
-                                    <thead>
-                                        <tr width="100%">
-                                            <th
-                                                v-if="form.payments.length > 0"
-                                                class="pb-2"
-                                            >
-                                                Método de pago
-                                            </th>
-                                            <th
-                                                v-if="form.payments.length > 0"
-                                                class="pb-2"
-                                            >
-                                                Destino
-                                                <el-tooltip
-                                                    class="item"
-                                                    effect="dark"
-                                                    content="Aperture caja o cuentas bancarias"
-                                                    placement="top-start"
-                                                >
-                                                    <i
-                                                        class="fa fa-info-circle"
-                                                    ></i>
-                                                </el-tooltip>
-                                            </th>
-                                            <th
-                                                v-if="form.payments.length > 0"
-                                                class="pb-2"
-                                            >
-                                                Referencia
-                                            </th>
-                                            <th
-                                                v-if="form.payments.length > 0"
-                                                class="pb-2"
-                                            >
-                                                Monto
-                                            </th>
-                                            <th width="15%">
-                                                <a
-                                                    href="#"
-                                                    @click.prevent="
-                                                        clickAddPayment(false)
-                                                    "
-                                                    class="text-center font-weight-bold text-info"
-                                                    >[+ Agregar]</a
-                                                >
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr
-                                            v-for="(row,
-                                            index) in form.payments"
-                                            :key="index"
-                                        >
-                                            <td>
-                                                <div
-                                                    class="form-group mb-2 me-2"
-                                                >
-                                                    <el-select
-                                                        v-model="
-                                                            row.payment_method_type_id
-                                                        "
-                                                        @change="changePaymentMethodType(index)"
-                                                    >
-                                                        <el-option
-                                                            v-for="option in payment_method_types_filter"
-                                                            :key="option.id"
-                                                            :value="option.id"
-                                                            :label="
-                                                                option.description
-                                                            "
-                                                        ></el-option>
+                            <!-- ######## INICIO PAGOS DE COTIZACION ######## -->
+                            <section v-if="form.items.length" class="quotation-payment-section col-12 col-lg-7 ms-auto mt-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h4 class="mb-0">Pagos</h4>
+                                    <button type="button" class="btn btn-link" @click="clickAddPayment">
+                                        <i class="fa fa-plus" aria-hidden="true"></i> Agregar pago
+                                    </button>
+                                </div>
+                                <div v-if="form.payments.length" class="table-responsive">
+                                    <table class="table table-sm mb-2 quotation-payment-table" aria-label="Pagos de la cotización">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Método de pago</th>
+                                                <th scope="col">Destino</th>
+                                                <th scope="col">Referencia</th>
+                                                <th scope="col">Total entregado</th>
+                                                <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="(row, index) in form.payments" :key="row.id || row.draftKey">
+                                                <td>
+                                                    <span v-if="row.id">{{ row.payment_method_snapshot?.description || row.payment_method_type?.description || row.payment_method_type_id }}</span>
+                                                    <el-select v-else v-model="row.payment_method_type_id" aria-label="Método de pago"
+                                                        @change="changePaymentMethodType(index)">
+                                                        <el-option v-for="option in payment_method_types_filter" :key="option.id"
+                                                            :value="option.id" :label="option.description" />
                                                     </el-select>
-                                                <receipt-currency-fields :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <div
-                                                    class="form-group mb-2 me-2"
-                                                >
-                                                    <el-select
-                                                        v-model="
-                                                            row.payment_destination_id
-                                                        "
-                                                        filterable
-                                                    >
-                                                        <el-option
-                                                            v-for="option in classifiedPaymentDestinations(payment_destinations, row)"
-                                                            :key="option.id"
-                                                            :value="option.id"
-                                                            :label="
-                                                                option.description
-                                                            "
-                                                        ></el-option>
+                                                </td>
+                                                <td>
+                                                    <span v-if="row.id">{{ row.payment_destination_description || (row.payment_destination_id === 'cash' ? 'Caja' : row.payment_destination_id) }}</span>
+                                                    <el-select v-else v-model="row.payment_destination_id" aria-label="Destino del pago" filterable>
+                                                        <el-option v-for="option in classifiedPaymentDestinations(payment_destinations, row)"
+                                                            :key="option.id" :value="option.id" :label="option.description" />
                                                     </el-select>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <div
-                                                    class="form-group mb-2 me-2"
-                                                >
-                                                    <el-input
-                                                        v-model="row.reference"
-                                                    ></el-input>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <div
-                                                    class="form-group mb-2 me-2"
-                                                >
-                                                    <el-input
-                                                        v-model="row.payment"
-                                                    ></el-input>
-                                                </div>
-                                            </td>
-                                            <td
-                                                class="series-table-actions text-center"
-                                            >
-                                                <button
-                                                    type="button"
-                                                    class="btn waves-effect waves-light btn-xs btn-danger"
-                                                    @click.prevent="
-                                                        clickCancel(index)
-                                                    "
-                                                >
-                                                    <i class="fa fa-trash"></i>
-                                                </button>
-                                            </td>
-                                            <br />
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            </template>
+                                                </td>
+                                                <td><el-input v-model="row.reference" aria-label="Referencia del pago" :disabled="Boolean(row.id)" /></td>
+                                                <td>
+                                                    <template v-if="row.id">
+                                                        <span>{{ row.original_amount ?? row.payment }} {{ row.currency_type_id || form.currency_type_id }}</span>
+                                                        <small v-if="row.currency_type_id && row.currency_type_id !== form.currency_type_id" class="d-block">
+                                                            Aplicado {{ row.payment }} {{ form.currency_type_id }}
+                                                        </small>
+                                                        <small v-if="row.exchange_rate" class="d-block">Tasa {{ row.exchange_rate }}</small>
+                                                    </template>
+                                                    <receipt-currency-fields v-else-if="row.payment_method_type_id" :row="row"
+                                                        :methods="payment_method_types" :document-currency="form.currency_type_id"
+                                                        :document-rate="form.exchange_rate_sale" direct-receipt />
+                                                    <small v-else class="text-muted">Seleccione un método de pago.</small>
+                                                </td>
+                                                <td class="text-end">
+                                                    <button v-if="row.draftKey && !row.id" type="button" class="btn btn-xs btn-danger" aria-label="Quitar pago"
+                                                        @click="clickCancel(index)">
+                                                        <i class="fa fa-trash" aria-hidden="true"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="text-end" aria-live="polite">
+                                    <span>Pagado <strong>{{ paymentSummary.paid }}</strong></span>
+                                    <span class="ms-2 text-danger">Falta <strong>{{ paymentSummary.missing }}</strong></span>
+                                </div>
+                            </section>
+                            <!-- ######## FIN PAGOS DE COTIZACION ######## -->
                         </div>
                     </div>
 
@@ -1571,10 +1469,10 @@
 
 <script>
 import {applyCommercialTotals, allocateCommercialRows} from '../../../helpers/exact-commercial'
-import {normalizeQuotationPrices, validateQuotationPayments} from '../../../helpers/quotation-exact'
+import {normalizeQuotationPrices, suggestQuotationPayment, summarizeQuotationPayments, validateQuotationPayments} from '../../../helpers/quotation-exact'
 
 // ######## INICIO TASAS OCHO DECIMALES ########
-import { normalizeExchangeRate, exactAmount } from "../../../helpers/exchange-rate-math"
+import { normalizeExchangeRate, exactAmount, exactInput } from "../../../helpers/exchange-rate-math"
 // ######## FIN TASAS OCHO DECIMALES ########
 
 import TermsCondition from "./partials/terms_condition.vue";
@@ -1658,6 +1556,9 @@ export default {
             global_discount_types: [],
             global_discount_type: {},
             payment_condition: '01',
+            // ######## INICIO PAGOS DE COTIZACION ########
+            paymentDraftSequence: 0,
+            // ######## FIN PAGOS DE COTIZACION ########
             customerSearchTerm: '',
             recordDiscountsGlobal: null
         };
@@ -1724,6 +1625,16 @@ export default {
         await this.initRecord();
     },
     computed: {
+        // ######## INICIO RESUMEN DE PAGOS DE COTIZACION ########
+        paymentSummary() {
+            const {paid, missing} = summarizeQuotationPayments(this.form.payments, this.form)
+            const symbol = this.currency_type?.symbol || this.form.currency_type_id
+            return {
+                paid: paid === null ? '—' : `${symbol} ${paid}`,
+                missing: missing === null ? '—' : `${symbol} ${missing}`,
+            }
+        },
+        // ######## FIN RESUMEN DE PAGOS DE COTIZACION ########
         // ######## INICIO MONEDA DOCUMENTAL DE VENTAS ########
         documentCurrencies() {
             return this.currency_types.filter(currency => !window.salesDocumentsVes || currency.id === 'VES');
@@ -1879,6 +1790,11 @@ export default {
             const method = this.payment_method_types.find(item => String(item.id) === String(row.payment_method_type_id));
             if (this.payment_condition !== '02') this.form.payment_method_type_id = method?.id || null;
             row.payment_destination_id = null;
+            if (row.draftKey && method?.currency_type_id && row.currency_type_id !== method.currency_type_id) {
+                row.currency_type_id = method.currency_type_id;
+                row.original_amount = suggestQuotationPayment(this.form, row.currency_type_id, row);
+                row.payment = null;
+            }
         },
         // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
         discountGlobal(ctx) {
@@ -1975,25 +1891,21 @@ export default {
         clickAddPayment() {
             const method = defaultCashForCurrency(this.payment_method_types, this.form.currency_type_id);
             this.form.payments.push({
-                id: null, document_id: null, date_of_payment: moment().format("YYYY-MM-DD"),
+                id: null,
+                draftKey: `draft-${++this.paymentDraftSequence}`,
+                document_id: null,
+                date_of_payment: moment().format("YYYY-MM-DD"),
                 payment_method_type_id: method?.id || null,
                 payment_destination_id: method && this.payment_destinations.some(destination => destination.id === 'cash') ? 'cash' : null,
-                reference: null, payment: 0
+                reference: null,
+                original_amount: suggestQuotationPayment(this.form, method?.currency_type_id),
+                payment: null,
             });
-            this.setTotalDefaultPayment();
         },
         // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-        setTotalDefaultPayment() {
-            // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
-            // An existing or partially entered receipt must not be overwritten
-            // when the currency or another payment row changes.
-            if (this.payment_condition === '01' && this.form.payments.length === 1 &&
-                !this.form.payments[0].id && exactAmount(this.form.payments[0].payment || '0').compare(0) === 0) {
-                this.form.payments[0].payment = this.form.total;
-            }
-            // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-        },
         clickCancel(index) {
+            const row = this.form.payments[index];
+            if (!row?.draftKey || row.id) return;
             this.form.payments.splice(index, 1);
         },
         initRecord() {
@@ -2356,7 +2268,6 @@ export default {
         },
         calculateTotal() {
             applyCommercialTotals(this);
-            this.setTotalDefaultPayment();
         },
         validate_payments() {
             return validateQuotationPayments(this.form.payments, this.form)
@@ -2415,13 +2326,19 @@ export default {
                 return;
             }
 
-            this.loading_submit = true;
-
             const isEdit = this.form.id && this.form.id > 0;
             const endpoint = isEdit ? `/${this.resource}/update` : `/${this.resource}`;
 
+            // ######## INICIO IMPORTES DE COBROS DE COTIZACION ########
+            const payments = this.form.payments.map(({draftKey, ...row}) => !draftKey ? row : {
+                ...row,
+                original_amount: exactInput(String(row.original_amount)),
+                exchange_rate: normalizeExchangeRate(row.exchange_rate),
+            });
+            // ######## FIN IMPORTES DE COBROS DE COTIZACION ########
+            this.loading_submit = true;
             await this.$http
-                .post(endpoint, this.form)
+                .post(endpoint, {...this.form, payments, preserve_existing_payments: Boolean(isEdit)})
                 .then(response => {
                     if (response.data.success) {
                         if (isEdit) {
@@ -2541,3 +2458,19 @@ export default {
     }
 };
 </script>
+
+<style scoped>
+/* ######## INICIO TABLA DE PAGOS DE COTIZACION ######## */
+.quotation-payment-section {
+    border: 1px solid #dedede;
+    border-radius: 10px;
+    padding: 16px;
+}
+.quotation-payment-table {
+    min-width: 620px;
+}
+.quotation-payment-table th:nth-child(4) {
+    min-width: 175px;
+}
+/* ######## FIN TABLA DE PAGOS DE COTIZACION ######## */
+</style>

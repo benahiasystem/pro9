@@ -45,7 +45,8 @@ test('quotation credit preserves real receipts and never fabricates a credit pay
     const parsed=parser.parse(quote.script.content,{sourceType:'module'})
     const methods=parsed.program.body.find(node=>node.type==='ExportDefaultDeclaration').declaration.properties.find(node=>node.key.name==='methods').value
     const helper=require('./helpers/load-module.cjs')(require('node:path').resolve('resources/js/helpers/payment-classification.js'))
-    const get=name=>vm.runInNewContext(`({${generate(methods.properties.find(node=>node.key?.name===name)).code}})[${JSON.stringify(name)}]`,{...helper,moment:()=>({format:()=> '2026-10-01'})})
+    const {suggestQuotationPayment}=require('./helpers/load-module.cjs')(require('node:path').resolve('resources/js/helpers/quotation-exact.js'))
+    const get=name=>vm.runInNewContext(`({${generate(methods.properties.find(node=>node.key?.name===name)).code}})[${JSON.stringify(name)}]`,{...helper,suggestQuotationPayment,moment:()=>({format:()=> '2026-10-01'})})
     const change=get('changePaymentCondition'),add=get('clickAddPayment')
     const payment={id:null,payment:'25',payment_method_type_id:'01',payment_destination_id:2}
     const ctx={payment_condition:'02',form:{currency_type_id:'VES',payment_method_type_id:'01',payments:[payment]},payment_destinations:[{id:'cash'}],
@@ -56,19 +57,58 @@ test('quotation credit preserves real receipts and never fabricates a credit pay
     assert.deepEqual(compiler.compile(quote.template.content).errors,[])
 })
 
-test('quotation default amount never replaces an entered or recorded receipt', () => {
-    const quote=compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/quotations/form.vue','utf8'))
-    const parsed=parser.parse(quote.script.content,{sourceType:'module'})
-    const methods=parsed.program.body.find(node=>node.type==='ExportDefaultDeclaration').declaration.properties.find(node=>node.key.name==='methods').value
-    const entry=methods.properties.find(node=>node.key?.name==='setTotalDefaultPayment')
-    const exact=require('./helpers/load-module.cjs')(require('node:path').resolve('resources/js/helpers/exchange-rate-math.js'))
-    const run=vm.runInNewContext(`({${generate(entry).code}}).setTotalDefaultPayment`,{exactAmount:exact.exactAmount})
-    const ctx={payment_condition:'01',form:{total:'100',payments:[{id:null,payment:'25'}]}}
-    run.call(ctx);assert.equal(ctx.form.payments[0].payment,'25')
-    ctx.form.payments=[{id:1,payment:'0'}];run.call(ctx);assert.equal(ctx.form.payments[0].payment,'0')
-    ctx.form.payments=[{payment:'0'}];run.call(ctx);assert.equal(ctx.form.payments[0].payment,'100')
-    ctx.payment_condition='02';ctx.form.payments=[{payment:'0'}];run.call(ctx);assert.equal(ctx.form.payments[0].payment,'0')
-    assert.deepEqual(compiler.compile(quote.template.content).errors,[])
+test('quotation suggests the remaining balance for each added payment and converts it when the method currency changes', () => {
+    const quote = compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/quotations/form.vue', 'utf8'))
+    const parsed = parser.parse(quote.script.content, {sourceType: 'module'})
+    const methods = parsed.program.body.find(node => node.type === 'ExportDefaultDeclaration').declaration.properties.find(node => node.key.name === 'methods').value
+    const load = require('./helpers/load-module.cjs')
+    const resolve = require('node:path').resolve
+    const {suggestQuotationPayment} = load(resolve('resources/js/helpers/quotation-exact.js'))
+    const {defaultCashForCurrency} = load(resolve('resources/js/helpers/payment-classification.js'))
+    const get = name => {
+        const entry = methods.properties.find(node => node.key?.name === name)
+        return vm.runInNewContext(`({${generate(entry).code}})[${JSON.stringify(name)}]`, {
+            suggestQuotationPayment, defaultCashForCurrency, moment: () => ({format: () => '2026-10-01'}),
+        })
+    }
+    const add = get('clickAddPayment')
+    const changeMethod = get('changePaymentMethodType')
+    const ctx = {
+        payment_condition: '01', paymentDraftSequence: 0,
+        form: {currency_type_id: 'VES', total: '2250', exchange_rate_sale: '928.54540000', payments: []},
+        payment_method_types: [
+            {id: '04', collection_kind: 'cash', currency_type_id: 'VES', is_active: true},
+            {id: '10', collection_kind: 'cash', currency_type_id: 'USD', is_active: true},
+        ],
+        payment_destinations: [{id: 'cash'}],
+    }
+    add.call(ctx)
+    assert.equal(ctx.form.payments[0].original_amount, '2250.00')
+    const first = ctx.form.payments[0]
+    Object.assign(first, {payment_method_type_id: '10', currency_type_id: 'USD', original_amount: '2', payment: '1857.09'})
+    add.call(ctx)
+    const second = ctx.form.payments[1]
+    assert.equal(first.original_amount, '2')
+    assert.equal(second.original_amount, '392.91')
+    assert.notEqual(first.draftKey, second.draftKey)
+
+    Object.assign(second, {payment_method_type_id: '10', currency_type_id: 'VES', payment: '392.91'})
+    changeMethod.call(ctx, 1)
+    assert.equal(second.original_amount, '0.42')
+    assert.equal(second.currency_type_id, 'USD')
+    assert.equal(second.payment_destination_id, null)
+
+    ctx.payment_condition = '02'
+    ctx.form.payments = [first]
+    add.call(ctx)
+    assert.equal(ctx.form.payments[1].original_amount, '392.91')
+    ctx.form.payments = []
+    ctx.form.total = '100.005'
+    add.call(ctx)
+    assert.equal(ctx.form.payments[0].original_amount, '100.00')
+    ctx.form.payments = [{payment: '100.005', id: 1}]
+    add.call(ctx)
+    assert.equal(ctx.form.payments[1].original_amount, '')
 })
 
 const source = compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/quotations/partials/options.vue', 'utf8'))

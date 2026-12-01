@@ -118,7 +118,7 @@ test('quotation and technical service preserve wrapped validation errors for the
 
 test('component template compiles', () => {
     assert.deepEqual(compiler.compile(source.template.content).errors,[])
-    for (const path of ['modules/Finance/Resources/assets/js/views/income/form.vue', 'resources/js/views/tenant/quotations/form.vue', 'resources/js/views/tenant/quotations/form_edit.vue', 'resources/js/views/tenant/quotations/partials/payments.vue', 'modules/Sale/Resources/assets/js/views/technical-services/partials/payments.vue', 'modules/Sale/Resources/assets/js/views/contracts/form.vue', 'modules/Hotel/Resources/assets/js/views/rooms/Rent.vue', 'modules/Hotel/Resources/assets/js/views/rooms/AddProductToRoom.vue', 'resources/js/views/tenant/sale_notes/partials/payments.vue', 'resources/js/views/tenant/sale_notes/form.vue', 'resources/js/views/tenant/pos/partials/fast_payment.vue', 'resources/js/views/tenant/pos/partials/fast_payment_garage.vue', 'resources/js/views/tenant/pos/partials/payment.vue', 'resources/js/views/tenant/pos/partials/multiple_payment.vue', 'resources/js/views/tenant/pos/partials/multiple_payment_garage.vue']) {
+    for (const path of ['modules/Finance/Resources/assets/js/views/income/form.vue', 'resources/js/views/tenant/quotations/form.vue', 'resources/js/components/CommercialEditPayments.vue', 'resources/js/views/tenant/quotations/partials/payments.vue', 'modules/Sale/Resources/assets/js/views/technical-services/partials/payments.vue', 'modules/Sale/Resources/assets/js/views/contracts/form.vue', 'modules/Hotel/Resources/assets/js/views/rooms/Rent.vue', 'modules/Hotel/Resources/assets/js/views/rooms/AddProductToRoom.vue', 'resources/js/views/tenant/sale_notes/partials/payments.vue', 'resources/js/views/tenant/sale_notes/form.vue', 'resources/js/views/tenant/pos/partials/fast_payment.vue', 'resources/js/views/tenant/pos/partials/fast_payment_garage.vue', 'resources/js/views/tenant/pos/partials/payment.vue', 'resources/js/views/tenant/pos/partials/multiple_payment.vue', 'resources/js/views/tenant/pos/partials/multiple_payment_garage.vue']) {
         const view = compiler.parseComponent(fs.readFileSync(path,'utf8'))
         assert.deepEqual(compiler.compile(view.template.content).errors,[],path)
         assert.match(view.template.content, /receipt-currency-fields/)
@@ -161,4 +161,42 @@ test('remounting a shared receipt draft reconciles its applied amount using its 
     assert.equal(row.exchange_rate,'400')
     assert.equal(row.original_amount,'10.006')
     assert.equal(row.payment,'4004.00')
+})
+
+test('quotation capture applies the method currency and invalidates stale balances', () => {
+    const row = {payment: '0', original_amount: '20'}
+    const ctx = {
+        ...component.data(), row, directReceipt: true,
+        methodCurrency: 'USD', documentCurrency: 'VES', documentRate: '50',
+        $set: (object, key, value) => { object[key] = value },
+    }
+    for (const [name, method] of Object.entries(component.methods)) ctx[name] = method.bind(ctx)
+
+    ctx.syncMethod()
+    assert.equal(row.payment, '1000.00')
+    assert.equal(row.currency_type_id, 'USD')
+    ctx.changeReceived('20.006')
+    assert.equal(row.payment, '1000.50')
+    component.watch.documentRate.call(ctx, '50.000000001', '50')
+    assert.equal(row.payment, null)
+    assert.match(ctx.error, /ocho decimales/)
+    component.watch.documentRate.call(ctx, '51', '50.000000001')
+    assert.equal(row.payment, '1020.51')
+    component.watch.documentRate.call(ctx, '52', '50')
+    assert.equal(row.exchange_rate, '52')
+    assert.equal(row.payment, '1040.52')
+
+    ctx.methodCurrency = 'VES'
+    ctx.documentCurrency = 'USD'
+    ctx.syncMethod()
+    assert.equal(row.original_amount, '')
+    assert.equal(row.payment, null)
+    ctx.changeReceived('1000')
+    assert.equal(row.payment, '20.00')
+    ctx.documentCurrency = 'VES'
+    ctx.syncMethod(true)
+    assert.equal(row.payment, '1000.00')
+    ctx.changeReceived('0.004')
+    assert.equal(row.payment, null)
+    assert.match(ctx.error, /importe recibido/)
 })

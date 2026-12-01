@@ -487,7 +487,7 @@ class SaleNoteController extends Controller
             // ######## FIN CALCULOS EXACTOS SAB ########
             //pagos
             $payments = $isUpdate
-                ? \App\Services\Payments\ExistingReceipts::synchronize($this->sale_note, $data['payments'], $previousCurrency)
+                ? \App\Services\Payments\ExistingReceipts::synchronize($this->sale_note, $data['payments'], $previousCurrency, filter_var($inputs['preserve_existing_payments'] ?? false, FILTER_VALIDATE_BOOLEAN))
                 : $data['payments'];
             $this->savePayments($this->sale_note, $payments, $isUpdate);
             $this->saveFee($this->sale_note, $data['fee'] ?? []);

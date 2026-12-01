@@ -49,15 +49,8 @@
 
 
                             <div class="col-lg-2">
-                                <div class="form-group" :class="{'has-danger': errors.date_of_issue}">
-                                    <label class="control-label">Fec Emisión</label>
-                                    <el-date-picker v-model="form.date_of_issue" type="date" value-format="yyyy-MM-dd" :clearable="false" @change="changeDateOfIssue"></el-date-picker>
-                                    <small class="form-control-feedback" v-if="errors.date_of_issue" v-text="errors.date_of_issue[0]"></small>
-                                </div>
-                            </div>
-                             <div class="col-lg-2">
                                 <div class="form-group" :class="{'has-danger': errors.exchange_rate_sale}">
-                                    <label class="control-label">Tipo de cambio
+                                    <label class="control-label">Tasa VES por USD
                                         <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
                                         <el-tooltip class="item" effect="dark" content="Tipo de cambio del día" placement="top-end">
                                             <i class="fa fa-info-circle"></i>
@@ -66,6 +59,13 @@
                                     </label>
                                     <el-input v-model="form.exchange_rate_sale" @focus="$event.target.select()"></el-input>
                                     <small class="form-control-feedback" v-if="errors.exchange_rate_sale" v-text="errors.exchange_rate_sale[0]"></small>
+                                </div>
+                            </div>
+                            <div class="col-lg-2">
+                                <div class="form-group" :class="{'has-danger': errors.date_of_issue}">
+                                    <label class="control-label">Fec Emisión</label>
+                                    <el-date-picker v-model="form.date_of_issue" type="date" value-format="yyyy-MM-dd" :clearable="false" @change="changeDateOfIssue"></el-date-picker>
+                                    <small class="form-control-feedback" v-if="errors.date_of_issue" v-text="errors.date_of_issue[0]"></small>
                                 </div>
                             </div>
                             <div class="col-lg-2">
@@ -89,57 +89,6 @@
                                 </div>
                             </div>
 
-
-                        </div>
-                        <div class="row col-lg-8 mt-3">
-
-                            <table>
-                                <thead>
-                                    <tr width="100%">
-                                        <th v-if="form.payments.length>0">Método de ingreso</th>
-                                        <th v-if="form.payments.length>0" >Destino</th>
-                                        <th v-if="form.payments.length>0">Referencia</th>
-                                        <th v-if="form.payments.length>0">Monto</th>
-                                        <th width="15%"><a href="#" @click.prevent="clickAddPayment" class="text-center font-weight-bold text-info">[+ Agregar]</a></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="(row, index) in form.payments" :key="index">
-                                        <td>
-                                            <div class="form-group mb-2 me-2">
-                                                <el-select v-model="row.payment_method_type_id" >
-                                                    <el-option v-for="option in payment_method_types" :key="option.id" :value="option.id" :label="option.description"></el-option>
-                                                </el-select>
-                                                <small v-if="!row.payment_method_type_id" class="text-muted">No hay efectivo activo para la moneda del documento; seleccione un método.</small>
-                                                <receipt-currency-fields :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="form-group mb-2 me-2">
-                                                <el-select v-model="row.payment_destination_id" filterable :disabled="classifiedPaymentDestinationDisabled(payment_destinations, row)">
-                                                    <el-option v-for="option in classifiedPaymentDestinations(payment_destinations, row)" :key="option.id" :value="option.id" :label="option.description"></el-option>
-                                                </el-select>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="form-group mb-2 me-2">
-                                                <el-input v-model="row.reference" @focus="$event.target.select()"></el-input>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="form-group mb-2 me-2">
-                                                <el-input v-model="row.payment" @focus="$event.target.select()"></el-input>
-                                            </div>
-                                        </td>
-                                        <td class="series-table-actions text-center">
-                                            <button  type="button" class="btn waves-effect waves-light btn-xs btn-danger" @click.prevent="clickCancel(index)">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
-                                        </td>
-                                        <br>
-                                    </tr>
-                                </tbody>
-                            </table>
 
                         </div>
                         <div class="row">
@@ -178,7 +127,69 @@
                                 <h3 class="text-end" v-if="form.total > 0"><b>TOTAL: </b>{{ currency_type.symbol }} {{ form.total }}</h3>
                             </div>
                         </div>
-                    </div>
+<div v-if="form.items.length" class="commercial-payment-section col-12 col-lg-7 ms-auto mt-3">
+
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <h4 class="mb-0">Pagos</h4>
+                                        <button type="button" class="btn btn-link" @click="clickAddPayment">+ Agregar pago</button>
+                                    </div>
+                                    <div class="table-responsive">
+                                    <table v-if="form.payments.length" class="table table-sm commercial-payment-table" aria-label="Pagos">
+
+                                <thead>
+                                    <tr width="100%">
+                                        <th v-if="form.payments.length>0">Método de pago</th>
+                                        <th v-if="form.payments.length>0" >Destino</th>
+                                        <th v-if="form.payments.length>0">Referencia</th>
+                                        <th v-if="form.payments.length>0">Total entregado</th>
+                                        <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(row, index) in form.payments" :key="row.draftKey || row.id || index">
+                                        <td>
+                                            <div class="form-group mb-2 me-2">
+                                                <el-select v-model="row.payment_method_type_id" @change="changeDraftPaymentMethod(row); selectIncomeAccount(row)" >
+                                                    <el-option v-for="option in payment_method_types" :key="option.id" :value="option.id" :label="option.description"></el-option>
+                                                </el-select>
+                                                <small v-if="!row.payment_method_type_id" class="text-muted">No hay efectivo activo para la moneda del documento; seleccione un método.</small>
+
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-2 me-2">
+                                                <el-select v-model="row.payment_destination_id" filterable :disabled="classifiedPaymentDestinationDisabled(payment_destinations, row)">
+                                                    <el-option v-for="option in classifiedPaymentDestinations(payment_destinations, row)" :key="option.id" :value="option.id" :label="option.description"></el-option>
+                                                </el-select>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-2 me-2">
+                                                <el-input v-model="row.reference" @focus="$event.target.select()"></el-input>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-2 me-2">
+                                                <receipt-currency-fields :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" direct-receipt @received-edited="markDraftPaymentEdited" />
+                                            </div>
+                                        </td>
+                                        <td class="series-table-actions text-center">
+                                            <button  type="button" class="btn waves-effect waves-light btn-xs btn-danger" @click.prevent="clickCancel(index)">
+                                                <i class="fa fa-trash"></i>
+                                            </button>
+                                        </td>
+
+                                    </tr>
+                                </tbody>
+                            </table>
+                                    </div>
+                                    <div class="text-end" aria-live="polite">
+                                        <span>Pagado <strong>{{ draftPaymentSummary.paid }}</strong></span>
+                                        <span class="ms-2 text-danger">Falta <strong>{{ draftPaymentSummary.missing }}</strong></span>
+                                    </div>
+
+                        </div>
+                                            </div>
                     <div class="form-actions d-flex justify-content-between mt-4">
                         <el-button class="second-buton btn btn-default second-buton-default" @click.prevent="close()">Cancelar</el-button>
                         <el-button type="primary" class="btn btn-primary btn-submit-default" native-type="submit" :loading="loading_submit" v-if="form.items.length > 0">Generar</el-button>
@@ -213,9 +224,13 @@ import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment
     import {functions, exchangeRate} from '@mixins/functions'
 
 
-    export default {
+    // ######## INICIO SECCION COMPARTIDA DE PAGOS ########
+import commercialDraftPayments from '@mixins/commercial-draft-payments'
+
+// ######## FIN SECCION COMPARTIDA DE PAGOS ########
+export default {
         components: {IncomeFormItem, IncomeOptions, ReceiptCurrencyFields},
-        mixins: [functions, exchangeRate],
+        mixins: [commercialDraftPayments, functions, exchangeRate],
         data() {
             return {
                 resource: 'finances/income',
@@ -305,6 +320,12 @@ import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment
                     this.form.exchange_rate_sale = response
                 })
             },
+            // ######## INICIO DESTINO DEL INGRESO ########
+            selectIncomeAccount(row) {
+                if (!this.classifiedPaymentDestinationDisabled(this.payment_destinations, row)) return
+                row.payment_destination_id = this.classifiedPaymentDestinations(this.payment_destinations, row)[0]?.id ?? null
+            },
+            // ######## FIN DESTINO DEL INGRESO ########
             clickCancel(index) {
                 this.form.payments.splice(index, 1);
             },
@@ -319,6 +340,7 @@ import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment
                     reference: null,
                     payment: 0,
                 });
+            this.registerDraftPayment?.(this.form.payments[this.form.payments.length - 1]);
             },
             addRow(row) {
                 this.form.items.push(row)
@@ -365,11 +387,12 @@ import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment
                     total = total.plus(row.total)
                 });
                 this.form.total = total.final(2)
-                if (this.form.payments[0]) this.form.payments[0].payment = this.form.total
             },
             submit() {
 
-                let validate = this.validate_payments()
+                const payments = this.validatedDraftPaymentPayload()
+                if (!payments) return
+                const validate = this.validate_payments(payments)
                 if(validate.acum_total.compare(this.form.total) !== 0 || validate.error_by_item > 0) {
                     return this.$message.error('Los montos ingresados no coinciden con el monto total o son incorrectos');
                 }
@@ -379,7 +402,7 @@ import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment
                 }
 
                 this.loading_submit = true
-                this.$http.post(`/${this.resource}`, this.form)
+                this.$http.post(`/${this.resource}`, {...this.form, payments})
                     .then(response => {
 
                         if (response.data.success) {
@@ -408,12 +431,12 @@ import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment
                         this.loading_submit = false
                     })
             },
-            validate_payments(){
+            validate_payments(payments = this.form.payments){
 
                 let error_by_item = 0
                 let acum_total = exactAmount('0')
 
-                this.form.payments.forEach((item)=>{
+                payments.forEach((item)=>{
                     try {
                         const amount = exactAmount(item.payment)
                         acum_total = acum_total.plus(amount)
@@ -444,3 +467,5 @@ import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment
 </script>
 
 <!-- ######## FIN MIGRACIÓN MONEDA VENEZUELA ######## -->
+
+<style scoped src="@components/commercial-payment-section.css"></style>
