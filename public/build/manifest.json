@@ -46,17 +46,24 @@
   "_index-e849b4f5.js": {
     "file": "assets/index-e849b4f5.js"
   },
+  "_qz-tray-71ee6095.js": {
+    "file": "assets/qz-tray-71ee6095.js",
+    "imports": [
+      "_index-e849b4f5.js"
+    ],
+    "isDynamicEntry": true
+  },
   "_storefront-cart-amounts-8effdbd3.js": {
     "file": "assets/storefront-cart-amounts-8effdbd3.js",
     "imports": [
       "_exchange-rate-math-d526ac5f.js"
     ]
   },
-  "_vue-clipboard-1b8df39c.js": {
+  "_vue-clipboard-5f6ece1b.js": {
     "css": [
       "assets/vue-clipboard-a067d18e.css"
     ],
-    "file": "assets/vue-clipboard-1b8df39c.js",
+    "file": "assets/vue-clipboard-5f6ece1b.js",
     "imports": [
       "_vue.esm-340a2d96.js",
       "_index-3744837a.js",
@@ -186,7 +193,7 @@
     "src": "node_modules/element-ui/lib/theme-chalk/fonts/element-icons.woff"
   },
   "resources/js/app.css": {
-    "file": "assets/app-ec988030.css",
+    "file": "assets/app-395b5b62.css",
     "src": "resources/js/app.css"
   },
   "resources/js/app.js": {
@@ -196,11 +203,15 @@
       "assets/tabler-icons-9920d986.ttf"
     ],
     "css": [
-      "assets/app-ec988030.css"
+      "assets/app-395b5b62.css"
     ],
-    "file": "assets/app-1c35db06.js",
+    "dynamicImports": [
+      "_qz-tray-71ee6095.js",
+      "_qz-tray-71ee6095.js"
+    ],
+    "file": "assets/app-acbb4365.js",
     "imports": [
-      "_vue-clipboard-1b8df39c.js",
+      "_vue-clipboard-5f6ece1b.js",
       "_vue.esm-340a2d96.js",
       "_index-3744837a.js",
       "__plugin-vue2_normalizer-2bbd088e.js",
@@ -228,9 +239,9 @@
     "css": [
       "assets/system-c99cdbc5.css"
     ],
-    "file": "assets/system-d0f81649.js",
+    "file": "assets/system-5b15d008.js",
     "imports": [
-      "_vue-clipboard-1b8df39c.js",
+      "_vue-clipboard-5f6ece1b.js",
       "_vue.esm-340a2d96.js",
       "_index-3744837a.js",
       "__plugin-vue2_normalizer-2bbd088e.js",

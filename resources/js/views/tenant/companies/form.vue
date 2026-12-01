@@ -414,8 +414,8 @@ export default {
             logoDarkPreviewUrl: '/logo/tulogo.png',
             faviconPreviewUrl: PLACEHOLDER_IMAGE_DATA_URI,
             // El backend guarda siempre con el mismo nombre (logo_<ruc>.ext), por lo que
-            // sin este parámetro el navegador seguiría mostrando la imagen anterior en caché.
-            previewCacheBust: null,
+            // Renueva también la URL al abrir el formulario para no recuperar una imagen anterior en caché.
+            previewCacheBust: Date.now(),
             isDraggingLogo: false,
             isDraggingLogoDark: false,
             isDraggingFavicon: false,
