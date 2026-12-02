@@ -112,6 +112,10 @@ class DocumentTransform
         $inputs_transform = self::invoice($inputs_transform, $inputs);
         $inputs_transform = self::note($inputs_transform, $inputs);
 
+        if (isset($inputs['expected_calculation']) && ($inputs['source_module'] ?? null) === 'VENDEYA') {
+            $inputs_transform['expected_calculation'] = $inputs['expected_calculation'];
+        }
+
         return $inputs_transform;
     }
 
@@ -404,6 +408,7 @@ class DocumentTransform
                         'quoted_tax_amount' => $row['quoted_tax_amount'] ?? null,
                         'operation_key' => $row['operation_key'] ?? (string) \Illuminate\Support\Str::uuid(),
                         'payment_received' => Functions::valueKeyInArray($row, 'pago_recibido'),
+                        ...(array_key_exists('tendered_amount', $row) ? ['tendered_amount' => $row['tendered_amount']] : []),
                     ];
                 }
 

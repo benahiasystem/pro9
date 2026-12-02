@@ -213,7 +213,7 @@ class SaleNoteController extends Controller
                 'message_text' => "Su Nota de venta {$this->sale_note->number_full} ha sido generada correctamente, puede revisarla en el siguiente enlace: ".url('')."/print/document/{$this->sale_note->external_id}/ticket"."",
                 "pdf_a4_filename" => url('')."/api/document-file/salenote/{$this->sale_note->external_id}/a4",
                 "pdf_ticket_filename" => url('')."/api/document-file/salenote/{$this->sale_note->external_id}/ticket",
-                "full_filename" => $this->sale_note->filename.".pdf",
+                "full_filename" => \App\Services\Fiscal\DocumentFileName::visible($this->sale_note->filename).".pdf",
                 "customer_telephone" => optional($this->sale_note->person)->telephone
             ]
         ];
@@ -389,10 +389,17 @@ class SaleNoteController extends Controller
 
     private function setFilename()
     {
-        $name = [$this->sale_note->series, $this->sale_note->number, date('Ymd')];
-        // $name = [$this->sale_note->prefix, $this->sale_note->id, date('Ymd')];
+        $series = $this->sale_note->series;
+        if ($series === '') {
+            if (!$this->sale_note->wasRecentlyCreated && $this->sale_note->filename) return;
+
+            $series = 'SIN_SERIE_S'.$this->sale_note->establishment_id;
+        }
+        $name = [$series, $this->sale_note->number, date('Ymd')];
         $this->sale_note->filename = join('-', $name);
-        $this->sale_note->unique_filename = $this->sale_note->filename; //campo único para evitar duplicados
+        $this->sale_note->unique_filename = $this->sale_note->series === ''
+            ? $this->sale_note->fiscal_environment.'-'.$this->sale_note->filename
+            : $this->sale_note->filename;
         $this->sale_note->save();
     }
 
