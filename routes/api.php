@@ -82,6 +82,7 @@ if ($hostname) {
             Route::get('report', 'Tenant\Api\MobileController@report');
 
             Route::post('documents', 'Tenant\Api\DocumentController@store');
+            Route::post('documents/payment-quote', 'Tenant\DocumentPaymentQuoteController@draft');
             // ######## INICIO MONEDA DOCUMENTAL DE VENTAS ########
             Route::post('documents/source-price-preview', 'Tenant\DocumentController@previewSourcePrices');
             // ######## FIN MONEDA DOCUMENTAL DE VENTAS ########
@@ -134,6 +135,7 @@ if ($hostname) {
 
             //Vendeya
             Route::prefix('sellnow')->group(function () {
+                Route::post('/calculation-context', 'Tenant\CalculationContextController@__invoke');
                 Route::get('/offline-context', 'Tenant\Api\SellnowSaleController@context');
                 Route::get('/exchange-rate/{date}', 'Tenant\Api\ServiceController@exchangeRateTest');
                 Route::post('/sales', 'Tenant\Api\SellnowSaleController@store');

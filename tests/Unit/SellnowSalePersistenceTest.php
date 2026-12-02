@@ -73,6 +73,17 @@ class SellnowSalePersistenceTest extends TestCase
             'kind'=>$kind,'payload'=>$payload];
     }
 
+    private function configureBlankSeries(string $type, int $establishmentId, int $start): int
+    {
+        $id = $this->db->table('series')->insertGetId([
+            'establishment_id' => $establishmentId, 'document_type_id' => $type, 'number' => '',
+        ]);
+        $this->db->table('series_configurations')->insert([
+            'series_id' => $id, 'document_type_id' => $type, 'series' => '', 'number' => $start,
+        ]);
+        return $id;
+    }
+
     public function test_native_invoice_and_note_replays_do_not_duplicate_document_payments_stock_or_cash(): void
     {
         $operations = new SaleOperations();
@@ -100,6 +111,59 @@ class SellnowSalePersistenceTest extends TestCase
         self::assertNull(\App\Services\Sellnow\CashContext::current());
     }
 
+    public function test_blank_note_ids_and_pdf_keys_are_scoped_to_the_branch(): void
+    {
+        $firstBranch = $this->input['establishment_id'];
+        $details = (array) $this->db->table('establishments')->find($firstBranch);
+        unset($details['id']);
+        $secondBranch = $this->db->table('establishments')->insertGetId(array_replace($details, [
+            'code' => '0001', 'description' => 'Second branch',
+        ]));
+        $warehouse = $this->db->table('warehouses')->insertGetId([
+            'establishment_id' => $secondBranch, 'description' => 'Second warehouse',
+        ]);
+        $this->db->table('item_warehouse')->insert([
+            'item_id' => $this->input['items'][0]['item_id'], 'warehouse_id' => $warehouse, 'stock' => 10,
+        ]);
+        $firstSeries = $this->configureBlankSeries('80', $firstBranch, 100);
+        $secondSeries = $this->configureBlankSeries('80', $secondBranch, 100);
+        $first = $this->envelope('sale_note');
+        $first['payload']['series_id'] = $firstSeries;
+        $operations = new SaleOperations();
+        $firstSale = $operations->submit($first);
+        self::assertSame('confirmed', $firstSale->status, json_encode($firstSale->error));
+
+        $wrongBranch = $this->envelope('sale_note');
+        $wrongBranch['payload']['series_id'] = $secondSeries;
+        $before = $this->snapshot();
+        $rejected = $operations->submit($wrongBranch);
+        self::assertSame('VALIDATION_FAILED', $rejected->error['code']);
+        self::assertSame($before, $this->snapshot());
+
+        $user = User::create([
+            'name' => 'Second seller', 'email' => 'second-branch@example.test', 'type' => 'seller',
+            'password' => 'not-a-login-hash', 'establishment_id' => $secondBranch,
+        ]);
+        auth()->setUser($user);
+        $cash = Cash::create(['user_id' => $user->id, 'state' => true, 'date_opening' => '2026-09-10',
+            'time_opening' => '12:00:00', 'beginning_balance' => '0']);
+        $this->db->transaction(fn () => CashLedger::open($cash, []));
+        $second = $this->envelope('sale_note', $cash->id);
+        $second['payload']['series_id'] = $secondSeries;
+        $second['payload']['establishment_id'] = $secondBranch;
+        $second['payload']['items'][0]['warehouse_id'] = $warehouse;
+        $secondSale = $operations->submit($second);
+        self::assertSame('confirmed', $secondSale->status, json_encode($secondSale->error));
+        foreach ([$firstBranch => $firstSale, $secondBranch => $secondSale] as $branch => $sale) {
+            $note = SaleNote::findOrFail($sale->sale_note_id);
+            self::assertEquals($branch, $note->establishment_id);
+            self::assertSame('', $note->series);
+            self::assertSame('00000100', $sale->result['data']['number']);
+            self::assertStringStartsWith('SIN_SERIE_S'.$branch.'-', $note->filename);
+            self::assertStringStartsWith('00000100-', $sale->result['data_ws']['full_filename']);
+        }
+    }
+
     public function test_rejected_payload_rolls_back_all_business_writes_and_keeps_the_intent(): void
     {
         $envelope=$this->envelope();
@@ -118,6 +182,29 @@ class SellnowSalePersistenceTest extends TestCase
         self::assertSame($before,$this->snapshot());
         self::assertSame(2,$this->db->table('sellnow_sales')->count());
         self::assertNull(\App\Services\Sellnow\CashContext::current());
+    }
+
+    public function test_approved_calculation_mismatch_rolls_back_sale_and_preserves_intent(): void
+    {
+        $envelope = $this->envelope();
+        $envelope['payload']['pagos'][0]['tendered_amount'] = '232.00';
+        $envelope['payload']['expected_calculation'] = [
+            'version' => 1, 'revision' => 'stale-approval',
+            'totals' => ['total' => '233'], 'items' => [$envelope['payload']['items'][0]],
+            'payments' => [], 'fee' => [],
+        ];
+
+        $before = $this->snapshot();
+        $operations = new SaleOperations();
+        $sale = $operations->submit($envelope);
+
+        self::assertSame('needs_attention', $sale->status);
+        self::assertSame('CALCULATION_CHANGED', $sale->error['code'], json_encode($sale->error));
+        self::assertNotEmpty($sale->error['fields']);
+        self::assertSame($before, $this->snapshot());
+        self::assertSame($envelope['client_sale_id'], $sale->client_sale_id);
+        self::assertSame('needs_attention', $operations->submit($envelope)->status);
+        self::assertSame($before, $this->snapshot());
     }
 
     public function test_closed_cash_requires_an_explicit_authorized_override_and_retains_original_hash(): void
@@ -471,6 +558,17 @@ class SellnowSalePersistenceTest extends TestCase
             $envelope['payload']['fecha_de_vencimiento']=$today;
             foreach ($envelope['payload']['pagos'] as &$payment) $payment['fecha_de_emision']=$today;
             unset($payment);
+            $before = $this->snapshot();
+            $missing = $envelope;
+            $missing['client_sale_id'] = (string) Str::uuid();
+            $missing['payload']['serie_documento'] = '';
+            [$status, $rejected] = $call('POST', '/api/sellnow/sales', $missing);
+            self::assertSame(422, $status);
+            self::assertSame('VALIDATION_FAILED', $rejected['code']);
+            self::assertSame($before, $this->snapshot());
+
+            $this->configureBlankSeries('01', $this->input['establishment_id'], 100);
+            $envelope['payload']['serie_documento'] = '';
             [$status,$body,$raw]=$call('POST','/api/sellnow/sales',$envelope);
             self::assertSame(200,$status,substr($raw,0,2500));
             self::assertSame('confirmed',$body['data']['status']);
@@ -478,6 +576,8 @@ class SellnowSalePersistenceTest extends TestCase
             self::assertSame(0,$this->db->table('print_orders')->count());
             self::assertSame('confirmed',$body['data']['effects']['pdf']['status'],json_encode($body['data']['effects']));
             $id=$body['data']['result']['data']['id'];
+            self::assertSame('', Document::findOrFail($id)->series);
+            self::assertSame('00000100', $body['data']['result']['data']['number']);
             $snapshot=$this->snapshot();
             [$status,$again,$raw]=$call('POST','/api/sellnow/sales',$envelope);
             self::assertSame(200,$status,substr($raw,0,1500));
@@ -491,6 +591,7 @@ class SellnowSalePersistenceTest extends TestCase
             self::assertSame(200,$pdfStatus,substr($pdfBody,0,1500));
             self::assertStringStartsWith('%PDF-',$pdfBody);
             $note=$this->envelope('sale_note');
+            $note['payload']['series_id'] = $this->configureBlankSeries('80', $this->input['establishment_id'], 200);
             $note['payload']['date_of_issue']=$today;
             foreach ($note['payload']['payments'] as &$payment) $payment['date_of_payment']=$today;
             unset($payment);
@@ -503,6 +604,8 @@ class SellnowSalePersistenceTest extends TestCase
             self::assertSame(200,$status,substr($raw,0,1500));self::assertSame('pending',$ready['data']['status']);
             [$status,$confirmed,$raw]=$call('POST','/api/sellnow/sales',$note);
             self::assertSame(200,$status,substr($raw,0,2500));self::assertSame('confirmed',$confirmed['data']['status']);
+            self::assertSame('00000200', $confirmed['data']['result']['data']['number']);
+            self::assertSame('', SaleNote::findOrFail($confirmed['data']['result']['data']['id'])->series);
             self::assertEquals($cash->id,$confirmed['data']['cash_id']);
             self::assertEquals($note['cash_id'],$confirmed['data']['original_cash_id']);
             self::assertSame('confirmed',$confirmed['data']['effects']['pdf']['status'],json_encode($confirmed['data']['effects']));

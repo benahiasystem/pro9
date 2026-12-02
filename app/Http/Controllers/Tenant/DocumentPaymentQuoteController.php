@@ -11,6 +11,17 @@ use Illuminate\Http\Request;
 
 final class DocumentPaymentQuoteController extends Controller
 {
+    public function draft(Request $request)
+    {
+        $request->validate([
+            'document_id' => 'prohibited',
+            'payments' => 'required|array|max:100',
+            'payments.*' => 'array:date_of_payment,payment_method_type_id,payment,currency_type_id,original_amount,exchange_rate',
+        ]);
+
+        return $this($request);
+    }
+
     public function __invoke(Request $request)
     {
         $data = $request->validate([

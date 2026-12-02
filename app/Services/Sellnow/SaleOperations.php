@@ -37,6 +37,15 @@ final class SaleOperations
                 if ($sale->status === 'confirmed') return $sale;
                 $cash = $this->cash($sale->cash_id);
                 $payload = $sale->envelope['payload'];
+                if (isset($payload['expected_calculation']['payments']) && is_array($payload['expected_calculation']['payments'])) {
+                    foreach ($payload['expected_calculation']['payments'] as &$receipt) {
+                        if (($receipt['payment_destination_id'] ?? null) === 'cash'
+                            && ($receipt['cash_id'] ?? null) === (string) $sale->original_cash_id) {
+                            $receipt['cash_id'] = (string) $cash->id;
+                        }
+                    }
+                    unset($receipt);
+                }
                 $payload['source_module'] = 'VENDEYA';
                 // An offline sale creates a new document; it cannot edit an existing
                 // note, adopt another issuer or consume client fiscal numbering.
@@ -52,7 +61,13 @@ final class SaleOperations
                     $model = $sale->kind === 'document' ? Document::class : SaleNote::class;
                     $document = $model::findOrFail($result['data']['id']);
                     $expectedTotal = $sale->kind === 'document' ? data_get($payload, 'totales.total_venta') : ($payload['total'] ?? null);
-                    if ($expectedTotal === null || \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::input($expectedTotal, 'total')) !== \App\Support\Exact\Decimal::represent($document->exactValue('total'))) {
+                    $actualTotal = $document->exactValue('total');
+                    if ($sale->kind === 'document' && isset($payload['expected_calculation'])) {
+                        $igtf = \App\Support\Exact\Decimal::sum($document->taxes()->where('tax_kind', 'IGTF')->get()
+                            ->map(fn ($tax) => \App\Support\Exact\Decimal::readRequired($tax, 'amount')));
+                        $actualTotal = $actualTotal->minus($igtf);
+                    }
+                    if ($expectedTotal === null || \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::input($expectedTotal, 'total')) !== \App\Support\Exact\Decimal::represent($actualTotal)) {
                         throw ValidationException::withMessages(['total'=>'El total calculado por SAB difiere de la venta guardada. Revise la operación sin cambiar lo cobrado automáticamente.']);
                     }
 
@@ -75,6 +90,9 @@ final class SaleOperations
             }, 3);
         } catch (SaleBlocked $exception) {
             $this->block($uuid, $exception->reason, $exception->getMessage());
+            return $this->owned($uuid);
+        } catch (\App\Services\Payments\CalculationChanged $exception) {
+            $this->block($uuid, 'CALCULATION_CHANGED', $exception->getMessage(), $exception->differences);
             return $this->owned($uuid);
         } catch (ValidationException $exception) {
             $this->block($uuid, 'VALIDATION_FAILED', 'Revise los datos de la venta en SAB.', $exception->errors());
