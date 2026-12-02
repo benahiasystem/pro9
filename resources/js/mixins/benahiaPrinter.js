@@ -1,50 +1,50 @@
 /**
- * buhoprinter.js
- * Mixin Vue 2 que expone la integración con BuhoPrinter a los componentes.
- * Delega toda la lógica al utils puro (buhoFunctions.js) y añade
- * reactividad de instancia mediante data.buhoActive.
+ * benahiaPrinter.js
+ * Mixin Vue 2 que expone la integración con BenahiaPrinter a los componentes.
+ * Delega toda la lógica al utils puro (benahiaPrinterFunctions.js) y añade
+ * reactividad de instancia mediante data.benahiaPrinterActive.
  */
 import {
     startConnection,
-    isBuhoConnected,
+    isBenahiaPrinterConnected,
     getUpdatedConfig,
-    buhoPrint,
-    buhoFetchAndPrint,
-    getBuhoPrinters,
-    getBuhoPrintersWithDefaults,
-    getBuhoBaseUrl,
+    benahiaPrinterPrint,
+    benahiaPrinterFetchAndPrint,
+    getBenahiaPrinters,
+    getBenahiaPrintersWithDefaults,
+    getBenahiaPrinterBaseUrl,
     fetchClientPublicIp,
     getClientPublicIp,
     displayError,
-} from '../utils/buhoFunctions';
+} from '../utils/benahiaPrinterFunctions';
 import { getTicketPrinter, printQzTicket } from '../utils/qzTrayPrinting';
 
 // Cache módulo-nivel para print_destination. Se carga una vez por sesión de página.
-// null = no cargado aún | true = Centralizado (backend) | false = Directo (BuhoPrinter local)
+// null = no cargado aún | true = Centralizado (backend) | false = Directo (BenahiaPrinter local)
 let _printDestinationCache = null;
 
-export const buhoprinter = {
+export const benahiaPrinter = {
     data() {
         return {
             // Estado reactivo de conexión — equivalente a qz.websocket.isActive()
-            buhoActive: false,
+            benahiaPrinterActive: false,
         };
     },
 
     computed: {
-        isBuhoActive() {
-            return this.buhoActive;
+        isBenahiaPrinterActive() {
+            return this.benahiaPrinterActive;
         },
     },
 
     methods: {
         /**
-         * Inicia la conexión con el agente BuhoPrinter y actualiza el estado reactivo.
+         * Inicia la conexión con el agente BenahiaPrinter y actualiza el estado reactivo.
          * Reemplaza: startConnection() + qz.websocket.connect()
          */
-        async startConnectionBuho() {
+        async startBenahiaPrinterConnection() {
             await startConnection();
-            this.buhoActive = isBuhoConnected();
+            this.benahiaPrinterActive = isBenahiaPrinterConnected();
         },
 
         /**
@@ -54,15 +54,15 @@ export const buhoprinter = {
         getUpdatedConfig,
 
         /**
-         * Envía un trabajo de impresión PDF base64 a BuhoPrinter.
+         * Envía un trabajo de impresión PDF base64 a BenahiaPrinter.
          * Reemplaza: qz.print(config, printData)
          *
          * @param {object} config     - { printer: string }
          * @param {Array}  printData  - array de items con { type, format, data }
          */
-        async buhoPrint(config, printData) {
+        async benahiaPrinterPrint(config, printData) {
             try {
-                await buhoPrint(config, printData);
+                await benahiaPrinterPrint(config, printData);
                 this.$notify({ title: '', message: 'Impresión en proceso...', type: 'success' });
             } catch (err) {
                 displayError(err);
@@ -77,7 +77,7 @@ export const buhoprinter = {
          */
         async printPdfFromUrl(url) {
             try {
-                await buhoFetchAndPrint(url, this.getUpdatedConfig());
+                await benahiaPrinterFetchAndPrint(url, this.getUpdatedConfig());
                 this.$notify({ title: '', message: 'Impresión en proceso...', type: 'success' });
             } catch (err) {
                 displayError(err);
@@ -90,8 +90,8 @@ export const buhoprinter = {
          *
          * @returns {Promise<string[]>}
          */
-        async getBuhoPrinters() {
-            return getBuhoPrinters();
+        async getBenahiaPrinters() {
+            return getBenahiaPrinters();
         },
 
         /**
@@ -100,18 +100,18 @@ export const buhoprinter = {
          *
          * @returns {Promise<Array<{name: string, is_default: boolean}>>}
          */
-        async getBuhoPrintersWithDefaults() {
-            return getBuhoPrintersWithDefaults();
+        async getBenahiaPrintersWithDefaults() {
+            return getBenahiaPrintersWithDefaults();
         },
 
         /**
-         * Retorna la URL base del agente BuhoPrinter activo (ej: https://localhost:8181).
-         * Disponible tras llamar a startConnectionBuho().
+         * Retorna la URL base del agente BenahiaPrinter activo (ej: https://localhost:8181).
+         * Disponible tras llamar a startBenahiaPrinterConnection().
          *
          * @returns {string|null}
          */
-        getBuhoBaseUrl() {
-            return getBuhoBaseUrl();
+        getBenahiaPrinterBaseUrl() {
+            return getBenahiaPrinterBaseUrl();
         },
 
         /**
@@ -136,8 +136,8 @@ export const buhoprinter = {
 
         /**
          * Imprime un documento PDF según el destino configurado en restaurant_configurations.
-         * - print_destination = false (Directo):   envía directo al agente BuhoPrinter local.
-         * - print_destination = true  (Centralizado): envía vía backend → Redis → BuhoPrinter.
+         * - print_destination = false (Directo):   envía directo al agente BenahiaPrinter local.
+         * - print_destination = true  (Centralizado): envía vía backend → Redis → BenahiaPrinter.
          *
          * Reemplaza las llamadas directas a printViaBackend en los componentes.
          *
@@ -166,8 +166,8 @@ export const buhoprinter = {
                 await this.printViaBackend(url, printerName);
             } else {
                 // Modo directo: conectar al agente local si aún no está activo
-                if (!this.isBuhoActive) {
-                    await this.startConnectionBuho();
+                if (!this.isBenahiaPrinterActive) {
+                    await this.startBenahiaPrinterConnection();
                 }
                 try {
                     // Impresora: localStorage del equipo → parámetro → predeterminada del agente
@@ -175,7 +175,7 @@ export const buhoprinter = {
                     const config = localPrinter
                         ? { printer: localPrinter }
                         : (printerName ? { printer: printerName } : this.getUpdatedConfig());
-                    await buhoFetchAndPrint(url, config);
+                    await benahiaPrinterFetchAndPrint(url, config);
                     this.$notify({ title: '', message: 'Impresión en proceso...', type: 'success' });
                 } catch (err) {
                     displayError(err);
@@ -206,8 +206,8 @@ export const buhoprinter = {
 
         /**
          * Descarga un PDF desde una URL, lo convierte a base64 y registra una PrintOrder
-         * en el backend para que sea publicada en Redis y consumida por BuhoPrinter.
-         * Reemplaza la llamada directa al agente BuhoPrinter desde el frontend.
+         * en el backend para que sea publicada en Redis y consumida por BenahiaPrinter.
+         * Reemplaza la llamada directa al agente BenahiaPrinter desde el frontend.
          *
          * @param {string}      url         - URL completa del PDF (usa credentials: 'include')
          * @param {string|null} printerName - Nombre de la impresora destino. Si es null,

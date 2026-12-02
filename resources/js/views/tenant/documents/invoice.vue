@@ -1011,7 +1011,7 @@ import DocumentFormItem from './partials/item.vue'
 import PersonForm from '../persons/form.vue'
 import DocumentOptions from '../documents/partials/options.vue'
 import {exchangeRate, functions} from '../../../mixins/functions'
-import { buhoprinter } from '../../../mixins/buhoprinter'
+import { benahiaPrinter } from '../../../mixins/benahiaPrinter'
 import {calculateRowItem, showNamePdfOfDescription} from '../../../helpers/functions'
 import Logo from '../companies/logo.vue'
 import DocumentHotelForm from '../../../../../modules/BusinessTurn/Resources/assets/js/views/hotels/form.vue'
@@ -1042,7 +1042,7 @@ export default {
         // ######### FIN SIN DETRACCIONES E ISC
         DocumentTransportForm
     },
-    mixins: [fiscalPaymentSettings, functions, exchangeRate, buhoprinter, invoicePrepayments],
+    mixins: [fiscalPaymentSettings, functions, exchangeRate, benahiaPrinter, invoicePrepayments],
     data() {
         return {
             datEmision: {
@@ -1372,8 +1372,8 @@ export default {
             'loadConfiguration',
         ]),
         startConnectionQzTray(){
-            // La conexión directa con BuhoPrinter ya no es necesaria desde el frontend.
-            // La impresión se centraliza vía PrintOrder → Redis → BuhoPrinter agent.
+            // La conexión directa con BenahiaPrinter ya no es necesaria desde el frontend.
+            // La impresión se centraliza vía PrintOrder → Redis → BenahiaPrinter agent.
         },
         async changeRowFreeAffectationIgv(row, index) {
 
@@ -2495,7 +2495,7 @@ export default {
 
             if(this.isAutoPrint && this.printTicketUrl)
             {
-                // Centraliza la impresión vía backend → Redis → BuhoPrinter agent
+                // Centraliza la impresión vía backend → Redis → BenahiaPrinter agent
                 this.printDocument(this.printTicketUrl, this.configuration.printer_name_documents);
             }
 

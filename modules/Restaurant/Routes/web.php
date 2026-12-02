@@ -109,7 +109,7 @@ Route::prefix('restaurant')->middleware(['auth','check.email.verified'])->group(
         Route::delete('{id}', 'PreparationAreaController@destroy');
     });
 
-    // Printers (configuración de impresoras BuhoPrinter)
+    // Printers (configuración de impresoras BenahiaPrinter)
     Route::prefix('printers')->group(function () {
         Route::get('config', 'PrinterController@getConfig');
         Route::post('config', 'PrinterController@saveConfig');
@@ -119,7 +119,7 @@ Route::prefix('restaurant')->middleware(['auth','check.email.verified'])->group(
         Route::get('/', 'PrinterController@index');
     });
 
-    // Print orders — consumidos por BuhoPrinter vía Redis (Observer)
+    // Print orders — consumidos por BenahiaPrinter vía Redis (Observer)
     Route::prefix('print-orders')->group(function () {
         Route::post('/', 'PrintOrderController@store');
     });

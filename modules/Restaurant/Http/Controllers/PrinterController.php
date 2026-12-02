@@ -78,7 +78,7 @@ class PrinterController extends Controller
     /**
      * Actualiza el campo printer_status.
      * Este campo es puramente informativo: registra si el Facturador pudo
-     * contactar a BuhoPrinter en la última verificación desde este panel.
+     * contactar a BenahiaPrinter en la última verificación desde este panel.
      * No representa el estado en tiempo real del servicio de impresión.
      */
     public function updateStatus(Request $request): JsonResponse
@@ -105,8 +105,8 @@ class PrinterController extends Controller
     }
 
     /**
-     * Sincroniza la lista de impresoras obtenida desde BuhoPrinter.
-     * El frontend llama directamente a BuhoPrinter (/printers) y envía
+     * Sincroniza la lista de impresoras obtenida desde BenahiaPrinter.
+     * El frontend llama directamente a BenahiaPrinter (/printers) y envía
      * el resultado aquí para persistirlo. Las impresoras no presentes en
      * la lista se marcan como inactivas.
      */
@@ -131,7 +131,7 @@ class PrinterController extends Controller
             );
         }
 
-        // Marcar como inactivas las impresoras que ya no reporta BuhoPrinter
+        // Marcar como inactivas las impresoras que ya no reporta BenahiaPrinter
         Printer::whereNotIn('name', $incomingNames)->update(['active' => false]);
 
         $printers = Printer::where('active', true)
@@ -168,17 +168,17 @@ class PrinterController extends Controller
     }
 
     /**
-     * Genera el payload de configuración para BuhoPrinter y persiste el host del agente.
+     * Genera el payload de configuración para BenahiaPrinter y persiste el host del agente.
      *
      * Flujo:
-     *  1. El frontend descubre el puerto de BuhoPrinter (mixin buhoprinter, localhost).
+     *  1. El frontend descubre el puerto de BenahiaPrinter (mixin benahiaPrinter, localhost).
      *  2. El frontend llama a este endpoint con el host descubierto.
      *  3. Este método devuelve el payload como base64(JSON) — string opaco para el browser.
-     *  4. El frontend reenvía el blob directamente a BuhoPrinter POST /configure.
-     *  5. BuhoPrinter hace base64_decode → JSON → objeto de configuración. Sin dependencias extras.
+     *  4. El frontend reenvía el blob directamente a BenahiaPrinter POST /configure.
+     *  5. BenahiaPrinter hace base64_decode → JSON → objeto de configuración. Sin dependencias extras.
      *
-     * La razón por la que el backend NO hace el POST a BuhoPrinter directamente es que
-     * BuhoPrinter corre en localhost del cliente — no es accesible desde el servidor VPS.
+     * La razón por la que el backend NO hace el POST a BenahiaPrinter directamente es que
+     * BenahiaPrinter corre en localhost del cliente — no es accesible desde el servidor VPS.
      * El tránsito Facturador ↔ browser está protegido por HTTPS.
      */
     public function configure(Request $request): JsonResponse
@@ -196,7 +196,7 @@ class PrinterController extends Controller
         $protocol   = config('tenant.force_https', false) ? 'https' : $request->getScheme();
         $apiBaseUrl = $protocol . '://' . $fqdn;
 
-        // Base64 del JSON — BuhoPrinter solo necesita base64_decode para obtener el objeto.
+        // Base64 del JSON — BenahiaPrinter solo necesita base64_decode para obtener el objeto.
         // El tránsito está protegido por HTTPS; base64 evita que sea legible a simple vista.
         $encryptedBlob = base64_encode(json_encode([
             // Puerto Redis visible desde internet (mapeo publicado en el host), no el interno del contenedor.

@@ -64,7 +64,7 @@ if ($hostname) {
                     Route::post('recalculate', 'TableGroupController@calculateTotal');
                 });
 
-                // Impresoras — Mozo consume desde BD, no directamente de BuhoPrinter
+                // Impresoras — Mozo consume desde BD, no directamente de BenahiaPrinter
                 Route::prefix('printers')->group(function () {
                     Route::post('set', 'PrinterController@saveConfig');
                 });

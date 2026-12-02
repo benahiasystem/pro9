@@ -1,16 +1,16 @@
 /**
- * buhoFunctions.js
- * Lógica pura de integración con el agente BuhoPrinter (localhost HTTP).
+ * benahiaPrinterFunctions.js
+ * Lógica pura de integración con el agente BenahiaPrinter (localhost HTTP).
  * Sin dependencias de Vue — testeable en aislamiento.
  */
 import { publicIpv4 } from 'public-ip';
 
-// Puertos en los que puede estar escuchando BuhoPrinter
-const BUHO_PORTS = [8181, 8282, 8383, 8484];
+// Puertos en los que puede estar escuchando BenahiaPrinter
+const BENAHIA_PRINTER_PORTS = [8181, 8282, 8383, 8484];
 
 // Estado interno del módulo
-let _buhoPort        = null;
-let _buhoActive      = false;
+let _benahiaPrinterPort        = null;
+let _benahiaPrinterActive      = false;
 let _printerName     = null;
 let _clientPublicIp  = null;
 
@@ -18,7 +18,7 @@ let _clientPublicIp  = null;
 // Utilitaria interna: construye la URL base según el puerto activo
 // --------------------------------------------------------------------------
 function _baseUrl() {
-    return `https://localhost:${_buhoPort}`;
+    return `https://localhost:${_benahiaPrinterPort}`;
 }
 
 // --------------------------------------------------------------------------
@@ -49,7 +49,7 @@ export async function fetchClientPublicIp() {
     try {
         _clientPublicIp = await publicIpv4();
     } catch (err) {
-        console.warn('[BuhoPrinter] No se pudo obtener la IP pública del cliente:', err);
+        console.warn('[BenahiaPrinter] No se pudo obtener la IP pública del cliente:', err);
         _clientPublicIp = null;
     }
     return _clientPublicIp;
@@ -67,55 +67,55 @@ export function getClientPublicIp() {
 // --------------------------------------------------------------------------
 // startConnection
 // Recorre los puertos hasta encontrar un agente activo.
-// Actualiza _buhoPort, _buhoActive y carga la impresora por defecto.
+// Actualiza _benahiaPrinterPort, _benahiaPrinterActive y carga la impresora por defecto.
 // --------------------------------------------------------------------------
 export async function startConnection() {
-    _buhoActive = false;
-    _buhoPort   = null;
+    _benahiaPrinterActive = false;
+    _benahiaPrinterPort   = null;
 
-    for (const port of BUHO_PORTS) {
+    for (const port of BENAHIA_PRINTER_PORTS) {
         const alive = await _pingPort(port);
         if (alive) {
-            _buhoPort   = port;
-            _buhoActive = true;
+            _benahiaPrinterPort   = port;
+            _benahiaPrinterActive = true;
             // Carga la impresora por defecto al conectar
             await setDefaultPrinter();
             return;
         }
     }
-    console.warn('[BuhoPrinter] No se encontró agente en ningún puerto:', BUHO_PORTS);
+    console.warn('[BenahiaPrinter] No se encontró agente en ningún puerto:', BENAHIA_PRINTER_PORTS);
 }
 
 // --------------------------------------------------------------------------
-// isBuhoConnected
+// isBenahiaPrinterConnected
 // Retorna el estado actual de conexión (booleano).
 // --------------------------------------------------------------------------
-export function isBuhoConnected() {
-    return _buhoActive;
+export function isBenahiaPrinterConnected() {
+    return _benahiaPrinterActive;
 }
 
 // --------------------------------------------------------------------------
-// getBuhoBaseUrl
-// Retorna la URL base del agente BuhoPrinter activo (ej: https://localhost:8181).
+// getBenahiaPrinterBaseUrl
+// Retorna la URL base del agente BenahiaPrinter activo (ej: https://localhost:8181).
 // Retorna null si no hay conexión activa.
 // --------------------------------------------------------------------------
-export function getBuhoBaseUrl() {
-    return _buhoActive ? _baseUrl() : null;
+export function getBenahiaPrinterBaseUrl() {
+    return _benahiaPrinterActive ? _baseUrl() : null;
 }
 
 // --------------------------------------------------------------------------
 // setDefaultPrinter
-// Carga la impresora por defecto del sistema desde BuhoPrinter.
+// Carga la impresora por defecto del sistema desde BenahiaPrinter.
 // --------------------------------------------------------------------------
 export async function setDefaultPrinter() {
-    if (!_buhoActive) return;
+    if (!_benahiaPrinterActive) return;
     try {
         const res  = await fetch(`${_baseUrl()}/printers`);
         const data = await res.json();
         const def  = data.find(p => p.is_default);
         if (def) _printerName = def.name;
     } catch (err) {
-        console.warn('[BuhoPrinter] No se pudo obtener la impresora por defecto:', err);
+        console.warn('[BenahiaPrinter] No se pudo obtener la impresora por defecto:', err);
     }
 }
 
@@ -129,16 +129,16 @@ export function getUpdatedConfig() {
 }
 
 // --------------------------------------------------------------------------
-// getBuhoPrinters
+// getBenahiaPrinters
 // Retorna el listado de impresoras disponibles del sistema como array de strings.
 // Equivalente a qz.printers.find().
 // --------------------------------------------------------------------------
-export async function getBuhoPrinters() {
-    if (!_buhoActive) return [];
+export async function getBenahiaPrinters() {
+    if (!_benahiaPrinterActive) return [];
     try {
         const res  = await fetch(`${_baseUrl()}/printers`);
         const data = await res.json();
-        // BuhoPrinter retorna [{ name, is_default }] → extraemos solo el nombre
+        // BenahiaPrinter retorna [{ name, is_default }] → extraemos solo el nombre
         return data.map(p => (typeof p === 'object' ? p.name : p));
     } catch (err) {
         displayError(err);
@@ -147,16 +147,16 @@ export async function getBuhoPrinters() {
 }
 
 // --------------------------------------------------------------------------
-// getBuhoPrintersWithDefaults
+// getBenahiaPrintersWithDefaults
 // Retorna el listado completo de impresoras con nombre e is_default.
 // Usada para sincronizar con el backend preservando la impresora predeterminada.
 // --------------------------------------------------------------------------
-export async function getBuhoPrintersWithDefaults() {
-    if (!_buhoActive) return [];
+export async function getBenahiaPrintersWithDefaults() {
+    if (!_benahiaPrinterActive) return [];
     try {
         const res  = await fetch(`${_baseUrl()}/printers`);
         const data = await res.json();
-        // Normaliza por si BuhoPrinter devuelve strings simples
+        // Normaliza por si BenahiaPrinter devuelve strings simples
         return data.map(p => typeof p === 'object' ? p : { name: p, is_default: false });
     } catch (err) {
         displayError(err);
@@ -165,22 +165,22 @@ export async function getBuhoPrintersWithDefaults() {
 }
 
 // --------------------------------------------------------------------------
-// buhoPrint
-// Envía un trabajo de impresión PDF base64 a BuhoPrinter.
+// benahiaPrinterPrint
+// Envía un trabajo de impresión PDF base64 a BenahiaPrinter.
 // config: { printer: string }
 // printData: array de items con { type, format, data } — compatible con qz.print()
 //   Solo se procesan items de tipo PDF base64.
 // --------------------------------------------------------------------------
-export async function buhoPrint(config, printData) {
-    if (!_buhoActive) {
-        console.warn('[BuhoPrinter] No hay conexión activa. Impresión cancelada.');
+export async function benahiaPrinterPrint(config, printData) {
+    if (!_benahiaPrinterActive) {
+        console.warn('[BenahiaPrinter] No hay conexión activa. Impresión cancelada.');
         return;
     }
 
     for (const item of printData) {
         // Solo se soporta PDF base64
         if (item.format !== 'base64' && item.format !== 'pdf') {
-            console.warn('[BuhoPrinter] Formato no soportado, se omite:', item.format);
+            console.warn('[BenahiaPrinter] Formato no soportado, se omite:', item.format);
             continue;
         }
 
@@ -198,30 +198,30 @@ export async function buhoPrint(config, printData) {
 
         if (!res.ok) {
             const text = await res.text();
-            throw new Error(`[BuhoPrinter] Error en /print: ${res.status} — ${text}`);
+            throw new Error(`[BenahiaPrinter] Error en /print: ${res.status} — ${text}`);
         }
     }
 }
 
 // --------------------------------------------------------------------------
-// buhoFetchAndPrint
+// benahiaPrinterFetchAndPrint
 // Obtiene un PDF desde una URL, lo convierte a base64 y lo imprime.
 // Reemplaza el patrón printPdfFromUrl + qz.print usado en los componentes.
 // --------------------------------------------------------------------------
-export async function buhoFetchAndPrint(url, config = null) {
+export async function benahiaPrinterFetchAndPrint(url, config = null) {
     if (!url) {
-        console.warn('[BuhoPrinter] buhoFetchAndPrint: URL vacía, se omite.');
+        console.warn('[BenahiaPrinter] benahiaPrinterFetchAndPrint: URL vacía, se omite.');
         return;
     }
-    if (!_buhoActive) {
-        console.warn('[BuhoPrinter] No hay conexión activa. Impresión cancelada.');
+    if (!_benahiaPrinterActive) {
+        console.warn('[BenahiaPrinter] No hay conexión activa. Impresión cancelada.');
         return;
     }
 
     // Descarga el PDF como ArrayBuffer
     const res = await fetch(url, { credentials: 'include' });
     if (!res.ok) {
-        throw new Error(`[BuhoPrinter] Error al descargar PDF: ${res.status} ${res.statusText}`);
+        throw new Error(`[BenahiaPrinter] Error al descargar PDF: ${res.status} ${res.statusText}`);
     }
 
     const arrayBuffer = await res.arrayBuffer();
@@ -236,7 +236,7 @@ export async function buhoFetchAndPrint(url, config = null) {
     const base64Data = btoa(binary);
 
     const cfg = config ?? getUpdatedConfig();
-    await buhoPrint(cfg, [{ type: 'pdf', format: 'base64', data: base64Data }]);
+    await benahiaPrinterPrint(cfg, [{ type: 'pdf', format: 'base64', data: base64Data }]);
 }
 
 // --------------------------------------------------------------------------
@@ -244,5 +244,5 @@ export async function buhoFetchAndPrint(url, config = null) {
 // Manejo de errores centralizado — equivalente a displayError de qztray.
 // --------------------------------------------------------------------------
 export function displayError(err) {
-    console.error('[BuhoPrinter]', err);
+    console.error('[BenahiaPrinter]', err);
 }

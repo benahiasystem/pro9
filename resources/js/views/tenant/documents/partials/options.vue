@@ -225,7 +225,7 @@
 </template>
 
 <script>
-import { buhoprinter } from '@mixins/buhoprinter';
+import { benahiaPrinter } from '@mixins/benahiaPrinter';
 import { getTicketPrinter } from '../../../../utils/qzTrayPrinting';
 import {documentPdf} from "@mixins/document-pdf";
 import {documentEmail} from "@mixins/document-email";
@@ -237,7 +237,7 @@ import QrApi from '@viewsModuleQrApi/QrApiTemplate.vue'
 import QrChatWsapp from '@viewsModuleQrChatBuho/ButtonSend.vue'
 
 export default {
-    mixins: [buhoprinter],
+    mixins: [benahiaPrinter],
     props: {
         showDialog: {},
         recordId: {},

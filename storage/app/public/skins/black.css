@@ -2932,7 +2932,7 @@ div.welcome-card .welcome-subtitle{
 .route-path-reports a {
     color: color-mix(in srgb, var(--black-dark) 70%, #ffffff) !important;
 }
-.buhoprinter-config .info-text{
+.benahia-printer-config .info-text{
     padding: 10px;
     border: 1px solid color-mix(in srgb, var(--black-highlight) 96%, #000000);
     border-radius: 8px;

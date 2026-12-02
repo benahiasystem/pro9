@@ -2423,7 +2423,7 @@
                                                     <el-option v-for="name in documentQzPrinters" :key="name"
                                                                :label="name + ' (QZ Tray · PDF)'" :value="'qz:' + name" />
                                                 </el-option-group>
-                                                <el-option-group label="BuhoPrinter">
+                                                <el-option-group label="BenahiaPrinter">
                                                     <el-option label="Impresora predeterminada" value="buho:" />
                                                     <el-option v-for="p in printers" :key="p.name"
                                                                :label="p.name + (p.is_default ? ' (predeterminada)' : '')"
@@ -2721,7 +2721,7 @@
                                 <label for="ticket-print-provider">Impresión de tickets en este navegador</label>
                                 <select id="ticket-print-provider" class="form-select" v-model="ticketPrinter.provider"
                                         @change="onTicketPrinterChange">
-                                    <option value="buho">BuhoPrinter</option>
+                                    <option value="buho">BenahiaPrinter</option>
                                     <option value="qz">QZ Tray (PDF)</option>
                                 </select>
                                 <div v-if="ticketPrinter.provider === 'qz'" class="mt-2">
@@ -3352,7 +3352,7 @@ import SessionLifetime from '@viewsModuleLevelAccess/configurations/SessionLifet
 import PriceLabelsManager from './partials/price_labels_manager.vue';
 import { getTicketPrinter, listQzPrinters, setTicketPrinter } from '../../../utils/qzTrayPrinting';
 import PrintConfig from '../../../../../modules/Restaurant/Resources/assets/js/views/configuration/partials/print-config.vue';
-import { buhoprinter } from '@mixins/buhoprinter';
+import { benahiaPrinter } from '@mixins/benahiaPrinter';
 
 
 export default {
@@ -3372,7 +3372,7 @@ export default {
         PriceLabelsManager,
         PrintConfig
     },
-    mixins: [buhoprinter],
+    mixins: [benahiaPrinter],
     computed: {
         documentPrinterValue() {
             return this.savedTicketPrinter.provider === 'qz'
@@ -3528,7 +3528,7 @@ export default {
                 setTicketPrinter(this.ticketPrinter);
                 this.savedTicketPrinter = { ...this.ticketPrinter };
                 if (this.savedTicketPrinter.provider === 'buho' && this.form.auto_print) this.loadOrSyncPrinters();
-                const destination = this.ticketPrinter.provider === 'qz' ? 'QZ Tray' : 'BuhoPrinter';
+                const destination = this.ticketPrinter.provider === 'qz' ? 'QZ Tray' : 'BenahiaPrinter';
                 this.$message.success(`Destino guardado en este navegador: ${destination}.`);
                 return true;
             } catch {
@@ -3947,13 +3947,13 @@ export default {
         /**
          * Carga las impresoras desde el backend al activar impresión automática.
          *
-         * Si no hay impresoras registradas aún, intenta detectar BuhoPrinter en
-         * localhost (puertos 8181-8484), obtiene la lista con getBuhoPrintersWithDefaults()
+         * Si no hay impresoras registradas aún, intenta detectar BenahiaPrinter en
+         * localhost (puertos 8181-8484), obtiene la lista con getBenahiaPrintersWithDefaults()
          * y la sincroniza vía POST /restaurant/printers/sync.
          *
          * IMPORTANTE: el endpoint /printers/sync requiere el campo `printers` (array).
          * Antes no se enviaba ese campo y el backend respondía 422, dejando el selector
-         * de impresora vacío aunque BuhoPrinter estuviera activo.
+         * de impresora vacío aunque BenahiaPrinter estuviera activo.
          * La respuesta del sync ya trae la lista actualizada — no hay que hacer un GET extra.
          */
         async loadOrSyncPrinters() {
@@ -3961,11 +3961,11 @@ export default {
 
             this.loadingPrinters = true
             try {
-                // Escanea localhost buscando el agente BuhoPrinter en puertos 8181-8484
-                await this.startConnectionBuho()
-                if (this.isBuhoActive) {
+                // Escanea localhost buscando el agente BenahiaPrinter en puertos 8181-8484
+                await this.startBenahiaPrinterConnection()
+                if (this.isBenahiaPrinterActive) {
                     // Obtiene impresoras con su flag is_default desde el agente local
-                    const rawPrinters = await this.getBuhoPrintersWithDefaults()
+                    const rawPrinters = await this.getBenahiaPrintersWithDefaults()
                     // Sincroniza en BD y recibe la lista ya persistida
                     const syncRes = await this.$http.post('/restaurant/printers/sync', { printers: rawPrinters })
                     if (syncRes.data.success) {

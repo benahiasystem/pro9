@@ -633,7 +633,7 @@ class ConfigurationController extends Controller
         $global_discount_types = ChargeDiscountType::getGlobalDiscounts();
         // ######### FIN CAMBIO CATÁLOGOS DE NOMBRES
 
-        // Impresoras activas registradas por BuhoPrinter, para el selector de impresora en auto_print
+        // Impresoras activas registradas por BenahiaPrinter, para el selector de impresora en auto_print
         $printers = Printer::where('active', true)
             ->orderByDesc('is_default')
             ->orderBy('name')

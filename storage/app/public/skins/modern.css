@@ -1162,7 +1162,7 @@ html.sidebar-light .establishment-selector-container{
     background-color: color-mix(in srgb, #808a9c 25%, #ffffff00);
     color: color-mix(in srgb, #0e3069 70%, #ffffff);
 }
-.buhoprinter-config .info-text {
+.benahia-printer-config .info-text {
     border: 1px solid color-mix(in srgb, #808a9c 96%, #000000);
     border-radius: 8px;
 }
