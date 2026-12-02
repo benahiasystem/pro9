@@ -81,7 +81,7 @@ return new class extends Migration
             $table->string('printer_status', 50)->collation('sab_ci_ai')->nullable();
             $table->string('printer_public_ip', 45)->collation('sab_ci_ai')->nullable();
             $table->boolean('print_local_enabled')->default(false);
-            $table->boolean('print_destination')->default(true)->comment('false = Directo a BenahiaPrinter local | true = Centralizado vía backend/Redis');
+            $table->boolean('print_destination')->default(true)->comment('false = Directo a BuhoPrinter local | true = Centralizado vía backend/Redis');
             $table->string('printer_name_comanda', 255)->collation('sab_ci_ai')->nullable();
             $table->string('printer_name_documents', 255)->collation('sab_ci_ai')->nullable();
             $table->string('printer_name_precuenta', 255)->collation('sab_ci_ai')->nullable();

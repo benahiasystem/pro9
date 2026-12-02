@@ -32,7 +32,7 @@ return new class extends Migration
             $table->unique(['token'], 'retention_upload_token_unique');
             $table->index(['expires_at'], 'retention_upload_expiry_index');
         });
-        // Preserve the existing timestamp defaults for retention uploads.
+        // Preserve the implicit first-TIMESTAMP rule captured on the MySQL reference.
         \App\Database\PostgresBootstrap::installTouchTrigger(DB::connection(), 'received_retention_uploads', 'expires_at');
     }
 
