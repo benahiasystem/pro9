@@ -71,21 +71,34 @@ try {
     $current_client_fqdn = '';
 }
 
+$sidebarLogoUrl = static function (?string $filename): ?string {
+    if (!$filename) {
+        return null;
+    }
+
+    $path = 'storage/uploads/logos/' . $filename;
+    $file = public_path($path);
+    $version = is_file($file) ? filemtime($file) : false;
+
+    return asset($path) . ($version !== false ? '?v=' . $version : '');
+};
+$sidebarLogoLight = $sidebarLogoUrl($vc_company->logo);
+$sidebarLogoDark = $sidebarLogoUrl($vc_company->logo_dark);
+
 $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_devolutions', 'inventory_report_kardex', 'inventory_report', 'inventory_report_valued_kardex'])->isEmpty() && in_array('inventory_transfers', $vc_module_levels);
 ?>
 <aside id="sidebar-left" class="sidebar-left {{ ($showInSidebar && $canShowBranchSelector && $showMultiUser) ? 'show-both-selectors' : (($showInSidebar && ($canShowBranchSelector || $showMultiUser)) ? 'show-branch-selector' : 'no-branch-selector') }}">
     <div class="sidebar-header sidebar-header-mobile">
         <a href="{{route('tenant.dashboard.index')}}" class="logo pt-2 pt-md-0 logo-container-sidebar">
             @if($vc_company->logo)
-                <img src="{{ asset('storage/uploads/logos/' . $vc_company->logo) }}" alt="Logo" class="logo-light"
-                    style="{{ $vc_company->logo_dark ? '' : '--show-light-logo: block;' }}" />
+                <img src="{{ $sidebarLogoLight }}" alt="Logo" class="sidebar-logo-light" />
             @else
-                <img src="{{ asset('logo/tulogo.png') }}" alt="Logo" />
+                <img src="{{ asset('logo/tulogo.png') }}" alt="Logo" class="sidebar-logo-light" />
             @endif
 
             @if($vc_company->logo_dark)
-                <img src="{{ asset('storage/uploads/logos/' . $vc_company->logo_dark) }}" alt="Logo"
-                    class="logo-dark" />
+                <img src="{{ $sidebarLogoDark }}" alt="Logo"
+                    class="sidebar-logo-dark" />
             @endif
         </a>
         <button type="button" class="d-md-none tenant-mobile-close" data-mobile-close aria-label="Cerrar módulos">
@@ -96,14 +109,13 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
         <div class="logo-container-sidebar pe-2">
             <a href="{{ route('tenant.dashboard.index') }}" class="logo pt-2 pt-md-0">
                 @if($vc_company->logo)
-                    <img src="{{ asset('storage/uploads/logos/' . $vc_company->logo) }}" alt="Logo" class="logo-light"
-                        style="{{ $vc_company->logo_dark ? '' : '--show-light-logo: block;' }}" />
+                    <img src="{{ $sidebarLogoLight }}" alt="Logo" class="sidebar-logo-light" />
                 @else
-                    <img src="{{ asset('logo/tulogo.png') }}" alt="Logo" />
+                    <img src="{{ asset('logo/tulogo.png') }}" alt="Logo" class="sidebar-logo-light" />
                 @endif
 
                 @if($vc_company->logo_dark)
-                    <img src="{{ asset('storage/uploads/logos/' . $vc_company->logo_dark) }}" alt="Logo" class="logo-dark" />
+                    <img src="{{ $sidebarLogoDark }}" alt="Logo" class="sidebar-logo-dark" />
                 @endif
             </a>
         </div>
@@ -3199,6 +3211,52 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
 </script>
 
 <style>
+    #sidebar-left .sidebar-logo-dark {
+        display: none;
+    }
+
+    html.dark #sidebar-left .logo:has(.sidebar-logo-dark) .sidebar-logo-light {
+        display: none;
+    }
+
+    html.dark #sidebar-left .sidebar-logo-dark {
+        display: block;
+    }
+
+    @media (min-width: 768px) {
+        html.sidebarMode-dark #sidebar-left .sidebar-header-desktop .logo:has(.sidebar-logo-dark) .sidebar-logo-light {
+            display: none;
+        }
+
+        html.sidebarMode-dark #sidebar-left .sidebar-header-desktop .sidebar-logo-dark {
+            display: block;
+        }
+
+        html.tenant-app-layout.sidebar-left-collapsed #sidebar-left:not(:has(.nano.hovered)) .sidebar-header-desktop {
+            flex-direction: column;
+            justify-content: center;
+            gap: 3px;
+            padding-inline: 4px;
+        }
+
+        html.tenant-app-layout.sidebar-left-collapsed #sidebar-left:not(:has(.nano.hovered)) .sidebar-header-desktop .logo-container-sidebar {
+            display: block;
+            flex: 0 0 auto;
+            max-width: 100%;
+            padding-inline-end: 0 !important;
+        }
+
+        html.tenant-app-layout.sidebar-left-collapsed #sidebar-left:not(:has(.nano.hovered)) .sidebar-header-desktop .logo img {
+            width: auto;
+            max-height: 18px;
+            margin-inline: auto;
+        }
+
+        html.tenant-app-layout.sidebar-left-collapsed #sidebar-left:not(:has(.nano.hovered)) .sidebar-header-desktop .sidebar-toggle-container {
+            flex: 0 0 auto;
+        }
+    }
+
     html.no-overflowscrolling .nano {
         height: calc(100% - 62px);
     }

@@ -232,14 +232,14 @@
     "src": "resources/js/storefront-amounts.js"
   },
   "resources/js/system.css": {
-    "file": "assets/system-78d3ee42.css",
+    "file": "assets/system-262d75eb.css",
     "src": "resources/js/system.css"
   },
   "resources/js/system.js": {
     "css": [
-      "assets/system-78d3ee42.css"
+      "assets/system-262d75eb.css"
     ],
-    "file": "assets/system-d62e8887.js",
+    "file": "assets/system-d9d07fa6.js",
     "imports": [
       "_vue-clipboard-5f6ece1b.js",
       "_vue.esm-340a2d96.js",
