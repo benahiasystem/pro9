@@ -18,9 +18,9 @@
             <small v-if="settledReceived" class="d-block">Se liquidará {{ settledReceived }} {{ methodCurrency }}.</small>
             <small class="d-block">El importe aplicado corresponde a los centavos recibidos.</small>
             <!-- ######## FIN MONEDA DEL MEDIO DE COBRO ######## -->
-            <small class="d-block">Importe aplicado: {{ row.payment }} {{ documentCurrency }}</small>
+            <small v-if="!hideAppliedAmount" class="d-block">Importe aplicado: {{ row.payment }} {{ documentCurrency }}</small>
         </template>
-        <template v-if="!directReceipt && methodCurrency && (methodCurrency !== documentCurrency || !hasDocumentRate)">
+        <template v-if="!hideRateInput && !directReceipt && methodCurrency && (methodCurrency !== documentCurrency || !hasDocumentRate)">
             <label>Tasa VES por USD</label>
             <el-input :value="row.exchange_rate" @input="changeRate" />
         </template>
@@ -47,6 +47,8 @@ export default {
         methods: {type: Array, default: () => []},
         documentCurrency: {type: String, default: 'VES'},
         documentRate: {default: null},
+        hideRateInput: Boolean,
+        hideAppliedAmount: Boolean,
         // ######## INICIO CAPTURA DIRECTA DE COTIZACIONES ########
         directReceipt: Boolean,
         // ######## FIN CAPTURA DIRECTA DE COTIZACIONES ########
@@ -197,13 +199,14 @@ export default {
         changeReceived(value) {
             if (isRecordedReceipt(this.row)) return
             this.clearServerError('original_amount')
-            if (this.directReceipt) this.$emit?.('received-edited', this.row)
+            this.$emit?.('received-edited', this.row)
             this.$set(this.row, 'original_amount', value)
             this.updateApplied()
         },
         changeRate(value) {
             if (isRecordedReceipt(this.row)) return
             this.clearServerError('exchange_rate')
+            this.$emit?.('receipt-edited', this.row)
             this.$set(this.row, 'exchange_rate', value)
             this.updateApplied()
         },

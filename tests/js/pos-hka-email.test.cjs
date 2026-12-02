@@ -511,6 +511,41 @@ test('el diálogo no aplica cobros de un borrador sustituido o modificado', () =
  ctx.clickAddPayment('1');assert.deepEqual(captured,['1','VES'])
 })
 
+test('Garage descarta el diálogo sin alterar la venta y rechaza una aceptación obsoleta', () => {
+ const component=load('resources/js/views/tenant/pos/partials/multiple_payment_garage.vue')
+ const original={id:9,payment:'1953.01',currency_type_id:'VES',exchange_rate:'928.5454'}
+ let live={payments:[original],payment_condition_id:'01',currency_type_id:'VES',exchange_rate_sale:'928.5454',total:'1957'}
+ const events=[], warnings=[]
+ const ctx={...component.methods,paymentState:()=>live,paymentTotal:()=>live.total,
+  payments:[{id:3,payment:'100'}],$emit:(...args)=>events.push(args),$message:{warning:text=>warnings.push(text)}}
+ ctx.create()
+ assert.equal(ctx.draftPayments[0].payment,'1953.01')
+ ctx.draftPayments[0].payment='1'
+ ctx.close()
+ assert.equal(events.some(([name])=>name==='add'),false)
+ assert.equal(live.payments[0],original)
+ assert.equal(live.payments[0].payment,'1953.01')
+
+ for(const edit of [
+  form=>{form.payments=[{id:10,payment:'1957'}]},
+  form=>{form.exchange_rate_sale='950'},
+  form=>{form.currency_type_id='USD'},
+  form=>{form.total='1958'},
+  form=>{form.payment_condition_id='02'},
+  form=>{form.document_type_id='80'},
+  form=>{form.customer_id=12},
+  ()=>{live=null},
+ ]) {
+  live={...live,payments:[original],total:'1957'}
+  ctx.create()
+  const count=warnings.length
+  edit(live)
+  ctx.accept()
+  assert.equal(events.some(([name])=>name==='add'),false)
+  assert.equal(warnings.length,count+1)
+ }
+})
+
 test('POS rápido conserva pagos vivos y descarta la respuesta del catálogo de otra venta', async () => {
  const component=load('resources/js/views/tenant/pos/partials/fast_payment.vue',{localStorage:{getItem:()=>{throw Error('no debe leer otra copia del borrador')}}})
  const saved=[{id:7,payment:'99',currency_type_id:'VES'}]

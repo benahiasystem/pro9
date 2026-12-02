@@ -205,6 +205,8 @@
 
     <multiple-payment-form
         :payments="payments"
+        :payment-state="getGarageDialogPaymentState"
+        :payment-total="getGarageDialogPaymentTotal"
         :currency-type-id="form.currency_type_id" :exchange-rate-sale="form.exchange_rate_sale" :customer-id="form.customer_id" :payment-condition-id="form.payment_condition_id" :document-type-id="form.document_type_id"
         :showDialog.sync="showDialogMultiplePayment"
         :total="collectionTarget"
@@ -729,16 +731,21 @@ export default {
             }
 
         },
-        clickAddPayment() {
-            this.payments = JSON.parse(JSON.stringify(this.form.payments || []))
-            this.showDialogMultiplePayment = true
-
-            this.$nextTick(() => {
-                if (this.$refs.componentMultiplePaymentGarage) {
-                    this.$refs.componentMultiplePaymentGarage.$data.form.payment = this.form.total
-                }
-            })
+        // ######## INICIO BORRADOR VIVO DE PAGOS DE GARAGE ########
+        getGarageDialogPaymentState() {
+            if (this._paymentDisposed || this.currencyBlocked || this.currencyBlockedCheck?.()) return null
+            return this.form
         },
+        getGarageDialogPaymentTotal() {
+            return this.collectionTarget ?? this.form.total_payable ?? this.form.total
+        },
+        clickAddPayment() {
+            if (!this.getGarageDialogPaymentState()) {
+                return this.$message.warning('Verifique la moneda y la tasa de cambio antes de cobrar.')
+            }
+            this.showDialogMultiplePayment = true
+        },
+        // ######## FIN BORRADOR VIVO DE PAGOS DE GARAGE ########
 
         getDescriptionPaymentMethodType(id) {
             let payment_method_type = _.find(this.payment_method_types, {'id': id})

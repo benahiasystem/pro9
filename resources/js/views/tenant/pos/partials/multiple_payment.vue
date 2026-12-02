@@ -1,26 +1,38 @@
 <template>
     <el-dialog :title="titleDialog"   :visible="showDialog"  @open="create"  :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
 
+        <!-- ######## INICIO CABECERA DE PAGOS POS ######## -->
+        <div slot="title" class="d-flex justify-content-between align-items-baseline flex-wrap gap-2">
+            <span class="el-dialog__title">{{ titleDialog }}</span>
+            <span class="ms-auto">Tasa VES por USD <strong>{{ dialogExchangeRate }}</strong></span>
+        </div>
+        <!-- ######## FIN CABECERA DE PAGOS POS ######## -->
+
         <div class="form-body">
             <div class="row" >
                 <div class="col-lg-12">
 
-                    <igtf-quote-summary v-if="fiscalPaymentsApplicable" :quote="igtfQuote" :loading="igtfQuoteLoading" :error="igtfQuoteError" :currency="fiscalQuoteCurrency" />
-                    <table>
+                    <!-- ######## INICIO AVISOS DE EVALUACION DEL COBRO ######## -->
+                    <div v-if="igtfQuoteError" class="text-danger mb-2" role="alert">{{ igtfQuoteError }}</div>
+                    <small v-else-if="igtfQuoteLoading" class="d-block text-muted mb-2" role="status">Evaluando el cobro…</small>
+                    <!-- ######## FIN AVISOS DE EVALUACION DEL COBRO ######## -->
+                    <!-- ######## INICIO SALDO DE PAGOS DEL POS ######## -->
+                    <div class="table-responsive">
+                    <table class="table pos-dialog-payment-table" aria-label="Pagos del POS">
                     <thead>
                         <tr width="100%">
                             <th v-if="draftPayments.length>0">Método de pago</th>
                             <template v-if="enabled_payments">
                                  <th v-if="draftPayments.length>0">Destino</th>
                                 <th v-if="draftPayments.length>0">Referencia</th>
-                                <th v-if="draftPayments.length>0">{{ documentTypeId === '80' ? 'Monto' : 'Total entregado' }}</th>
-                                <th width="15%"><a href="#" @click.prevent="clickAddPayment()" class="text-center font-weight-bold text-info">[+ Agregar]</a></th>
+                                <th v-if="draftPayments.length>0">Total entregado</th>
+                                <th scope="col"><span class="visually-hidden">Acciones</span></th>
                             </template>
-                           
+
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="(row, index) in draftPayments" :key="index">
+                        <tr v-for="(row, index) in draftPayments" :key="dialogRowKey(row)">
                             <td>
                                 <div class="form-group mb-2 mr-2">
                                     <span v-if="isRecordedReceipt(row)">{{ (row.payment_method_snapshot || {}).description || (row.payment_method_type || {}).description || row.payment_method_type_id }}</span>
@@ -28,10 +40,7 @@
                                         <el-option v-for="option in receiptMethods" :key="option.id" :value="option.id" :label="option.description"></el-option>
                                     </el-select>
                                     <small v-if="!row.payment_method_type_id" class="text-muted">No hay efectivo activo para la moneda del documento; seleccione un método.</small>
-<igtf-settings-status v-if="fiscalPaymentsApplicable && !useLocalCalculations" />
-<igtf-payment-fields :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-if="fiscalPaymentsApplicable && !isRecordedReceipt(row)" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision"
-    :payment="row" :document-currency="currencyTypeId || 'VES'" :document-rate="exchangeRateSale" :customer-id="customerId" />
-<receipt-currency-fields v-if="documentTypeId === '80' && !isRecordedReceipt(row)" :row="row" :methods="payment_method_types" :document-currency="currencyTypeId" :document-rate="exchangeRateSale" />
+
                                 </div>
                             </td>
                             <template v-if="enabled_payments">
@@ -52,10 +61,29 @@
                                 </td>
                                 <td>
                                     <div class="form-group mb-2 mr-2" >
-                                        <el-input v-if="useLocalCalculations && documentTypeId !== '80' && !isRecordedReceipt(row)" v-model="row.tendered_amount" @input="$set(row, '_tendered_edited', true)" />
-                                        <el-input v-else v-model="row.payment" :disabled="isRecordedReceipt(row)"
-                                                  @focus="valueInputSelect"
-                                                  @click.native="valueInputSelect"></el-input>
+                                        <template v-if="isRecordedReceipt(row)">
+                                            <span>{{ row.tendered_original_amount ?? row.original_amount ?? row.payment }} {{ row.currency_type_id || currencyTypeId }}</span>
+                                            <small v-if="row.exchange_rate" class="d-block">Tasa {{ row.exchange_rate }}</small>
+                                        </template>
+                                        <el-tooltip v-else :disabled="!row.currency_type_id || row.currency_type_id === currencyTypeId || !row.payment"
+                                            :content="'Importe aplicado: ' + fiscalAppliedPayment(row) + ' ' + currencyTypeId"
+                                            placement="top">
+                                            <div>
+                                                <el-input v-if="useLocalCalculations && documentTypeId !== '80'" :value="row.tendered_amount === '0.00' && !row._tendered_edited ? '' : row.tendered_amount"
+                                                    @input="markDialogReceiptEdited(row); $set(row, '_tendered_edited', true); $set(row, 'tendered_amount', $event)">
+                                                    <template slot="append">{{ row.currency_type_id || currencyTypeId }}</template>
+                                                </el-input>
+                                                <el-input v-else-if="!row.currency_type_id || row.currency_type_id === currencyTypeId" v-model="row.payment"
+                                                    @input="markDialogReceiptEdited(row)" @focus="valueInputSelect">
+                                                    <template slot="append">{{ row.currency_type_id || currencyTypeId }}</template>
+                                                </el-input>
+                                                <receipt-currency-fields hide-rate-input hide-applied-amount v-if="documentTypeId === '80' && !isRecordedReceipt(row)" :row="row" :methods="payment_method_types" :document-currency="currencyTypeId" :document-rate="exchangeRateSale" @received-edited="markDialogReceiptEdited(row)" @receipt-edited="markDialogReceiptEdited(row)" />
+                                            </div>
+                                        </el-tooltip>
+                                        <igtf-settings-status v-if="fiscalPaymentsApplicable && !useLocalCalculations" />
+                                        <igtf-payment-fields hide-rate-input :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-if="fiscalPaymentsApplicable && !isRecordedReceipt(row)" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision"
+    :payment="row" :document-currency="currencyTypeId || 'VES'" :document-rate="exchangeRateSale" :customer-id="customerId" @receipt-edited="markDialogReceiptEdited(row)" />
+
                                     </div>
                                 </td>
                                 <td class="series-table-actions text-center">
@@ -63,12 +91,26 @@
                                         <i class="fa fa-trash"></i>
                                     </button>
                                 </td>
-                                <br>
                             </template>
-                            
+
                         </tr>
                     </tbody>
+                    <tfoot v-if="enabled_payments">
+                        <tr>
+                            <td><button type="button" class="btn btn-link p-0 text-nowrap" @click="clickAddPayment()">+ Agregar pago</button></td>
+                            <td colspan="2"></td>
+                            <td class="text-end" aria-live="polite">
+                                <div class="d-flex justify-content-end flex-wrap gap-2">
+                                    <span>Pagado <strong>{{ dialogPaymentProgress.paid }}</strong></span>
+                                    <span class="text-danger">Falta <strong>{{ dialogPaymentProgress.missing }}</strong></span>
+                                </div>
+                            </td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
                 </table>
+                    </div>
+                    <!-- ######## FIN SALDO DE PAGOS DEL POS ######## -->
 
 
                 </div>
@@ -84,6 +126,21 @@
 </template>
 
 <style scoped>
+/* ######## INICIO TABLA DE PAGOS POS ######## */
+.pos-dialog-payment-table {
+    min-width: 620px;
+}
+
+.pos-dialog-payment-table th:nth-child(4) {
+    min-width: 185px;
+}
+
+@media (max-width: 767px) {
+    .el-dialog__wrapper >>> .el-dialog {
+        width: calc(100% - 24px) !important;
+    }
+}
+/* ######## FIN TABLA DE PAGOS POS ######## */
 .pos-payments-footer {
     display: flex;
     justify-content: flex-end;
@@ -94,6 +151,8 @@
 
 <script>
 import fiscalPaymentSettings from "@mixins/fiscal-payment-settings"
+import posDialogPayments from "@mixins/pos-dialog-payments"
+import {paymentDialogBaseline} from "@helpers/pos-dialog-payment"
 import {suggestRemainingPayment} from "@helpers/document-creation"
 import {defaultCashForCurrency, isRecordedReceipt} from "@helpers/payment-classification"
 import IgtfPaymentFields from "./../../documents/partials/igtf_fields.vue"
@@ -101,7 +160,7 @@ import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
 
     export default {
     localCalculations: true,
-        mixins: [fiscalPaymentSettings],
+        mixins: [fiscalPaymentSettings, posDialogPayments],
         components: { IgtfPaymentFields, ReceiptCurrencyFields },
         props: ['showDialog', 'payments', 'total', 'currencyTypeId', 'exchangeRateSale', 'customerId', 'paymentConditionId', 'documentTypeId', 'parentOwnsPayments', 'paymentState', 'paymentTotal', 'canSuggestPayment'],
         data() {
@@ -190,8 +249,7 @@ import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
             },
             currentPaymentBaseline() {
                 const form = typeof this.paymentState === 'function' ? this.paymentState() : null
-                if (!form || (form.payments != null && !Array.isArray(form.payments)) || typeof this.paymentTotal !== 'function') return null
-                return JSON.stringify([form.payments ?? [], form.payment_condition_id, form.currency_type_id, form.exchange_rate_sale, form.customer_id, form.document_type_id, this.paymentTotal()])
+                return paymentDialogBaseline(form, this.paymentTotal)
             },
             isCurrentPaymentDraft() {
                 return !this.parentOwnsPayments || (typeof this.paymentState === 'function' && this.paymentDraftOrigin && this.paymentDraftOrigin === this.paymentState() && this.paymentDraftBaseline !== null && this.paymentDraftBaseline === this.currentPaymentBaseline())
@@ -219,8 +277,11 @@ import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
                 }
             },
             pushDraftPayment(total = 0, currency = this.currencyTypeId) {
-                this.draftPayments.push(this.buildPaymentRow(total, currency))
-                this.calculatePayments(this.draftPayments)
+                const suggest = this.useLocalCalculations && !['02', '03'].includes(this.paymentConditionId)
+                const row = this.buildPaymentRow(suggest ? 0 : total, currency)
+                this.draftPayments.push(row)
+                if (suggest) this.markDialogSuggestion(row)
+                else this.calculatePayments(this.draftPayments)
             },
             clickAddPayment(total = 0) {
                 // Modal abierto: solo edita el borrador (se confirma con Aceptar).
@@ -268,7 +329,7 @@ import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
             clickCancel(index) {
                 if (isRecordedReceipt(this.draftPayments[index])) return
                 this.draftPayments.splice(index, 1);
-                this.calculatePayments(this.draftPayments);
+                if (!this.useLocalCalculations) this.calculatePayments(this.draftPayments);
             },
             async events() {
                 // se elimina porque genera error, registro de pagos duplicados
@@ -278,7 +339,9 @@ import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
                 // });
             },
             changePaymentMethodType(index) {
-                this.clearIncompatiblePaymentDestinations([this.draftPayments[index]])
+                const row = this.draftPayments[index]
+                this.refreshDialogSuggestedMethod(row)
+                this.clearIncompatiblePaymentDestinations([row])
             },
         }
     }
