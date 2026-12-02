@@ -662,7 +662,7 @@
     "resources/js/views/system/guest-register/register.vue": "0d9a2f19acd5c2043e1239c0061610fe4bc69119713c71885fe4b9e948e3d570",
     "resources/js/views/system/massive_invoice/index.vue": "d4c11ca4de212d9dd1b51e7f50055d94cfef0fdd72f5dc2b4708d2ebf775b288",
     "resources/js/views/system/mozo/brandingPanel.vue": "b4212f9d98b36b5b197c79c3b5352ba18c7b141748d92345c54ae507e5e579c2",
-    "resources/js/views/system/mozo/index.vue": "aa9b2662233c8c64c312984f5f87ec9424c282296269f12754a8336c873af359",
+    "resources/js/views/system/mozo/index.vue": "3834dfb87ab65dcab0ae166bd48d3521daf2aa34de3240376fbb94f9e0d0e394",
     "resources/js/views/system/payments/form.vue": "40aa6a10a563a6647e44a3cb34d170e53320bcaaef926b3a65835979a8d3b4d5",
     "resources/js/views/system/payments/index.vue": "633464d125fd2361c419d28f1899b8c8a9d64a6abd0ff3302256703aec35adc1",
     "resources/js/views/system/payments/partials/edit-client.vue": "d84899ee60d587477338ea61641d34e56b6d5f0f6233ee2226bb83efa241bf76",

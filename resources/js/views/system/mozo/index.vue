@@ -7,7 +7,7 @@
                 </a>
             </h2>
             <ol class="breadcrumbs">
-                <li class="active"><span>Mozo y Vendeya</span></li>
+                <li class="active"><span>Mozo y BenahiaPOS</span></li>
             </ol>
         </header>
 
@@ -22,10 +22,10 @@
             </div>
             <div class="col-xl-6 col-12 mb-3">
                 <branding-panel
-                    app-name="Vendeya"
-                    endpoint="/configurations/vendeya"
-                    :initial-colors="vendeyaColors"
-                    :palettes="vendeyaPalettes"
+                    app-name="BenahiaPOS"
+                    endpoint="/configurations/benahiapos"
+                    :initial-colors="benahiaposColors"
+                    :palettes="benahiaposPalettes"
                 />
             </div>
         </div>
@@ -51,7 +51,7 @@ export default {
                 darkPrimary: { label: 'Dark Primary', hex: '#222225' },
                 darkLightText: { label: 'Dark Light Text', hex: '#d0d2dc' }
             },
-            vendeyaColors: {
+            benahiaposColors: {
                 Primary: { label: 'Color Primario', hex: '#ff7d00' },
                 Secondary: { label: 'Color Secundario', hex: '#d5e8e8' },
                 Background: { label: 'Background', hex: '#eef5f5' },
@@ -98,7 +98,7 @@ export default {
                     }
                 }
             ],
-            vendeyaPalettes: [
+            benahiaposPalettes: [
                 {
                     name: 'Coral',
                     colors: {

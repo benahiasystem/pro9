@@ -23,11 +23,20 @@ Route::get('/mozo/{any?}', 'RestaurantController@public')
 ->where('any', '.*')
 ->name('tenant.restaurant.mozo');
 
-// Vendeya (mismo patrón que mozo)
-Route::get('/vendeya/config.json', 'RestaurantController@configVendeya');
-Route::get('/vendeya/runtime-config', 'RestaurantController@configVendeya');
-Route::get('/vendeya/auth/login', 'RestaurantController@publicVendeya');
-Route::get('/vendeya/{any}', 'RestaurantController@publicVendeya')
+Route::get('/benahiapos/config.json', 'RestaurantController@configBenahiaPos');
+Route::get('/benahiapos/runtime-config', 'RestaurantController@configBenahiaPos');
+Route::get('/benahiapos/{any?}', 'RestaurantController@publicBenahiaPos')
+    ->where('any', '.*')
+    ->name('tenant.restaurant.benahiapos');
+
+// Compatibilidad con instalaciones anteriores de BenahiaPOS.
+Route::get('/vendeya/config.json', 'RestaurantController@configBenahiaPos');
+Route::get('/vendeya/runtime-config', 'RestaurantController@configBenahiaPos');
+Route::get('/vendeya/sw.js', 'RestaurantController@legacyPosWorker');
+Route::get('/vendeya/{asset}', 'RestaurantController@legacyPosAsset')
+    ->where('asset', '(?:assets|images|fonts|vendors|css|js)/.+');
+Route::get('/vendeya/auth/login', 'RestaurantController@redirectLegacyPos');
+Route::get('/vendeya/{any?}', 'RestaurantController@redirectLegacyPos')
 ->where('any', '.*')
 ->name('tenant.restaurant.vendeya');
 

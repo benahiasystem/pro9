@@ -6,8 +6,8 @@ use App\Http\Controllers\System\ConfigurationController;
 use App\Models\System\Configuration;
 use App\Services\System\MozoConfigurationService;
 use App\Services\System\MozoLogoService;
-use App\Services\System\VendeyaConfigurationService;
-use App\Services\System\VendeyaLogoService;
+use App\Services\System\BenahiaPosConfigurationService;
+use App\Services\System\BenahiaPosLogoService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Http\UploadedFile;
@@ -66,7 +66,7 @@ class SystemConfigurationImageUploadTest extends TestCase
         Storage::fake($disk);
         $this->diskRoot = Storage::path('');
         $this->mock(MozoConfigurationService::class)->shouldReceive('get')->andReturn(['useSystemLogo' => false]);
-        $this->mock(VendeyaConfigurationService::class)->shouldReceive('get')->andReturn(['useSystemLogo' => false]);
+        $this->mock(BenahiaPosConfigurationService::class)->shouldReceive('get')->andReturn(['useSystemLogo' => false]);
         Route::post('/test-system-image/bg', [ConfigurationController::class, 'storeBgLogin']);
         Route::post('/test-system-image/ads', [ConfigurationController::class, 'uploadTenantAds']);
     }
@@ -191,7 +191,7 @@ class SystemConfigurationImageUploadTest extends TestCase
 
     public function test_avif_system_logo_uses_the_correct_mime_in_both_inherited_logos(): void
     {
-        foreach ([MozoLogoService::class, VendeyaLogoService::class] as $service) {
+        foreach ([MozoLogoService::class, BenahiaPosLogoService::class] as $service) {
             $method = new \ReflectionMethod($service, 'buildSvgFromFile');
             $method->setAccessible(true);
             $svg = $method->invoke(new $service(), __DIR__ . '/../Fixtures/images/configuration.avif');

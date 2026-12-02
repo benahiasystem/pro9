@@ -8,7 +8,7 @@ use App\CoreFacturalo\Requests\Api\Transform\Common\ActionTransform;
 use App\CoreFacturalo\Requests\Api\Transform\Common\LegendTransform;
 use App\Database\IntegerTransport;
 use App\Models\Tenant\User;
-use App\Support\Venezuela\VendeyaDocumentPayloadNormalizer;
+use App\Support\Venezuela\BenahiaPosDocumentPayloadNormalizer;
 
 class DocumentTransform
 {
@@ -22,7 +22,7 @@ class DocumentTransform
         $inputs = \App\Support\Venezuela\RetiredDetractionFields::discard($inputs);
         // ######## INICIO MIGRACIÓN MONEDA VENEZUELA ########
         // ########## INICIO CAMBIO AFECTACIÓN IVA
-        $inputs = VendeyaDocumentPayloadNormalizer::normalize($inputs);
+        $inputs = BenahiaPosDocumentPayloadNormalizer::normalize($inputs);
         // ######### FIN CAMBIO AFECTACIÓN IVA
         // ######## FIN MIGRACIÓN MONEDA VENEZUELA ########
 

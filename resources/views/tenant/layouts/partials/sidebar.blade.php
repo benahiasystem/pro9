@@ -396,8 +396,8 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
                                         <button
                                             type="button"
                                             class="{{ ($firstLevel === 'quotations') ? 'second-buton' : 'btn-primary' }} btn btn-xs nav-action m-0 py-0 ms-1"
-                                            title="Vendeya"
-                                            onclick="openVendeyaApp('{{ auth()->user()->api_token ?? '' }}')">Vendeya
+                                            title="BenahiaPOS"
+                                            onclick="openBenahiaPosApp('{{ auth()->user()->api_token ?? '' }}')">BenahiaPOS
                                         </button>
                                     </li>
                                 @endif

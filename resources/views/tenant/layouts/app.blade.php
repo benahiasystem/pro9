@@ -325,11 +325,11 @@
             window.open('{{ route("tenant.restaurant.mozo.directo") }}', '_blank');
         }
 
-        function openVendeyaApp(token) {
+        function openBenahiaPosApp(token) {
             if (token && token.trim().length > 0) {
-                localStorage.setItem('token', token);
+                localStorage.setItem('vendeya.token', token);
             }
-            window.open('{{ route("tenant.restaurant.vendeya", ["any" => "app"]) }}', '_blank');
+            window.open('{{ route("tenant.restaurant.benahiapos", ["any" => "app"]) }}', '_blank');
         }
 
         function setMozoAccessNavActive(active) {
