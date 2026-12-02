@@ -175,7 +175,7 @@ test('invoice receipts follow the header rate while retaining the received amoun
     instance.documentRate='0';await Vue.nextTick()
     assert.match(instance.error,/tasa VES por USD válida/)
     assert.equal(payment.exchange_rate,'0');assert.equal(payment.original_amount,'10')
-    assert.match(parsed.template.content,/v-if="!useDocumentRate/)
+    assert.match(parsed.template.content,/v-if="!hideRateInput && !useDocumentRate/)
     assert.match(fs.readFileSync('resources/js/views/tenant/documents/invoice_generate.vue','utf8'),/:use-document-rate="true"/)
     instance.$destroy()
 })

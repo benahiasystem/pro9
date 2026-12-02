@@ -38,6 +38,14 @@ class OrderNoteRequest extends FormRequest
                 'required',
             ],
 
+            // ######## INICIO VALIDACION DE ANTICIPOS NUEVOS ########
+            'previous_prepayment_count' => 'required_with:additional_prepayments|integer|min:0',
+            'additional_prepayments' => 'sometimes|array',
+            'additional_prepayments.*' => 'array',
+            'additional_prepayments.*.payment_method_type_id' => 'required|string',
+            'additional_prepayments.*.date_of_payment' => 'required|date_format:Y-m-d',
+            'additional_prepayments.*.reference' => 'nullable|string',
+            // ######## FIN VALIDACION DE ANTICIPOS NUEVOS ########
             'additional_data' => 'nullable|array',
             'additional_data.*.title' => 'required',
             'additional_data.*.description' => 'required',

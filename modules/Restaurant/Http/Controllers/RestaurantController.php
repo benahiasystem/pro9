@@ -37,7 +37,7 @@ use App\Models\Tenant\Catalogs\IdentityDocumentType;
 use Modules\BusinessTurn\Models\BusinessTurn;
 use Modules\MobileApp\Models\AppConfiguration;
 use App\Services\System\MozoConfigurationService;
-use App\Services\System\VendeyaConfigurationService;
+use App\Services\System\BenahiaPosConfigurationService;
 use App\Helpers\MozoAccessHelper;
 use App\Models\Tenant\User;
 use App\Support\Venezuela\IdentityDocument;
@@ -101,20 +101,53 @@ class RestaurantController extends Controller
     }
 
     /**
-     * Vista publica de vendeya
+     * Vista pública de BenahiaPOS
      */
-    public function publicVendeya()
+    public function publicBenahiaPos()
     {
-        return view('restaurant::vendeya.index');
+        return response()->file(public_path('benahiapos/index.html'), [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-cache',
+        ]);
     }
 
-    public function configVendeya(VendeyaConfigurationService $service)
+    public function legacyPosWorker()
+    {
+        return response()->file(public_path('benahiapos/compat/legacy-worker.js'), [
+            'Content-Type' => 'application/javascript',
+            'Cache-Control' => 'no-cache',
+        ]);
+    }
+
+    public function legacyPosAsset(string $asset)
+    {
+        $root = realpath(storage_path('app/benahiapos-legacy-release'));
+        $path = $root === false ? false : realpath($root . DIRECTORY_SEPARATOR . $asset);
+        abort_unless($path && str_starts_with($path, $root . DIRECTORY_SEPARATOR) && is_file($path), 404);
+
+        $mime = match (pathinfo($path, PATHINFO_EXTENSION)) {
+            'js', 'mjs' => 'application/javascript',
+            'css' => 'text/css',
+            default => null,
+        };
+
+        return response()->file($path, $mime ? ['Content-Type' => $mime] : []);
+    }
+
+    public function redirectLegacyPos(?string $any = null)
+    {
+        $query = request()->getQueryString();
+
+        return redirect('/benahiapos/' . ($any ?? '') . ($query ? '?' . $query : ''));
+    }
+
+    public function configBenahiaPos(BenahiaPosConfigurationService $service)
     {
         return $this->buildConfigResponse($service->get());
     }
 
     /**
-     * Construye la respuesta JSON de configuración de las apps (mozo, vendeya),
+     * Construye la respuesta JSON de configuración de las apps (Mozo, BenahiaPOS),
      * combinando los datos dinámicos del tenant con el branding propio de cada app.
      */
     private function buildConfigResponse(array $branding)
@@ -124,7 +157,7 @@ class RestaurantController extends Controller
             $fqdn = $currentHostname ?: request()->getHost();
             $protocol = config('tenant.force_https') ? 'https://' : 'http://';
 
-            // WebSocket público (Centrifugo) para las apps mozo/vendeya.
+            // WebSocket público (Centrifugo) para las apps Mozo y BenahiaPOS.
             // Es un ÚNICO subdominio ws.{dominio-base} por instalación, compartido
             // por todos los tenants (el canal restaurant:{fqdn} diferencia a cada uno).
             // Se deriva del fqdn del tenant quitando el label del subdominio:

@@ -65,6 +65,7 @@ for (const name of ['form.vue','form_edit.vue']) {
             validatePaymentDestination:()=>({error_by_item:0}),resetForm(){},
             $http:{post:async(endpoint,form)=>{posts.push(JSON.parse(JSON.stringify(form)));return {data:{success:false,message:'simulado'}}}}}
         view.validate_payments=c.methods.validate_payments.bind(view)
+        view.validatedDraftPaymentPayload=()=>[...view.form.payments]
         await c.methods.submit.call(view)
         assert.equal(posts.length,1)
         assert.deepEqual(posts[0].payments.map(row=>row.payment),['0.10','0.20'])
@@ -182,3 +183,27 @@ test('Tensu renders positive exact totals when the decimal projections are zero'
     view.$destroy()
 })
 // ######## FIN PRUEBAS CALCULOS EXACTOS COTIZACIONES ########
+
+test('quotation progress totals applied amounts and excludes an invalid draft from submission', () => {
+    const {summarizeQuotationPayments, validateQuotationPayments} = require('./helpers/load-module.cjs')(
+        require('node:path').resolve('resources/js/helpers/quotation-exact.js')
+    )
+    const form = {total: '1250'}
+    const payments = [
+        {currency_type_id: 'USD', original_amount: '20', exchange_rate: '50', payment: '1000.00'},
+        {currency_type_id: 'VES', original_amount: '100', exchange_rate: '50', payment: '100.00'},
+    ]
+    const summary = summarizeQuotationPayments(payments, form)
+    assert.equal(summary.paid, '1100.00')
+    assert.equal(summary.missing, '150.00')
+    assert.equal(validateQuotationPayments(payments, form).exceeds_total, false)
+    payments[1].payment = '251.00'
+    assert.equal(validateQuotationPayments(payments, form).exceeds_total, true)
+    payments[1].payment = null
+    assert.equal(summarizeQuotationPayments(payments, form).missing, null)
+    assert.equal(validateQuotationPayments(payments, form).error_by_item, 1)
+    Object.assign(payments[1], {draftKey: 'draft-2', original_amount: ''})
+    assert.equal(summarizeQuotationPayments(payments, form).paid, '1000.00')
+    assert.equal(summarizeQuotationPayments(payments, form).missing, '250.00')
+    assert.equal(validateQuotationPayments(payments, form).error_by_item, 1)
+})

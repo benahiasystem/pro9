@@ -1,24 +1,4 @@
 {
-  "../../Pro9/node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.ttf": {
-    "file": "assets/tabler-icons-9920d986.ttf",
-    "src": "../../Pro9/node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.ttf"
-  },
-  "../../Pro9/node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.woff": {
-    "file": "assets/tabler-icons-ed0c7bc9.woff",
-    "src": "../../Pro9/node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.woff"
-  },
-  "../../Pro9/node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.woff2": {
-    "file": "assets/tabler-icons-c9df3377.woff2",
-    "src": "../../Pro9/node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.woff2"
-  },
-  "../../Pro9/node_modules/element-ui/lib/theme-chalk/fonts/element-icons.ttf": {
-    "file": "assets/element-icons-a30f5b3b.ttf",
-    "src": "../../Pro9/node_modules/element-ui/lib/theme-chalk/fonts/element-icons.ttf"
-  },
-  "../../Pro9/node_modules/element-ui/lib/theme-chalk/fonts/element-icons.woff": {
-    "file": "assets/element-icons-ab40a589.woff",
-    "src": "../../Pro9/node_modules/element-ui/lib/theme-chalk/fonts/element-icons.woff"
-  },
   "FrequentlyBoughtTogether.css": {
     "file": "assets/FrequentlyBoughtTogether-6e452c15.css",
     "src": "FrequentlyBoughtTogether.css"
@@ -70,17 +50,24 @@
   "_index-e849b4f5.js": {
     "file": "assets/index-e849b4f5.js"
   },
+  "_qz-tray-71ee6095.js": {
+    "file": "assets/qz-tray-71ee6095.js",
+    "imports": [
+      "_index-e849b4f5.js"
+    ],
+    "isDynamicEntry": true
+  },
   "_storefront-cart-amounts-8effdbd3.js": {
     "file": "assets/storefront-cart-amounts-8effdbd3.js",
     "imports": [
       "_exchange-rate-math-d526ac5f.js"
     ]
   },
-  "_vue-clipboard-fc5458a4.js": {
+  "_vue-clipboard-db23251b.js": {
     "css": [
       "assets/vue-clipboard-a067d18e.css"
     ],
-    "file": "assets/vue-clipboard-fc5458a4.js",
+    "file": "assets/vue-clipboard-db23251b.js",
     "imports": [
       "_vue.esm-340a2d96.js",
       "_index-3744837a.js",
@@ -192,8 +179,28 @@
     "isEntry": true,
     "src": "modules/Marketplace/Resources/assets/js/marketplace.js"
   },
+  "node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.ttf": {
+    "file": "assets/tabler-icons-9920d986.ttf",
+    "src": "node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.ttf"
+  },
+  "node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.woff": {
+    "file": "assets/tabler-icons-ed0c7bc9.woff",
+    "src": "node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.woff"
+  },
+  "node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.woff2": {
+    "file": "assets/tabler-icons-c9df3377.woff2",
+    "src": "node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.woff2"
+  },
+  "node_modules/element-ui/lib/theme-chalk/fonts/element-icons.ttf": {
+    "file": "assets/element-icons-a30f5b3b.ttf",
+    "src": "node_modules/element-ui/lib/theme-chalk/fonts/element-icons.ttf"
+  },
+  "node_modules/element-ui/lib/theme-chalk/fonts/element-icons.woff": {
+    "file": "assets/element-icons-ab40a589.woff",
+    "src": "node_modules/element-ui/lib/theme-chalk/fonts/element-icons.woff"
+  },
   "resources/js/app.css": {
-    "file": "assets/app-d5407bf4.css",
+    "file": "assets/app-ca8f33e3.css",
     "src": "resources/js/app.css"
   },
   "resources/js/app.js": {
@@ -203,11 +210,15 @@
       "assets/tabler-icons-9920d986.ttf"
     ],
     "css": [
-      "assets/app-d5407bf4.css"
+      "assets/app-ca8f33e3.css"
     ],
-    "file": "assets/app-009bc198.js",
+    "dynamicImports": [
+      "_qz-tray-71ee6095.js",
+      "_qz-tray-71ee6095.js"
+    ],
+    "file": "assets/app-8ce60071.js",
     "imports": [
-      "_vue-clipboard-fc5458a4.js",
+      "_vue-clipboard-db23251b.js",
       "_vue.esm-340a2d96.js",
       "_catalog-images-1c26b549.js",
       "_index-3744837a.js",
@@ -230,16 +241,16 @@
     "src": "resources/js/storefront-amounts.js"
   },
   "resources/js/system.css": {
-    "file": "assets/system-96c49934.css",
+    "file": "assets/system-397a605e.css",
     "src": "resources/js/system.css"
   },
   "resources/js/system.js": {
     "css": [
-      "assets/system-96c49934.css"
+      "assets/system-397a605e.css"
     ],
-    "file": "assets/system-b69ec719.js",
+    "file": "assets/system-39530f09.js",
     "imports": [
-      "_vue-clipboard-fc5458a4.js",
+      "_vue-clipboard-db23251b.js",
       "_vue.esm-340a2d96.js",
       "_catalog-images-1c26b549.js",
       "_index-3744837a.js",

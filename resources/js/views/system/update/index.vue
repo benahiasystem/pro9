@@ -393,7 +393,7 @@
                 return 'Ejecución del Servidor';
             },
             getStepDesc() {
-                if (this.currentStep === 2) return 'Restauramos skins CSS, public/mozo y public/vendeya si molestan al pull, y descargamos la rama seleccionada. No se hace reset del repositorio.';
+                if (this.currentStep === 2) return 'Restauramos skins CSS, public/mozo y public/benahiapos si molestan al pull, y descargamos la rama seleccionada. No se hace reset del repositorio.';
                 if (this.currentStep === 3) return 'Instalamos dependencias de Composer solo si cambió composer.lock, y aplicamos permisos de directorios en el contenedor FPM.';
                 if (this.currentStep === 4) return 'Ejecutamos migraciones (si están habilitadas), config:cache, cache:clear y optimize:clear según el plan de actualización.';
                 return 'Logs de los procesos del servidor.';
@@ -404,7 +404,7 @@
 
                 if (selected !== current) {
                     this.$confirm(
-                        `Vas a cambiar de la rama "${current}" a "${selected}". Solo se restauran skins CSS, public/mozo y public/vendeya si están modificados. El resto de cambios locales se conserva. ¿Confirmas que es el entorno correcto (desarrollo / staging / producción)?`,
+                        `Vas a cambiar de la rama "${current}" a "${selected}". Solo se restauran skins CSS, public/mozo y public/benahiapos si están modificados. El resto de cambios locales se conserva. ¿Confirmas que es el entorno correcto (desarrollo / staging / producción)?`,
                         'Confirmar cambio de rama',
                         {
                             confirmButtonText: 'Sí, actualizar',

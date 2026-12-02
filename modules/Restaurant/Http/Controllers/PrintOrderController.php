@@ -25,7 +25,7 @@ class PrintOrderController extends Controller
             'client_public_ip'  => 'nullable|ip',
         ]);
 
-        // Validar impresión local: solo permite órdenes desde la misma red que BuhoPrinter
+        // Validar impresión local: solo permite órdenes desde la misma red que BenahiaPrinter
         $config = RestaurantConfiguration::first();
         if (
             $config &&
@@ -51,7 +51,7 @@ class PrintOrderController extends Controller
             if (!$defaultPrinter) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'No hay impresoras configuradas. Configure una impresora predeterminada en BuhoPrinter.',
+                    'message' => 'No hay impresoras configuradas. Configure una impresora predeterminada en BenahiaPrinter.',
                 ], 422);
             }
 
@@ -65,7 +65,7 @@ class PrintOrderController extends Controller
     }
 
     /**
-     * BuhoPrinter confirma el resultado de impresión.
+     * BenahiaPrinter confirma el resultado de impresión.
      */
     public function update(Request $request, int $id): JsonResponse
     {
@@ -81,7 +81,7 @@ class PrintOrderController extends Controller
     }
 
     /**
-     * Fallback: órdenes pendientes para BuhoPrinter al reconectar.
+     * Fallback: órdenes pendientes para BenahiaPrinter al reconectar.
      * Devuelve trabajos que llegaron mientras Redis estaba desconectado.
      */
     public function pending(): JsonResponse

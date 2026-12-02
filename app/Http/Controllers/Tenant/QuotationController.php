@@ -368,7 +368,7 @@ class QuotationController extends Controller
             // ######## FIN MONEDA DEL MEDIO DE COBRO ########
             $this->quotation->fill($request->all());
             $this->quotation->customer = PersonInput::set($request['customer_id'], isset($request['customer_address_id']) ? $request['customer_address_id'] : null);
-            $this->syncExistingPayments($this->quotation, $request['payments'], $previousCurrency, $request['items']);
+            $this->syncExistingPayments($this->quotation, $request['payments'], $previousCurrency, $request['items'], $request->boolean('preserve_existing_payments'));
 
             $this->setFilename();
         });
@@ -972,10 +972,10 @@ class QuotationController extends Controller
     }
 
     /** Keep previously recorded movements and their frozen currency details intact. */
-    private function syncExistingPayments($quotation, array $payments, $previousCurrency, array $items): void
+    private function syncExistingPayments($quotation, array $payments, $previousCurrency, array $items, bool $preserveAll): void
     {
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
-        $new = \App\Services\Payments\ExistingReceipts::synchronize($quotation, $payments, $previousCurrency);
+        $new = \App\Services\Payments\ExistingReceipts::synchronize($quotation, $payments, $previousCurrency, $preserveAll);
         $quotation->save();
         if ($items) {
             \App\Support\Exact\CommercialCalculation::defer($quotation, function () use ($quotation, $items) {

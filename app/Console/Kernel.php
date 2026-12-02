@@ -54,7 +54,7 @@ class Kernel extends ConsoleKernel
         // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
         $schedule->command('storage:clean')->everyMinute()->timezone('America/Caracas')->appendOutputTo(storage_path('logs/storage_clean.log'));
         $schedule->command('mozo:sync')->everyThirtyMinutes()->sendOutputTo(storage_path('logs/mozo_sync.log'));
-        $schedule->command('vendeya:sync')->everyThirtyMinutes()->sendOutputTo(storage_path('logs/vendeya_sync.log'));
+        $schedule->command('benahiapos:sync')->everyThirtyMinutes()->sendOutputTo(storage_path('logs/benahiapos_sync.log'));
         // Llena las tablas para libro mayor - Se desactiva CMAR - buscar opcion de url
         // $schedule->command('account_ledger:fill')->hourly();
 

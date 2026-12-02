@@ -527,7 +527,7 @@ import { mapState, mapActions } from "vuex/dist/vuex.mjs";
 import QrApi from "@viewsModuleQrApi/QrApiTemplate.vue";
 import Keypress from "vue-keypress";
 import SaleNoteGenerate from "@views/sale_notes/partials/option_documents.vue";
-import { buhoprinter } from "@mixins/buhoprinter";
+import { benahiaPrinter } from "@mixins/benahiaPrinter";
 
 export default {
     props: ["showDialog", "recordId", "statusDocument", "resource", "fromPos", "isPrint"],
@@ -536,7 +536,7 @@ export default {
         SaleNoteGenerate,
         QrApi
     },
-    mixins: [buhoprinter],
+    mixins: [benahiaPrinter],
     data() {
         return {
             ...documentPdf.data(),
@@ -717,7 +717,7 @@ export default {
             if (!this.form || !this.form.print_ticket) return;
 
             try {
-                // Centraliza la impresión vía backend → Redis → BuhoPrinter agent
+                // Centraliza la impresión vía backend → Redis → BenahiaPrinter agent
                 await this.printDocument(this.form.print_ticket, this.configuration?.printer_name_documents);
             } catch (e) {
                 console.error('options autoPrint error', e);

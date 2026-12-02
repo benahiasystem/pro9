@@ -3068,6 +3068,15 @@ trait PaymentClassificationPersistenceCases
             self::assertArrayHasKey('payments',$error->errors());
         }
         self::assertSame('4000',$payment->fresh()->payment);
+        $edit->merge(['payments'=>[], 'preserve_existing_payments'=>true]);
+        try {
+            $controller->store($edit);
+            self::fail('La edición con cobros protegidos no puede eliminar un cobro omitido.');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            self::assertArrayHasKey('payments', $error->errors());
+        }
+        self::assertSame($snapshot, $payment->fresh()->payment_method_snapshot);
+        $edit->merge(['preserve_existing_payments'=>false]);
         $edit->merge(['payments'=>[]]);
         self::assertTrue($controller->store($edit)['success']);
         self::assertSame(0,$db->table('contract_payments')->where('contract_id',$id)->count());
@@ -6287,6 +6296,38 @@ trait PaymentClassificationPersistenceCases
             self::assertSame('01',$order->fresh()->state_type_id);
             self::assertSame(1,$order->items()->count());
         }
+    }
+
+    public function test_order_edit_appends_referential_payments_without_replacing_originals(): void
+    {
+        [$db, $app, $input] = $this->bootHkaFixture(false);
+        $controller = $this->getMockBuilder(\Modules\Order\Http\Controllers\OrderNoteController::class)
+            ->onlyMethods(['createPdf'])->getMock();
+        $original = ['payment_method_type_id'=>'01', 'payment'=>'20', 'date_of_payment'=>'2026-10-26',
+            'currency_type_id'=>'VES', 'original_amount'=>'20', 'exchange_rate'=>'10', 'reference'=>'original'];
+        $input = array_replace($input, ['prefix'=>'PED', 'exchange_rate_sale'=>'10', 'prepayments'=>[$original]]);
+        $created = $controller->store(\Modules\Order\Http\Requests\OrderNoteRequest::create('/', 'POST', $input));
+        $order = \Modules\Order\Models\OrderNote::findOrFail($created['data']['id']);
+        $input['id'] = $order->id;
+        $input['items'][0]['id'] = $order->items()->firstOrFail()->id;
+        $input['previous_prepayment_count'] = 1;
+        $input['additional_prepayments'] = [array_replace($original, ['payment'=>'50', 'original_amount'=>'50', 'reference'=>'nuevo'])];
+        $input['prepayments'] = [];
+        $edit = \Modules\Order\Http\Requests\OrderNoteRequest::create('/', 'POST', $input);
+        self::assertTrue($controller->update($edit)['success']);
+        $payments = array_values((array)$order->fresh()->prepayments);
+        self::assertSame($original, (array)$payments[0]);
+        self::assertSame('50', $payments[1]->payment);
+        self::assertSame('nuevo', $payments[1]->reference);
+        self::assertSame(0, $db->table('global_payments')->count());
+
+        try {
+            $controller->update($edit);
+            self::fail('Un reintento con la lista anterior no puede duplicar el anticipo.');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            self::assertArrayHasKey('additional_prepayments', $error->errors());
+        }
+        self::assertCount(2, (array)$order->fresh()->prepayments);
     }
 
     public function test_order_service_does_not_move_inventory_and_void_is_exact_once(): void

@@ -159,3 +159,80 @@ test('resetting a sale note after success selects the configured active currency
     reset.call(ctx)
     assert.equal(ctx.form.currency_type_id,'VES')
 })
+
+
+// ######## INICIO PAGOS COMPARTIDOS EN EDICION ########
+test('quotation and order editors render the shared payment panel with immutable originals', () => {
+    const fs = require('node:fs')
+    const compiler = require('vue-template-compiler')
+    for (const path of [
+        'resources/js/views/tenant/quotations/form_edit.vue',
+        'modules/Order/Resources/assets/js/views/order_notes/form_edit.vue',
+    ]) {
+        const view = compiler.parseComponent(fs.readFileSync(path, 'utf8'))
+        assert.deepEqual(compiler.compile(view.template.content).errors, [])
+        assert.match(view.template.content, /<commercial-edit-payments/)
+        assert.match(view.template.content, /@add="clickAddPayment"/)
+        assert.match(view.template.content, /:summary="draftPaymentSummary"/)
+    }
+    const panel = compiler.parseComponent(fs.readFileSync('resources/js/components/CommercialEditPayments.vue', 'utf8'))
+    assert.deepEqual(compiler.compile(panel.template.content).errors, [])
+    const [draft, historical] = panel.template.content.split('<template v-else>')
+    assert.match(draft, /<template v-if="row.draftKey">/)
+    assert.match(draft, /aria-label="Quitar pago"/)
+    assert.doesNotMatch(historical, /v-model=|Quitar pago/)
+    assert.match(historical, /payment_method_snapshot/)
+    assert.match(historical, /row.exchange_rate/)
+})
+// ######## FIN PAGOS COMPARTIDOS EN EDICION ########
+
+// ######## INICIO SALDO CON COBRO REGISTRADO EN LOS CUATRO EDITORES ########
+for (const [path, collection, target, removeName] of [
+    ['resources/js/views/tenant/quotations/form.vue', 'payments', 'total', 'clickCancel'],
+    ['resources/js/views/tenant/quotations/form_edit.vue', 'payments', 'total', 'clickCancel'],
+    ['modules/Sale/Resources/assets/js/views/contracts/form.vue', 'payments', 'total', 'clickCancel'],
+    ['modules/Order/Resources/assets/js/views/order_notes/form_edit.vue', 'prepayments', 'total', 'removeDraftPrepayment'],
+    ['resources/js/views/tenant/sale_notes/form.vue', 'payments', 'total_payable', 'clickCancel'],
+]) {
+    test(`${path} suggests only the balance and protects the existing payment`, () => {
+        const Vue = require('vue')
+        const load = require('./helpers/load-module.cjs')
+        const {defaultCashForCurrency, isRecordedReceipt} = load('resources/js/helpers/payment-classification.js')
+        const mixin = load('resources/js/mixins/commercial-draft-payments.js').default
+        const {suggestDraftPayment: suggestQuotationPayment} = load('resources/js/helpers/draft-payment-balance.js')
+        const add = method(path, 'clickAddPayment', {defaultCashForCurrency, suggestQuotationPayment, moment: () => ({format: () => '2026-11-30'})})
+        const remove = method(path, removeName, {isRecordedReceipt})
+        const original = {
+            ...(collection === 'payments' ? {id: 42} : {}),
+            payment: '1857.09', original_amount: '2', currency_type_id: 'USD',
+            exchange_rate: '928.54540000', payment_destination_id: 'cash',
+            payment_method_snapshot: {description: 'Efectivo Dólares'},
+        }
+        const originalData = JSON.stringify(original)
+        const view = new Vue({
+            mixins: [mixin],
+            draftPaymentCollection: collection,
+            draftPaymentTarget: target,
+            data: () => ({
+                form: {id: 9, currency_type_id: 'VES', exchange_rate_sale: '928.54540000', [target]: '2250', [collection]: [original]},
+                payment_method_types: [{id: 'VES', is_active: true, collection_kind: 'cash', currency_type_id: 'VES'}],
+                payment_destinations: [{id: 'cash'}],
+                showPayments: true,
+            }),
+            methods: {getPaymentDestinationId: () => 'cash'},
+        })
+        assert.equal(view.draftPaymentSummary.missing, 'VES 392.91')
+        add.call(view)
+        view.refreshDraftPaymentSuggestion()
+        const rows = view.form[collection]
+        assert.equal(rows[1].original_amount, '392.91')
+        assert.equal(view.draftPaymentPayload()[1].payment, '392.91')
+        remove.call(view, 0)
+        assert.equal(rows.length, 2)
+        assert.equal(JSON.stringify(rows[0]), originalData)
+        remove.call(view, 1)
+        assert.equal(rows.length, 1)
+        view.$destroy()
+    })
+}
+// ######## FIN SALDO CON COBRO REGISTRADO EN LOS CUATRO EDITORES ########

@@ -246,12 +246,12 @@ import Keypress from 'vue-keypress'
 import SaleNotesOptions from '../../sale_notes/partials/options.vue'
 import OptionsForm from './options.vue'
 import MultiplePaymentForm from './multiple_payment.vue'
-import { buhoprinter } from '@mixins/buhoprinter'
+import { benahiaPrinter } from '@mixins/benahiaPrinter'
 
 export default {
     localCalculations: true,
     components: {IgtfPaymentFields,ReceiptCurrencyFields,OptionsForm, SaleNotesOptions, MultiplePaymentForm, Keypress},
-    mixins: [paymentSettlementSummary, fiscalPaymentSettings, documentCreationMixin,buhoprinter],
+    mixins: [paymentSettlementSummary, fiscalPaymentSettings, documentCreationMixin,benahiaPrinter],
 
     props: [
         'stockBlocked','currencyBlocked','currencyBlockedCheck','paymentState','form', 'customer', 'configuration', 'config', 'currencyTypeActive', 'exchangeRateSale', 'is_payment', 'companyEnvironment', 'businessTurns', 'isPrint', 'rowsItems'],
@@ -304,10 +304,10 @@ export default {
 
         await this.getFormPosLocalStorage()
         // console.log(this.form.payments, this.payments)
-        // La conexión directa con BuhoPrinter ya no es necesaria desde el frontend.
-        // La impresión se centraliza vía PrintOrder → Redis → BuhoPrinter agent.
-        // if (!this.isBuhoActive && this.isPrint) {
-        //     this.startConnectionBuho();
+        // La conexión directa con BenahiaPrinter ya no es necesaria desde el frontend.
+        // La impresión se centraliza vía PrintOrder → Redis → BenahiaPrinter agent.
+        // if (!this.isBenahiaPrinterActive && this.isPrint) {
+        //     this.startBenahiaPrinterConnection();
         // }
     },
     mounted() {
@@ -788,10 +788,10 @@ export default {
             await this.sleep(400);
             const url = this.printTicketUrl;
             if (url) {
-                // Centraliza la impresión vía backend → Redis → BuhoPrinter agent
+                // Centraliza la impresión vía backend → Redis → BenahiaPrinter agent
                 await this.printDocument(url, this.configuration?.printer_name_documents);
             } else {
-                console.warn('[BuhoPrinter] print_ticket URL no disponible.');
+                console.warn('[BenahiaPrinter] print_ticket URL no disponible.');
             }
         },
         saveCashDocument(payload = this.form_cash_document) {

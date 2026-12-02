@@ -1,3 +1,5 @@
+import { setupMobilePanels } from './mobile-panels.mjs';
+
 // Scripts migrados desde las vistas Blade por conflicto con Vite Upgrade
 // Archivo: resources/js/tenant/dom-fixes.js
 
@@ -184,30 +186,7 @@ export function applyThemeAndShowContent(savedTheme, savedBlackTheme) {
 // 2. Scripts de header (de header.blade.php)
 export function setupHeaderDomEvents() {
     document.addEventListener('DOMContentLoaded', function () {
-        const optionsUserMobile = document.querySelector('.options-user-mobile');
-        const headerRight = document.querySelector('.header-right');
-        const closeContainerUser = document.querySelector('.close-container-user');
-        const body = document.body;
-        if (optionsUserMobile && headerRight) {
-            optionsUserMobile.addEventListener('click', function () {
-                headerRight.classList.toggle('active');
-                document.documentElement.classList.add('options-user-mobile-opened');
-            });
-        }
-        if (closeContainerUser && headerRight) {
-            closeContainerUser.addEventListener('click', function () {
-                headerRight.classList.remove('active');
-                document.documentElement.classList.remove('options-user-mobile-opened');
-            });
-        }
-        if (headerRight && optionsUserMobile) {
-            document.addEventListener('click', function (event) {
-                if (!headerRight.contains(event.target) && !optionsUserMobile.contains(event.target)) {
-                    headerRight.classList.remove('active');
-                    document.documentElement.classList.remove('options-user-mobile-opened');
-                }
-            });
-        }
+        setupMobilePanels(document, window.matchMedia('(max-width: 767.98px)'));
         // script para manejo de dropdown-menu-desktop
         const userProfile = document.querySelector('.check-double');
         const dropdownMenu = document.querySelector('.dropdown-menu-desktop');

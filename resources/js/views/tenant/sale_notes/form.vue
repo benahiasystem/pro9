@@ -259,6 +259,7 @@
                                     >
                                     <el-select
                                         v-model="form.currency_type_id"
+                                        :disabled="form.payments.some(isRecordedReceipt)"
                                         @change="changeCurrencyType"
                                     >
                                         <el-option
@@ -275,7 +276,7 @@
                                     ></small>
                                 </div>
                             </div>
-                            <div class="col-lg-2 col-4" v-if="currency_types.length > 1">
+                            <div class="col-lg-2 col-4" v-if="currency_types.length > 1 && !consigneds.length">
                                 <div
                                     class="form-group"
                                     :class="{
@@ -284,7 +285,7 @@
                                     }"
                                 >
                                     <label class="control-label"
-                                        >Tipo de cambio
+                                        >Tasa VES por USD
                                         <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
                                         <el-tooltip
                                             class="item"
@@ -485,7 +486,7 @@
                         </div>
                     <div v-if="consigneds.length" class="card-body border-top">
                     <div class="row">
-                        <div class="col-12 col-md-6">
+                        <div class="col-12" :class="{'col-md-5': currency_types.length > 1, 'col-md-6': currency_types.length <= 1}">
                             <div :class="{'has-danger': errors.consigned_id}"
                                 class="form-group">
                                 <label class="control-label fw-bold text-info">
@@ -509,7 +510,7 @@
                                     v-text="errors.consigned_id[0]"></small>
                             </div>
                         </div>
-                        <div class="form-group col-sm-6 mb-0">
+                        <div class="form-group col-sm-6 mb-0" :class="{'col-md-4': currency_types.length > 1}">
                             <label class="control-label fw-bold text-info">Dirección</label>
                             <el-select v-model="form.consigned_address_id"
                                 @change="changeConsignedAddresses"
@@ -520,6 +521,41 @@
                                             :value="option.id"></el-option>
                             </el-select>
                         </div>
+                            <div class="col-12 col-md-3" v-if="currency_types.length > 1">
+                                <div
+                                    class="form-group"
+                                    :class="{
+                                        'has-danger':
+                                            errors.exchange_rate_sale
+                                    }"
+                                >
+                                    <label class="control-label"
+                                        >Tasa VES por USD
+                                        <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
+                                        <el-tooltip
+                                            class="item"
+                                            effect="dark"
+                                            content="Tipo de cambio del día"
+                                            placement="top-end"
+                                        >
+                                            <i
+                                                class="fa fa-info-circle"
+                                            ></i>
+                                        </el-tooltip>
+                                        <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
+                                    </label>
+                                    <el-input
+                                        v-model="form.exchange_rate_sale"
+                                    ></el-input>
+                                    <small
+                                        class="form-control-feedback"
+                                        v-if="errors.exchange_rate_sale"
+                                        v-text="
+                                            errors.exchange_rate_sale[0]
+                                        "
+                                    ></small>
+                                </div>
+                            </div>
                     </div>
                 </div>
 
@@ -1405,17 +1441,9 @@
                                     El cliente excede los {{ config.finances.max_expired_days }} días de vencimiento de crédito. Solo puede emitir comprobantes al contado.
                                 </div>
                             </div>
-                            <div class="col-lg-8 col-12 ms-auto">
-                            <div class="table-overflow-x-auto">
-
-                            <!-- Pagos -->
-                             <table width="100%">
-                                <tr v-if="form.total > 0">
-                                    <!-- Metodos de pago -->
-                                    <td
-                                        class="p-0"
-                                        colspan="2"
-                                    >
+                            <div class="col-lg-7 col-12 ms-auto">
+                            <!-- ######## INICIO CONTENEDOR DE PAGOS DE NOTA DE VENTA ######## -->
+                            <div v-if="form.total > 0">
                                         <!-- Crédito con cuotas -->
                                         <div
                                             v-if="
@@ -1655,10 +1683,12 @@
                                             v-if="
                                                 !is_receivable
                                             "
-                                            class="table-responsive payment mt-4"
+                                            class="commercial-payment-section mt-4"
                                         >
-                                            <table
-                                                class="text-start table"
+                                            <h4>Pagos</h4>
+                                            <div class="table-responsive">
+<table
+                                                class="text-start table commercial-payment-table" aria-label="Pagos de la nota de venta"
                                             >
                                                 <thead>
                                                     <tr>
@@ -1737,7 +1767,7 @@
                                                                 "
                                                                 style="min-width: 90px"
                                                             >
-                                                                Monto
+                                                                Total entregado
                                                             </th>
                                                             <th
                                                                 style="min-width: 30px"
@@ -1749,9 +1779,7 @@
                                                     <tr
                                                         v-for="(row,
                                                         index) in form.payments"
-                                                        :key="
-                                                            index
-                                                        "
+                                                        :key="row.draftKey || row.id || index"
                                                     >
                                                         <template
                                                             v-if="
@@ -1852,7 +1880,7 @@
                                                             </el-select>
                                                             <span v-else>{{ (row.payment_method_snapshot && row.payment_method_snapshot.description) || (row.payment_method_type && row.payment_method_type.description) || row.payment_method_type_id }}</span>
                                                         <small v-if="!row.payment_method_type_id" class="text-muted">No hay efectivo activo para la moneda del documento; seleccione un método.</small>
-                                                            <receipt-currency-fields :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
+
                                                             <small v-if="isRecordedReceipt(row) && row.currency_type_id" class="d-block">{{ row.tendered_original_amount != null ? 'Recibido' : 'Neto' }}: {{ row.tendered_original_amount != null ? row.tendered_original_amount : row.original_amount }} {{ row.currency_type_id }} · Tasa: {{ row.exchange_rate }}<template v-if="row.received_change != null && Number(row.received_change) > 0"> · Vuelto: {{ row.received_change }} {{ row.currency_type_id }}</template></small>
                                                         </td>
                                                         <template
@@ -1893,12 +1921,8 @@
                                                                 ></el-input>
                                                             </td>
                                                             <td>
-                                                                <el-input
-                                                                    v-model="
-                                                                        row.payment
-                                                                    "
-                                                                    :disabled="isRecordedReceipt(row)"
-                                                                ></el-input>
+                                                                <span v-if="isRecordedReceipt(row)">{{ row.payment }} {{ form.currency_type_id }}</span>
+<receipt-currency-fields :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" direct-receipt @received-edited="markDraftPaymentEdited" />
                                                             </td>
 
                                                             <td
@@ -1923,7 +1947,7 @@
                                                     </tr>
                                                     <tr>
                                                         <td
-                                                            colspan="5"
+                                                            :colspan="(showLoadVoucher ? 1 : 0) + (enabled_payments ? 5 : 1)"
                                                         >
                                                             <label
                                                                 class="control-label"
@@ -1947,11 +1971,14 @@
                                                     </tr>
                                                 </tbody>
                                             </table>
+                                            </div>
+                                            <div class="text-end" aria-live="polite">
+                                                <span>Pagado <strong>{{ draftPaymentSummary.paid }}</strong></span>
+                                                <span class="ms-2 text-danger">Falta <strong>{{ draftPaymentSummary.missing }}</strong></span>
+                                            </div>
                                         </div>
-                                    </td>
-                                </tr>
-                             </table>
-                                </div>
+                            </div>
+                            <!-- ######## FIN CONTENEDOR DE PAGOS DE NOTA DE VENTA ######## -->
                             <!-- Fin Pagos -->
                              </div>
                         </div>
@@ -2163,7 +2190,7 @@ header .head-notes > div {
 
 <script>
 import { hasNamedSeries } from '@helpers/document-series';
-import {suggestRemainingPayment, suggestInstallments, paymentConditionPayload} from '@helpers/document-creation'
+import {suggestInstallments, paymentConditionPayload} from '@helpers/document-creation'
 import {exactAmount, exactValue} from '../../../helpers/exchange-rate-math'
 
 import {applyCommercialTotals, prepareCommercialPayments} from '../../../helpers/exact-commercial'
@@ -2194,6 +2221,10 @@ import ConsignedForm from './partials/consigned.vue';
 import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue';
 import {paymentValidationMessage, defaultCashForCurrency, isRecordedReceipt} from '@helpers/payment-classification';
 
+// ######## INICIO SECCION COMPARTIDA DE PAGOS ########
+import commercialDraftPayments from '@mixins/commercial-draft-payments'
+
+// ######## FIN SECCION COMPARTIDA DE PAGOS ########
 export default {
     props: ["id", "typeUser", "configuration", "authUser"],
     components: {
@@ -2208,7 +2239,8 @@ export default {
         PackItemDescription,
         ConsignedForm
     },
-    mixins: [functions, exchangeRate, editableRowItems, fnItemSearchQuickSale],
+    draftPaymentTarget: "total_payable",
+    mixins: [commercialDraftPayments, functions, exchangeRate, editableRowItems, fnItemSearchQuickSale],
     computed: {
         // ######## INICIO MONEDA DOCUMENTAL DE VENTAS ########
         documentCurrencies() {
@@ -2650,7 +2682,11 @@ export default {
         },
         // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
         changePaymentMethodType(index, isFee = false) {
-            if (!isFee) return;
+            if (!isFee) {
+                const payment = this.form.payments[index];
+                if (payment) this.changeDraftPaymentMethod(payment);
+                return;
+            }
             const row = (isFee ? this.form.fee : this.form.payments)[index];
             const id = row?.payment_method_type_id;
             let payment_method_type = _.find(this.payment_method_types, {
@@ -2712,11 +2748,6 @@ export default {
             }
 
             return null;
-        },
-        setTotalDefaultPayment() {
-            if (this.form.payments.length > 0 && !this.form.payments[0].id) {
-                this.form.payments[0].payment = this.form.total;
-            }
         },
         filterSeries() {
             this.form.series_id = null;
@@ -2848,9 +2879,9 @@ export default {
                 temp_path: null,
                 file_list: []
             });
+            this.registerDraftPayment?.(this.form.payments[this.form.payments.length - 1]);
 
 
-            this.calculatePayments();
         },
         // The initial row is created before the payment catalog arrives.
         // Do not replace a selected method, a restored receipt, or a different draft.
@@ -2877,10 +2908,6 @@ export default {
         },
         calculateFee() {
             suggestInstallments(this.form);
-        },
-        calculatePayments() {
-            if (this.form.payment_condition_id !== '01') return;
-            suggestRemainingPayment(this.form, this.form.payments, {refreshSuggested: true});
         },
         clickCancel(index) {
             if (isRecordedReceipt(this.form.payments[index])) return;
@@ -3145,7 +3172,6 @@ export default {
         },
         calculateTotal() {
             applyCommercialTotals(this);
-            this.setTotalDefaultPayment();
         },
         deleteDiscountGlobal() {
             let discount = _.find(this.form.discounts, {
@@ -3216,10 +3242,10 @@ export default {
                     });
             }
         },
-        validatePaymentDestination() {
+        validatePaymentDestination(payments = this.form.payments) {
             let error_by_item = 0;
 
-            this.form.payments.forEach(item => {
+            payments.forEach(item => {
                 // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
                 const method = (this.payment_method_types || []).find(value => String(value.id) === String(item.payment_method_type_id));
                 const credit = method?.collection_kind === 'credit';
@@ -3295,7 +3321,7 @@ export default {
             this.form.paid = validate.acum_total.compare(exactValue(this.form, 'total_payable')) >= 0;
             // ######## FIN CALCULOS EXACTOS SAB ########
 
-            let validate_payment_destination = await this.validatePaymentDestination();
+            let validate_payment_destination = await this.validatePaymentDestination(validate.inputs);
 
             if (validate_payment_destination.error_by_item > 0) {
                 return this.$message.error(
@@ -3305,7 +3331,7 @@ export default {
 
             this.loading_submit = true;
             this.$http
-                .post(`/${this.resource}`, paymentConditionPayload(this.form))
+                .post(`/${this.resource}`, paymentConditionPayload({...this.form, payments: validate.inputs, preserve_existing_payments: Boolean(this.form.id)}))
                 .then(async response => {
                     if (response.data.success) {
                         this.form_payment.sale_note_id = response.data.data.id;
@@ -3344,22 +3370,33 @@ export default {
                     this.loading_submit = false;
                 });
         },
-        validate_payments() {
-            // ######## INICIO CALCULOS EXACTOS SAB ########
+        // ######## INICIO COBROS Y VUELTO DE NOTA DE VENTA ########
+        prepareDraftSaleNotePayments(payments) {
+            const rows = payments.map(row => {
+                const savedKind = row.payment_method_snapshot?.collection_kind;
+                const method = this.payment_method_types.find(item => String(item.id) === String(row.payment_method_type_id));
+                return {...row, collection_kind: isRecordedReceipt(row) ? (savedKind || row.collection_kind) : method?.collection_kind};
+            });
+            return prepareCommercialPayments(exactValue(this.form, 'total_payable'), rows);
+        },
+        draftSummaryRows() {
+            const rows = this.form.payments.filter(row => !row.draftKey || row.original_amount !== '');
             try {
-                const rows = this.form.payments.map(row => {
-                    const savedKind = row.payment_method_snapshot?.collection_kind;
-                    const method = (this.payment_method_types || []).find(item => String(item.id) === String(row.payment_method_type_id));
-                    return {...row, collection_kind: isRecordedReceipt(row) ? (savedKind || row.collection_kind) : method?.collection_kind};
-                });
-                const prepared = prepareCommercialPayments(exactValue(this.form, 'total_payable'), rows);
-                this.form.payments = prepared.inputs;
-                return {error_by_item: 0, acum_total: prepared.total};
-            } catch (error) {
+                return this.prepareDraftSaleNotePayments(rows).payments.map(row =>
+                    ({payment: row.payment}));
+            } catch (_) {
+                return [{payment: null}];
+            }
+        },
+        validate_payments() {
+            try {
+                const prepared = this.prepareDraftSaleNotePayments(this.draftPaymentPayload());
+                return {error_by_item: 0, acum_total: prepared.total, inputs: prepared.inputs};
+            } catch (_) {
                 return {error_by_item: 1, acum_total: exactAmount('0')};
             }
-            // ######## FIN CALCULOS EXACTOS SAB ########
         },
+        // ######## FIN COBROS Y VUELTO DE NOTA DE VENTA ########
         close() {
             location.href = "/sale-notes";
         },
@@ -3538,3 +3575,5 @@ export default {
 </script>
 
 <!-- ######## FIN MIGRACIÓN MONEDA VENEZUELA ######## -->
+
+<style scoped src="@components/commercial-payment-section.css"></style>

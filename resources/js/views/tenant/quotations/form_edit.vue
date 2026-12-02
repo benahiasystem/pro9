@@ -51,13 +51,33 @@
                                     </el-select>
 
                                 </div>
-                                <div v-if="customer_addresses.length > 0" class="form-group">
+                                <!-- ######## INICIO DIRECCION Y TASA EN EDICION ######## -->
+                                <div class="row g-2">
+                                <div v-if="customer_addresses.length > 0" class="form-group col-12 col-sm-7">
                                     <label class="control-label font-weight-bold text-info">Dirección</label>
                                     <el-select v-model="form.customer_address_id">
                                         <el-option v-for="option in customer_addresses" :key="option.id"
                                                    :value="option.id" :label="option.address"></el-option>
                                     </el-select>
                                 </div>
+                            <div class="col-12 col-sm-5 ms-sm-auto">
+                                <div class="form-group" :class="{'has-danger': errors.exchange_rate_sale}">
+                                    <label class="control-label">Tasa VES por USD
+                                        <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
+                                        <el-tooltip class="item" effect="dark"
+                                                    content="Tipo de cambio del día"
+                                                    placement="top-end">
+                                            <i class="fa fa-info-circle"></i>
+                                        </el-tooltip>
+                                        <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
+                                    </label>
+                                    <el-input v-model="form.exchange_rate_sale"></el-input>
+                                    <small class="form-control-feedback" v-if="errors.exchange_rate_sale"
+                                           v-text="errors.exchange_rate_sale[0]"></small>
+                                </div>
+                            </div>
+                                </div>
+                                <!-- ######## FIN DIRECCION Y TASA EN EDICION ######## -->
                             </div>
                             <div class="col-lg-2">
                                 <div class="form-group" :class="{'has-danger': errors.date_of_issue}">
@@ -120,7 +140,7 @@
                             <div class="col-lg-2">
                                 <div class="form-group" :class="{'has-danger': errors.currency_type_id}">
                                     <label class="control-label">Moneda</label>
-                                    <el-select v-model="form.currency_type_id" @change="changeCurrencyType">
+                                    <el-select v-model="form.currency_type_id" :disabled="form.payments.some(row => row.id)" @change="changeCurrencyType">
                                         <el-option v-for="option in currency_types" :key="option.id" :value="option.id"
                                                    :label="option.description"></el-option>
                                     </el-select>
@@ -128,22 +148,7 @@
                                            v-text="errors.currency_type_id[0]"></small>
                                 </div>
                             </div>
-                            <div class="col-lg-2">
-                                <div class="form-group" :class="{'has-danger': errors.exchange_rate_sale}">
-                                    <label class="control-label">Tipo de cambio
-                                        <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
-                                        <el-tooltip class="item" effect="dark"
-                                                    content="Tipo de cambio del día"
-                                                    placement="top-end">
-                                            <i class="fa fa-info-circle"></i>
-                                        </el-tooltip>
-                                        <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
-                                    </label>
-                                    <el-input v-model="form.exchange_rate_sale"></el-input>
-                                    <small class="form-control-feedback" v-if="errors.exchange_rate_sale"
-                                           v-text="errors.exchange_rate_sale[0]"></small>
-                                </div>
-                            </div>
+
 
                             <div class="col-12">
                                 <div class="row">
@@ -158,72 +163,6 @@
                                 </div>
                             </div>
 
-                            <div class="col-lg-8 mt-2">
-                                <label>Pagos</label>
-                                <table>
-                                    <thead>
-                                    <tr width="100%">
-                                        <th v-if="form.payments.length>0" class="pb-2">Método de pago</th>
-                                        <th v-if="form.payments.length>0" class="pb-2">Destino
-                                            <el-tooltip class="item" effect="dark"
-                                                        content="Aperture caja o cuentas bancarias"
-                                                        placement="top-start">
-                                                <i class="fa fa-info-circle"></i>
-                                            </el-tooltip>
-                                        </th>
-                                        <th v-if="form.payments.length>0" class="pb-2">Referencia</th>
-                                        <th v-if="form.payments.length>0" class="pb-2">Monto</th>
-                                        <th width="15%"><a href="#" @click.prevent="clickAddPayment"
-                                                           class="text-center font-weight-bold text-info">[+
-                                            Agregar]</a></th>
-                                    </tr>
-                                    </thead>
-                                    <tbody>
-                                    <tr v-for="(row, index) in form.payments" :key="index">
-                                        <td>
-                                            <div class="form-group mb-2 me-2">
-                                                <el-select v-model="row.payment_method_type_id" :disabled="!!row.id">
-                                                    <el-option v-for="option in payment_method_types" :key="option.id"
-                                                               :value="option.id"
-                                                               :label="option.description"></el-option>
-                                                </el-select>
-                                                <small v-if="!row.payment_method_type_id" class="text-muted">No hay efectivo activo para la moneda del documento; seleccione un método.</small>
-                                                <receipt-currency-fields :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
-                                                <small v-if="row.id && row.currency_type_id" class="d-block">Recibido: {{ row.original_amount }} {{ row.currency_type_id }} · Tasa: {{ row.exchange_rate }}</small>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="form-group mb-2 me-2">
-                                                <el-select v-model="row.payment_destination_id" filterable :disabled="!!row.id">
-                                                    <el-option v-for="option in classifiedPaymentDestinations(payment_destinations, row)" :key="option.id"
-                                                               :value="option.id"
-                                                               :label="option.description"></el-option>
-                                                </el-select>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="form-group mb-2 me-2">
-                                                <el-input v-model="row.reference" :disabled="!!row.id"></el-input>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="form-group mb-2 me-2">
-                                                <el-input v-model="row.payment" :disabled="!!row.id"></el-input>
-                                            </div>
-                                        </td>
-                                        <td class="series-table-actions text-center">
-                                            <button type="button" class="btn waves-effect waves-light btn-xs btn-danger"
-                                                    @click.prevent="clickCancel(index)">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
-                                        </td>
-                                        <br>
-                                    </tr>
-                                    </tbody>
-                                </table>
-
-
-                            </div>
                             <custom-fields-renderer
                                 ref="customFieldsRenderer"
                                 document-type="quotations"
@@ -596,6 +535,14 @@
                                 <h3 class="text-end" v-if="form.total > 0"><b>TOTAL A
                                     PAGAR: </b>{{ currency_type.symbol }} {{ form.total }}</h3>
                             </div>
+                            <!-- ######## INICIO PAGOS EN EDICION DE COTIZACION ######## -->
+                            <commercial-edit-payments v-if="form.items.length || form.payments.length"
+                                :rows="form.payments" :methods="payment_method_types" :destinations="payment_destinations"
+                                :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale"
+                                :summary="draftPaymentSummary" @add="clickAddPayment" @remove="clickCancel"
+                                @method-changed="changeDraftPaymentMethod" @received-edited="markDraftPaymentEdited" />
+                            <!-- ######## FIN PAGOS EN EDICION DE COTIZACION ######## -->
+
 
                         </div>
 
@@ -664,11 +611,12 @@ import ItemSearchQuickSale from '@components/items/ItemSearchQuickSale.vue'
 import PackItemDescription from '@components/items/PackItemDescription.vue'
 import CustomFieldsRenderer from '@viewsModuleCustomField/custom_fields/custom_field_renderer.vue';
 
-import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
+import CommercialEditPayments from '@components/CommercialEditPayments.vue'
+import commercialDraftPayments from '@mixins/commercial-draft-payments'
 import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment-classification'
 
 export default {
-    components: {ReceiptCurrencyFields, QuotationFormItem, PersonForm, QuotationOptions, Logo, TermsCondition, ItemSearchQuickSale, PackItemDescription, CustomFieldsRenderer},
+    components: {CommercialEditPayments, QuotationFormItem, PersonForm, QuotationOptions, Logo, TermsCondition, ItemSearchQuickSale, PackItemDescription, CustomFieldsRenderer},
     props: {
         'resourceId': {
             required: true,
@@ -685,7 +633,7 @@ export default {
             required: true,
         }
     },
-    mixins: [functions, exchangeRate, editableRowItems, fnItemSearchQuickSale],
+    mixins: [commercialDraftPayments, functions, exchangeRate, editableRowItems, fnItemSearchQuickSale],
     data() {
         return {
             showDialogTermsCondition: false,
@@ -883,13 +831,6 @@ export default {
             return null
 
         },
-        setTotalDefaultPayment() {
-
-            if (this.form.payments.length > 0 && !this.form.payments[0].id) {
-
-                this.form.payments[0].payment = this.form.total
-            }
-        },
         changeTermsCondition() {
 
             if (this.form.active_terms_condition) {
@@ -914,10 +855,11 @@ export default {
 
             });
 
-            // this.setTotalDefaultPayment()
+            this.registerDraftPayment?.(this.form.payments[this.form.payments.length - 1])
 
         },
         clickCancel(index) {
+            if (!this.form.payments[index]?.draftKey) return
             this.form.payments.splice(index, 1);
         },
         getFormatUnitPriceRow(unit_price) {
@@ -1198,14 +1140,14 @@ export default {
         discountGlobal(ctx) {
             applyCommercialTotals(this);
         },
-        validate_payments() {
-            return validateQuotationPayments(this.form.payments, this.form)
+        validate_payments(payments = this.form.payments) {
+            return validateQuotationPayments(payments, this.form)
         },
-        validatePaymentDestination() {
+        validatePaymentDestination(payments = this.form.payments) {
             // La clasificación vigente determina si la fila requiere destino.
             let error_by_item = 0
 
-            this.form.payments.forEach((item) => {
+            payments.forEach((item) => {
                 // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
                 const method = (this.payment_method_types || []).find(value => String(value.id) === String(item.payment_method_type_id));
                 const credit = method?.collection_kind === 'credit';
@@ -1221,12 +1163,14 @@ export default {
         async submit() {
             // await this.changePaymentMethodType(false)
 
-            let validate = await this.validate_payments()
+            const payments = this.validatedDraftPaymentPayload()
+            if (!payments) return
+            const validate = this.validate_payments(payments)
             if (validate.exceeds_total || validate.error_by_item > 0) {
                 return this.$message.error('Los montos ingresados superan al monto a pagar o son incorrectos');
             }
 
-            let validate_payment_destination = await this.validatePaymentDestination()
+            let validate_payment_destination = await this.validatePaymentDestination(payments)
 
             if (validate_payment_destination.error_by_item > 0) {
                 return this.$message.error('El destino del pago es obligatorio');
@@ -1251,7 +1195,7 @@ export default {
             }
 
             this.loading_submit = true
-            await this.$http.post(`/${this.resource}/update`, this.form).then(response => {
+            await this.$http.post(`/${this.resource}/update`, {...this.form, payments, preserve_existing_payments: true}).then(response => {
                 if (response.data.success) {
                     this.resetForm();
                     this.quotationNewId = response.data.data.id;

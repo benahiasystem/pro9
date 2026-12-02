@@ -257,11 +257,11 @@ class ConfigurationController extends Controller
                     ]);
                 }
 
-                $vendeyaConfigService = app(\App\Services\System\VendeyaConfigurationService::class);
+                $vendeyaConfigService = app(\App\Services\System\BenahiaPosConfigurationService::class);
                 $vendeyaConfig = $vendeyaConfigService->get();
 
                 if (($vendeyaConfig['useSystemLogo'] ?? true)) {
-                    app(\App\Services\System\VendeyaLogoService::class)->applySystemLogo();
+                    app(\App\Services\System\BenahiaPosLogoService::class)->applySystemLogo();
                     $vendeyaConfigService->update([
                         'useSystemLogo' => true,
                         'logoVersion' => time(),

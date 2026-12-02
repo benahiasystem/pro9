@@ -15,8 +15,8 @@
             <!-- ######## FIN MONEDA DEL MEDIO DE COBRO ######## -->
         </template>
         <!-- ######## INICIO TASA DOCUMENTAL COMPARTIDA ######## -->
-        <template v-if="!useDocumentRate && payment.currency_type_id && (payment.currency_type_id !== documentCurrency || !hasDocumentRate)">
-            <label>Tasa VES por USD</label><el-input v-model="payment.exchange_rate" @input="clearServerError('exchange_rate'); convertPrincipal()"/>
+        <template v-if="!hideRateInput && !useDocumentRate && payment.currency_type_id && (payment.currency_type_id !== documentCurrency || !hasDocumentRate)">
+            <label>Tasa VES por USD</label><el-input v-model="payment.exchange_rate" @input="$emit('receipt-edited'); clearServerError('exchange_rate'); convertPrincipal()"/>
         </template>
         <!-- ######## FIN TASA DOCUMENTAL COMPARTIDA ######## -->
         <!-- ######## INICIO MONEDA DEL MEDIO DE COBRO ######## -->
@@ -41,7 +41,7 @@ import {totalTendered as tenderedForPrincipal, principalFromTendered} from '../.
 import {localPaymentDecision} from '../../../../helpers/local-payment-quote'
 // ######## INICIO CAMPOS DE COBRO SIMPLIFICADOS ########
 export default {
-    props: {localCalculation: Boolean, localContext: {type: Object, default: null}, hideClassification: {type: Boolean, default: false}, totalTendered: {type: Boolean, default: false}, igtfRate: {default: '0'}, settingsVersion: {type: Number, default: 0}, igtfEnabled: {type: Boolean, default: false}, payment: {type: Object, required: true}, paymentMethods: {type: Array, default: () => []}, documentCurrency: {default: 'VES'}, documentRate: {default: null}, useDocumentRate: {type: Boolean, default: false}, customerId: {default: null}, documentId: {default: null}},
+    props: {hideRateInput: Boolean, localCalculation: Boolean, localContext: {type: Object, default: null}, hideClassification: {type: Boolean, default: false}, totalTendered: {type: Boolean, default: false}, igtfRate: {default: '0'}, settingsVersion: {type: Number, default: 0}, igtfEnabled: {type: Boolean, default: false}, payment: {type: Object, required: true}, paymentMethods: {type: Array, default: () => []}, documentCurrency: {default: 'VES'}, documentRate: {default: null}, useDocumentRate: {type: Boolean, default: false}, customerId: {default: null}, documentId: {default: null}},
     data: () => ({proposal: null, error: '', sequence: 0, lastApplied: null, lastTendered: null}),
     created() {
         if (isRecordedReceipt(this.payment)) return

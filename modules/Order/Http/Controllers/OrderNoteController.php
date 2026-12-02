@@ -33,6 +33,10 @@
     use App\Models\Tenant\Quotation;
     use App\Models\Tenant\Series;
     use App\Services\SeriesResolver;
+    use App\Services\Payments\Classification;
+    use App\Services\Payments\ReceiptAmounts;
+    use App\Support\Exact\Decimal;
+    use Illuminate\Support\Arr;
     use App\Models\Tenant\Warehouse;
     use App\Traits\OfflineTrait;
     use Exception;
@@ -735,6 +739,40 @@
             $this->uploadStorage($filename, $file_content, $file_type);
         }
 
+        // ######## INICIO ANTICIPOS REFERENCIALES DE PEDIDO ########
+        private function appendPrepayments(array $existing, array $new): void
+        {
+            $order = $this->order_note->refresh();
+            $paid = Decimal::sum(array_map(fn ($row) => Decimal::readRequired((array)$row, 'payment'), $existing));
+            foreach ($new as $row) {
+                $receipt = ReceiptAmounts::forMethod($row['payment_method_type_id'], $order->currency_type_id, $order->exchange_rate_sale, $row);
+                $method = $receipt['payment_method_snapshot'];
+                $destination = $row['payment_destination_id'] ?? null;
+                if ($method['collection_kind'] === 'cash') {
+                    if ($destination !== null && $destination !== 'cash') {
+                        Classification::error('payment_destination_id', 'Seleccione caja para un anticipo en efectivo.');
+                    }
+                    $destination = 'cash';
+                } elseif ($method['collection_kind'] === 'account' && $method['bank_account_id']) {
+                    if ($destination !== null && (!is_scalar($destination) || (string)$destination !== (string)$method['bank_account_id'])) {
+                        Classification::error('payment_destination_id', 'Seleccione la cuenta configurada en el medio de pago.');
+                    }
+                    $destination = $method['bank_account_id'];
+                } else {
+                    Classification::error('payment_method_type_id', 'Seleccione un medio de pago con destino válido.');
+                }
+                $paid = $paid->plus(Decimal::readRequired($receipt, 'payment'));
+                if ($paid->isGreaterThan(Decimal::read($order, 'total'))) {
+                    Classification::error('additional_prepayments', 'El importe aplicado supera el saldo pendiente del pedido.');
+                }
+                $existing[] = Arr::only($row, ['date_of_payment', 'payment_method_type_id', 'reference']) +
+                    ['payment_destination_id' => $destination] + $receipt;
+            }
+            $order->prepayments = $existing;
+            $order->save();
+        }
+        // ######## FIN ANTICIPOS REFERENCIALES DE PEDIDO ########
+
         public function update(OrderNoteRequest $request)
         {
             DB::connection('tenant')->transaction(function () use ($request) {
@@ -755,6 +793,18 @@
                     $seen[$id]=true;
                 }
                 $data = $this->mergeArray($request, $this->order_note);
+                // ######## INICIO CONSERVACION DE ANTICIPOS AL EDITAR ########
+                $existingPrepayments = array_values((array)$this->order_note->prepayments);
+                if ($request->has('additional_prepayments')) {
+                    unset($data['prepayments']);
+                    if ((int)$request->input('previous_prepayment_count', -1) !== count($existingPrepayments)) {
+                        Classification::error('additional_prepayments', 'Los anticipos del pedido cambiaron. Recargue el pedido antes de guardar.');
+                    }
+                    if ($existingPrepayments && (string)$this->order_note->currency_type_id !== (string)$data['currency_type_id']) {
+                        Classification::error('currency_type_id', 'El pedido conserva la moneda de sus anticipos registrados.');
+                    }
+                }
+                // ######## FIN CONSERVACION DE ANTICIPOS AL EDITAR ########
                 $data['external_id']=$this->order_note->external_id;
                 $data['state_type_id']=$this->order_note->state_type_id;
                 foreach (['sale_note_id','order_note_id','dispatch_id'] as $field) {
@@ -846,6 +896,12 @@
                     }
                 }
 
+                // ######## INICIO GUARDADO DE ANTICIPOS AL EDITAR ########
+                $newPrepayments = $request->input('additional_prepayments', []);
+                if ($newPrepayments) {
+                    $this->appendPrepayments($existingPrepayments, $newPrepayments);
+                }
+                // ######## FIN GUARDADO DE ANTICIPOS AL EDITAR ########
                 $this->setFilename();
                 // ######## FIN EDICIÓN TRANSACCIONAL DEL INVENTARIO DEL PEDIDO ########
             });

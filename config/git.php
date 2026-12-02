@@ -52,7 +52,7 @@ return [
     'safe_restore_paths' => [
         'storage/app/public/skins',
         'public/mozo',
-        'public/vendeya',
+        'public/benahiapos',
     ],
 
     /**
@@ -61,7 +61,7 @@ return [
      */
     'safe_clean_paths' => [
         'public/mozo',
-        'public/vendeya',
+        'public/benahiapos',
     ],
 
 ];

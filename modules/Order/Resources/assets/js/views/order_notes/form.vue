@@ -242,7 +242,26 @@
                                     ></small>
                                 </div>
                             </div>
-                            <div class="col-6 col-md-3 col-lg-2" v-if="currency_types.length > 1">
+                            <div class="col-12">
+                                <div class="row g-2">
+                                    <div class="col-12 col-sm-6">
+                                <div class="form-group">
+                                            <label class="control-label"
+                                                >Dirección de envío
+                                            </label>
+                                            <el-input
+                                                v-model="form.shipping_address"
+                                            ></el-input>
+                                            <small
+                                                class="form-control-feedback"
+                                                v-if="errors.shipping_address"
+                                                v-text="
+                                                    errors.shipping_address[0]
+                                                "
+                                            ></small>
+                                        </div>
+                                    </div>
+                            <div class="col-12 col-sm-4" v-if="currency_types.length > 1">
                                 <div
                                     class="form-group"
                                     :class="{
@@ -250,7 +269,7 @@
                                     }"
                                 >
                                     <label class="control-label"
-                                        >Tipo de cambio
+                                        >Tasa VES por USD
                                         <!-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT -->
                                         <el-tooltip
                                             class="item"
@@ -272,6 +291,9 @@
                                     ></small>
                                 </div>
                             </div>
+                                </div>
+                            </div>
+
 
                             <!-- Información Adicional -->
                             <div>
@@ -305,21 +327,7 @@
                                     </div>
 
                                     <div class="">
-                                        <div class="form-group">
-                                            <label class="control-label"
-                                                >Dirección de envío
-                                            </label>
-                                            <el-input
-                                                v-model="form.shipping_address"
-                                            ></el-input>
-                                            <small
-                                                class="form-control-feedback"
-                                                v-if="errors.shipping_address"
-                                                v-text="
-                                                    errors.shipping_address[0]
-                                                "
-                                            ></small>
-                                        </div>
+
                                     </div>
 
                                     <div class="">
@@ -794,28 +802,18 @@
 
                                 <!-- pago -->
                                 <div
-                                    class="p-2 payment-container col-12 col-lg-8 ms-auto"
+                                    class="commercial-payment-section col-12 col-lg-7 ms-auto"
                                     v-if="showPayments"
                                 >
-                                    <label class="control-label">
-                                        Pagos referenciales
-                                        <el-tooltip
-                                            class="item"
-                                            effect="dark"
-                                            placement="top"
-                                        >
-                                            <div slot="content">
-                                                Los pagos son referenciales para
-                                                el pedido, no afectan flujos de
-                                                caja, entre otros.<br />
-                                                Sirven para autocompletar la
-                                                información al convertirlo a CPE
-                                                o Nota de venta.
-                                            </div>
-                                            <i class="fa fa-info-circle"></i>
-                                        </el-tooltip>
-                                    </label>
-                                    <table>
+
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <h4 class="mb-0">Pagos referenciales</h4>
+                                        <button type="button" class="btn btn-link" @click="clickAddPayment">+ Agregar pago</button>
+                                    </div>
+                                    <small class="d-block mb-2">El movimiento de caja o banco se registra al generar el comprobante.</small>
+                                    <div class="table-responsive">
+                                    <table v-if="form.prepayments.length" class="table table-sm commercial-payment-table" aria-label="Pagos">
+
                                         <thead>
                                             <tr width="100%">
                                                 <th
@@ -824,7 +822,7 @@
                                                             .length > 0
                                                     "
                                                 >
-                                                    M. Pago
+                                                    Método de pago
                                                 </th>
                                                 <th
                                                     v-if="
@@ -848,25 +846,16 @@
                                                             .length > 0
                                                     "
                                                 >
-                                                    Monto
+                                                    Total entregado
                                                 </th>
-                                                <th width="15%">
-                                                    <a
-                                                        href="#"
-                                                        @click.prevent="
-                                                            clickAddPayment
-                                                        "
-                                                        class="text-center font-weight-bold text-info"
-                                                        >[+ Agregar]</a
-                                                    >
-                                                </th>
+                                                <th scope="col"><span class="visually-hidden">Acciones</span></th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <tr
                                                 v-for="(row,
                                                 index) in form.prepayments"
-                                                :key="index"
+                                                :key="row.draftKey || row.id || index"
                                             >
                                                 <td>
                                                     <div
@@ -876,7 +865,7 @@
                                                             v-model="
                                                                 row.payment_method_type_id
                                                             "
-                                                        >
+                                                        @change="changeDraftPaymentMethod(row); updateEmptyPaymentDestinations(index)" >
                                                             <el-option
                                                                 v-for="option in payment_method_types"
                                                                 :key="option.id"
@@ -889,8 +878,7 @@
                                                             ></el-option>
                                                         </el-select>
                                             <small v-if="!row.payment_method_type_id" class="text-muted">No hay efectivo activo para la moneda del documento; seleccione un método.</small>
-                                                        <receipt-currency-fields :row="row" :methods="payment_method_types"
-                                                            :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
+
                                                     </div>
                                                 </td>
                                                 <td>
@@ -932,11 +920,8 @@
                                                     <div
                                                         class="form-group mb-2 me-2"
                                                     >
-                                                        <el-input
-                                                            v-model="
-                                                                row.payment
-                                                            "
-                                                        ></el-input>
+                                                        <receipt-currency-fields :row="row" :methods="payment_method_types"
+                                                            :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" direct-receipt @received-edited="markDraftPaymentEdited" />
                                                     </div>
                                                 </td>
                                                 <td
@@ -954,10 +939,15 @@
                                                         ></i>
                                                     </button>
                                                 </td>
-                                                <br />
+
                                             </tr>
                                         </tbody>
                                     </table>
+                                    </div>
+                                    <div class="text-end" aria-live="polite">
+                                        <span>Pagado <strong>{{ draftPaymentSummary.paid }}</strong></span>
+                                        <span class="ms-2 text-danger">Falta <strong>{{ draftPaymentSummary.missing }}</strong></span>
+                                    </div>
                                 </div>
                             </div>
                             <!-- final de pago -->
@@ -1133,9 +1123,12 @@ import Logo from "@views/companies/logo.vue";
 import { mapActions, mapState } from "vuex";
 import SelectLotsGroup from "@views/documents/partials/lots_group.vue";
 import ReceiptCurrencyFields from "@components/ReceiptCurrencyFields.vue";
-import {suggestRemainingPayment} from "@helpers/document-creation";
 import {defaultCashForCurrency} from "@helpers/payment-classification";
 
+// ######## INICIO SECCION COMPARTIDA DE PAGOS ########
+import commercialDraftPayments from '@mixins/commercial-draft-payments'
+
+// ######## FIN SECCION COMPARTIDA DE PAGOS ########
 export default {
     props: ["typeUser", "configuration", "authUser"],
     components: {
@@ -1147,7 +1140,8 @@ export default {
         SelectLotsGroup,
         ReceiptCurrencyFields
     },
-    mixins: [functions, exchangeRate],
+    draftPaymentCollection: "prepayments",
+    mixins: [commercialDraftPayments, functions, exchangeRate],
     data() {
         return {
             isVisible: false,
@@ -1498,7 +1492,7 @@ export default {
                 reference: null,
                 payment: '0'
             });
-            suggestRemainingPayment(this.form, this.form.prepayments, {refreshSuggested: true});
+            this.registerDraftPayment?.(this.form.prepayments[this.form.prepayments.length - 1]);
             this.showPayments = true; // Asegurar que la tabla se muestre
         },
         resetForm() {
@@ -1659,7 +1653,6 @@ export default {
             this.form.subtotal = _.round(total, 2);
             this.form.total = _.round(total, 2);
 
-            suggestRemainingPayment(this.form, this.form.prepayments, {refreshSuggested: true});
 
             // Activar tabla de pagos si hay productos
             this.showPayments = this.form.items.length > 0;
@@ -1715,11 +1708,11 @@ export default {
                 return false;
             }
 
+            const prepayments = this.validatedDraftPaymentPayload();
+            if (!prepayments) return;
             this.loading_submit = true;
-
-            // await this.changePaymentMethodType(false)
             await this.$http
-                .post(`/${this.resource}`, this.form)
+                .post(`/${this.resource}`, {...this.form, prepayments})
                 .then(response => {
                     if (response.data.success) {
                         this.resetForm();
@@ -1787,10 +1780,10 @@ export default {
                 identity_document_type_id: null
             };
         },
-        updateEmptyPaymentDestinations() {
+        updateEmptyPaymentDestinations(index = null) {
             if (this.payment_destinations && this.payment_destinations.length > 0) {
-                this.form.prepayments.forEach(payment => {
-                    if (!payment.id && payment.payment_destination_id == null) {
+                this.form.prepayments.forEach((payment, paymentIndex) => {
+                    if ((index === null || paymentIndex === index) && !payment.id && payment.payment_destination_id == null) {
                         const available = this.classifiedPaymentDestinations(this.payment_destinations, payment);
                         const cash = available.find(destination => destination.id === 'cash');
                         payment.payment_destination_id = (cash || available[0] || {}).id ?? null;
@@ -1858,3 +1851,5 @@ export default {
     }
 };
 </script>
+
+<style scoped src="@components/commercial-payment-section.css"></style>

@@ -16,7 +16,7 @@ class PrintPublisherService
      * Si la orden no trae nombre de impresora, se busca la impresora
      * marcada como predeterminada (is_default) en BD y se asigna.
      * El registro se actualiza para que el endpoint /pending también
-     * devuelva el nombre resuelto a BuhoPrinter al reconectar.
+     * devuelva el nombre resuelto a BenahiaPrinter al reconectar.
      */
     public function publish(PrintOrder $order): void
     {

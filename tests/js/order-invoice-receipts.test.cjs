@@ -97,18 +97,46 @@ test('order conversion proposes matching active cash instead of the first accoun
 
 test('order draft suggests a classified method and does not overwrite earlier amounts',()=>{
     const add=formGet('clickAddPayment')
-    const ctx={payment_method_types:[{id:'10',is_active:true,collection_kind:'cash',currency_type_id:'USD'},{id:'01',is_active:true,collection_kind:'cash',currency_type_id:'VES'}],
-        form:{currency_type_id:'VES',total:'100',prepayments:[]}}
+    const Vue = require('vue')
+    const mixin = load('resources/js/mixins/commercial-draft-payments.js').default
+    const ctx = new Vue({
+        mixins: [mixin],
+        draftPaymentCollection: 'prepayments',
+        data: () => ({
+            payment_method_types: [
+                {id: '10', is_active: true, collection_kind: 'cash', currency_type_id: 'USD'},
+                {id: '01', is_active: true, collection_kind: 'cash', currency_type_id: 'VES'},
+            ],
+            form: {currency_type_id: 'VES', exchange_rate_sale: '928.54540000', total: '2250', prepayments: []},
+        }),
+    })
     add.call(ctx)
-    assert.equal(ctx.form.prepayments[0].payment_method_type_id,'01')
-    assert.equal(ctx.form.prepayments[0].payment,'100.00')
+    ctx.refreshDraftPaymentSuggestion()
+    const first = ctx.form.prepayments[0]
+    assert.equal(first.payment_method_type_id, '01')
+    assert.equal(first.original_amount, '2250.00')
+
+    first.payment_method_type_id = '10'
+    ctx.changeDraftPaymentMethod(first)
+    ctx.markDraftPaymentEdited(first)
+    first.original_amount = '2'
+    first.payment = '1857.09'
     add.call(ctx)
-    assert.equal(ctx.form.prepayments[0].payment,'100.00')
-    assert.equal(ctx.form.prepayments[1].payment,'0.00')
-    const changed={payment_method_types:[{id:'01',is_active:true,collection_kind:'account',currency_type_id:'VES'},{id:'13',is_active:true,collection_kind:'account',currency_type_id:'USD'}],
-        form:{currency_type_id:'VES',total:'5',prepayments:[]}}
-    add.call(changed)
-    assert.equal(changed.form.prepayments[0].payment_method_type_id,null)
+    ctx.refreshDraftPaymentSuggestion()
+    const second = ctx.form.prepayments[1]
+    assert.equal(first.original_amount, '2')
+    assert.equal(second.original_amount, '392.91')
+    assert.equal(ctx.draftPaymentPayload()[1].payment, '392.91')
+
+    second.payment_method_type_id = '10'
+    ctx.changeDraftPaymentMethod(second)
+    assert.equal(second.original_amount, '0.42')
+    assert.equal(ctx.draftPaymentPayload()[1].payment, '389.99')
+    ctx.markDraftPaymentEdited(second)
+    ctx.form.total = '2300'
+    ctx.refreshDraftPaymentSuggestion()
+    assert.equal(second.original_amount, '0.42')
+    ctx.$destroy()
     assert.deepEqual(compiler.compile(orderForm.template.content).errors,[])
     assert.match(orderForm.template.content,/<receipt-currency-fields/)
 })
@@ -117,7 +145,7 @@ test('order creation displays validation errors returned in the standard envelop
     const create=formGet('submit')
     const messages=[]
     const ctx={form:{date_of_issue:'2026-10-01',date_of_due:'2026-10-01',delivery_date:'2026-10-01',customer_id:1},
-        $refs:{},resource:'order-notes',$message:{error:value=>messages.push(value)},
+        $refs:{},resource:'order-notes',validatedDraftPaymentPayload:()=>[],$message:{error:value=>messages.push(value)},
         $http:{post:()=>Promise.reject({response:{status:422,data:{message:'Datos inválidos',errors:{payments:['Seleccione un método válido.']}}}})}}
     await create.call(ctx)
     assert.equal(messages[0],'Seleccione un método válido.')

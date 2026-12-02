@@ -25,10 +25,14 @@ if ($hostname) {
         Route::post('login', 'Tenant\Api\MobileController@login');
 
         Route::middleware(['auth:api', 'locked.tenant'])->group(function () {
+<<<<<<< HEAD
             // ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
             Route::post('media/items/urls', [\App\Http\Controllers\Tenant\PrivateMediaController::class,'items']);
             // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
 
+=======
+            Route::post('certificates-qztray/sign', 'Tenant\CertificateQzTrayController@sign')->middleware('throttle:60,1');
+>>>>>>> develop
             // ######## INICIO PERSISTENCIA FISCAL VENEZUELA ########
             Route::post('document_payments', 'Tenant\DocumentPaymentController@store');
             Route::get('document_payments/records/{document}', 'Tenant\DocumentPaymentController@records');
@@ -134,6 +138,7 @@ if ($hostname) {
             //Vendeya
             Route::prefix('sellnow')->group(function () {
                 Route::get('/offline-context', 'Tenant\Api\SellnowSaleController@context');
+                Route::get('/exchange-rate/{date}', 'Tenant\Api\ServiceController@exchangeRateTest');
                 Route::post('/sales', 'Tenant\Api\SellnowSaleController@store');
                 Route::get('/sales/{uuid}', 'Tenant\Api\SellnowSaleController@show')->whereUuid('uuid');
                 Route::patch('/sales/{uuid}/cash', 'Tenant\Api\SellnowSaleController@cash')->whereUuid('uuid');
@@ -163,7 +168,6 @@ if ($hostname) {
         Route::post('configurations/generateDispatch', 'Tenant\ConfigurationController@generateDispatch');
 
         // Contenido de los certificados de qz tray
-        Route::get('certificates-qztray/private', 'Tenant\CertificateQzTrayController@private');
         Route::get('certificates-qztray/digital', 'Tenant\CertificateQzTrayController@digital');
 
     });

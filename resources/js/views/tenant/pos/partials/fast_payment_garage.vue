@@ -205,6 +205,8 @@
 
     <multiple-payment-form
         :payments="payments"
+        :payment-state="getGarageDialogPaymentState"
+        :payment-total="getGarageDialogPaymentTotal"
         :currency-type-id="form.currency_type_id" :exchange-rate-sale="form.exchange_rate_sale" :customer-id="form.customer_id" :payment-condition-id="form.payment_condition_id" :document-type-id="form.document_type_id"
         :showDialog.sync="showDialogMultiplePayment"
         :total="collectionTarget"
@@ -268,12 +270,12 @@ import SaleNotesOptions from '../../sale_notes/partials/options.vue'
 import OptionsForm from './options.vue'
 import MultiplePaymentForm from './multiple_payment_garage.vue'
 import PersonForm from '../../../tenant/persons/form.vue'
-import { buhoprinter } from '@mixins/buhoprinter'
+import { benahiaPrinter } from '@mixins/benahiaPrinter'
 
 export default {
     localCalculations: true,
     components: {IgtfPaymentFields,ReceiptCurrencyFields,OptionsForm, SaleNotesOptions, MultiplePaymentForm, Keypress, PersonForm},
-    mixins: [paymentSettlementSummary, fiscalPaymentSettings, documentCreationMixin,buhoprinter],
+    mixins: [paymentSettlementSummary, fiscalPaymentSettings, documentCreationMixin,benahiaPrinter],
 
     props: [
         'stockBlocked',
@@ -390,10 +392,10 @@ export default {
         if (this._paymentDisposed) return
         this.checkPaymentGarage()
         // console.log(this.form.payments, this.payments)
-        // La conexión directa con BuhoPrinter ya no es necesaria desde el frontend.
-        // La impresión se centraliza vía PrintOrder → Redis → BuhoPrinter agent.
-        // if (!this.isBuhoActive && this.isPrint) {
-        //     this.startConnectionBuho();
+        // La conexión directa con BenahiaPrinter ya no es necesaria desde el frontend.
+        // La impresión se centraliza vía PrintOrder → Redis → BenahiaPrinter agent.
+        // if (!this.isBenahiaPrinterActive && this.isPrint) {
+        //     this.startBenahiaPrinterConnection();
         // }
     },
     mounted() {
@@ -729,16 +731,21 @@ export default {
             }
 
         },
-        clickAddPayment() {
-            this.payments = JSON.parse(JSON.stringify(this.form.payments || []))
-            this.showDialogMultiplePayment = true
-
-            this.$nextTick(() => {
-                if (this.$refs.componentMultiplePaymentGarage) {
-                    this.$refs.componentMultiplePaymentGarage.$data.form.payment = this.form.total
-                }
-            })
+        // ######## INICIO BORRADOR VIVO DE PAGOS DE GARAGE ########
+        getGarageDialogPaymentState() {
+            if (this._paymentDisposed || this.currencyBlocked || this.currencyBlockedCheck?.()) return null
+            return this.form
         },
+        getGarageDialogPaymentTotal() {
+            return this.collectionTarget ?? this.form.total_payable ?? this.form.total
+        },
+        clickAddPayment() {
+            if (!this.getGarageDialogPaymentState()) {
+                return this.$message.warning('Verifique la moneda y la tasa de cambio antes de cobrar.')
+            }
+            this.showDialogMultiplePayment = true
+        },
+        // ######## FIN BORRADOR VIVO DE PAGOS DE GARAGE ########
 
         getDescriptionPaymentMethodType(id) {
             let payment_method_type = _.find(this.payment_method_types, {'id': id})
@@ -1127,7 +1134,7 @@ export default {
                     this.form_cash_document = cashDocument
                     this.documentNewId = response.data.data.id;
 
-                    // Almacena la URL del PDF de ticket para impresión con BuhoPrinter
+                    // Almacena la URL del PDF de ticket para impresión con BenahiaPrinter
                     this.printTicketUrl = response.data?.links?.print_ticket ?? null;
                     this.autoSendPdfMail(response.data.data);
                     this.showDialogOptions = true;
@@ -1190,10 +1197,10 @@ export default {
             await this.sleep(400);
             const url = this.printTicketUrl;
             if (url) {
-                // Centraliza la impresión vía backend → Redis → BuhoPrinter agent
+                // Centraliza la impresión vía backend → Redis → BenahiaPrinter agent
                 await this.printDocument(url, this.configuration?.printer_name_documents);
             } else {
-                console.warn('[BuhoPrinter] print_ticket URL no disponible.');
+                console.warn('[BenahiaPrinter] print_ticket URL no disponible.');
             }
         },
         saveCashDocument(payload = this.form_cash_document, expectedForm = this.form) {

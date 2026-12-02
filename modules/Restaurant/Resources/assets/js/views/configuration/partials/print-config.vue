@@ -1,12 +1,12 @@
 <template>
-  <div class="card-body h-100 buhoprinter-config">
+  <div class="card-body h-100 benahia-printer-config">
     <div class="d-flex align-items-center">
         <div class="tag-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-printer"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2" /><path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4" /><path d="M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -4" /></svg>
         </div>
         <div class="d-flex align-items-center justify-content-between gap-2 ms-3 w-100">
             <div class="d-flex flex-column">
-                <h3 class="text-primary fw-bold m-0">Integración con BuhoPrinter</h3>
+                <h3 class="text-primary fw-bold m-0">Integración con BenahiaPrinter</h3>
                 <div class="pt-1">
                   <el-tag type="primary" class="mx-0">Servicio externo de impresión</el-tag>
                 </div>
@@ -17,7 +17,7 @@
     <div class="row py-3">
       <div class="col-12 info-text">
         <span class="text-muted">
-          Activa esta opción para conectar la empresa con el servicio de impresión local BuhoPrinter.
+          Activa esta opción para conectar la empresa con el servicio de impresión local BenahiaPrinter.
           Al activar, el sistema detectará automáticamente el agente en esta red e intentará registrar
           las impresoras disponibles.
         </span>
@@ -27,7 +27,7 @@
     <div class="row info-text mb-3" v-loading="loading">
       <!-- Switch de activación -->
       <div class="col-md-3">
-        <label class="control-label d-block">Activar impresión con BuhoPrinter</label>
+        <label class="control-label d-block">Activar impresión con BenahiaPrinter</label>
         <el-switch
           v-model="form.printer_enabled"
           active-text="Activo"
@@ -41,7 +41,7 @@
         <label class="control-label d-block">
           Impresión local
           <el-tooltip
-            content="Al activar, solo se podrán enviar órdenes de impresión desde la misma red pública donde está instalado BuhoPrinter."
+            content="Al activar, solo se podrán enviar órdenes de impresión desde la misma red pública donde está instalado BenahiaPrinter."
             effect="dark"
             placement="top">
             <i class="fa fa-info-circle text-muted ml-1"></i>
@@ -59,7 +59,7 @@
         <label class="control-label d-block">
           Destino de impresión
           <el-tooltip
-            content="Directo: El sistema enviará las órdenes de impresión directamente a BuhoPrinter, debe estar instalado en el dispositivo actual. Centralizado: Las órdenes de impresión se enviarán a través del api, lo que permite imprimir desde cualquier dispositivo, solo un equipo con BuhoPrinter instalado se encargará de recibir y procesar las órdenes."
+            content="Directo: El sistema enviará las órdenes de impresión directamente a BenahiaPrinter, debe estar instalado en el dispositivo actual. Centralizado: Las órdenes de impresión se enviarán a través del api, lo que permite imprimir desde cualquier dispositivo, solo un equipo con BenahiaPrinter instalado se encargará de recibir y procesar las órdenes."
             effect="dark"
             placement="top">
             <i class="fa fa-info-circle text-muted ml-1"></i>
@@ -117,9 +117,9 @@
         <div class="alert m-0" :class="statusAlertClass" role="alert">
           <i :class="statusIconClass" class="me-2"></i>
           <b>Estado de última verificación:</b>
-          <span v-if="checking"> Verificando conexión con BuhoPrinter...</span>
-          <span v-else-if="liveStatus === 'connected'"> BuhoPrinter respondió correctamente en la última verificación.</span>
-          <span v-else-if="liveStatus === 'disconnected'"> No se pudo contactar a BuhoPrinter en la última verificación.</span>
+          <span v-if="checking"> Verificando conexión con BenahiaPrinter...</span>
+          <span v-else-if="liveStatus === 'connected'"> BenahiaPrinter respondió correctamente en la última verificación.</span>
+          <span v-else-if="liveStatus === 'disconnected'"> No se pudo contactar a BenahiaPrinter en la última verificación.</span>
           <span v-else-if="form.printer_status === 'connected'"> Última verificación guardada: conexión exitosa.</span>
           <span v-else-if="form.printer_status === 'disconnected'"> Última verificación guardada: sin conexión.</span>
           <span v-else> Sin verificación previa registrada.</span>
@@ -202,12 +202,12 @@
 </template>
 
 <script>
-import { buhoprinter } from '@mixins/buhoprinter'
+import { benahiaPrinter } from '@mixins/benahiaPrinter'
 
 export default {
   name: 'PrintConfig',
 
-  mixins: [buhoprinter],
+  mixins: [benahiaPrinter],
 
   filters: {
     formatDate(value) {
@@ -298,10 +298,10 @@ export default {
       this.liveStatus = null
 
       try {
-        await this.startConnectionBuho()
+        await this.startBenahiaPrinterConnection()
 
-        if (!this.isBuhoActive) {
-          throw new Error('BuhoPrinter no está disponible en esta red')
+        if (!this.isBenahiaPrinterActive) {
+          throw new Error('BenahiaPrinter no está disponible en esta red')
         }
 
         this.liveStatus = 'connected'
@@ -314,20 +314,20 @@ export default {
         this.form.printer_status    = 'connected'
         this.form.printer_public_ip = clientPublicIp || null
 
-        const buhoUrl = this.getBuhoBaseUrl()
+        const benahiaPrinterUrl = this.getBenahiaPrinterBaseUrl()
         const configRes = await this.$http.post(`/${this.resource}/printers/configure`, {
-          buhoprinter_host: buhoUrl,
+          buhoprinter_host: benahiaPrinterUrl,
         })
 
         if (configRes.data.success) {
-          await fetch(`${buhoUrl}/configure`, {
+          await fetch(`${benahiaPrinterUrl}/configure`, {
             method : 'POST',
             headers: { 'Content-Type': 'text/plain' },
             body   : configRes.data.payload,
           })
         }
 
-        const rawPrinters = await this.getBuhoPrintersWithDefaults()
+        const rawPrinters = await this.getBenahiaPrintersWithDefaults()
 
         const syncRes = await this.$http.post(`/${this.resource}/printers/sync`, {
           printers: rawPrinters
@@ -337,7 +337,7 @@ export default {
           this.printers = syncRes.data.printers
           this.initDirectPrinter()
           if (!silent) {
-            this.$message.success('BuhoPrinter conectado. Impresoras actualizadas.')
+            this.$message.success('BenahiaPrinter conectado. Impresoras actualizadas.')
           }
         }
 
@@ -349,9 +349,9 @@ export default {
         this.form.printer_status = 'disconnected'
 
         if (!silent) {
-          this.$message.error('No se pudo conectar con BuhoPrinter. Verifica que el servicio esté corriendo en esta PC.')
+          this.$message.error('No se pudo conectar con BenahiaPrinter. Verifica que el servicio esté corriendo en esta PC.')
         }
-        console.error('Error al verificar BuhoPrinter:', error)
+        console.error('Error al verificar BenahiaPrinter:', error)
       } finally {
         this.checking = false
       }

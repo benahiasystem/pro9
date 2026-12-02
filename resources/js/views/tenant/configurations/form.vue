@@ -2406,32 +2406,35 @@
                                             <el-tooltip class="item" effect="dark" placement="top-start">
                                                 <div slot="content">
                                                     Impresora que recibirá los documentos al usar la impresión automática.<br />
-                                                    Si no se selecciona, se usará la impresora predeterminada registrada.
+                                                    <template v-if="savedTicketPrinter.provider !== 'qz'">
+                                                        Si no se selecciona, se usará la impresora predeterminada registrada.
+                                                    </template>
                                                 </div>
                                                 <i class="fa fa-info-circle"></i>
                                             </el-tooltip>
                                         </label>
                                         <div class="form-group">
-                                            <el-select
-                                                v-model="form.printer_name_documents"
-                                                clearable
-                                                placeholder="Impresora predeterminada"
-                                                class="w-100"
-                                                :loading="loadingPrinters"
-                                                @change="submit">
-                                                <el-option
-                                                    v-for="p in printers"
-                                                    :key="p.name"
-                                                    :label="p.name + (p.is_default ? ' (predeterminada)' : '')"
-                                                    :value="p.name">
-                                                </el-option>
+                                            <el-select :value="documentPrinterValue"
+                                                       placeholder="Impresora predeterminada"
+                                                       class="w-100"
+                                                       :loading="loadingPrinters || loadingQzPrinters"
+                                                       @change="selectDocumentPrinter">
+                                                <el-option-group label="QZ Tray" v-if="documentQzPrinters.length">
+                                                    <el-option v-for="name in documentQzPrinters" :key="name"
+                                                               :label="name + ' (QZ Tray · PDF)'" :value="'qz:' + name" />
+                                                </el-option-group>
+                                                <el-option-group label="BenahiaPrinter">
+                                                    <el-option label="Impresora predeterminada" value="buho:" />
+                                                    <el-option v-for="p in printers" :key="p.name"
+                                                               :label="p.name + (p.is_default ? ' (predeterminada)' : '')"
+                                                               :value="'buho:' + p.name" />
+                                                </el-option-group>
                                             </el-select>
-                                            <small v-if="printers.length === 0 && !loadingPrinters" class="text-muted">
-                                                <i class="fa fa-info-circle"></i>
-                                                No hay impresoras registradas. Asegúrese de que BuhoPrinter esté activo.
-                                            </small>
+                                            <small v-if="qzPrintersError" class="text-muted">{{ qzPrintersError }}</small>
                                         </div>
-                                        <el-button type="primary" class="mt-2" @click.prevent="loadOrSyncPrinters">Cargar Impresoras</el-button>
+                                        <el-button type="primary" class="mt-2" @click.prevent="loadDocumentPrinters">
+                                            Cargar impresoras
+                                        </el-button>
                                     </div>
                                     </template>
 
@@ -2711,10 +2714,26 @@
                 </el-tab-pane>
 
                 <el-tab-pane class="mb-3" name="impresion" :lazy="true">
-                    <span slot="label">BuhoPrinter</span>
+                    <span slot="label">Impresión</span>
                     <div class="row switch-configuration-container">
                         <div class="col-12 pb-3">
-                            <PrintConfig />
+                            <div class="mb-3">
+                                <label for="ticket-print-provider">Impresión de tickets en este navegador</label>
+                                <select id="ticket-print-provider" class="form-select" v-model="ticketPrinter.provider"
+                                        @change="onTicketPrinterChange">
+                                    <option value="buho">BenahiaPrinter</option>
+                                    <option value="qz">QZ Tray (PDF)</option>
+                                </select>
+                                <div v-if="ticketPrinter.provider === 'qz'" class="mt-2">
+                                    <label for="qz-ticket-printer">Nombre de la cola con controlador PDF</label>
+                                    <input id="qz-ticket-printer" class="form-control" v-model.trim="ticketPrinter.name"
+                                           maxlength="128" placeholder="Roccia58-PDF" @keydown.enter.prevent="saveTicketPrinter">
+                                    <el-button class="mt-2" type="success" native-type="button" @click="saveTicketPrinter">
+                                        Guardar configuración de QZ Tray
+                                    </el-button>
+                                </div>
+                            </div>
+                            <PrintConfig v-show="ticketPrinter.provider === 'buho'" />
                         </div>
                     </div>
                 </el-tab-pane>
@@ -3331,8 +3350,9 @@ import ReportConfigurationsIndex from './partials/report_configurations_index.vu
 import PdfFooterImages from './partials/pdf_footer_images.vue'
 import SessionLifetime from '@viewsModuleLevelAccess/configurations/SessionLifetime.vue';
 import PriceLabelsManager from './partials/price_labels_manager.vue';
+import { getTicketPrinter, listQzPrinters, setTicketPrinter } from '../../../utils/qzTrayPrinting';
 import PrintConfig from '../../../../../modules/Restaurant/Resources/assets/js/views/configuration/partials/print-config.vue';
-import { buhoprinter } from '@mixins/buhoprinter';
+import { benahiaPrinter } from '@mixins/benahiaPrinter';
 
 
 export default {
@@ -3352,8 +3372,18 @@ export default {
         PriceLabelsManager,
         PrintConfig
     },
-    mixins: [buhoprinter],
+    mixins: [benahiaPrinter],
     computed: {
+        documentPrinterValue() {
+            return this.savedTicketPrinter.provider === 'qz'
+                ? 'qz:' + this.savedTicketPrinter.name
+                : 'buho:' + (this.form.printer_name_documents || '');
+        },
+        documentQzPrinters() {
+            const saved = this.savedTicketPrinter.provider === 'qz' ? [this.savedTicketPrinter.name] : [];
+            return [...new Set([...saved, ...this.qzPrinters].filter(Boolean))];
+        },
+
         ...mapState([
             'config',
         ]),
@@ -3377,6 +3407,11 @@ export default {
     },
     data() {
         return {
+            ticketPrinter: getTicketPrinter(),
+            savedTicketPrinter: getTicketPrinter(),
+            qzPrinters: [],
+            qzPrintersError: '',
+            loadingQzPrinters: false,
             headers: headers_token,
             showDialogTermsCondition: false,
             showDialogTermsConditionSales: false,
@@ -3441,7 +3476,7 @@ export default {
             this.getInventoryConfig()
             // Si auto_print ya está activo, garantizar que haya impresoras disponibles
             if (this.form.auto_print) {
-                this.loadOrSyncPrinters()
+                this.loadDocumentPrinters()
             }
         });
 
@@ -3453,6 +3488,54 @@ export default {
         }
     },
     methods: {
+        selectDocumentPrinter(value) {
+            if (value.startsWith('qz:')) {
+                this.ticketPrinter = { provider: 'qz', name: value.slice(3) };
+                this.saveTicketPrinter();
+                return;
+            }
+
+            this.ticketPrinter.provider = 'buho';
+            if (!this.saveTicketPrinter()) return;
+            this.form.printer_name_documents = value.slice(5) || null;
+            this.submit();
+        },
+        async loadDocumentPrinters() {
+            await Promise.all([this.loadOrSyncPrinters(), this.loadQzPrinters()]);
+        },
+        async loadQzPrinters() {
+            if (this.loadingQzPrinters) return;
+            this.loadingQzPrinters = true;
+            this.qzPrintersError = '';
+            try {
+                this.qzPrinters = await listQzPrinters(this.$http);
+            } catch (error) {
+                this.qzPrintersError = error.response?.data?.message || 'No se pudo consultar QZ Tray. Comprueba que esté abierto.';
+            } finally {
+                this.loadingQzPrinters = false;
+            }
+        },
+        onTicketPrinterChange() {
+            if (this.ticketPrinter.provider === 'buho') this.saveTicketPrinter();
+        },
+        saveTicketPrinter() {
+            if (this.ticketPrinter.provider === 'qz' && !this.ticketPrinter.name.trim()) {
+                this.$message.error('Ingrese el nombre de la impresora QZ Tray.');
+                return;
+            }
+
+            try {
+                setTicketPrinter(this.ticketPrinter);
+                this.savedTicketPrinter = { ...this.ticketPrinter };
+                if (this.savedTicketPrinter.provider === 'buho' && this.form.auto_print) this.loadOrSyncPrinters();
+                const destination = this.ticketPrinter.provider === 'qz' ? 'QZ Tray' : 'BenahiaPrinter';
+                this.$message.success(`Destino guardado en este navegador: ${destination}.`);
+                return true;
+            } catch {
+                this.$message.error('No se pudo guardar la preferencia del navegador.');
+            }
+        },
+
         // ######## INICIO PERSISTENCIA FISCAL VENEZUELA ########
         async loadIgtf() {
             if (this.igtfLoading || this.igtfSaving) return
@@ -3858,33 +3941,31 @@ export default {
         async onChangeAutoPrint() {
             this.submit()
             if (this.form.auto_print) {
-                await this.loadOrSyncPrinters()
+                await this.loadDocumentPrinters()
             }
         },
         /**
          * Carga las impresoras desde el backend al activar impresión automática.
          *
-         * Si no hay impresoras registradas aún, intenta detectar BuhoPrinter en
-         * localhost (puertos 8181-8484), obtiene la lista con getBuhoPrintersWithDefaults()
+         * Si no hay impresoras registradas aún, intenta detectar BenahiaPrinter en
+         * localhost (puertos 8181-8484), obtiene la lista con getBenahiaPrintersWithDefaults()
          * y la sincroniza vía POST /restaurant/printers/sync.
          *
          * IMPORTANTE: el endpoint /printers/sync requiere el campo `printers` (array).
          * Antes no se enviaba ese campo y el backend respondía 422, dejando el selector
-         * de impresora vacío aunque BuhoPrinter estuviera activo.
+         * de impresora vacío aunque BenahiaPrinter estuviera activo.
          * La respuesta del sync ya trae la lista actualizada — no hay que hacer un GET extra.
          */
         async loadOrSyncPrinters() {
-            if (this.printers.length > 0) return
+            if (this.savedTicketPrinter.provider === 'qz' || this.printers.length > 0 || this.loadingPrinters) return
 
             this.loadingPrinters = true
             try {
-                // Escanea localhost buscando el agente BuhoPrinter en puertos 8181-8484
-                await this.startConnectionBuho()
-                const rawPrinters = await this.getBuhoPrintersWithDefaults()
-
-                if (this.isBuhoActive) {
+                // Escanea localhost buscando el agente BenahiaPrinter en puertos 8181-8484
+                await this.startBenahiaPrinterConnection()
+                if (this.isBenahiaPrinterActive) {
                     // Obtiene impresoras con su flag is_default desde el agente local
-                    const rawPrinters = await this.getBuhoPrintersWithDefaults()
+                    const rawPrinters = await this.getBenahiaPrintersWithDefaults()
                     // Sincroniza en BD y recibe la lista ya persistida
                     const syncRes = await this.$http.post('/restaurant/printers/sync', { printers: rawPrinters })
                     if (syncRes.data.success) {

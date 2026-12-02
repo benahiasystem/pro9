@@ -4359,7 +4359,9 @@ window.theme.fn = {
         },
 
         fixIpad: function() {
-            var _self = this;
+            if ($html.hasClass('tenant-app-layout')) {
+                return;
+            }
 
             $('.header, .page-header, .content-body').on('click', function(){
                 $html.removeClass('sidebar-left-opened');

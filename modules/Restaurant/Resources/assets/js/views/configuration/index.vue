@@ -716,7 +716,7 @@
 <script>
 import { io } from 'socket.io-client'
 import {deletable} from '@mixins/deletable'
-import { buhoprinter } from '@mixins/buhoprinter'
+import { benahiaPrinter } from '@mixins/benahiaPrinter'
 import Notas from '../notes/index.vue'
 import UsersForm from './partials/form.vue'
 import Environments from './partials/environments.vue'
@@ -737,7 +737,7 @@ const SOCKET = io(url, {
 //  }
 
 export default {
-    mixins: [deletable, buhoprinter],
+    mixins: [deletable, benahiaPrinter],
     components: {Notas,UsersForm,Environments},
     data() {
       return {

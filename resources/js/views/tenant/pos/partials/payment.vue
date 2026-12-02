@@ -401,7 +401,7 @@ import SaleNotesOptions from '../../sale_notes/partials/options.vue'
 import OptionsForm from './options.vue'
 import MultiplePaymentForm from './multiple_payment.vue'
 import {pointSystemFunctions} from '@mixins/functions'
-import { buhoprinter } from '@mixins/buhoprinter'
+import { benahiaPrinter } from '@mixins/benahiaPrinter'
 import {calculateRowItem} from "@helpers/functions"
 import {applyPosScalePrices, withoutPosScalePrices} from '@helpers/pos-scale-prices'
 import DiscountPermissionForm from './discount_permission.vue'
@@ -413,7 +413,7 @@ const invoiceDiscountByDraft = new WeakMap()
 export default {
     localCalculations: true,
     components: {IgtfPaymentFields,ReceiptCurrencyFields,OptionsForm, SaleNotesOptions, MultiplePaymentForm, Keypress, DiscountPermissionForm, SearchAgent},
-    mixins: [paymentSettlementSummary, fiscalPaymentSettings, documentCreationMixin,pointSystemFunctions, buhoprinter],
+    mixins: [paymentSettlementSummary, fiscalPaymentSettings, documentCreationMixin,pointSystemFunctions, benahiaPrinter],
 
     props: [
         'stockBlocked',
@@ -497,10 +497,10 @@ export default {
         await this.setInitialAmount()
         if (this._paymentDisposed || (typeof this.paymentState === 'function' && this.paymentState() !== this.form)) return
 
-        // La conexión directa con BuhoPrinter ya no es necesaria desde el frontend.
-        // La impresión se centraliza vía PrintOrder → Redis → BuhoPrinter agent.
-        // if (!this.isBuhoActive && this.isPrint) {
-        //     this.startConnectionBuho();
+        // La conexión directa con BenahiaPrinter ya no es necesaria desde el frontend.
+        // La impresión se centraliza vía PrintOrder → Redis → BenahiaPrinter agent.
+        // if (!this.isBenahiaPrinterActive && this.isPrint) {
+        //     this.startBenahiaPrinterConnection();
         // }
 
         if(this.enabledPointSystem)
@@ -1290,7 +1290,7 @@ export default {
             if (!this.responseForm || !this.responseForm.links ) return;
 
             try {
-                // Centraliza la impresión vía backend → Redis → BuhoPrinter agent
+                // Centraliza la impresión vía backend → Redis → BenahiaPrinter agent
                 await this.printDocument(this.responseForm.links.print_ticket, this.configuration?.printer_name_documents);
             } catch (e) {
                 console.error('payment autoPrint error', e);
@@ -1329,10 +1329,10 @@ export default {
             // Reutiliza el print_ticket PDF del último comprobante guardado
             const url = this.responseForm?.links?.print_ticket;
             if (url) {
-                // Centraliza la impresión vía backend → Redis → BuhoPrinter agent
+                // Centraliza la impresión vía backend → Redis → BenahiaPrinter agent
                 await this.printDocument(url, this.configuration?.printer_name_documents);
             } else {
-                console.warn('[BuhoPrinter] print_ticket URL no disponible.');
+                console.warn('[BenahiaPrinter] print_ticket URL no disponible.');
             }
         },
         saveCashDocument(payload = this.form_cash_document) {

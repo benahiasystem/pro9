@@ -1,0 +1,21 @@
+{
+  "name": "BenahiaPOS",
+  "short_name": "BenahiaPOS",
+  "start_url": "/benahiapos/",
+  "scope": "/benahiapos/",
+  "display": "standalone",
+  "theme_color": "#ff7d00",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/benahiapos/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/benahiapos/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

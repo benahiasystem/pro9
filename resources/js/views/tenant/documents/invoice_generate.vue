@@ -2810,7 +2810,7 @@ import {
     normalizeInvoiceLots, lotQuantity, invoiceSeriesValid, sameInvoiceRecordId,
 } from "../../../helpers/invoice-lots";
 import { editableRowItems } from "@mixins/editable-row-items";
-import { buhoprinter } from "@mixins/buhoprinter";
+import { benahiaPrinter } from "@mixins/benahiaPrinter";
 import ItemSearchQuickSale from "@components/items/ItemSearchQuickSale.vue";
 import PackItemDescription from "@components/items/PackItemDescription.vue";
 // import ItemDetailForm from '@views/items/form.vue'
@@ -2892,7 +2892,7 @@ export default {
         fnRestrictSaleItemsCpe,
         editableRowItems,
         fnItemSearchQuickSale,
-        buhoprinter,
+        benahiaPrinter,
     ],
     data() {
         return {
@@ -4348,8 +4348,8 @@ export default {
             this.$eventHub.$emit("eventInitTip");
         },
         startConnectionQzTray() {
-            if (!this.isBuhoActive && this.isAutoPrint) {
-                this.startConnectionBuho();
+            if (!this.isBenahiaPrinterActive && this.isAutoPrint) {
+                this.startBenahiaPrinterConnection();
             }
         },
         changeRowExchangePoints(row, index) {
