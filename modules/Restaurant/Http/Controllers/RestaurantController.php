@@ -47,11 +47,14 @@ use Illuminate\Validation\Rule;
 class RestaurantController extends Controller
 {
     /**
-     * Vista publica de mozo
+     * Punto de entrada de Mozo para rutas internas del cliente.
      */
     public function public()
     {
-        return view('restaurant::mozo.index');
+        return response()->file(public_path('mozo/index.html'), [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-cache',
+        ]);
     }
 
     public function mozoEntrar(string $hash)
@@ -60,6 +63,10 @@ class RestaurantController extends Controller
         $user = $helper->findUserByHash($hash);
 
         if (!$user) {
+            if (request()->expectsJson()) {
+                return response()->json(['message' => 'Enlace inválido o expirado.'], 401);
+            }
+
             abort(401, 'Enlace inválido o expirado.');
         }
 

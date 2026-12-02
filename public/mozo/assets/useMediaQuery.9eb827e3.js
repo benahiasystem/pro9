@@ -1,0 +1,1 @@
+import{b as o}from"./pinia.esm-browser.07efdaa7.js";import{r}from"./index.3b8f7c99.js";function u(s,i={}){const{window:t=o}=i;if(!t)return r(!1);const e=t.matchMedia(s),n=r(e.matches),a=d=>{n.value=d.matches};return"addEventListener"in e?e.addEventListener("change",a):e.addListener(a),n}export{u};
