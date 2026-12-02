@@ -76,11 +76,7 @@ $sidebarLogoUrl = static function (?string $filename): ?string {
         return null;
     }
 
-    $path = 'storage/uploads/logos/' . $filename;
-    $file = public_path($path);
-    $version = is_file($file) ? filemtime($file) : false;
-
-    return asset($path) . ($version !== false ? '?v=' . $version : '');
+    return tenant_asset('storage/uploads/logos/' . $filename);
 };
 $sidebarLogoLight = $sidebarLogoUrl($vc_company->logo);
 $sidebarLogoDark = $sidebarLogoUrl($vc_company->logo_dark);
@@ -109,26 +105,13 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
         <div class="logo-container-sidebar pe-2">
             <a href="{{ route('tenant.dashboard.index') }}" class="logo pt-2 pt-md-0">
                 @if($vc_company->logo)
-<<<<<<< HEAD
-{{-- ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-                    <img src="{{ tenant_asset('storage/uploads/logos/' . $vc_company->logo) }}" alt="Logo" class="logo-light"
-{{-- ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-                        style="{{ $vc_company->logo_dark ? '' : '--show-light-logo: block;' }}" />
-=======
                     <img src="{{ $sidebarLogoLight }}" alt="Logo" class="sidebar-logo-light" />
->>>>>>> develop
                 @else
                     <img src="{{ asset('logo/tulogo.png') }}" alt="Logo" class="sidebar-logo-light" />
                 @endif
 
                 @if($vc_company->logo_dark)
-<<<<<<< HEAD
-{{-- ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-                    <img src="{{ tenant_asset('storage/uploads/logos/' . $vc_company->logo_dark) }}" alt="Logo" class="logo-dark" />
-{{-- ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-=======
                     <img src="{{ $sidebarLogoDark }}" alt="Logo" class="sidebar-logo-dark" />
->>>>>>> develop
                 @endif
             </a>
         </div>
@@ -221,32 +204,6 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
         </div>
     @endif
     <div class="nano">
-<<<<<<< HEAD
-        <div class="sidebar-header sidebar-header-mobile">
-            <a href="{{route('tenant.dashboard.index')}}" class="logo pt-2 pt-md-0 logo-container-sidebar">
-                @if($vc_company->logo)
-{{-- ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-                    <img src="{{ tenant_asset('storage/uploads/logos/' . $vc_company->logo) }}" alt="Logo" class="logo-light"
-{{-- ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-                        style="{{ $vc_company->logo_dark ? '' : '--show-light-logo: block;' }}" />
-                @else
-                    <img src="{{ asset('logo/tulogo.png') }}" alt="Logo" />
-                @endif
-
-                @if($vc_company->logo_dark)
-{{-- ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-                    <img src="{{ tenant_asset('storage/uploads/logos/' . $vc_company->logo_dark) }}" alt="Logo"
-{{-- ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-                        class="logo-dark" />
-                @endif
-            </a>
-            <div class="d-md-none toggle-sidebar-left" data-toggle-class="sidebar-left-opened" data-target="html"
-                data-fire-event="sidebar-left-opened">
-                <i class="fas fa-times"></i>
-            </div>
-        </div>
-=======
->>>>>>> develop
         <div class="nano-content nano-content-mobile pt-0">
             <nav id="menu" class="nav-main" role="navigation">
                 <section id="sidebar-favorites" class="sidebar-favorites" aria-label="Accesos favoritos">

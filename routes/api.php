@@ -25,14 +25,11 @@ if ($hostname) {
         Route::post('login', 'Tenant\Api\MobileController@login');
 
         Route::middleware(['auth:api', 'locked.tenant'])->group(function () {
-<<<<<<< HEAD
             // ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
             Route::post('media/items/urls', [\App\Http\Controllers\Tenant\PrivateMediaController::class,'items']);
             // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
 
-=======
             Route::post('certificates-qztray/sign', 'Tenant\CertificateQzTrayController@sign')->middleware('throttle:60,1');
->>>>>>> develop
             // ######## INICIO PERSISTENCIA FISCAL VENEZUELA ########
             Route::post('document_payments', 'Tenant\DocumentPaymentController@store');
             Route::get('document_payments/records/{document}', 'Tenant\DocumentPaymentController@records');
