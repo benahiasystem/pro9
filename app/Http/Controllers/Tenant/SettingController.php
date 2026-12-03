@@ -11,7 +11,9 @@
     use Auth;
     use Illuminate\Contracts\View\Factory;
     use Illuminate\Foundation\Application;
+    use Illuminate\Support\Facades\Route;
     use Illuminate\View\View;
+    use Modules\Ecommerce\Services\StorefrontAvailability;
 
     /**
      * Class SettingController
@@ -129,19 +131,25 @@
         /**
          * @return Factory|Application|View
          */
-        public function indexSettings()
+        public function indexSettings(StorefrontAvailability $storefrontAvailability)
         {
             /** @var User $user */
             $user = Auth::user();
             $companyMenu = $user->levels->firstWhere('value', 'configuration_company');
             $visualMenu = $user->levels->firstWhere('value', 'configuration_visual');
             $advanceMenu = $user->levels->firstWhere('value', 'configuration_advance');
+            $showStorefrontSettings = $companyMenu !== null
+                && Route::has('tenant_ecommerce_configuration')
+                && $user->levels->contains('value', 'ecommerce_settings')
+                && $user->searchModule('ecommerce')
+                && $storefrontAvailability->isEnabled();
 
             return view('tenant.settings.list_settings', compact(
                 'user',
                 'companyMenu',
                 'visualMenu',
-                'advanceMenu'
+                'advanceMenu',
+                'showStorefrontSettings'
             ));
         }
 

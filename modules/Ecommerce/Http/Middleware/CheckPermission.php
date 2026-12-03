@@ -4,10 +4,14 @@ namespace Modules\Ecommerce\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use App\Models\Tenant\User;
+use Modules\Ecommerce\Services\StorefrontAvailability;
 
 class CheckPermission
 {
+    public function __construct(private StorefrontAvailability $availability)
+    {
+    }
+
     /**
      * Handle an incoming request.
      *
@@ -17,14 +21,7 @@ class CheckPermission
      */
     public function handle(Request $request, Closure $next)
     {
-        // se requiere consultar el primer usuario (administrador) para conocer los permisos
-        $modules = User::first()->getModules();
-        $access_modules = $modules->filter(function ($module, $key) {
-            return $module->value === 'ecommerce';
-        });
-        if($access_modules->count() == 0){
-            abort(404);
-        };
+        abort_unless($this->availability->isEnabled(), 404);
 
         return $next($request);
     }

@@ -83,9 +83,11 @@
                     <li>
                         <a href="{{route('tenant.payment.generate.index')}}"><i class="ti ti-link"></i>Generador de link de pago</a>
                     </li>
-                    <li>
-                        <a href="{{route('tenant_ecommerce_configuration')}}"><i class="ti ti-shopping-cart"></i>Tienda Virtual/Restaurante</a>
-                    </li>
+                    @if($showStorefrontSettings)
+                        <li>
+                            <a href="{{route('tenant_ecommerce_configuration')}}"><i class="ti ti-shopping-cart"></i>Tienda Virtual/Restaurante</a>
+                        </li>
+                    @endif
                     <li>
                         <a href="{{route('tenant.whatsapp_bot.configuration')}}"><i class="ti ti-brand-whatsapp"></i>WhatsApp</a>
                     </li>
