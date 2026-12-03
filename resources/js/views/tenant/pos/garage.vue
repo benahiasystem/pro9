@@ -805,11 +805,15 @@
 
                 <!-- ── BOTTOM: Sección de pago ── -->
                 <div class="payment-container-pos border-0">
-                    <el-alert v-if="posCurrencyUnavailable" type="error" :closable="false" title="La moneda VES no está activa. Actívela para continuar con la venta." />
+                    <!-- ######## INICIO CARGA DE CONFIGURACIÓN ######## -->
+                    <el-alert v-if="posConfigurationStatus === 'loading'" type="info" :closable="false" title="Cargando configuración" />
+                    <el-alert v-else-if="posConfigurationStatus === 'error'" type="error" :closable="false" title="No se pudo cargar la configuración. Recargue la página" />
+                    <el-alert v-else-if="posCurrencyUnavailable" type="error" :closable="false" title="La moneda VES no está activa. Actívela para continuar con la venta." />
+                    <!-- ######## FIN CARGA DE CONFIGURACIÓN ######## -->
                     <template v-if="show_fast_payment_garage && paymentPanelActivated">
                         <!-- ########## INICIO CAMBIO AFECTACIÓN IVA -->
                         <fast-payment
-                            v-show="!posCurrencyUnavailable"
+                            v-show="posConfigurationStatus === 'ready' && !posCurrencyUnavailable"
                             :stock-blocked="posStockBlocked || !!posBarcodePending"
                             :currency-blocked="posPaymentBlocked"
                             :currency-blocked-check="isPaymentCurrencyBlocked"
@@ -1089,6 +1093,9 @@ export default {
             affectation_igv_types: [],
             all_customers: [],
             establishment: null,
+            // ######## INICIO CARGA DE CONFIGURACIÓN ########
+            posConfigurationStatus: 'loading',
+            // ######## FIN CARGA DE CONFIGURACIÓN ########
             currency_types: [],
             currency_type: {},
             form_item: {},
@@ -1132,7 +1139,7 @@ export default {
         await this.initForm();
         if (this._posDisposed) return;
         await this.getTables();
-        if (this._posDisposed) return;
+        if (this._posDisposed || this.posConfigurationStatus !== 'ready') return;
         await this.getPercentageIgv();
         if (this._posDisposed) return;
         this.events();
@@ -1169,11 +1176,12 @@ export default {
     },
     computed: {
         posCurrencyUnavailable() {
-            return typeof window !== 'undefined' && !!window.salesDocumentsVes && !this.currency_types.some(option => option.id === 'VES');
+            return this.posConfigurationStatus === 'ready' && typeof window !== 'undefined' &&
+                !!window.salesDocumentsVes && !this.currency_types.some(option => option.id === 'VES');
         },
         posPaymentBlocked() {
             const onlyVes = typeof window !== 'undefined' && !!window.salesDocumentsVes;
-            return this.posCurrencyRepriceRequired || this.posCurrencyUnavailable || this.posRateUnavailable ||
+            return this.posConfigurationStatus !== 'ready' || this.posCurrencyRepriceRequired || this.posCurrencyUnavailable || this.posRateUnavailable ||
                 !this.currency_types.some(option => option.id === this.form.currency_type_id) ||
                 (onlyVes && this.form.currency_type_id !== 'VES') ||
                 this.form.items.some(row => row.currency_type_id !== this.form.currency_type_id);
@@ -2108,6 +2116,7 @@ export default {
             const snapshot = JSON.stringify(draft);
             const initial = JSON.parse(snapshot);
             const request = this._posTablesRequest = (this._posTablesRequest || 0) + 1;
+            this.posConfigurationStatus = 'loading';
             let applied = false;
             await this.$http.get(`/${this.resource}/tables`).then(response => {
                 if (request !== this._posTablesRequest) return;
@@ -2119,6 +2128,7 @@ export default {
                 this.currency_types = response.data.currency_types;
                 this.user = response.data.user;
                 this.renderCategories(response.data.categories);
+                this.posConfigurationStatus = 'ready';
                 if (this.form !== draft) return;
                 if (JSON.stringify(draft) !== snapshot) {
                     if (initial.establishment_id == null && draft.establishment_id == null) draft.establishment_id = this.establishment.id;
@@ -2137,6 +2147,8 @@ export default {
                 //this.filterItems();
                 this.changeDateOfIssue();
                 this.changeExchangeRate();
+            }, () => {
+                if (request === this._posTablesRequest) this.posConfigurationStatus = 'error';
             });
             return applied && request === this._posTablesRequest && this.form === draft;
         },
