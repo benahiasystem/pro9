@@ -413,9 +413,6 @@ export default {
             logoLightPreviewUrl: '/logo/tulogo.png',
             logoDarkPreviewUrl: '/logo/tulogo.png',
             faviconPreviewUrl: PLACEHOLDER_IMAGE_DATA_URI,
-            // El backend guarda siempre con el mismo nombre (logo_<ruc>.ext), por lo que
-            // Renueva también la URL al abrir el formulario para no recuperar una imagen anterior en caché.
-            previewCacheBust: Date.now(),
             isDraggingLogo: false,
             isDraggingLogoDark: false,
             isDraggingFavicon: false,
@@ -477,25 +474,19 @@ export default {
             const defaultUrl = (type === 'favicon')
                 ? PLACEHOLDER_IMAGE_DATA_URI
                 : '/logo/tulogo.png'
-            if (!value) return defaultUrl
-            if (typeof value !== 'string') return defaultUrl
-            if (value.startsWith('http://') || value.startsWith('https://')) return this.withCacheBust(value)
-            if (value.startsWith('/')) return this.withCacheBust(value)
-
-            // En algunos campos (p.ej. favicon) el backend guarda "storage/...".
-            if (value.startsWith('storage/')) return this.withCacheBust(`/${value}`)
+            if (!value || typeof value !== 'string') return defaultUrl
+            const favicon = value.match(/^\/?storage\/uploads\/favicons\/([^/]+)$/)
+            if (type === 'favicon' && favicon) {
+                return `/media/images/favicons/${encodeURIComponent(favicon[1])}`
+            }
+            if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('/')) return value
+            if (value.startsWith('storage/')) return `/${value}`
 
             if (type === 'logo' || type === 'logo_dark') {
-                // ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
-                return this.withCacheBust(`/media/images/logos/${value}`)
-                // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
+                return `/media/images/logos/${encodeURIComponent(value)}`
             }
 
-            return this.withCacheBust(value)
-        },
-        withCacheBust(url) {
-            if (!this.previewCacheBust) return url
-            return url + (url.includes('?') ? '&' : '?') + `v=${this.previewCacheBust}`
+            return value
         },
         onImageError(type) {
             if (type === 'logo') {
@@ -558,8 +549,6 @@ export default {
                     const data = response?.data
                     if (data && data.success) {
                         this.successUpload(data)
-                        // Nueva versión de la imagen: fuerza al navegador a re-descargarla.
-                        this.previewCacheBust = Date.now()
                         if (type === 'logo') {
                             this.logoLightPreviewUrl = this.getCompanyImageUrl('logo', data.name)
                         }

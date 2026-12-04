@@ -109,13 +109,18 @@ final class PrivateMediaController extends Controller
             abort_unless(in_array($object->mime, ['image/jpeg','image/png','image/gif','image/webp','image/avif','image/svg+xml','image/x-icon','image/vnd.microsoft.icon'], true), 404);
             $request = request();
             $images = app(VersionedImage::class);
-            $token = $images->token($request, $request->route()->getName(), $object);
-            if (!$request->query->has('v')) {
+            $route = $request->route()->getName();
+            $token = $images->token($request, $route, $object);
+            $version = $request->query('v');
+            // Older company forms sent Date.now() before following the signed URL.
+            $legacyLogoPreview = $route === 'tenant.media.image' && str_starts_with($path, 'uploads/logos/')
+                && is_string($version) && preg_match('/\A[0-9]{13}\z/', $version);
+            if (!$request->query->has('v') || $legacyLogoPreview) {
                 return redirect()->to($request->url().'?v='.$token, 302, [
                     'Cache-Control' => 'private, no-store', 'CDN-Cache-Control' => 'no-store',
                 ]);
             }
-            abort_unless(is_string($request->query('v')) && hash_equals($token, $request->query('v')), 404);
+            abort_unless(is_string($version) && hash_equals($token, $version), 404);
             return $images->response($request, $object);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $error) { throw $error; }
         catch (\Throwable $error) { abort(503,'La imagen no está disponible temporalmente.'); }

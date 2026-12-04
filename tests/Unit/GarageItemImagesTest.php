@@ -237,12 +237,43 @@ final class GarageItemImagesTest extends TestCase
         $restaurant = $service->catalogUrls($items, true)['original.jpg'];
 
         $this->get('/media/images/items/original.jpg')->assertRedirect($url)->assertHeader('Cache-Control', 'no-store, private');
+        $this->get('/media/images/items/original.jpg?v=1796403338318')->assertNotFound();
         $this->head($url)->assertOk()->assertHeader('Cache-Control', 'max-age=1800, private');
         $conditional = ['If-None-Match'=>'"version-one"'];
         $this->get($restaurant, $conditional)->assertNotFound();
         $db->table('items')->update(['apply_store'=>false, 'apply_restaurant'=>true]);
         $this->get($url, $conditional)->assertNotFound()->assertHeader('Cache-Control', 'no-store, private');
         $this->get($restaurant, $conditional)->assertStatus(304);
+    }
+
+    public function test_company_logo_preview_redirects_legacy_timestamps_to_the_signed_image(): void
+    {
+        $this->withoutMiddleware(EnsureTenantConnection::class);
+        auth()->forgetGuards();
+        Schema::connection('tenant')->create('users', fn (Blueprint $table) => $table->id());
+        Schema::connection('tenant')->create('companies', function (Blueprint $table) {
+            $table->id();
+            $table->string('logo');
+        });
+        DB::connection('tenant')->table('companies')->insert(['logo' => 'company.png']);
+        Route::get('media/images/{folder}/{filename}', [\App\Http\Controllers\Tenant\PrivateMediaController::class, 'image'])
+            ->middleware(StartWebSession::class)->name('tenant.media.image');
+        $object = StorageObject::create([
+            'path' => 'uploads/logos/company.png', 'object_key' => 'uploads/logos/versioned-company.png',
+            'mime' => 'image/png', 'size' => 5, 'version' => 'version-one',
+        ]);
+        Storage::disk('garage-image-test')->put('garage_a/'.$object->object_key, 'image');
+        $previewUrl = '/media/images/logos/company.png';
+        $signedUrl = $this->get($previewUrl)->assertStatus(302)->headers->get('Location');
+        $this->get($previewUrl.'?v=1796403338318')->assertRedirect($signedUrl)
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($signedUrl)->assertOk()->assertHeader('Content-Type', 'image/png')->assertStreamedContent('image');
+        $this->get($previewUrl.'?v='.str_repeat('a', 64))->assertNotFound();
+        $this->get($previewUrl.'?v[]=1796403338318')->assertNotFound();
+        $this->get('/media/images/logos/missing.png?v=1796403338318')->assertNotFound();
+        DB::connection('tenant')->table('companies')->update(['logo' => 'new-company.png']);
+        $this->get($previewUrl.'?v=1796403338318')->assertNotFound();
+        $this->get($signedUrl)->assertNotFound();
     }
 
     public function test_json_resolves_variants_by_record_when_products_share_a_filename(): void
