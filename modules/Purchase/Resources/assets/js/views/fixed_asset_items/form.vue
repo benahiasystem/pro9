@@ -58,7 +58,7 @@
                     <div class="col-md-3">
                         <div class="form-group" :class="{'has-danger': errors.purchase_unit_price}">
                             <label class="control-label">Precio Unitario (Compra)</label>
-                            <el-input v-model="form.purchase_unit_price" dusk="purchase_unit_price"></el-input>
+                            <display-price-input v-model="form.purchase_unit_price" dusk="purchase_unit_price"></display-price-input>
                             <small class="form-control-feedback" v-if="errors.purchase_unit_price" v-text="errors.purchase_unit_price[0]"></small>
                         </div>
                     </div>

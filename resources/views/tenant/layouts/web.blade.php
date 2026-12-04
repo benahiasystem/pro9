@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="sidebar-light sidebar-left-big-icons">
 <head>
+    <meta name="sab-price-display-decimals" content="{{ \App\Models\Tenant\Configuration::first()?->priceDisplayDecimals() ?? 2 }}">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="googlebot" content="noindex">

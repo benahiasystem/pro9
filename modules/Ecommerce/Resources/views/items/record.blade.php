@@ -622,7 +622,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         window.location.href = match.url;
                     }
                 },
-                formatPrice(value, field) {return window.SabStorefrontAmounts.money(this.product.campaign_pricing_snapshot?.values?.[field] ?? value);},
+                formatPrice(value, field) {return window.SabStorefrontAmounts.unitPrice(this.product.campaign_pricing_snapshot?.values?.[field] ?? value);},
                 addOrUpdateCart(item) {
                     let array = localStorage.getItem('products_cart');
                     array = array ? JSON.parse(array) : [];

@@ -352,10 +352,10 @@
                                             <td class="text-center">{{ row.item.unit_type_id }}</td>
                                             <td class="text-end">{{ row.quantity }}</td>
                                             <td class="text-end">{{ currency_type.symbol }}
-                                                                   {{ getFormatUnitPriceRow(row.unit_value) }}
+                                                                   {{ displayUnitPrice(row, 'unit_value') }}
                                             </td>
                                             <td class="text-end">{{ currency_type.symbol }}
-                                                                   {{ getFormatUnitPriceRow(row.unit_price) }}
+                                                                   {{ displayUnitPrice(row, 'unit_price') }}
                                             </td>
                                             <td class="text-end">{{ currency_type.symbol }} {{ row.total_discount }}</td>
                                             <td class="text-end">{{ currency_type.symbol }} {{ row.total_charge }}</td>

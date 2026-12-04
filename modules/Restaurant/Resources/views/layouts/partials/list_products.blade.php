@@ -1,3 +1,6 @@
+@php
+    $priceDisplayDecimals = \App\Support\Exact\PriceDisplay::precision();
+@endphp
 {{-- ######## INICIO MIGRACIÓN MONEDA VENEZUELA ######## --}}
 @foreach ($dataPaginate as $item)
     @php
@@ -59,7 +62,7 @@
                     <div class="d-flex align-items-center justify-content-between">
                         <div class="price-box-restaurant">
                             <!-- <span class="old-price">Bs. {{ number_format( ($item->sale_unit_price * 1.2 ) , 2 )}}</span> -->
-                            <span class="product-price-restaurant">{{ $item->currency_type['symbol'] }} {{ number_format($item->sale_unit_price, 2) }}</span>
+                            <span class="product-price-restaurant">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\PriceDisplay::forField($item, 'sale_unit_price', $priceDisplayDecimals) }}</span>
                         </div>
                         <div class="product-action">
                             <a href="#" class="paction add-cart add-cart-list" data-product="{{ json_encode( $item ) }}" title="Agregar al carrito">

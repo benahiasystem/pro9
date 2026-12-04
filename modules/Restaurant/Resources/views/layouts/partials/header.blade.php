@@ -164,7 +164,7 @@ div.cart-dropdown {
                                         <div class="flex-grow-1"><img style="max-width: 80px" :src="result.image_url_small" alt="England flag">
                                         <span class="search_title" style="font-size: 1.0em;"> @{{ result.description }} </span>
                                         </div>
-                                        <span class="search_price">@{{result.sale_unit_price}}</span>
+                                        <span class="search_price">@{{ displaySearchPrice(result) }}</span>
                                         {{-- <div class="search_btn btn btn-default">@{{result.sale_unit_price}}</div> --}}
                                     </a>
                                 </li>
@@ -199,7 +199,7 @@ div.cart-dropdown {
                                     <div class="flex-grow-1"><img style="max-width: 80px" :src="result.image_url_small" alt="England flag">
                                     <span class="search_title" style="font-size: 1.0em;"> @{{ result.description }} </span>
                                     </div>
-                                    <span class="search_price">@{{result.sale_unit_price}}</span>
+                                    <span class="search_price">@{{ displaySearchPrice(result) }}</span>
                                     {{-- <div class="search_btn btn btn-default">@{{result.sale_unit_price}}</div> --}}
                                 </a>
                             </li>
@@ -234,6 +234,9 @@ div.cart-dropdown {
             this.getItems();
         },
         methods: {
+            displaySearchPrice(result) {
+                return window.SabStorefrontAmounts?.unitPrice(result, 'sale_unit_price') ?? result.sale_unit_price;
+            },
             // Método para limpiar el campo de texto
             clearInput() {
                 this.value = ''; 
@@ -288,6 +291,9 @@ div.cart-dropdown {
             this.getItemsMobile();
         },
         methods: {
+            displaySearchPrice(result) {
+                return window.SabStorefrontAmounts?.unitPrice(result, 'sale_unit_price') ?? result.sale_unit_price;
+            },
             // Método para limpiar el campo de texto móvil
             clearInputMobile() {
                 this.valueMobile = ''; 

@@ -166,16 +166,16 @@
                                             <td class="text-right">{{ row.quantity }}</td>
                                             <td class="text-right" width="20%">
                                                 <!-- {{ currency_type.symbol }} -->
-                                                <!-- {{ row.unit_price }} -->
+                                                <!-- {{ displayUnitPrice(row, 'unit_price') }} -->
 
                                                 <div class="input-group input-group-sm mb-2">
                                                     <div v-if="currency_type.symbol" class="input-group-prepend">
                                                         <span class="input-group-text"
                                                               id="basic-addon1">{{ currency_type.symbol }}</span>
                                                     </div>
-                                                    <input v-model="row.unit_price" @change="inputUnitPrice(index)"
-                                                           type="number" min="0" step='0.01' class="form-control"
-                                                           aria-label="Precio Unitario" aria-describedby="basic-addon1">
+                                                    <display-price-input v-model="row.unit_price" @change="inputUnitPrice(index)"
+                                                                         type="number" min="0" step="0.01" size="small"
+                                                                         aria-label="Precio Unitario" aria-describedby="basic-addon1" />
                                                 </div>
                                             </td>
                                             <td class="text-right">{{ currency_type.symbol }} {{ row.total_value }}</td>

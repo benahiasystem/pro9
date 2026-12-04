@@ -443,17 +443,13 @@
                                                 <td class="text-end">
                                                     {{ currency_type.symbol }}
                                                     {{
-                                                        getFormatUnitPriceRow(
-                                                            row.unit_value
-                                                        )
+                                                        displayUnitPrice(row, 'unit_value')
                                                     }}
                                                 </td>
                                                 <td class="text-end">
                                                     {{ currency_type.symbol }}
                                                     {{
-                                                        getFormatUnitPriceRow(
-                                                            row.unit_price
-                                                        )
+                                                        displayUnitPrice(row, 'unit_price')
                                                     }}
                                                 </td>
 

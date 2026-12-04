@@ -286,7 +286,7 @@
                                             class="font-weight-semibold text-start m-0 price-item-container px-2 m-0 pb-1"
                                         >
                                             {{ item.currency_type_symbol }}
-                                            {{ item.sale_unit_price }}
+                                            {{ displayPosUnitPrice(item) }}
                                             <button
                                                 v-if="
                                                     configuration.options_pos &&
@@ -476,7 +476,7 @@
                                                                     <tr v-if="Number(price.price) > 0">
                                                                         <td class="text-start font-weight-semibold">
                                                                             {{ currency_type.symbol }}
-                                                                            {{ price.price }}
+                                                                            {{ displayUnitPrice(price, 'price') }}
                                                                         </td>
                                                                         <td class="text-start">
                                                                             {{ item.item_unit_types[0].unit_type_id }}
@@ -526,7 +526,7 @@
                                                                         <tr v-if="Number(price.price) > 0">
                                                                             <td class="text-start font-weight-semibold">
                                                                                 {{ currency_type.symbol }}
-                                                                                {{ price.price }}
+                                                                                {{ displayUnitPrice(price, 'price') }}
                                                                             </td>
                                                                             <td class="text-start">
                                                                                 {{ item_unit_type.unit_type_id }}

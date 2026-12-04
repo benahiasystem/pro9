@@ -58,7 +58,7 @@
                                         <tbody>
                                             <tr v-for="(item, index) in componentItems" :key="item.key || index">
                                                 <td>{{ item.description }}</td>
-                                                <td class="text-end">{{ formatMoney(item.sale_unit_price, false) }}</td>
+                                                <td class="text-end">{{ displayUnitPrice(item, 'sale_unit_price', { group: '.', separator: ',' }) }}</td>
                                                 <td class="text-center">{{ item.quantity }}</td>
                                                 <td class="text-end">{{ formatMoney(item.total, false) }}</td>
                                             </tr>

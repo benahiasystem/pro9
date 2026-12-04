@@ -48,7 +48,7 @@
                                                 Marca: {{ option.brand }} <br>
                                                 Categoria: {{ option.category }} <br>
                                                 Stock: {{ option.stock }} <br>
-                                                Precio: {{ option.currency_type_symbol }} {{ option.sale_unit_price }}
+                                                Precio: {{ option.currency_type_symbol }} {{ displayUnitPrice(option, 'sale_unit_price') }}
                                                 <br>
                                             </div>
 

@@ -641,12 +641,11 @@
                                     </div>
 
                                     <div v-if="typeUser != 'integrator'" class="col-md-6">
-                                        <label class="control-label">Cantidad de decimales para los precios <span class="text-primary">(aplica a todo el sistema)</span></label>
-                                        <div :class="{ 'has-danger': errors.decimal_quantity }" class="form-group w-50">
-                                            <el-input-number v-model="form.decimal_quantity" :max="10" :min="2"
-                                                @change="submit"></el-input-number>
-                                            <small v-if="errors.decimal_quantity" class="form-control-feedback"
-                                                v-text="errors.decimal_quantity[0]"></small>
+                                        <label class="control-label">Cantidad de decimales para los precios <span class="text-primary">(precios unitarios en pantalla)</span></label>
+                                        <div class="form-group w-50">
+                                            <el-input-number v-model="form.price_display_decimals" :max="10" :min="2" :precision="0"
+                                                :disabled="savingPriceDisplayDecimals"
+                                                @change="savePriceDisplayDecimals"></el-input-number>
                                         </div>
                                     </div>
 
@@ -3431,6 +3430,7 @@ export default {
             igtfSaveError: '',
             // ######## FIN PERSISTENCIA FISCAL VENEZUELA ########
             resource: 'configurations',
+            savingPriceDisplayDecimals: false,
             errors: {},
             form: {
                 finances: {},
@@ -3760,6 +3760,7 @@ export default {
                 id: null,
                 subtotal_account: null,
                 decimal_quantity: null,
+                price_display_decimals: 2,
                 date_format: 'DD-MM-YYYY',
                 time_format: 'HH:mm:ss',
 
@@ -3976,6 +3977,28 @@ export default {
                 console.warn('[AutoPrint] No se pudo sincronizar impresoras:', err)
             } finally {
                 this.loadingPrinters = false
+            }
+        },
+        async savePriceDisplayDecimals(value, previous) {
+            if (!Number.isInteger(value) || value < 2 || value > 10) {
+                this.form.price_display_decimals = previous
+                return
+            }
+
+            this.savingPriceDisplayDecimals = true
+            try {
+                const { data } = await this.$http.post(`/${this.resource}/price-display-decimals`, {
+                    price_display_decimals: value,
+                })
+                this.form.price_display_decimals = data.price_display_decimals
+                this.$store.commit('setConfiguration', { ...this.$store.state.config, ...data })
+                document.querySelector('meta[name="sab-price-display-decimals"]')?.setAttribute('content', data.price_display_decimals)
+                this.$message.success('Configuración actualizada')
+            } catch (error) {
+                this.form.price_display_decimals = previous
+                this.$message.error('No se pudo guardar la cantidad de decimales.')
+            } finally {
+                this.savingPriceDisplayDecimals = false
             }
         },
         submit() {

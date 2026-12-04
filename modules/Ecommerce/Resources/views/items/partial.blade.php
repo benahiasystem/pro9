@@ -1,4 +1,7 @@
 @php
+    $priceDisplayDecimals = \App\Support\Exact\PriceDisplay::precision();
+@endphp
+@php
     $configurationModel = \App\Models\Tenant\Configuration::first();
     $ecommerceConfiguration = $ecommerceConfiguration ?? ($configEcommerce ?? \App\Models\Tenant\ConfigurationEcommerce::first());
     $phoneWhatsapp = $ecommerceConfiguration->phone_whatsapp ?? $configurationModel->phone_whatsapp ?? null;
@@ -167,9 +170,9 @@
 
                     @if($showPrices)
                     <div class="price-box preview d-flex align-items-end justify-content-start w-100 mb-1" style="gap: 10px">
-                        <span class="product-price">{{ optional($record->currency_type)->symbol ?? 'Bs.' }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'final_price')) }}</span>
+                        <span class="product-price">{{ optional($record->currency_type)->symbol ?? 'Bs.' }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'final_price'), $priceDisplayDecimals) }}</span>
                         @if($oldPrice !== null)
-                            <span class="old-price">{{ optional($record->currency_type)->symbol ?? 'Bs.' }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'compare_at_price')) }}</span>
+                            <span class="old-price">{{ optional($record->currency_type)->symbol ?? 'Bs.' }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'compare_at_price'), $priceDisplayDecimals) }}</span>
                             @if($savings->isPositive())
                             <span class="tag-ecommerce warning">
                                 Ahorras {{ optional($record->currency_type)->symbol ?? 'Bs.' }} {{ \App\Support\Exact\Decimal::format($savings) }}
@@ -266,7 +269,7 @@
                         <svg clip-rule="evenodd" fill-rule="evenodd" height="24" stroke-linejoin="round" stroke-miterlimit="2" viewBox="0 0 512 512" width="24" xmlns="http://www.w3.org/2000/svg" id="fi_4893746"><path d="m211.892 383.468c24.344 0 44.108 19.764 44.108 44.108s-19.764 44.108-44.108 44.108-44.108-19.764-44.108-44.108 19.764-44.108 44.108-44.108zm176.22 0c24.344 0 44.108 19.764 44.108 44.108s-19.764 44.108-44.108 44.108-44.108-19.764-44.108-44.108 19.764-44.108 44.108-44.108zm-288.464-273.226s63.534 222.705 63.534 222.705c6.591 23.103 27.703 39.034 51.727 39.034h157.478c33.502 0 61.98-24.47 67.023-57.59 4.821-31.664 11.838-77.75 17.065-112.081 2.869-18.84-2.626-37.994-15.046-52.449-12.42-14.454-30.529-22.769-49.586-22.769h-235.394l-8.72-30.567c-7.633-26.757-32.085-45.209-59.91-45.209-23.033 0-51.825 0-51.825 0-13.798 0-25 11.202-25 25s11.202 25 25 25h51.825c5.494 0 10.321 3.643 11.829 8.926zm71.066 66.85h221.129c4.482 0 8.741 1.956 11.663 5.355 2.921 3.4 4.213 7.905 3.539 12.337 0 0-17.066 112.081-17.066 112.081-1.323 8.693-8.798 15.116-17.592 15.116h-157.478c-1.693 0-3.181-1.122-3.645-2.751 0 0-40.55-142.138-40.55-142.138z"></path></svg>
                         <span class="font-weight-bold qv-add-label" style="white-space: nowrap;">
                             @if($showPrices ?? ($storefront_show_prices ?? true))
-                                Agregar a Carrito · {{ optional($record->currency_type)->symbol ?? 'Bs.' }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'final_price')) }}
+                                Agregar a Carrito · {{ optional($record->currency_type)->symbol ?? 'Bs.' }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'final_price'), $priceDisplayDecimals) }}
                             @else
                                 Agregar a Carrito
                             @endif

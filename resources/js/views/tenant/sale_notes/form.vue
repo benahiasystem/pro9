@@ -1170,9 +1170,7 @@
                                                             currency_type.symbol
                                                         }}
                                                         {{
-                                                            getFormatUnitPriceRow(
-                                                                row.unit_value
-                                                            )
+                                                            displayUnitPrice(row, 'unit_value')
                                                         }}
                                                     </td>
                                                     <td class="text-center">
@@ -1180,9 +1178,7 @@
                                                             currency_type.symbol
                                                         }}
                                                         {{
-                                                            getFormatUnitPriceRow(
-                                                                row.unit_price
-                                                            )
+                                                            displayUnitPrice(row, 'unit_price')
                                                         }}
                                                     </td>
 
@@ -1347,13 +1343,13 @@
                                     v-if="form.total_taxed > 0"
                                 >
                                     Base imponible: {{ currency_type.symbol }}
-                                    {{ form.total_taxed }}
+                                    {{ displayUnitPrice(form, 'total_taxed') }}
                                 </p>
                                 <p class="text-end" v-if="form.total_igv > 0">
                                     <!-- ########## INICIO CAMBIO IGV A IVA -->
                                     IVA: {{ currency_type.symbol }}
                                     <!-- ######### FIN CAMBIO IGV A IVA -->
-                                    {{ form.total_igv }}
+                                    {{ displayUnitPrice(form, 'total_igv') }}
                                 </p>
                                 <p
                                     class="text-end"

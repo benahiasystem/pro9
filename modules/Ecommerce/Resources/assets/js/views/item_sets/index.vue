@@ -90,7 +90,7 @@
                                 <button type="button" class="btn waves-effect waves-light btn-xs btn-info" @click.prevent="clickWarehouseDetail(row.warehouses)"><i class="fa fa-search"></i></button>
                             </template>
                         </td> -->
-                        <td class="text-end">{{ row.sale_unit_price }}</td>
+                        <td class="text-end">{{ displayUnitPrice(row, 'sale_unit_price') }}</td>
                         <td class="text-start">{{ row.has_igv_description }}</td>
                         <td class="text-end">
                             <template v-if="typeUser === 'admin'">

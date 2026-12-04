@@ -348,7 +348,9 @@ class ConfigurationController extends Controller
 
         $id = $request->input('id');
         $configuration = Configuration::find($id);
-        $configuration->fill($request->all());
+        $inputs = $request->all();
+        unset($inputs['visual']['price_display_decimals']);
+        $configuration->fill($inputs);
         $configuration->save();
 
         Cache::forget("{$cp->number}_token_sunat");

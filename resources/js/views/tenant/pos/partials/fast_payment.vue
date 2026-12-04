@@ -118,7 +118,7 @@
                         </div>
                         <div class="col-sm-6 py-1 text-right">
                             <p class="font-weight-semibold mb-0">
-                                {{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_taxed')) }}
+                                {{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_taxed').fraction()) }}
                             </p>
                         </div>
                     </div>
@@ -129,7 +129,7 @@
                         </div>
                         <div class="col-sm-6 py-1 text-right">
                             <p class="font-weight-semibold mb-0">
-                                {{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_igv')) }}
+                                {{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_igv').fraction()) }}
                             </p>
                         </div>
                     </div>

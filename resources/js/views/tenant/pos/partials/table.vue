@@ -363,19 +363,10 @@ export default {
 
     },
     methods: {
-        /**
-         * Precio con la cantidad de decimales configurada por el negocio
-         * (Configuración avanzada -> "Cantidad de decimales para los precios",
-         * campo decimal_quantity, aplica a todo el sistema). Sin esto se veían
-         * "Bs. 30" y "Bs. 20.0000" mezclados: la BD guarda texto con 4 decimales
-         * y las listas de precios reasignan números sin formato.
-         */
         formatPrice(record, field = 'sale_unit_price') {
-            const decimals = parseInt(this.config.decimal_quantity, 10)
-            const precision = decimals >= 0 && decimals <= 12 ? decimals : 2
             try {
                 const amount = field === 'price' ? quotedAmount(record, field) : posPriceAmount(record)
-                return amount.final(precision)
+                return this.displayUnitPrice(amount.fraction())
             } catch (_) {
                 return record?.[field] ?? ''
             }

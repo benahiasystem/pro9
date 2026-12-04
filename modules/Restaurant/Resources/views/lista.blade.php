@@ -1,3 +1,6 @@
+@php
+    $priceDisplayDecimals = \App\Support\Exact\PriceDisplay::precision();
+@endphp
 @extends('restaurant::layouts.list.lista_master')
 
 @section('lista')
@@ -31,7 +34,7 @@
                                     <span class="relleno">
                                     <span class="nombre">{{ $product->description }}</span>
                                     </span>
-                                    <span class="precio">{{ $product->currency_type['symbol'] }} {{ number_format($product->sale_unit_price, 2) }}</span>
+                                    <span class="precio">{{ $product->currency_type['symbol'] }} {{ \App\Support\Exact\PriceDisplay::forField($product, 'sale_unit_price', $priceDisplayDecimals) }}</span>
                                 </div>
                             @endforeach
                         </div>

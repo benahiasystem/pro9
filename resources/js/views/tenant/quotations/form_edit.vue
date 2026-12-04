@@ -423,10 +423,10 @@
                                             <td class="text-center">{{ row.item.unit_type_id }}</td>
                                             <td class="text-center">{{ row.quantity }}</td>
                                             <td class="text-center">{{ currency_type.symbol }}
-                                                {{ getFormatUnitPriceRow(row.unit_value) }}
+                                                {{ displayUnitPrice(row, 'unit_value') }}
                                             </td>
                                             <td class="text-end">{{ currency_type.symbol }}
-                                                {{ getFormatUnitPriceRow(row.unit_price) }}
+                                                {{ displayUnitPrice(row, 'unit_price') }}
                                             </td>
 
                                             <td class="text-center">{{ currency_type.symbol }} {{ row.total_value }}
@@ -527,9 +527,9 @@
                                 <p class="text-end" v-if="form.total_exonerated > 0">Total exento:
                                     {{ currency_type.symbol }} {{ form.total_exonerated }}</p>
                                 <p class="text-end" v-if="form.total_taxed > 0">Base imponible: {{ currency_type.symbol }}
-                                    {{ form.total_taxed }}</p>
+                                    {{ displayUnitPrice(form, 'total_taxed') }}</p>
                                 <p class="text-end" v-if="form.total_igv > 0">IVA: {{ currency_type.symbol }}
-                                    {{ form.total_igv }}</p>
+                                    {{ displayUnitPrice(form, 'total_igv') }}</p>
                                 <h3 class="text-end" v-if="form.total > 0"><b>TOTAL A
                                     PAGAR: </b>{{ currency_type.symbol }} {{ form.total }}</h3>
                             </div>

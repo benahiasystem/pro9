@@ -153,7 +153,7 @@
                                     </el-tooltip>
                                 </template>
                             </td>
-                            <td>{{ row.unit_value }}</td>
+                            <td>{{ displayUnitPrice(row, 'unit_value') }}</td>
                             <td>{{ row.total }}</td>
                             <template v-if="type == 'sale'">
                                 <td>{{ row.total_item_purchase }}</td>

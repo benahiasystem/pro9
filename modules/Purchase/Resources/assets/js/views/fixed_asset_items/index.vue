@@ -34,7 +34,7 @@
                         <td>{{ row.unit_type_id }}</td>
                         <td>{{ row.name }}</td>
                         <td>{{ row.description }}</td>
-                        <td v-if="typeUser != 'seller'" class="text-end">{{ formatDecimal(row.purchase_unit_price) }}</td>
+                        <td v-if="typeUser != 'seller'" class="text-end">{{ displayUnitPrice(row, 'purchase_unit_price') }}</td>
                         <td class="text-end">
                             <template v-if="typeUser === 'admin'">
                                 <button type="button" class="btn btn-xs btn-info btn-shad me-1" title="Editar" @click.prevent="clickCreate(row.id)">

@@ -1,3 +1,4 @@
+import { formatDisplayPrice } from '../../../../../../resources/js/helpers/price-display'
 
 // ######## INICIO TASAS OCHO DECIMALES ########
 import { exactAmount, normalizeExchangeRate, exactInput, exactSnapshot } from "../../../../../../resources/js/helpers/exchange-rate-math"
@@ -903,6 +904,7 @@ var app_cart = new Vue({
         window.removeEventListener('productAddedToCart', this.cartStorageHandler);
     },
     methods: {
+        displayUnitPrice: formatDisplayPrice,
         restoreGuestCheckoutState() {
             if (this.isLoggedIn) {
                 return;

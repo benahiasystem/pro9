@@ -123,12 +123,12 @@
                         <div :class="{'has-danger': errors.unit_price}"
                              class="form-group">
                             <label class="control-label">Precio Unitario</label>
-                            <el-input v-model="form.unit_price"
+                            <display-price-input v-model="form.unit_price"
                                       @input="calculateQuantity">
                                 <template v-if="form.item.currency_type_symbol"
                                           slot="prepend">{{ form.item.currency_type_symbol }}
                                 </template>
-                            </el-input>
+                            </display-price-input>
                             <small v-if="errors.unit_price"
                                    class="form-control-feedback"
                                    v-text="errors.unit_price[0]"></small>

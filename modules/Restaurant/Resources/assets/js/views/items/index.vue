@@ -133,7 +133,7 @@
                             </template>
                         </td>
                         <td>{{ row.description }}</td>
-                        <td class="text-end">{{ row.sale_unit_price }}</td>
+                        <td class="text-end">{{ displayUnitPrice(row, 'sale_unit_price') }}</td>
                         <td
                             class="text-end"
                             :class="{

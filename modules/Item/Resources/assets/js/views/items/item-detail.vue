@@ -122,9 +122,9 @@
                                     <div :class="{'has-danger': errors.sale_unit_price}"
                                         class="form-group">
                                         <label class="control-label">Precio Unitario <span class="text-danger">*</span></label>
-                                        <el-input v-model="form.sale_unit_price"
+                                        <display-price-input v-model="form.sale_unit_price"
                                                 dusk="sale_unit_price"
-                                                @input="calculatePercentageOfProfitBySale"></el-input>
+                                                @input="calculatePercentageOfProfitBySale"></display-price-input>
                                         <small v-if="errors.sale_unit_price"
                                             class="form-control-feedback"
                                             v-text="errors.sale_unit_price[0]"></small>
@@ -552,13 +552,13 @@
                                                     <td class="text-center">{{ row.description }}</td>
                                                     <td class="text-center">{{ row.quantity_unit }}</td>
                                                     <td class="text-center">
-                                                        <el-input v-model="row.price1"></el-input>
+                                                        <display-price-input v-model="row.price1"></display-price-input>
                                                     </td>
                                                     <td class="text-center">
-                                                        <el-input v-model="row.price2"></el-input>
+                                                        <display-price-input v-model="row.price2"></display-price-input>
                                                     </td>
                                                     <td class="text-center">
-                                                        <el-input v-model="row.price3"></el-input>
+                                                        <display-price-input v-model="row.price3"></display-price-input>
                                                     </td>
                                                     <td class="text-center">Precio {{ row.price_default }}</td>
                                                     <td class="series-table-actions text-right">
@@ -595,19 +595,19 @@
                                                     </td>
                                                     <td>
                                                         <div class="form-group">
-                                                            <el-input v-model="row.price1"></el-input>
+                                                            <display-price-input v-model="row.price1"></display-price-input>
                                                             <!-- <small class="form-control-feedback" v-if="errors.stock_min" v-text="errors.stock_min[0]"></small> -->
                                                         </div>
                                                     </td>
                                                     <td>
                                                         <div class="form-group">
-                                                            <el-input v-model="row.price2"></el-input>
+                                                            <display-price-input v-model="row.price2"></display-price-input>
                                                             <!-- <small class="form-control-feedback" v-if="errors.stock_min" v-text="errors.stock_min[0]"></small> -->
                                                         </div>
                                                     </td>
                                                     <td>
                                                         <div class="form-group">
-                                                            <el-input v-model="row.price3"></el-input>
+                                                            <display-price-input v-model="row.price3"></display-price-input>
                                                             <!-- <small class="form-control-feedback" v-if="errors.stock_min" v-text="errors.stock_min[0]"></small> -->
                                                         </div>
                                                     </td>
@@ -808,9 +808,9 @@
                                     <div :class="{'has-danger': errors.purchase_unit_price}"
                                         class="form-group">
                                         <label class="control-label">Precio Unitario</label>
-                                        <el-input v-model="form.purchase_unit_price"
+                                        <display-price-input v-model="form.purchase_unit_price"
                                                 dusk="purchase_unit_price"
-                                                @input="calculatePercentageOfProfitByPurchase"></el-input>
+                                                @input="calculatePercentageOfProfitByPurchase"></display-price-input>
                                         <small v-if="errors.purchase_unit_price"
                                             class="form-control-feedback"
                                             v-text="errors.purchase_unit_price[0]"></small>

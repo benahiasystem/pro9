@@ -18,8 +18,8 @@
                 </tr>
                 <tr>
                     <td>{{ ivaLabel }}</td>
-                    <td class="text-start" data-testid="iva-taxable-base">{{ money(ivaSummary.base) }}</td>
-                    <td class="text-start" data-testid="iva-tax-amount">{{ money(ivaSummary.tax) }}</td>
+                    <td class="text-start" data-testid="iva-taxable-base">{{ ivaMoney(ivaSummary.base) }}</td>
+                    <td class="text-start" data-testid="iva-tax-amount">{{ ivaMoney(ivaSummary.tax) }}</td>
                 </tr>
             </tbody>
         </table>
@@ -97,6 +97,11 @@ export default {
         },
     },
     methods: {
+        ivaMoney(amount) {
+            if (amount === null) return '—'
+            const formatted = this.displayUnitPrice(amount.fraction(), undefined, { group: '.', separator: ',' })
+            return this.currencySymbol ? `${this.currencySymbol} ${formatted}` : formatted
+        },
         money(amount) {
             if (amount === null) return '—'
             const [integer, cents] = amount.final(2).split('.')

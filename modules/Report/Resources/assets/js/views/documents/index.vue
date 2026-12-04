@@ -330,30 +330,10 @@
 
 
                             <td v-if="columns.total_taxed.visible">
-                                {{
-                                    row.document_type_id == "07"
-                                        ? row.total_taxed == 0
-                                            ? "0.00"
-                                            : "-" + row.total_taxed
-                                        : row.document_type_id != "07" &&
-                                          (row.state_type_id == "11" ||
-                                              row.state_type_id == "09")
-                                        ? "0.00"
-                                        : row.total_taxed
-                                }}
+                                {{ salesTaxAmount(row, 'total_taxed') }}
                             </td>
                             <td v-if="columns.total_igv.visible">
-                                {{
-                                    row.document_type_id == "07"
-                                        ? row.total_igv == 0
-                                            ? "0.00"
-                                            : "-" + row.total_igv
-                                        : row.document_type_id != "07" &&
-                                          (row.state_type_id == "11" ||
-                                              row.state_type_id == "09")
-                                        ? "0.00"
-                                        : row.total_igv
-                                }}
+                                {{ salesTaxAmount(row, 'total_igv') }}
                             </td>
                             <!-- ########## INICIO SIN DETRACCIONES E ISC -->
                             <!-- El dato ISC se conserva en la respuesta, pero no se renderiza. -->
@@ -608,6 +588,15 @@ export default {
       // ######### FIN CAMBIO IGV A IVA
     },
     methods: {
+        salesTaxAmount(row, field) {
+            if (row.document_type_id === '07') {
+                const amount = this.displayUnitPrice(row, field);
+                return row[field] == 0 ? amount : '-' + amount;
+            }
+            const voided = ['11', '09'].includes(row.state_type_id);
+            return voided ? this.displayUnitPrice('0') : this.displayUnitPrice(row, field);
+        },
+
         documentNumberFull,
         formatDate(date) {
             if (!date) return null;

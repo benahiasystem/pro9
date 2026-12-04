@@ -390,7 +390,7 @@
                                         class="font-weight-semibold text-center"
                                     >
                                         {{ item.currency_type_symbol }}
-                                        {{ itemSetSaleUnitPrice(item) }}
+                                        {{ displayPosUnitPrice(item) }}
                                         <button
                                             v-if="
                                                 configuration.options_pos &&
@@ -589,7 +589,7 @@
                                                                 <tr v-if="Number(price.price) > 0">
                                                                     <td class="text-start font-weight-semibold">
                                                                         {{ currency_type.symbol }}
-                                                                        {{ price.price }}
+                                                                        {{ displayUnitPrice(price, 'price') }}
                                                                     </td>
                                                                     <td class="text-start">
                                                                         {{ item.item_unit_types[0].unit_type_id }}
@@ -639,7 +639,7 @@
                                                                     <tr v-if="Number(price.price) > 0">
                                                                         <td class="text-start font-weight-semibold">
                                                                             {{ currency_type.symbol }}
-                                                                            {{ price.price }}
+                                                                            {{ displayUnitPrice(price, 'price') }}
                                                                         </td>
                                                                         <td class="text-start">
                                                                             {{ item_unit_type.unit_type_id }}
@@ -838,7 +838,7 @@
                         <div class="pos-cart-item__meta">
                             <span class="pos-cart-item__unit">{{ item.unit_type_id }}</span>
                             <span class="pos-cart-item__unit-price">
-                                {{ currency_type.symbol }} {{ rowUnitPrice(item) }} c/u
+                                {{ currency_type.symbol }} {{ displayUnitPrice(rowUnitPrice(item, false)) }} c/u
                             </span>
                             <small
                                 class="pos-cart-item__sets"
@@ -1006,13 +1006,13 @@
 
                     <div v-if="cartSummaryValue('total_taxed').compare(0) > 0" class="pos-cart__total-row">
                         <span>Base imponible</span>
-                        <span>{{ currency_type.symbol }} {{ cartSummaryMoney('total_taxed') }}</span>
+                        <span>{{ currency_type.symbol }} {{ displayUnitPrice(cartSummaryValue('total_taxed').fraction()) }}</span>
                     </div>
                     <div v-if="cartSummaryValue('total_igv').compare(0) > 0" class="pos-cart__total-row">
                         <!-- ########## INICIO CAMBIO IGV A IVA -->
                         <span>IVA</span>
                         <!-- ######### FIN CAMBIO IGV A IVA -->
-                        <span>{{ currency_type.symbol }} {{ cartSummaryMoney('total_igv') }}</span>
+                        <span>{{ currency_type.symbol }} {{ displayUnitPrice(cartSummaryValue('total_igv').fraction()) }}</span>
                     </div>
 
                     <!-- ########## INICIO SIN DETRACCIONES E ISC -->
@@ -2856,12 +2856,19 @@ export default {
         /**
          * Precio unitario (con IGV) de una fila del carrito.
          */
-        rowUnitPrice(row) {
+        rowUnitPrice(row, rounded = true) {
+            let price = exactAmount('0');
             try {
-                if (row.calculation_snapshot?.values?.unit_price != null || row.unit_price != null) return exactValue(row,'unit_price').final(2);
-                const quantity=exactValue(row,'quantity');
-                return quantity.compare(0)>0 ? exactValue(row,'total').dividedBy(quantity).final(2) : '0.00';
-            } catch (_) { return '0.00'; }
+                if (row.calculation_snapshot?.values?.unit_price != null || row.unit_price != null) {
+                    price = exactValue(row, 'unit_price');
+                } else {
+                    const quantity = exactValue(row, 'quantity');
+                    if (quantity.compare(0) > 0) price = exactValue(row, 'total').dividedBy(quantity);
+                }
+            } catch (_) {
+                return rounded ? '0.00' : price;
+            }
+            return rounded ? price.final(2) : price;
         },
         /**
          * Importe de una fila del carrito (modo solo lectura).

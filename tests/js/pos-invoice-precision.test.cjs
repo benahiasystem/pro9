@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const {context,methods,math,pos,calculateRowItem}=require('./support/pos-invoice-runtime.cjs')
+const {formatDisplayPrice} = require('./helpers/load-module.cjs')(require('node:path').resolve('resources/js/helpers/price-display.js'))
 const localQuantity = require('./helpers/load-module.cjs')(require('node:path').resolve('resources/js/mixins/pos-local-quantity.js')).default
 
 test('POS rápido checks the exact invoice increment at the stock boundary before updating the cart', async () => {
@@ -306,23 +307,24 @@ test('the POS table and variation selector print decimal prices from their origi
     const recent = {sale_unit_price:'0.335',calculation_snapshot:{version:1,
         values:{sale_unit_price:{n:'3349999999999',d:'10000000000000'}}},stock:'1'}
     const selected = []
-    const gallery={...variations,$emit:(event,row)=>{if(event==='select') selected.push(row)}}
+    const display = decimals => ({displayUnitPrice: amount => formatDisplayPrice(amount, undefined, {decimals})})
+    const gallery={...variations,...display(2),$emit:(event,row)=>{if(event==='select') selected.push(row)}}
 
     for (const [item, expected] of [[halfCent,'1.01'],[large,'9007199254740993.01'],[recent,'0.33']]) {
-        assert.equal(table.formatPrice.call({config:{decimal_quantity:2}},item),expected)
+        assert.equal(table.formatPrice.call(display(2),item),expected)
         assert.equal(gallery.formatPrice(item),expected)
         gallery.selectVariation(item)
     }
     assert.deepEqual(selected,[halfCent,large,recent])
     assert.equal(gallery.formatPrice(null),'0.00')
-    assert.equal(table.formatPrice.call({config:{decimal_quantity:4}},halfCent),'1.0050')
-    assert.equal(table.formatPrice.call({config:{decimal_quantity:12}},large),'9007199254740993.010000000000')
-    assert.equal(table.formatPrice.call({config:{}},large),'9007199254740993.01')
+    assert.equal(table.formatPrice.call(display(4),halfCent),'1.0050')
+    assert.equal(table.formatPrice.call(display(10),large),'9007199254740993.0100000000')
+    assert.equal(table.formatPrice.call(display(),large),'9007199254740993.01')
 
     const quote={price:'0.335',calculation_snapshot:{version:1,values:{price:recent.calculation_snapshot.values.sale_unit_price}}}
     const option=table.priceOptions({item_unit_types:[{id:1,prices:[quote]}]})[0]
     assert.equal(option.ref,quote)
-    assert.equal(table.formatPrice.call({config:{decimal_quantity:2}},option.ref,'price'),'0.33')
+    assert.equal(table.formatPrice.call(display(2),option.ref,'price'),'0.33')
 })
 
 test('minimum price uses the original fraction at the rounded boundary',()=>{

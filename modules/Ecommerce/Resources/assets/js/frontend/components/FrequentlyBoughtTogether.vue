@@ -51,7 +51,7 @@
 
 <script>
 import {cartRequestIdentifier} from '../../../../../../../resources/js/helpers/storefront-cart-amounts'
-import {exactAmount} from '../../../../../../../resources/js/helpers/exchange-rate-math'
+import {formatDisplayPrice} from '../../../../../../../resources/js/helpers/price-display'
 
 export default {
   name: 'FrequentlyBoughtTogether',
@@ -121,7 +121,7 @@ export default {
   },
   methods: {
     formatPrice(value, snapshot) {
-      return value == null ? '—' : exactAmount(snapshot?.values?.sale_unit_price ?? value).final(2);
+      return value == null ? '—' : formatDisplayPrice(snapshot?.values?.sale_unit_price ?? value);
     },
     scrollBy(direction) {
       const el = this.$refs.track;

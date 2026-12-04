@@ -61,8 +61,8 @@
                         <td class="text-right" v-if="columns.total_free.visible">{{ row.total_free }}</td>
                         <td class="text-right" v-if="columns.total_unaffected.visible">{{ row.total_unaffected }}</td>
                         <td class="text-right" v-if="columns.total_exonerated.visible">{{ row.total_exonerated }}</td>
-                        <td class="text-right" v-if="columns.total_taxed.visible">{{ row.total_taxed }}</td>
-                        <td class="text-right" v-if="columns.total_igv.visible">{{ row.total_igv }}</td>
+                        <td class="text-right" v-if="columns.total_taxed.visible">{{ displayUnitPrice(row, 'total_taxed') }}</td>
+                        <td class="text-right" v-if="columns.total_igv.visible">{{ displayUnitPrice(row, 'total_igv') }}</td>
                         <td class="text-right">{{ row.total }}</td>
                          
 

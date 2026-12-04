@@ -147,10 +147,10 @@
                                                             }}</small>
                                                     </td>
                                                     <td class="text-end">{{ getSymbol(currency_type) }}
-                                                        {{ getFormatUnitPriceRow(row.unit_value) }}
+                                                        {{ displayUnitPrice(row, 'unit_value') }}
                                                     </td>
                                                     <td class="text-end">{{ getSymbol(currency_type) }}
-                                                        {{ getFormatUnitPriceRow(row.unit_price) }}
+                                                        {{ displayUnitPrice(row, 'unit_price') }}
                                                     </td>
 
                                                     <td class="text-end">{{ getSymbol(currency_type) }}
@@ -173,7 +173,7 @@
                                             <tbody>
                                                 <tr v-if="form.total_taxed > 0">
                                                     <td class="text-muted py-1">Base imponible</td>
-                                                    <td class="text-end py-1">{{ getSymbol(currency_type) }} {{ form.total_taxed }}</td>
+                                                    <td class="text-end py-1">{{ getSymbol(currency_type) }} {{ displayUnitPrice(form, 'total_taxed') }}</td>
                                                 </tr>
                                                 <tr v-if="form.total_exonerated > 0">
                                                     <td class="text-muted py-1">Total exento</td>
@@ -187,7 +187,7 @@
                                                     <!-- ########## INICIO CAMBIO IGV A IVA -->
                                                     <td class="text-muted py-1">IVA<template v-if="percentage_igv"> ({{ percentage_igv }}%)</template></td>
                                                     <!-- ######### FIN CAMBIO IGV A IVA -->
-                                                    <td class="text-end py-1">{{ getSymbol(currency_type) }} {{ form.total_igv }}</td>
+                                                    <td class="text-end py-1">{{ getSymbol(currency_type) }} {{ displayUnitPrice(form, 'total_igv') }}</td>
                                                 </tr>
                                                 <tr class="border-top">
                                                     <td class="py-1"><strong>TOTAL DEL PLAN</strong></td>
@@ -329,7 +329,7 @@
                                         </span>
                                     </td>
                                     <td class="text-center">{{ row.currency_type_id }}</td>
-                                    <td class="text-end">{{ row.total_igv }}</td>
+                                    <td class="text-end">{{ displayUnitPrice(row, 'total_igv') }}</td>
                                     <td class="text-end">{{ row.total }}</td>
                                     <td class="text-end">{{ row.balance }}</td>
                                     <td class="text-center">

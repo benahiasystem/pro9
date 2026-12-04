@@ -10,13 +10,13 @@
         <div>Moneda: {{ summary.currency_type_id }} · Tasa: {{ summary.exchange_rate_sale }}</div>
         <table class="table table-sm">
             <tbody>
-                <tr v-for="(label,key) in labels" :key="key"><td>{{ label }}</td><td class="text-end">{{ money(summary.totals[key]) }}</td></tr>
+                <tr v-for="(label,key) in labels" :key="key"><td>{{ label }}</td><td class="text-end">{{ ['total_taxed', 'total_igv'].includes(key) ? taxMoney(summary.totals, key) : money(summary.totals[key]) }}</td></tr>
                 <tr><td><strong>Total a pagar</strong></td><td class="text-end"><strong>{{ money(summary.total_with_tax) }}</strong></td></tr>
                 <tr><td>Pendiente</td><td class="text-end">{{ money(summary.balance) }}</td></tr>
             </tbody>
         </table>
         <details open><summary>Productos, cobros y cuotas verificados</summary>
-            <div v-for="(row,index) in summary.items" :key="'item'+index">Producto {{ index + 1 }}: {{ decimal(row.quantity) }} × {{ money(row.unit_price) }} · IVA {{ money(row.total_igv) }} · Total {{ money(row.total) }}</div>
+            <div v-for="(row,index) in summary.items" :key="'item'+index">Producto {{ index + 1 }}: {{ decimal(row.quantity) }} × {{ summary.currency_type_id === 'VES' ? 'Bs.' : '$' }} {{ displayUnitPrice(row, 'unit_price') }} · IVA {{ taxMoney(row, 'total_igv') }} · Total {{ money(row.total) }}</div>
             <div v-for="(row,index) in summary.payments" :key="'payment'+index">Pago {{ index + 1 }}: {{ methodLabel(row) }} · {{ destinationLabel(row) }} · {{ row.original_amount }} {{ row.currency_type_id }} · IGTF {{ row.tax_amount }} · Vuelto {{ row.change }}
                 <span v-for="(line,j) in row.change_disbursements" :key="j"> · Salida {{ methodLabel(line) }} / {{ destinationLabel(line) }}: {{ line.amount }} {{ line.currency_type_id }}</span>
             </div>
@@ -36,6 +36,9 @@ export default {
     methods:{
         decimal(value) { return exactAmount(value).decimal() },
         money(value) { return `${this.summary.currency_type_id === 'VES' ? 'Bs.' : '$'} ${exactAmount(value).final(2)}` },
+        taxMoney(record, field) {
+            return `${this.summary.currency_type_id === 'VES' ? 'Bs.' : '$'} ${this.displayUnitPrice(record, field)}`;
+        },
         methodLabel(row) { return this.context?.methods?.find(method=>String(method.id) === row.payment_method_type_id)?.description || row.payment_method_type_id },
         destinationLabel(row) {
             if (row.reused) return 'Cobro ya registrado'

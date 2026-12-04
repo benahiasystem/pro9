@@ -497,6 +497,20 @@ class ConfigurationController extends Controller
         }
     }
 
+    public function storePriceDisplayDecimals(Request $request)
+    {
+        abort_if(auth()->user()->type === 'integrator', 403);
+        $validated = $request->validate(['price_display_decimals' => ['required', 'integer', 'between:2,10']]);
+
+        $configuration = Configuration::firstOrFail();
+        $visual = (array) $configuration->visual;
+        $visual['price_display_decimals'] = (int) $validated['price_display_decimals'];
+        $configuration->visual = $visual;
+        $configuration->save();
+
+        return ['price_display_decimals' => $configuration->priceDisplayDecimals()];
+    }
+
     public function store(ConfigurationRequest $request)
     {
         $cp = Company::query()
@@ -506,6 +520,7 @@ class ConfigurationController extends Controller
         $id = $request->input('id');
         $configuration = Configuration::findOrFail($id);
         $inputs = $request->all();
+        unset($inputs['visual']['price_display_decimals']);
         // ######## INICIO ENVÍO AUTOMÁTICO HKA ########
         if (array_key_exists('auto_send_hka', $inputs)) {
             if ((bool) $inputs['auto_send_hka'] !== $configuration->auto_send_hka) {

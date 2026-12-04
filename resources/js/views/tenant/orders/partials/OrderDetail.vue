@@ -75,7 +75,7 @@
                                 </td>
                                 <td class="text-center">{{ item.cantidad }}</td>
                                 <td class="text-right">
-                                    {{ item.currency_type.symbol }} {{ Number(item.sale_unit_price).toFixed(2) }}
+                                    {{ item.currency_type.symbol }} {{ displayUnitPrice(item, 'sale_unit_price') }}
                                 </td>
                                 <td class="text-right">
                                     {{ item.currency_type.symbol }} {{ Number(item.sub_total).toFixed(2) }}

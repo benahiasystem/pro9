@@ -95,14 +95,14 @@
             <template>
                 <div class="fp-total-row d-flex justify-content-between py-1">
                     <span class="fp-total-label">Subtotal</span>
-                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_taxed')) }}</span>
+                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_taxed').fraction()) }}</span>
                 </div>
                 <div class="fp-total-row d-flex justify-content-between py-1">
                     <!-- ########## INICIO CAMBIO AFECTACIÓN IVA -->
                     <span class="fp-total-label">IVA ({{ ivaPercentageLabel }}%)</span>
                     <!-- ######### FIN CAMBIO AFECTACIÓN IVA -->
                     <!-- ########### FIN CAMBIO IVA VENEZUELA -->
-                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_igv')) }}</span>
+                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_igv').fraction()) }}</span>
                 </div>
                 <div class="fp-total-row d-flex justify-content-between py-1">
                     <span class="fp-total-label">Descuento</span>

@@ -166,7 +166,7 @@
                             class="form-group"
                         >
                             <label class="control-label">Precio Unitario</label>
-                            <el-input
+                            <display-price-input
                                 v-model="form.unit_price"
                                 class="currency-container"
                                 :disabled="
@@ -181,7 +181,7 @@
                                     slot="prepend"
                                     >{{ form.item.currency_type_symbol }}
                                 </template>
-                            </el-input>
+                            </display-price-input>
                             <small
                                 v-if="errors.unit_price"
                                 class="form-control-feedback"

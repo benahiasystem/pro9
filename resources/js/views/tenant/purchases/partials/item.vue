@@ -173,12 +173,12 @@
                                     </div>
                                     <div :class="showCurrencySelector ? 'col-9' : 'col-12'">
                                         <div class="form-group">
-                                            <el-input v-if="form.item.currency_type_id !== undefined"
+                                            <display-price-input v-if="form.item.currency_type_id !== undefined"
                                                       v-model="form.unit_price"
                                                       class="input-with-select"
                                                       :filterable="false"
                                             >
-                                            </el-input>
+                                            </display-price-input>
                                         </div>
                                     </div>
                                 </div>
@@ -204,7 +204,7 @@
                                         <i class="fa fa-info-circle"></i>
                                     </el-tooltip>
                                 </label>
-                                <el-input v-model="sale_unit_price"></el-input>
+                                <display-price-input v-model="sale_unit_price"></display-price-input>
                                 <small v-if="errors.sale_unit_price"
                                        class="form-control-feedback"
                                        v-text="errors.sale_unit_price[0]"></small>

@@ -3,6 +3,10 @@ import './mobile-app-behavior';
 
 import Vue from 'vue'
 import store from './store'
+import DisplayPriceInput from './components/DisplayPriceInput.vue'
+import { formatDisplayPrice, priceDisplayDecimals } from './helpers/price-display'
+import { posPriceAmount } from './helpers/pos-invoice-line'
+
 import ElementUI from 'element-ui'
 
 import lang from 'element-ui/lib/locale/lang/es'
@@ -132,6 +136,25 @@ function momentToElementUIFormat(token) {
     if (!token) return '';
     return String(token).replace(/YYYY/g, 'yyyy').replace(/DD/g, 'dd').replace(/\bA\b/g, 'a');
 }
+
+Vue.component('display-price-input', DisplayPriceInput)
+Vue.mixin({
+    methods: {
+        displayPosUnitPrice(item) {
+            try {
+                return this.displayUnitPrice(posPriceAmount(item).fraction())
+            } catch (_) {
+                return this.displayUnitPrice(item?.sale_unit_price)
+            }
+        },
+        displayUnitPrice(record, field, options = {}) {
+            return formatDisplayPrice(record, field, {
+                decimals: this.$store?.state.config?.price_display_decimals ?? priceDisplayDecimals(),
+                ...options,
+            })
+        },
+    },
+})
 
 Vue.mixin({
     computed: {

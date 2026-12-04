@@ -72,13 +72,13 @@
             <div class="pos-checkout__totals">
                 <div class="pos-checkout__total-row">
                     <span>Subtotal</span>
-                    <span>{{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_taxed')) }}</span>
+                    <span>{{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_taxed').fraction()) }}</span>
                 </div>
                 <div class="pos-checkout__total-row">
                     <!-- ########## INICIO CAMBIO IGV A IVA -->
                     <span>IVA</span>
                     <!-- ######### FIN CAMBIO IGV A IVA -->
-                    <span>{{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_igv')) }}</span>
+                    <span>{{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_igv').fraction()) }}</span>
                 </div>
                 <!-- ########## INICIO SIN DETRACCIONES E ISC -->
                 <!-- ######### FIN SIN DETRACCIONES E ISC -->

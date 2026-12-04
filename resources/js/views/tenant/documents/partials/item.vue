@@ -184,7 +184,7 @@
                                                                     <small class="text-muted ms-2">{{ variation.internal_id }}<template v-if="variation.barcode"> · {{ variation.barcode }}</template></small>
                                                                 </span>
                                                                 <span class="text-end" style="line-height: 1.3;">
-                                                                    {{ option.currency_type_symbol }} {{ variation.sale_unit_price }}
+                                                                    {{ option.currency_type_symbol }} {{ displayUnitPrice(variation, 'sale_unit_price') }}
                                                                     <small class="d-block" :class="variationStockClass(variation)">
                                                                         <template v-if="variationStockClass(variation) !== 'text-danger'">{{ formatVariationStock(variation.stock) }} disponibles</template>
                                                                         <template v-else>Sin stock</template>
@@ -645,7 +645,7 @@
                                                         size="small"
                                                         :type="isSelectedUnitPrice(row, p) ? 'primary' : 'default'"
                                                         @click.prevent="selectManualPrice(row, p)"
-                                                    >{{ p.label }} - {{ p.price }}</el-button>
+                                                    >{{ p.label }} - {{ displayUnitPrice(p, 'price') }}</el-button>
                                                 </div>
                                                 <div v-else class="text-muted">
                                                     <small>Sin precios configurados</small>

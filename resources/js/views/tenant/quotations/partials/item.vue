@@ -313,7 +313,7 @@
                                         changeCurrencyFromParent
                                 "
                             >
-                                <el-input
+                                <display-price-input
                                     v-model="form.unit_price"
                                     class="currency-container"
                                     :disabled="
@@ -335,10 +335,10 @@
                                             :value="option.id"
                                         ></el-option>
                                     </el-select>
-                                </el-input>
+                                </display-price-input>
                             </template>
                             <template v-else>
-                                <el-input
+                                <display-price-input
                                     v-model="form.unit_price"
                                     class="currency-container"
                                     :disabled="
@@ -354,7 +354,7 @@
                                     >
                                         {{ form.item.currency_type_symbol }}
                                     </template>
-                                </el-input>
+                                </display-price-input>
                             </template>
 
                             <small
@@ -545,7 +545,7 @@
                                                         size="small"
                                                         :type="isSelectedUnitPrice(row, p) ? 'primary' : 'default'"
                                                         @click.prevent="selectedPrice(row, p)"
-                                                    >{{ p.label }} - {{ p.price }}</el-button>
+                                                    >{{ p.label }} - {{ displayUnitPrice(p, 'price') }}</el-button>
                                                 </div>
                                                 <div v-else class="text-muted">
                                                     <small>Sin precios configurados</small>

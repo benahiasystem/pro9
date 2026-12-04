@@ -220,8 +220,8 @@
                                                 </td>
                                                 <td class="text-center">{{row.item.unit_type_id}}</td>
                                                 <td class="text-center">{{row.quantity}}</td>
-                                                <!-- <td class="text-right">{{currency_type.symbol}} {{row.unit_price}}</td> -->
-                                                <td class="text-center">{{ currency_type.symbol }} {{ getFormatUnitPriceRow(row.unit_price) }}</td>
+                                                <!-- <td class="text-right">{{currency_type.symbol}} {{ displayUnitPrice(row, 'unit_price') }}</td> -->
+                                                <td class="text-center">{{ currency_type.symbol }} {{ displayUnitPrice(row, 'unit_price') }}</td>
 
                                                 <td class="text-center">{{currency_type.symbol}} {{row.total_value}}</td>
                                                 <!--<td class="text-right">{{ currency_type.symbol }} {{ row.total_charge }}</td>-->
@@ -261,8 +261,8 @@
                                     <div class="order-edit-summary__row" v-if="form.total_free > 0"><span>OP.GRATUITAS:</span><span>{{ currency_type.symbol }} {{ form.total_free }}</span></div>
                                     <div class="order-edit-summary__row" v-if="form.total_unaffected > 0"><span>Total no sujeto:</span><span>{{ currency_type.symbol }} {{ form.total_unaffected }}</span></div>
                                     <div class="order-edit-summary__row" v-if="form.total_exonerated > 0"><span>Total exento:</span><span>{{ currency_type.symbol }} {{ form.total_exonerated }}</span></div>
-                                    <div class="order-edit-summary__row" v-if="form.total_taxed > 0"><span>Base imponible:</span><span>{{ currency_type.symbol }} {{ form.total_taxed }}</span></div>
-                                    <div class="order-edit-summary__row" v-if="form.total_igv > 0"><span>IVA:</span><span>{{ currency_type.symbol }} {{ form.total_igv }}</span></div>
+                                    <div class="order-edit-summary__row" v-if="form.total_taxed > 0"><span>Base imponible:</span><span>{{ currency_type.symbol }} {{ displayUnitPrice(form, 'total_taxed') }}</span></div>
+                                    <div class="order-edit-summary__row" v-if="form.total_igv > 0"><span>IVA:</span><span>{{ currency_type.symbol }} {{ displayUnitPrice(form, 'total_igv') }}</span></div>
                                     <div class="order-edit-summary__row order-edit-summary__total" v-if="form.total > 0"><b>TOTAL A PAGAR:</b><span>{{ currency_type.symbol }} {{ form.total }}</span></div>
                                 </div>
                             </div>

@@ -29,13 +29,16 @@ function load(file) {
     return exports
 }
 const component = load(file).default
+const {formatDisplayPrice} = require('./helpers/load-module.cjs')(path.resolve('resources/js/helpers/price-display.js'))
 function settings() { return {enabled:true, rate:'3.000000000000', loaded:true, loading:false, error:''} }
-function makeSummary(props = {}) {
+function makeSummary(props = {}, decimals = 2) {
     const parentState = Vue.observable({
         document:{currency_type_id:'VES', exchange_rate_sale:'40', total_taxed:'100', total_igv:'16'},
         ivaRate:'0.16', settings:settings(), currencyTypes:[{id:'VES', symbol:'Bs.'}, {id:'USD', symbol:'$'}], ...props,
     })
-    return new Vue({...component, ...compiler.compileToFunctions(summarySource.template.content), propsData:parentState})
+    return new Vue({...component, ...compiler.compileToFunctions(summarySource.template.content), propsData:parentState,
+        methods: {...component.methods, displayUnitPrice: (value, field, options) =>
+            formatDisplayPrice(value, field, {...options, decimals})}})
 }
 function text(node) { return (node.text || '') + (node.children || []).map(text).join('') }
 function cell(view, id) {
@@ -56,14 +59,20 @@ test('the approved table renders the voucher IVA and formats bolívares only at 
     const document = {currency_type_id:'VES', total_taxed:'646.551724137931', total_igv:'103.448275862069',
         calculation_snapshot:exactSnapshot({total_taxed:exactAmount('18750').dividedBy('29'), total_igv:exactAmount('3000').dividedBy('29')})}
     const before = JSON.stringify(document)
-    const view = makeSummary({document})
-    for (const header of ['Impuesto', 'Monto Imponible', 'Monto de Impuestos']) assert.match(text(view._render()), new RegExp(header))
-    assert.equal(cell(view, 'iva-taxable-base'), 'Bs. 646,55')
-    assert.equal(cell(view, 'iva-tax-amount'), 'Bs. 103,45')
-    assert.equal(cell(view, 'igtf-taxable-base'), 'Bs. 0,00')
-    assert.equal(cell(view, 'igtf-tax-amount'), 'Bs. 0,00')
-    assert.equal(JSON.stringify(document), before)
-    view.$destroy()
+    for (const [decimals, base, tax] of [
+        [2, '646,55', '103,45'],
+        [4, '646,5517', '103,4483'],
+        [10, '646,5517241379', '103,4482758621'],
+    ]) {
+        const view = makeSummary({document}, decimals)
+        for (const header of ['Impuesto', 'Monto Imponible', 'Monto de Impuestos']) assert.match(text(view._render()), new RegExp(header))
+        assert.equal(cell(view, 'iva-taxable-base'), 'Bs. ' + base)
+        assert.equal(cell(view, 'iva-tax-amount'), 'Bs. ' + tax)
+        assert.equal(cell(view, 'igtf-taxable-base'), 'Bs. 0,00')
+        assert.equal(cell(view, 'igtf-tax-amount'), 'Bs. 0,00')
+        assert.equal(JSON.stringify(document), before)
+        view.$destroy()
+    }
 })
 
 test('IGTF uses only net subject dollars at each receipt rate and the tax actually collected', async () => {

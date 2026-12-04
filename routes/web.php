@@ -146,6 +146,7 @@ if ($hostname) {
             Route::get('configurations/create', 'Tenant\ConfigurationController@create')->name('tenant.configurations.create');
             Route::get('configurations/record', 'Tenant\ConfigurationController@record');
             Route::post('configurations', 'Tenant\ConfigurationController@store');
+            Route::post('configurations/price-display-decimals', 'Tenant\ConfigurationController@storePriceDisplayDecimals');
             Route::post('configurations/test-email', 'Tenant\ConfigurationController@testEmail');
 
             // Help Center

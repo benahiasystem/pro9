@@ -489,7 +489,7 @@
                                                 @click.prevent="selectedPrice(row, p)"
                                                 :type="isSelectedUnitPrice(row, p) ? 'primary' : 'default'"
                                             >
-                                                {{ p.label }} - {{ p.price }}
+                                                {{ p.label }} - {{ displayUnitPrice(p, 'price') }}
                                             </el-button>
                                         </div>
                                         <div v-else class="text-muted">

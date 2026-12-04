@@ -312,7 +312,7 @@
                                 </tr>
                                 <tr v-if="form.total_taxed > 0">
                                     <td>Base imponible:</td>
-                                    <td>{{ currency_type.symbol }} {{ form.total_taxed }}</td>
+                                    <td>{{ currency_type.symbol }} {{ displayUnitPrice(form, 'total_taxed') }}</td>
                                 </tr>
                                 <tr v-if="form.total_prepayment > 0">
                                     <td>ANTICIPOS:</td>
@@ -322,7 +322,7 @@
                                     <!-- ########### INICIO CAMBIO IVA VENEZUELA -->
                                     <td>IVA:</td>
                                     <!-- ########### FIN CAMBIO IVA VENEZUELA -->
-                                    <td>{{ currency_type.symbol }} {{ form.total_igv }}</td>
+                                    <td>{{ currency_type.symbol }} {{ displayUnitPrice(form, 'total_igv') }}</td>
                                 </tr>
 
 

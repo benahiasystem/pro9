@@ -2271,10 +2271,10 @@
                                     @{{ row.currency_type_symbol }} @{{ quoteOriginalPrice(row) }}
                                 </span>
                                 <span class="price text-muted" v-if="showCartPrices && isQuotationCheckout">
-                                    @{{ row.currency_type_symbol }} @{{ row.sale_unit_price }}
+                                    @{{ row.currency_type_symbol }} @{{ displayUnitPrice(row, 'sale_unit_price') }}
                                 </span>
                                 <span class="price text-muted" v-else-if="showCartPrices && checkoutPreviewItem(row.id)">
-                                    Bs. @{{ checkoutPreviewItem(row.id).unit_price }}
+                                    Bs. @{{ displayUnitPrice(checkoutPreviewItem(row.id), 'unit_price') }}
                                 </span>
                             </div>
 
@@ -3200,13 +3200,13 @@
                         </tr>
                         <tr v-if="summary.total_taxed > 0">
                             <td>Base imponible</td>
-                            <td>Bs. @{{ summary.total_taxed }}</td>
+                            <td>Bs. @{{ displayUnitPrice(summary, 'total_taxed') }}</td>
                         </tr>
                         <tr v-if="summary.total_igv > 0">
                             {{-- ########## INICIO CAMBIO IGV A IVA --}}
                             <td>IVA (16%)</td>
                             {{-- ######### FIN CAMBIO IGV A IVA --}}
-                            <td>Bs. @{{ summary.total_igv }}</td>
+                            <td>Bs. @{{ displayUnitPrice(summary, 'total_igv') }}</td>
                         </tr>
                         <tr v-if="!isQuotationCheckout && appliedCoupon && appliedCoupon.code">
                             <td>

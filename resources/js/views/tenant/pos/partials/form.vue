@@ -181,7 +181,7 @@
                                     <div class="col-md-4">
                                         <div class="form-group" :class="{'has-danger': errors.sale_unit_price}">
                                             <label class="control-label">Precio Unitario (Venta) <small v-if="form.has_igv">(con IVA)</small> <small v-else>(sin IVA)</small><span class="text-danger">*</span></label>
-                                            <el-input v-model="form.sale_unit_price" dusk="sale_unit_price" @input="calculatePercentageOfProfitBySale" @focus="$event.target.select()"></el-input>
+                                            <display-price-input v-model="form.sale_unit_price" dusk="sale_unit_price" @input="calculatePercentageOfProfitBySale" @focus="$event.target.select()"></display-price-input>
                                             <small v-if="saleUnitPriceBreakdown" class="text-muted">{{ saleUnitPriceBreakdown }}</small>
                                             <small class="form-control-feedback" v-if="errors.sale_unit_price" v-text="errors.sale_unit_price[0]"></small>
                                         </div>
@@ -227,7 +227,7 @@
                                     <div class="col-md-4">
                                         <div class="form-group" :class="{'has-danger': errors.purchase_unit_price}">
                                             <label class="control-label">Precio Unitario (Compra) <small v-if="purchaseIncludesIgv">(con IVA)</small> <small v-else>(sin IVA)</small></label>
-                                            <el-input v-model="form.purchase_unit_price" dusk="purchase_unit_price" @input="calculatePercentageOfProfitByPurchase"></el-input>
+                                            <display-price-input v-model="form.purchase_unit_price" dusk="purchase_unit_price" @input="calculatePercentageOfProfitByPurchase"></display-price-input>
                                             <small v-if="purchaseUnitPriceBreakdown" class="text-muted">{{ purchaseUnitPriceBreakdown }}</small>
                                             <small class="form-control-feedback" v-if="errors.purchase_unit_price" v-text="errors.purchase_unit_price[0]"></small>
                                         </div>

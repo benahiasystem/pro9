@@ -251,7 +251,7 @@
                                             </button>
                                             ({{ item.unit_type_id }})
                                             {{ item.currency_type_symbol }}
-                                            {{ item.sale_unit_price }}
+                                            {{ displayPosUnitPrice(item) }}
                                         </h5>
                                     </template>
                                     <template v-else>

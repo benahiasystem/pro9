@@ -116,8 +116,8 @@
                                 <td >{{ (row.state_type_id == '11') ? "0.00" : row.total_unaffected }}</td>
                                 <td >{{ (row.state_type_id == '11') ? "0.00" : row.total_exonerated }}</td>
     
-                                <td>{{ (row.state_type_id == '11') ? "0.00" : row.total_taxed}}</td>
-                                <td>{{ (row.state_type_id == '11') ? "0.00" : row.total_igv}}</td>
+                                <td>{{ row.state_type_id == '11' ? displayUnitPrice('0') : displayUnitPrice(row, 'total_taxed') }}</td>
+                                <td>{{ row.state_type_id == '11' ? displayUnitPrice('0') : displayUnitPrice(row, 'total_igv') }}</td>
                                 <td>{{ (row.state_type_id == '11') ? "0.00" : row.total}}</td>
     
                                 <template v-if="configuration.enabled_sales_agents">

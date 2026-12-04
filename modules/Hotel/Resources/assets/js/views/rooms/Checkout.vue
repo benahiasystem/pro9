@@ -81,7 +81,7 @@
                                     </tr>
                                     <tr>
                                         <td>1</td>
-                                        <td class="text-start">{{ room.item.unit_price | toDecimals }}</td>
+                                        <td class="text-start">{{ displayUnitPrice(room.item, 'unit_price') }}</td>
                                         <td>{{ room.item.quantity }}</td>
                                         <td class="float-right">
                                             <div class="d-d-inline-block"

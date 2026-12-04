@@ -239,9 +239,9 @@
                                             <!-- <td class="text-start">{{ row.warehouse_description }}</td> -->
                                             <td class="text-center">{{ row.item.unit_type_id }}</td>
                                             <td class="text-end">{{ row.quantity }}</td>
-                                            <!-- <td class="text-end">{{ currency_type.symbol }} {{ row.unit_price }}</td> -->
+                                            <!-- <td class="text-end">{{ currency_type.symbol }} {{ displayUnitPrice(row, 'unit_price') }}</td> -->
                                             <td class="text-end">{{ currency_type.symbol }}
-                                                {{ formatDecimal(row.unit_price) }}
+                                                {{ displayUnitPrice(row, 'unit_price') }}
                                             </td>
                                             <td class="text-end">
                                                 {{ currency_type.symbol }} {{ formatDecimal(row.total_discount) }}

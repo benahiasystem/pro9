@@ -267,7 +267,7 @@ export default {
         },
         formatPrice(price) {
             const p = Number(price) || 0
-            return p === 0 ? 'Gratuito' : `Bs. ${p.toFixed(2)}`
+            return p === 0 ? 'Gratuito' : `Bs. ${this.displayUnitPrice(price)}`
         },
         priceLabel(opt) {
             const p = Number(opt.price) || 0

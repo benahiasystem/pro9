@@ -639,6 +639,9 @@ class Item extends ModelTenant
     public function getStockByWarehouseMain()
     {
         $warehouse = Warehouse::where('establishment_id', 1)->first();
+        if (!$warehouse) {
+            return 0;
+        }
         $item_warehouse = $this->warehouses->where('warehouse_id',$warehouse->id)->first();
         return ($item_warehouse) ? $item_warehouse->stock : 0;
     }
@@ -1762,7 +1765,8 @@ class Item extends ModelTenant
         if (!$has_igv) {
             $salePriceWithIgv = $salePriceWithIgv->multipliedBy($igv);
         }
-        $salePriceWithIgv = \App\Support\Exact\Decimal::format($salePriceWithIgv, $decimal_units, '.', '');
+        $displayPriceWithIgv = D::format($salePriceWithIgv, $configuration->priceDisplayDecimals(), '.', '');
+        $salePriceWithIgv = D::format($salePriceWithIgv, $decimal_units, '.', '');
         $currency = $this->currency_type;
         if(empty($currency )){
             $currency = new CurrencyType();
@@ -1831,6 +1835,9 @@ class Item extends ModelTenant
             'has_igv_description' => $has_igv_description,
             'purchase_has_igv_description' => $purchase_has_igv_description,
             'sale_unit_price' => $show_sale_unit_price,
+            'display_sale_unit_price' => $currency->symbol.' '.D::format(D::read($this, 'sale_unit_price'), $configuration->priceDisplayDecimals(), '.', ''),
+            'display_purchase_unit_price' => $currency->symbol.' '.D::format(D::read($this, 'purchase_unit_price'), $configuration->priceDisplayDecimals(), '.', ''),
+            'display_sale_unit_price_with_igv' => "{$currency->symbol} $displayPriceWithIgv",
             // 'sale_unit_price' => "{$currency->symbol} {$this->sale_unit_price}",
             'sale_unit_price_with_igv' => "{$currency->symbol} $salePriceWithIgv",
             'purchase_unit_price' => "{$currency->symbol} {$this->purchase_unit_price}",
