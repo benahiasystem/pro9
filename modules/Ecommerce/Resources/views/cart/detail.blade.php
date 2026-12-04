@@ -3410,7 +3410,7 @@
                 <p class="payment-success-sub">Usa los datos a continuación para realizar tu pago.</p>
             </template>
             <template v-else>
-                <h3 id="payment-success-title">¡Pago realizado!</h3>
+                <h3 id="payment-success-title">@{{ successPaymentLabel === getPaymentMethodLabel('efectivo') ? 'Pedido registrado' : '¡Pago realizado!' }}</h3>
                 <p class="payment-success-sub">Tu pedido fue registrado con éxito.</p>
             </template>
 
