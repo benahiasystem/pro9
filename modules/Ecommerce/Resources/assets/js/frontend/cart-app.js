@@ -373,10 +373,10 @@ var app_cart = new Vue({
             if (!name || !number) {
                 return false;
             }
-            if (docType === '1' && number.replace(/\D/g, '').length !== 8) {
+            if (docType === '1' && !/^[0-9]{6,8}$/.test(number.replace(/\D/g, ''))) {
                 return false;
             }
-            if (docType === '6' && number.replace(/\D/g, '').length !== 11) {
+            if (docType === '6' && !/^(?:[0-9]{9}|[0-9]{11})$/.test(number.replace(/\D/g, ''))) {
                 return false;
             }
             if (!this.isPickupMode && !(this.form_contact.address || '').trim()) {
@@ -445,10 +445,10 @@ var app_cart = new Vue({
             if (!name || !number) {
                 return false;
             }
-            if (docType === '1' && cleanNumber.length !== 8) {
+            if (docType === '1' && !/^[0-9]{6,8}$/.test(cleanNumber)) {
                 return false;
             }
-            if (docType === '6' && cleanNumber.length !== 11) {
+            if (docType === '6' && !/^(?:[0-9]{9}|[0-9]{11})$/.test(cleanNumber)) {
                 return false;
             }
 
@@ -526,8 +526,7 @@ var app_cart = new Vue({
         invoiceTypeLabel: function () {
             const num = this.user && this.user.number ? String(this.user.number).trim() : '';
             // ########## INICIO CAMBIO SOLO FACTURA Y NOTA DE VENTA
-            if (num.length === 8)  return 'Nota de Venta';
-            if (num.length === 11) return 'Factura';
+            if (String(this.user?.identity_document_type_id || '') === '6' || num.length === 11) return 'Factura';
             return 'Nota de Venta';
             // ######### FIN CAMBIO SOLO FACTURA Y NOTA DE VENTA
         },
@@ -1055,10 +1054,10 @@ var app_cart = new Vue({
 
             if (!number) {
                 errors.push('número de documento');
-            } else if (docType === '1' && number.replace(/\D/g, '').length !== 8) {
-                errors.push('Cédula de 8 dígitos');
-            } else if (docType === '6' && number.replace(/\D/g, '').length !== 11) {
-                errors.push('RIF de 11 dígitos');
+            } else if (docType === '1' && !/^[0-9]{6,8}$/.test(number.replace(/\D/g, ''))) {
+                errors.push('cédula válida');
+            } else if (docType === '6' && !/^(?:[0-9]{9}|[0-9]{11})$/.test(number.replace(/\D/g, ''))) {
+                errors.push('RIF válido');
             }
 
             return errors;
@@ -1403,8 +1402,7 @@ var app_cart = new Vue({
             }
 
             const number = this.normalizeGuestPhone(this.guest_form.number || '');
-            const expectedLength = docType === '6' ? 11 : 8;
-            if (number.length !== expectedLength) {
+            if (!(docType === '6' ? /^(?:[0-9]{9}|[0-9]{11})$/ : /^[0-9]{6,8}$/).test(number)) {
                 return false;
             }
 
@@ -1560,9 +1558,8 @@ var app_cart = new Vue({
             }
 
             const number = String(value !== undefined ? value : this.guest_form.number || '').replace(/\D/g, '');
-            const expectedLength = docType === '6' ? 11 : 8;
 
-            if (number.length !== expectedLength) {
+            if (!/^(?:[0-9]{9}|[0-9]{11})$/.test(number)) {
                 this.guestDocumentStatus = null;
                 this.guestExistingCustomer = false;
                 this.clearGuestAutoFilledAddress();
@@ -1585,9 +1582,8 @@ var app_cart = new Vue({
             }
 
             const cleanNumber = String(number || this.guest_form.number || '').replace(/\D/g, '');
-            const expectedLength = docType === '6' ? 11 : 8;
 
-            if (cleanNumber.length !== expectedLength) {
+            if (!/^(?:[0-9]{9}|[0-9]{11})$/.test(cleanNumber)) {
                 return;
             }
 
@@ -1597,7 +1593,7 @@ var app_cart = new Vue({
             try {
                 const searchUrl = window.__routes?.search_document || '/ecommerce/search-document';
                 const response = await axios.get(`${searchUrl}/${cleanNumber}`, {
-                    params: { checkout: 1 },
+                    params: { checkout: 1, identity_document_type_id: docType },
                 });
                 const data = response.data || {};
 
@@ -1913,10 +1909,10 @@ var app_cart = new Vue({
 
             if (!number) {
                 errors.push('número de documento');
-            } else if (docType === '1' && cleanNumber.length !== 8) {
-                errors.push('Cédula de 8 dígitos');
-            } else if (docType === '6' && cleanNumber.length !== 11) {
-                errors.push('RIF de 11 dígitos');
+            } else if (docType === '1' && !/^[0-9]{6,8}$/.test(cleanNumber)) {
+                errors.push('cédula válida');
+            } else if (docType === '6' && !/^(?:[0-9]{9}|[0-9]{11})$/.test(cleanNumber)) {
+                errors.push('RIF válido');
             }
 
             return errors;

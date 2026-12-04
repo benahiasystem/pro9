@@ -22,7 +22,8 @@ class OrderStatusChanged extends Mailable
             ? "Estado de su pedido " . $this->data['order']['number_document']
             : 'Estado de su pedido';
 
-        return $this->subject($subject)
+        return $this->from(config('mail.from.address') ?: config('mail.username'), config('mail.from.name'))
+            ->subject($subject)
             ->view('ecommerce::mail.notify_client', $this->data);
     }
 }
