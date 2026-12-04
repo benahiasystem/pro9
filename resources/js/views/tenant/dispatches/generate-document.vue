@@ -189,7 +189,7 @@
                         <tbody>
                         <tr v-for="(item, index) in document.items" :key="index">
                             <td>{{ item.item.description }}</td><td>{{ item.quantity }}</td>
-                            <td>{{ (currency_type || {}).symbol || document.currency_type_id }} {{ item.unit_price }}</td>
+                            <td>{{ (currency_type || {}).symbol || document.currency_type_id }} {{ displayUnitPrice(item, 'unit_price') }}</td>
                             <td>{{ (currency_type || {}).symbol || document.currency_type_id }} {{ item.total }}</td>
                         </tr>
                         </tbody>

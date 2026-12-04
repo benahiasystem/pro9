@@ -113,6 +113,11 @@ final class StorefrontCheckoutCalculation
                 'sale_affectation_igv_type_id'=>$row['affectation_igv_type_id'],
                 'cantidad'=>D::represent($row['quantity']),'sale_unit_price'=>D::represent($row['unit_price_ves']),
                 'sub_total'=>D::represent($row['subtotal_ves']),
+                'calculation_snapshot'=>D::snapshot([
+                    'cantidad'=>$row['quantity'],
+                    'sale_unit_price'=>$row['unit_price_ves'],
+                    'sub_total'=>$row['subtotal_ves'],
+                ]),
                 'campaign_discount_embedded'=>!D::of($row['campaign']['discount'])->isZero(),
                 'discount_campaign_id'=>$row['campaign']['campaign_id'],
                 'discount_campaign_name'=>$row['campaign']['campaign_name'],

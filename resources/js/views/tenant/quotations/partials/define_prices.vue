@@ -52,7 +52,7 @@
                                 <el-input v-model="row.quantity" inputmode="decimal" aria-label="Cantidad" style="width:100px"></el-input>
                             </td>
                             <td class="text-right">
-                                <el-input v-model="row.unit_price" inputmode="decimal" aria-label="Precio unitario" style="width:110px"></el-input>
+                                <display-price-input v-model="row.unit_price" inputmode="decimal" aria-label="Precio unitario" style="width:110px"></display-price-input>
                             </td>
                             <td class="text-right">
                                 <el-input v-model="row.discount_percentage" inputmode="decimal" aria-label="Descuento porcentual" style="width:90px"></el-input>
@@ -68,8 +68,8 @@
                 <div v-if="isPositive(summary.total_discount)">
                     <strong>Descuentos:</strong> {{ currencySymbol }} {{ formatMoney(summary.total_discount) }}
                 </div>
-                <div><strong>Base imponible:</strong> {{ currencySymbol }} {{ formatMoney(summary.total_taxed) }}</div>
-                <div><strong>IVA:</strong> {{ currencySymbol }} {{ formatMoney(summary.total_igv) }}</div>
+                <div><strong>Base imponible:</strong> {{ currencySymbol }} {{ displayUnitPrice(summary, 'total_taxed') }}</div>
+                <div><strong>IVA:</strong> {{ currencySymbol }} {{ displayUnitPrice(summary, 'total_igv') }}</div>
                 <div class="h5 mb-0 mt-1"><strong>Total:</strong> {{ currencySymbol }} {{ formatMoney(summary.total) }}</div>
             </div>
         </div>

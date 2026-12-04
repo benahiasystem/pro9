@@ -252,10 +252,10 @@
                                                     }}<br/><small>{{ row.affectation_igv_type.description }}</small>
                                                 </td>
                                                 <td class="text-end">{{ getSymbol(currency_type) }}
-                                                                       {{ getFormatUnitPriceRow(row.unit_value) }}
+                                                                       {{ displayUnitPrice(row, 'unit_value') }}
                                                 </td>
                                                 <td class="text-end">{{ getSymbol(currency_type) }}
-                                                                       {{ getFormatUnitPriceRow(row.unit_price) }}
+                                                                       {{ displayUnitPrice(row, 'unit_price') }}
                                                 </td>
 
                                                 <td class="text-end">{{ getSymbol(currency_type) }}
@@ -467,7 +467,7 @@
                             </span>
                                 </td>
                                 <td class="text-center">{{ row.currency_type_id }}</td>
-                                <td class="text-end">{{ row.total_igv }}</td>
+                                <td class="text-end">{{ displayUnitPrice(row, 'total_igv') }}</td>
                                 <td class="text-end">{{ row.total }}</td>
                                 <td class="text-end">{{ row.balance }}</td>
                                 <td class="text-center">

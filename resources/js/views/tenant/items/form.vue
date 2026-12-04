@@ -91,10 +91,10 @@
                         <!-- ########## INICIO CAMBIO IGV A IVA -->
                         <label class="control-label">Precio Unitario <template><small v-if="form.has_igv">(con IVA)</small> <small v-else>(SIN IVA)</small></template><span class="text-danger">*</span></label>
                         <!-- ######### FIN CAMBIO IGV A IVA -->
-                        <el-input v-model="form.sale_unit_price"
+                        <display-price-input v-model="form.sale_unit_price"
                                   class="input-select-all"
                                   dusk="sale_unit_price"
-                                  @input="calculatePercentageOfProfitBySale"></el-input>
+                                  @input="calculatePercentageOfProfitBySale"></display-price-input>
                         <small :style="saleUnitPriceBreakdown ? 'opacity: 1' : 'opacity: 0'" class="text-muted">
                             <template v-if="saleUnitPriceBreakdown">
                                 {{ saleUnitPriceBreakdown }}
@@ -319,9 +319,9 @@
                         <!-- ########## INICIO CAMBIO IGV A IVA -->
                         <label class="control-label">Precio Unitario (Compra) <template><small v-if="form.purchase_has_igv">(con IVA)</small> <small v-else>(SIN IVA)</small></template></label>
                         <!-- ######### FIN CAMBIO IGV A IVA -->
-                        <el-input v-model="form.purchase_unit_price"
+                        <display-price-input v-model="form.purchase_unit_price"
                                   class="input-select-all"
-                                  @input="calculatePercentageOfProfitByPurchase"></el-input>
+                                  @input="calculatePercentageOfProfitByPurchase"></display-price-input>
                         <small v-if="errors.purchase_unit_price"
                                class="form-control-feedback"
                                v-text="errors.purchase_unit_price[0]"></small>
@@ -1087,7 +1087,7 @@
                                             </td>
                                             <td>{{ row.internal_id }}</td>
                                             <td>{{ row.barcode }}</td>
-                                            <td class="text-end">{{ row.sale_unit_price }}</td>
+                                            <td class="text-end">{{ displayUnitPrice(row, 'sale_unit_price') }}</td>
                                             <td class="text-end">{{ row.stock }}</td>
                                         </tr>
                                         </tbody>
@@ -1226,7 +1226,7 @@
                                                        v-text="variationError(index, 'barcode')"></small>
                                             </td>
                                             <td>
-                                                <el-input v-model="row.sale_unit_price" size="small" type="number" step="0.01" min="0"></el-input>
+                                                <display-price-input v-model="row.sale_unit_price" size="small" type="number" step="0.01" min="0"></display-price-input>
                                                 <small v-if="variationError(index, 'sale_unit_price')"
                                                        class="form-control-feedback text-danger"
                                                        v-text="variationError(index, 'sale_unit_price')"></small>
@@ -1283,10 +1283,10 @@
                                 <!-- ########## INICIO CAMBIO IGV A IVA -->
                                 <label class="control-label">Precio Unitario <template><small v-if="form.purchase_has_igv">(con IVA)</small> <small v-else>(SIN IVA)</small></template></label>
                                 <!-- ######### FIN CAMBIO IGV A IVA -->
-                                <el-input v-model="form.purchase_unit_price"
+                                <display-price-input v-model="form.purchase_unit_price"
                                           class="input-select-all"
                                           dusk="purchase_unit_price"
-                                          @input="calculatePercentageOfProfitByPurchase"></el-input>
+                                          @input="calculatePercentageOfProfitByPurchase"></display-price-input>
                                 <small :style="purchaseUnitPriceBreakdown ? 'opacity: 1' : 'opacity: 0'" class="text-muted">
                                     <template v-if="purchaseUnitPriceBreakdown">
                                         {{ purchaseUnitPriceBreakdown }}
@@ -1471,9 +1471,9 @@
                             <div :class="{'has-danger': errors.purchase_unit_price}"
                                  class="form-group">
                                 <label class="control-label">Precio Unitario</label>
-                                <el-input v-model="form.purchase_unit_price"
+                                <display-price-input v-model="form.purchase_unit_price"
                                           dusk="purchase_unit_price"
-                                          @input="calculatePercentageOfProfitByPurchase"></el-input>
+                                          @input="calculatePercentageOfProfitByPurchase"></display-price-input>
                                 <small v-if="errors.purchase_unit_price"
                                        class="form-control-feedback"
                                        v-text="errors.purchase_unit_price[0]"></small>

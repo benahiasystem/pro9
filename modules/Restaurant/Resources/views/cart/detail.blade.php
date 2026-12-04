@@ -40,7 +40,7 @@
                                 <a href="#">@{{ row.description }}</a>
                             </h2>
                         </td>
-                        <td>@{{ row.currency_type_symbol }} @{{ row.sale_unit_price }}</td>
+                        <td>@{{ row.currency_type_symbol }} @{{ displayUnitPrice(row) }}</td>
                         <td>
                             <input class="vertical-quantity form-control input_quantity" :data-product="row.id"
                                 type="text">
@@ -166,13 +166,13 @@
                     </tr>
                     <tr v-if="summary.total_taxed > 0">
                         <td>Base imponible</td>
-                        <td>Bs. @{{ summary.total_taxed }}</td>
+                        <td>Bs. @{{ displayUnitPrice(taxDisplay, 'total_taxed') }}</td>
                     </tr>
                     <tr v-if="summary.total_igv > 0">
                         {{-- ########## INICIO CAMBIO IGV A IVA --}}
                         <td>IVA</td>
                         {{-- ######### FIN CAMBIO IGV A IVA --}}
-                        <td>Bs. @{{ summary.total_igv }}</td>
+                        <td>Bs. @{{ displayUnitPrice(taxDisplay, 'total_igv') }}</td>
                     </tr>
                 </tbody>
                 <tfoot>
@@ -289,6 +289,17 @@
             // ######## FIN POLITICA IDENTIDAD ACTIVA EN VENTAS ########
         },
         computed: {
+            taxDisplay() {
+                const amounts = window.SabStorefrontAmounts;
+                if (!amounts) return this.summary;
+                const gross = amounts.sum(this.records
+                    .filter(item => item.sale_affectation_igv_type_id === '10')
+                    .map(item => item.sub_total ?? '0'));
+                const rate = amounts.amount(@json(\App\Support\Venezuela\Localization::taxPercentage())).dividedBy('100');
+                const base = gross.dividedBy(rate.plus('1'));
+                return { total_taxed: base.fraction(), total_igv: gross.minus(base).fraction() };
+            },
+
             maxLength: function () {
 
                 if (this.typeDocuments === '6') {
@@ -349,6 +360,9 @@
 
         },
         methods: {
+            displayUnitPrice(row) {
+                return window.SabStorefrontAmounts?.unitPrice(row, 'sale_unit_price') ?? row.sale_unit_price;
+            },
             restoreFromLocalStorage() {
                 const savedContact = localStorage.getItem('cart_form_contact');
                 const savedDocument = localStorage.getItem('cart_form_document');

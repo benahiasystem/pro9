@@ -186,9 +186,9 @@
                                             </td>
                                             <td class="text-center">{{ row.item.unit_type_id }}</td>
                                             <td class="text-end">{{ row.quantity }}</td>
-                                            <!-- <td class="text-end">{{currency_type.symbol}} {{row.unit_price}}</td> -->
+                                            <!-- <td class="text-end">{{currency_type.symbol}} {{ displayUnitPrice(row, 'unit_price') }}</td> -->
                                             <td class="text-end">{{ currency_type.symbol }}
-                                                {{ getFormatUnitPriceRow(row.unit_price) }}
+                                                {{ displayUnitPrice(row, 'unit_price') }}
                                             </td>
 
                                             <td class="text-end">{{ currency_type.symbol }} {{ row.total_value }}</td>
@@ -243,11 +243,11 @@
                                 <p class="text-end" v-if="form.total_exonerated > 0">Total exento:
                                     {{ currency_type.symbol }} {{ form.total_exonerated }}</p>
                                 <p class="text-end" v-if="form.total_taxed > 0">Base imponible: {{ currency_type.symbol }}
-                                    {{ form.total_taxed }}</p>
+                                    {{ displayUnitPrice(form, 'total_taxed') }}</p>
                                 <!-- ########## INICIO CAMBIO IGV A IVA -->
                                 <p class="text-end" v-if="form.total_igv > 0">IVA: {{ currency_type.symbol }}
                                 <!-- ######### FIN CAMBIO IGV A IVA -->
-                                    {{ form.total_igv }}</p>
+                                    {{ displayUnitPrice(form, 'total_igv') }}</p>
                                 <h3 class="text-end" v-if="form.total > 0"><b>TOTAL A
                                     PAGAR: </b>{{ currency_type.symbol }} {{ form.total }}</h3>
                             </div>

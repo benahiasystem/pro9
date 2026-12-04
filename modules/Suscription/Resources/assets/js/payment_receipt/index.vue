@@ -205,11 +205,11 @@
 
                         <!-- -- >
                         <td v-if="columns.total_taxed.visible"
-                            class="text-right">{{ row.total_taxed }}
+                            class="text-right">{{ displayUnitPrice(row, 'total_taxed') }}
                         </td>
                         <!-- - ->
                         <td v-if="columns.total_igv.visible"
-                            class="text-right">{{ row.total_igv }}
+                            class="text-right">{{ displayUnitPrice(row, 'total_igv') }}
                         </td>
                         <!-- Total -->
                         <td class="text-end">{{ row.total }}</td>

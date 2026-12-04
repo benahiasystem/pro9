@@ -1,11 +1,13 @@
 import {installCatalogImages} from './tenant/catalog-images'
 import {exactAmount, exactInput, exactSum} from './helpers/exchange-rate-math'
+import {formatDisplayPrice} from './helpers/price-display'
 import {cartQuantity, cartLineAmount} from './helpers/storefront-cart-amounts'
 
 // The classic catalog scripts and Vue checkout use the same rational engine.
 // Persist decimal strings/fractions, never ExactAmount instances containing BigInt.
 window.SabStorefrontAmounts = Object.freeze({
     amount: exactAmount, input: exactInput, sum: exactSum, quantity: cartQuantity, line: cartLineAmount,
+    unitPrice: formatDisplayPrice,
     money: value => exactAmount(value).final(2),
     stock(item) {
         let value = item.stock_max ?? item.stock

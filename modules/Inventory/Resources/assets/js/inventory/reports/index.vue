@@ -212,8 +212,8 @@
                                             <td>{{ row.item_category_name }}</td>
                                             <td class="text-end">{{ row.stock_min }}</td>
                                             <td class="text-end">{{ row.stock }}</td>
-                                            <td class="text-end">{{ row.sale_unit_price }}</td>
-                                            <td class="text-end">{{ row.purchase_unit_price }}</td>
+                                            <td class="text-end">{{ displayUnitPrice(row, 'sale_unit_price') }}</td>
+                                            <td class="text-end">{{ displayUnitPrice(row, 'purchase_unit_price') }}</td>
                                             <td class="text-end">{{ row.profit }}</td>
                                             <td class="text-end">{{ Math.abs(row.profit * row.stock).toFixed(2) }}</td>
                                             <td>{{ row.brand_name }}</td>

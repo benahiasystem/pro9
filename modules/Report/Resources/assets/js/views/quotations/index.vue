@@ -89,8 +89,8 @@
                             <td>{{ row.total_unaffected }}</td>
                             <td>{{ row.total_exonerated }}</td>
 
-                            <td>{{ row.total_taxed }}</td>
-                            <td>{{ row.total_igv }}</td>
+                            <td>{{ displayUnitPrice(row, 'total_taxed') }}</td>
+                            <td>{{ displayUnitPrice(row, 'total_igv') }}</td>
                             <td>{{ row.total }}</td>
                         </tr>
                     </data-table>

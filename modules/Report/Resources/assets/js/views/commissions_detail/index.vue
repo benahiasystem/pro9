@@ -105,9 +105,9 @@
                             <td class="text-center">{{ row.quantity }} {{ row.unit_type_id }}</td>
                             <td class="text-center">{{ row.currency_type_id }}</td>
                             <td class="text-center">
-                                {{ formatNumber(row.purchase_unit_price) }}
+                                {{ displayUnitPrice(row, 'purchase_unit_price') }}
                             </td>
-                            <td class="text-center">{{ formatNumber(row.unit_price) }}</td>
+                            <td class="text-center">{{ displayUnitPrice(row, 'unit_price') }}</td>
 
                             <td class="text-center">{{ formatNumber(row.unit_gain) }}</td>
                             <td class="text-center">

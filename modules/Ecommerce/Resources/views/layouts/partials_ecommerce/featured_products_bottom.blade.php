@@ -1,4 +1,7 @@
 @php
+    $priceDisplayDecimals = \App\Support\Exact\PriceDisplay::precision();
+@endphp
+@php
 
 $currentItem = $record ?? null;
 $currentItemId = data_get($currentItem, 'id');
@@ -55,7 +58,7 @@ $defaultImagePath = $defaultImage === 'imagen-no-disponible.jpg'
                             <div class="d-flex flex-column ml-3" style="gap: 10px; flex-shrink: 0;">
                                 @if($storefront_show_prices ?? true)
                                 <div class="price-box w-100 d-flex flex-column align-items-end m-0">
-                                    <span class="product-price text-nowrap m-0 font-weight-bold" style="font-size: 15px">{{ $item->currency_type_symbol }} {{ number_format($item->sale_unit, 2) }}</span>
+                                    <span class="product-price text-nowrap m-0 font-weight-bold" style="font-size: 15px">{{ $item->currency_type_symbol }} {{ \App\Support\Exact\PriceDisplay::forField($item, 'sale_unit', $priceDisplayDecimals) }}</span>
                                 </div><!-- End .price-box -->
                                 @endif
 

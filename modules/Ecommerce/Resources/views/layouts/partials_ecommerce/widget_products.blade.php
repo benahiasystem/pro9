@@ -1,3 +1,6 @@
+@php
+    $priceDisplayDecimals = \App\Support\Exact\PriceDisplay::precision();
+@endphp
 <div class="widget widget-featured mt-2 d-none">
             <h3 class="widget-title">Productos Destacados</h3>
 
@@ -47,7 +50,7 @@
                                 </div><!-- End .product-container -->
                                 @if($storefront_show_prices ?? true)
                                 <div class="price-box">
-                                    <span class="product-price">{{ $item->currency_type_symbol }} {{ number_format($item->sale_unit, 2) }}</span>
+                                    <span class="product-price">{{ $item->currency_type_symbol }} {{ \App\Support\Exact\PriceDisplay::forField($item, 'sale_unit', $priceDisplayDecimals) }}</span>
                                 </div><!-- End .price-box -->
                                 @endif
                             </div><!-- End .product-details -->
@@ -90,7 +93,7 @@
                                 @if($storefront_show_prices ?? true)
                                 <div class="price-box">
                                     <span class="product-price">
-                                        {{ $item->currency_type_symbol }} {{ number_format($item->sale_unit, 2) }}</span>
+                                        {{ $item->currency_type_symbol }} {{ \App\Support\Exact\PriceDisplay::forField($item, 'sale_unit', $priceDisplayDecimals) }}</span>
                                 </div><!-- End .price-box -->
                                 @endif
                             </div><!-- End .product-details -->

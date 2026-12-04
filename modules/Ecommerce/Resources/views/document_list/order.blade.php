@@ -271,6 +271,9 @@
             });
         },
         methods: {
+            displayUnitPrice(item) {
+                return window.SabStorefrontAmounts?.unitPrice(item, 'sale_unit_price') ?? item.sale_unit_price;
+            },
             close() {
                 this.$emit('update:visible', false);
             }

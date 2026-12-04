@@ -58,7 +58,7 @@
                     <div class="col-md-3">
                         <div class="form-group" :class="{'has-danger': errors.sale_unit_price}">
                             <label class="control-label">Precio Unitario (Venta) <span class="text-danger">*</span></label>
-                            <el-input v-model="form.sale_unit_price" dusk="sale_unit_price" @input="calculatePercentageOfProfitBySale"></el-input>
+                            <display-price-input v-model="form.sale_unit_price" dusk="sale_unit_price" @input="calculatePercentageOfProfitBySale"></display-price-input>
                             <small class="form-control-feedback" v-if="errors.sale_unit_price" v-text="errors.sale_unit_price[0]"></small>
                         </div>
                     </div>
@@ -94,7 +94,7 @@
                                 <tr v-for="(row, index) in form.individual_items" :key="index">
                                     <td>{{index + 1}}</td>
                                     <td>{{row.full_description}}</td>
-                                    <td class="text-center">{{row.sale_unit_price}}</td>
+                                    <td class="text-center">{{ displayUnitPrice(row, 'sale_unit_price') }}</td>
                                     <td class="text-end">
                                         <el-input-number
                                             v-model="row.quantity"

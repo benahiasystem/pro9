@@ -139,7 +139,7 @@
                                         <span class="product-qty">Cantidad: 1</span>
                                     </div>
                                 </td>
-                                <td class="price-col">Bs. @{{ row.sale_unit_price }}</td>
+                                <td class="price-col">Bs. @{{ displayUnitPrice(row) }}</td>
                             </tr>
 
 
@@ -215,6 +215,9 @@
 
         },
         methods: {
+            displayUnitPrice(row) {
+                return window.SabStorefrontAmounts?.unitPrice(row, 'sale_unit_price') ?? row.sale_unit_price;
+            },
             next()
             {
                 this.myform.shipping = false

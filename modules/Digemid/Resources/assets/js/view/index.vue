@@ -236,9 +236,9 @@
 
                             <!-- <br/>Mín:{{ row.stock_min }} -->
                         </td>
-                        <td class="text-end">{{ row.sale_unit_price }}</td>
+                        <td class="text-end">{{ displayUnitPrice(row, 'sale_unit_price') }}</td>
                         <td v-if="typeUser != 'seller' && columns.purchase_unit_price.visible" class="text-end">
-                            {{ row.purchase_unit_price }}
+                            {{ displayUnitPrice(row, 'purchase_unit_price') }}
                         </td>
                         <td class="text-center">
                             {{ row.has_igv_description }}

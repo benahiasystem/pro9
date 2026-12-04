@@ -1,4 +1,7 @@
 @php
+    $priceDisplayDecimals = \App\Support\Exact\PriceDisplay::precision();
+@endphp
+@php
     $configurationModel = \App\Models\Tenant\Configuration::first();
     $defaultImage = $configurationModel->product_default_image ?? 'imagen-no-disponible.jpg';
     $defaultImagePath = $defaultImage === 'imagen-no-disponible.jpg'
@@ -98,8 +101,8 @@
                 </div><!-- End .product-container -->
 
                 <div class="price-box">
-                    <span class="old-price">{{ $record->currency_type['symbol'] }} {{ number_format( ($record->sale_unit_price * 1.2 ) , 2 ) }}</span>
-                    <span class="product-price">{{ $record->currency_type['symbol'] }} {{ number_format($record->sale_unit_price, 2) }}</span>
+                    <span class="old-price">{{ $record->currency_type['symbol'] }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::read($record, 'sale_unit_price')->multipliedBy('1.2'), $priceDisplayDecimals) }}</span>
+                    <span class="product-price">{{ $record->currency_type['symbol'] }} {{ \App\Support\Exact\PriceDisplay::forField($record, 'sale_unit_price', $priceDisplayDecimals) }}</span>
                 </div><!-- End .price-box -->
 
                 <div class="product-desc">

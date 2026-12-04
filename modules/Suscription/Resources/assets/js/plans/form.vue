@@ -164,12 +164,12 @@
                                                 </td>
                                                 <td class="text-center">{{ row.item.unit_type_id }}</td>
                                                 <td class="text-end">{{ row.quantity }}</td>
-                                                <!-- <td class="text-right">{{currency_type.symbol}} {{row.unit_price}}</td> -->
+                                                <!-- <td class="text-right">{{currency_type.symbol}} {{ displayUnitPrice(row, 'unit_price') }}</td> -->
                                                 <td class="text-end">{{ currency_type.symbol }}
-                                                                       {{ getFormatUnitPriceRow(row.unit_value) }}
+                                                                       {{ displayUnitPrice(row, 'unit_value') }}
                                                 </td>
                                                 <td class="text-end">{{ currency_type.symbol }}
-                                                                       {{ getFormatUnitPriceRow(row.unit_price) }}
+                                                                       {{ displayUnitPrice(row, 'unit_price') }}
                                                 </td>
 
                                                 <td class="text-end">{{ currency_type.symbol }}
@@ -222,12 +222,12 @@
                                     </p>
                                     <p v-if="fakeForm.total_taxed > 0"
                                        class="text-end">
-                                        Base imponible: {{ currency_type.symbol }} {{ fakeForm.total_taxed }}
+                                        Base imponible: {{ currency_type.symbol }} {{ displayUnitPrice(fakeForm, 'total_taxed') }}
                                     </p>
                                     <p v-if="fakeForm.total_igv > 0"
                                        class="text-end">
                                         <!-- ########## INICIO CAMBIO IGV A IVA -->
-                                        IVA: {{ currency_type.symbol }} {{ fakeForm.total_igv }}
+                                        IVA: {{ currency_type.symbol }} {{ displayUnitPrice(fakeForm, 'total_igv') }}
                                         <!-- ######### FIN CAMBIO IGV A IVA -->
                                     </p>
                                     <h3 v-if="fakeForm.total > 0"

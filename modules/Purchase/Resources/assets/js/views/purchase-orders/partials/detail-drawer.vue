@@ -51,7 +51,7 @@
                                             <tr v-for="(item, index) in lineItems" :key="item.key || index">
                                                 <td>{{ item.description }}</td>
                                                 <td class="text-center">{{ item.quantity }}</td>
-                                                <td class="text-end">{{ formatMoney(item.unit_price, false) }}</td>
+                                                <td class="text-end">{{ displayUnitPrice(item, 'unit_price', { group: '.', separator: ',' }) }}</td>
                                                 <td class="text-end">{{ formatMoney(item.subtotal, false) }}</td>
                                             </tr>
                                         </tbody>

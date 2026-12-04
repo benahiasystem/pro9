@@ -69,7 +69,7 @@
                 <div class="col-6 col-lg-3">
                     <div class="form-group">
                         <label class="control-label">Precio Unitario</label>
-                        <el-input
+                        <display-price-input
                             v-model="form.unit_price"
                             class="currency-container"
                         >
@@ -79,7 +79,7 @@
                             >
                                 {{ form.item.currency_type_symbol }}
                             </template>
-                        </el-input>
+                        </display-price-input>
                     </div>
                 </div>
 

@@ -5,6 +5,7 @@
         <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="fixed sidebar-light no-mobile-device custom-scroll">
     @endif
 <head>
+    <meta name="sab-price-display-decimals" content="{{ \App\Models\Tenant\Configuration::first()?->priceDisplayDecimals() ?? 2 }}">
     {{-- ######## INICIO MONEDA DOCUMENTAL DE VENTAS ######## --}}
     <script>window.salesDocumentsVes = @json(\App\Services\SalesDocumentCurrency::usesBolivars());</script>
     {{-- ######## FIN MONEDA DOCUMENTAL DE VENTAS ######## --}}

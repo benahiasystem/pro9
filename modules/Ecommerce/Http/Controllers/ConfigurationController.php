@@ -15,6 +15,18 @@ use Modules\Payment\Models\PaymentConfiguration;
 
 class ConfigurationController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('auth')->except('getColorEcommerce');
+        $this->middleware(function (Request $request, \Closure $next) {
+            $user = $request->user();
+            abort_unless($user->searchModule('ecommerce')
+                && $user->levels->contains('value', 'ecommerce_settings'), 403);
+
+            return $next($request);
+        })->except('getColorEcommerce');
+    }
+
     /**
      * Display a listing of the resource.
      * @return Response

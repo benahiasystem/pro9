@@ -1,18 +1,18 @@
 {
   "FrequentlyBoughtTogether.css": {
-    "file": "assets/FrequentlyBoughtTogether-6e452c15.css",
+    "file": "assets/FrequentlyBoughtTogether-c03408cb.css",
     "src": "FrequentlyBoughtTogether.css"
   },
-  "_FrequentlyBoughtTogether-ab3b7a58.js": {
+  "_FrequentlyBoughtTogether-8e8c218d.js": {
     "css": [
-      "assets/FrequentlyBoughtTogether-6e452c15.css"
+      "assets/FrequentlyBoughtTogether-c03408cb.css"
     ],
-    "file": "assets/FrequentlyBoughtTogether-ab3b7a58.js",
+    "file": "assets/FrequentlyBoughtTogether-8e8c218d.js",
     "imports": [
       "__plugin-vue2_normalizer-2bbd088e.js",
       "_catalog-images-1c26b549.js",
-      "_storefront-cart-amounts-8effdbd3.js",
-      "_exchange-rate-math-d526ac5f.js"
+      "_storefront-cart-amounts-d0de25a5.js",
+      "_price-display-3d5e4733.js"
     ]
   },
   "__plugin-vue2_normalizer-2bbd088e.js": {
@@ -30,8 +30,8 @@
       "__plugin-vue2_normalizer-2bbd088e.js"
     ]
   },
-  "_exchange-rate-math-d526ac5f.js": {
-    "file": "assets/exchange-rate-math-d526ac5f.js"
+  "_exchange-rate-math-d2f530b1.js": {
+    "file": "assets/exchange-rate-math-d2f530b1.js"
   },
   "_index-3744837a.js": {
     "assets": [
@@ -50,6 +50,12 @@
   "_index-e849b4f5.js": {
     "file": "assets/index-e849b4f5.js"
   },
+  "_price-display-3d5e4733.js": {
+    "file": "assets/price-display-3d5e4733.js",
+    "imports": [
+      "_exchange-rate-math-d2f530b1.js"
+    ]
+  },
   "_qz-tray-71ee6095.js": {
     "file": "assets/qz-tray-71ee6095.js",
     "imports": [
@@ -57,23 +63,23 @@
     ],
     "isDynamicEntry": true
   },
-  "_storefront-cart-amounts-8effdbd3.js": {
-    "file": "assets/storefront-cart-amounts-8effdbd3.js",
+  "_storefront-cart-amounts-d0de25a5.js": {
+    "file": "assets/storefront-cart-amounts-d0de25a5.js",
     "imports": [
-      "_exchange-rate-math-d526ac5f.js"
+      "_exchange-rate-math-d2f530b1.js"
     ]
   },
-  "_vue-clipboard-db23251b.js": {
+  "_vue-clipboard-92e4fe03.js": {
     "css": [
       "assets/vue-clipboard-a067d18e.css"
     ],
-    "file": "assets/vue-clipboard-db23251b.js",
+    "file": "assets/vue-clipboard-92e4fe03.js",
     "imports": [
       "_vue.esm-340a2d96.js",
       "_index-3744837a.js",
       "_index-e849b4f5.js",
       "__plugin-vue2_normalizer-2bbd088e.js",
-      "_exchange-rate-math-d526ac5f.js"
+      "_exchange-rate-math-d2f530b1.js"
     ]
   },
   "_vue.esm-340a2d96.js": {
@@ -100,11 +106,12 @@
     "src": "modules/ClaimsBook/Resources/assets/js/app.js"
   },
   "modules/Ecommerce/Resources/assets/js/frontend/cart-app.js": {
-    "file": "assets/cart-app-3547b8eb.js",
+    "file": "assets/cart-app-09d0164f.js",
     "imports": [
-      "_exchange-rate-math-d526ac5f.js",
-      "_storefront-cart-amounts-8effdbd3.js",
-      "_FrequentlyBoughtTogether-ab3b7a58.js",
+      "_price-display-3d5e4733.js",
+      "_exchange-rate-math-d2f530b1.js",
+      "_storefront-cart-amounts-d0de25a5.js",
+      "_FrequentlyBoughtTogether-8e8c218d.js",
       "__plugin-vue2_normalizer-2bbd088e.js",
       "_catalog-images-1c26b549.js"
     ],
@@ -112,14 +119,15 @@
     "src": "modules/Ecommerce/Resources/assets/js/frontend/cart-app.js"
   },
   "modules/Ecommerce/Resources/assets/js/frontend/product-social-app.js": {
-    "file": "assets/product-social-app-5ce91ce5.js",
+    "file": "assets/product-social-app-89175c2b.js",
     "imports": [
       "_vue.esm-340a2d96.js",
-      "_FrequentlyBoughtTogether-ab3b7a58.js",
+      "_FrequentlyBoughtTogether-8e8c218d.js",
       "__plugin-vue2_normalizer-2bbd088e.js",
       "_catalog-images-1c26b549.js",
-      "_storefront-cart-amounts-8effdbd3.js",
-      "_exchange-rate-math-d526ac5f.js"
+      "_storefront-cart-amounts-d0de25a5.js",
+      "_exchange-rate-math-d2f530b1.js",
+      "_price-display-3d5e4733.js"
     ],
     "isEntry": true,
     "src": "modules/Ecommerce/Resources/assets/js/frontend/product-social-app.js"
@@ -200,7 +208,7 @@
     "src": "node_modules/element-ui/lib/theme-chalk/fonts/element-icons.woff"
   },
   "resources/js/app.css": {
-    "file": "assets/app-ca8f33e3.css",
+    "file": "assets/app-bf1bfc03.css",
     "src": "resources/js/app.css"
   },
   "resources/js/app.js": {
@@ -210,20 +218,21 @@
       "assets/tabler-icons-9920d986.ttf"
     ],
     "css": [
-      "assets/app-ca8f33e3.css"
+      "assets/app-bf1bfc03.css"
     ],
     "dynamicImports": [
       "_qz-tray-71ee6095.js",
       "_qz-tray-71ee6095.js"
     ],
-    "file": "assets/app-8ce60071.js",
+    "file": "assets/app-8594fe5c.js",
     "imports": [
-      "_vue-clipboard-db23251b.js",
+      "_vue-clipboard-92e4fe03.js",
       "_vue.esm-340a2d96.js",
       "_catalog-images-1c26b549.js",
-      "_index-3744837a.js",
       "__plugin-vue2_normalizer-2bbd088e.js",
-      "_exchange-rate-math-d526ac5f.js",
+      "_price-display-3d5e4733.js",
+      "_exchange-rate-math-d2f530b1.js",
+      "_index-3744837a.js",
       "_index-e849b4f5.js",
       "_claim_form-e14cd897.js"
     ],
@@ -231,11 +240,12 @@
     "src": "resources/js/app.js"
   },
   "resources/js/storefront-amounts.js": {
-    "file": "assets/storefront-amounts-d85ed9a0.js",
+    "file": "assets/storefront-amounts-0a4b5643.js",
     "imports": [
       "_catalog-images-1c26b549.js",
-      "_exchange-rate-math-d526ac5f.js",
-      "_storefront-cart-amounts-8effdbd3.js"
+      "_exchange-rate-math-d2f530b1.js",
+      "_price-display-3d5e4733.js",
+      "_storefront-cart-amounts-d0de25a5.js"
     ],
     "isEntry": true,
     "src": "resources/js/storefront-amounts.js"
@@ -248,14 +258,14 @@
     "css": [
       "assets/system-397a605e.css"
     ],
-    "file": "assets/system-39530f09.js",
+    "file": "assets/system-2c0f421f.js",
     "imports": [
-      "_vue-clipboard-db23251b.js",
+      "_vue-clipboard-92e4fe03.js",
       "_vue.esm-340a2d96.js",
       "_catalog-images-1c26b549.js",
       "_index-3744837a.js",
       "__plugin-vue2_normalizer-2bbd088e.js",
-      "_exchange-rate-math-d526ac5f.js",
+      "_exchange-rate-math-d2f530b1.js",
       "_index-e849b4f5.js"
     ],
     "isEntry": true,

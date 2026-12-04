@@ -245,8 +245,8 @@ export default {
             if (fallback) this.selection = this.selectionOf(fallback)
         },
         formatPrice(item) {
-            try { return posPriceAmount(item).final(2) }
-            catch (_) { return item?.sale_unit_price ?? '0.00' }
+            try { return this.displayUnitPrice(posPriceAmount(item).fraction()) }
+            catch (_) { return this.displayUnitPrice(item?.sale_unit_price ?? '0') }
         },
         formatStock(stock) {
             return parseFloat(stock || 0)

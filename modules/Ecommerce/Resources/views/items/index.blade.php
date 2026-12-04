@@ -1,3 +1,6 @@
+@php
+    $priceDisplayDecimals = \App\Support\Exact\PriceDisplay::precision();
+@endphp
 @extends('ecommerce::layouts.layout_ecommerce_item.index')
 @section('content')
 
@@ -27,8 +30,8 @@
                 <a href="product.html">{{$item->name}}</a>
             </h2>
             <div class="price-box" @if(!($storefront_show_prices ?? true)) style="display:none" @endif>
-                <span class="old-price">{{ $item->currency_type['symbol'] }} {{ number_format($item->sale_unit_price, 2) }}</span>
-                <span class="product-price">{{ $item->currency_type['symbol'] }} {{ number_format($item->sale_unit_price, 2) }}</span>
+                <span class="old-price">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\PriceDisplay::forField($item, 'sale_unit_price', $priceDisplayDecimals) }}</span>
+                <span class="product-price">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\PriceDisplay::forField($item, 'sale_unit_price', $priceDisplayDecimals) }}</span>
             </div><!-- End .price-box -->
 
             <div class="product-action">

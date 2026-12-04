@@ -223,12 +223,12 @@
                                         </p>
                                         <p v-if="fakeForm.total_taxed > 0"
                                            class="text-end mb-0">
-                                            Base imponible: {{ currency_type.symbol }} {{ fakeForm.total_taxed }}
+                                            Base imponible: {{ currency_type.symbol }} {{ displayUnitPrice(fakeForm, 'total_taxed') }}
                                         </p>
                                         <p v-if="fakeForm.total_igv > 0"
                                            class="text-end mb-0">
                                             <!-- ########## INICIO CAMBIO IGV A IVA -->
-                                            IVA: {{ currency_type.symbol }} {{ fakeForm.total_igv }}
+                                            IVA: {{ currency_type.symbol }} {{ displayUnitPrice(fakeForm, 'total_igv') }}
                                             <!-- ######### FIN CAMBIO IGV A IVA -->
                                         </p>
                                         <h3 v-if="fakeForm.total > 0"

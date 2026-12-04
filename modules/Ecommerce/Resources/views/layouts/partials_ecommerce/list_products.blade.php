@@ -1,4 +1,7 @@
 @php
+    $priceDisplayDecimals = \App\Support\Exact\PriceDisplay::precision();
+@endphp
+@php
     $storefrontPricingService = app(\Modules\Ecommerce\Services\CampaignPriceService::class);
     $storefrontOutOfStock = static function ($item, $config): bool {
         if (!$config) return false;
@@ -118,12 +121,12 @@
                     <div class="price-box-ecommerce">
                         @if(!is_null($variationMinPrice))
                             <span class="variation-price-from">Desde</span>
-                            <span class="product-price-ecommerce">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\Decimal::format($variationMinPrice) }}</span>
+                            <span class="product-price-ecommerce">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\Decimal::format($variationMinPrice, $priceDisplayDecimals) }}</span>
                         @else
                             @if($compareAtPrice)
-                                <span class="old-price">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'compare_at_price')) }}</span>
+                                <span class="old-price">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'compare_at_price'), $priceDisplayDecimals) }}</span>
                             @endif
-                            <span class="product-price-ecommerce">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'final_price')) }}</span>
+                            <span class="product-price-ecommerce">{{ $item->currency_type['symbol'] }} {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($campaignPricing,'final_price'), $priceDisplayDecimals) }}</span>
                         @endif
                     </div>
                     @endif
@@ -455,7 +458,7 @@
     var lastFocused = null;
 
     function money(symbol, value) {
-        return (symbol || 'Bs.') + ' ' + window.SabStorefrontAmounts.money(value);
+        return (symbol || 'Bs.') + ' ' + window.SabStorefrontAmounts.unitPrice(value);
     }
 
     function inStock(combination) {

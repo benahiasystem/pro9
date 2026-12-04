@@ -1411,8 +1411,9 @@
                                     <td class="text-end">
                                         <div v-if="showEditableItems" class="input-with-currency">
                                             <span class="currency-symbol">{{ documentCurrencySymbol }}</span>
-                                            <el-input
+                                            <display-price-input
                                                 v-model="row.unit_price"
+                                                :display-value="displayUnitPrice(row, 'unit_price')"
                                                 :disabled="hasRowAdvancedOption(row) || !hasPermissionEditItemPrices(authUser.permission_edit_item_prices)"
                                                 class="input-custom"
                                                 style="min-width: 98px !important"
@@ -1420,11 +1421,11 @@
                                                 @focus="beginEditableInvoiceRow(row, 'unit_price', $event)"
                                                 @input="markEditableInvoicePrice(row, 'unit_price')"
                                                 @blur="finishEditableInvoicePrice(row, 'unit_price')"
-                                             inputmode="decimal"></el-input>
+                                             inputmode="decimal"></display-price-input>
                                         </div>
                                         <template v-else>
                                             {{ documentCurrencySymbol }}
-                                            {{ documentRowUnitPrice(row) }}
+                                            {{ displayUnitPrice(row, 'unit_price') }}
                                         </template>
                                     </td>
                                     <td class="text-end">
@@ -1606,7 +1607,7 @@
                                     <td>Base imponible:</td>
                                     <td>
                                         {{ documentCurrencySymbol }}
-                                        {{ form.total_taxed }}
+                                        {{ displayUnitPrice(form, 'total_taxed') }}
                                     </td>
                                 </tr>
                                 <tr v-if="hasPositiveInvoicePrepayment">
@@ -1622,7 +1623,7 @@
                                     <!-- ########### FIN CAMBIO IVA VENEZUELA -->
                                     <td>
                                         {{ documentCurrencySymbol }}
-                                        {{ form.total_igv }}
+                                        {{ displayUnitPrice(form, 'total_igv') }}
                                     </td>
                                 </tr>
 

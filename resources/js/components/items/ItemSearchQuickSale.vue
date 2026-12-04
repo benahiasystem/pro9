@@ -33,7 +33,7 @@
                                 <span v-if="row.variations_count > 0" class="variation-badge">{{ row.variations_count }} variaciones</span>
                                 <i v-if="row.variations_count > 0" :class="expanded_parent_ids.includes(row.id) ? 'el-icon-arrow-up' : 'el-icon-arrow-down'"></i>
                                 <br>
-                                <b class="custom-price pt-1 pb-1 text-primary">{{ row.currency_type_symbol }} {{ itemSetSaleUnitPrice(row) }}</b>
+                                <b class="custom-price pt-1 pb-1 text-primary">{{ row.currency_type_symbol }} {{ displayUnitPrice(searchDisplayPrice(row)) }}</b>
                         </div>
                         <div class="col-4 text-end">
                             <b v-if="row.variations_count > 0"
@@ -68,7 +68,7 @@
                                 <small class="text-muted d-block ms-3">{{ variation.internal_id }}<template v-if="variation.barcode"> · {{ variation.barcode }}</template></small>
                             </span>
                             <span class="text-end" style="line-height: 1.3;">
-                                <b class="text-primary">{{ variation.sale_unit_price }}</b>
+                                <b class="text-primary">{{ displayUnitPrice(variation, 'sale_unit_price') }}</b>
                                 <small class="d-block" :class="variation.stock > 0 ? 'text-success' : 'text-danger'">Stock: {{ parseStock(variation.stock) }}</small>
                             </span>
                         </div>
@@ -427,6 +427,15 @@
                 if(this.searchOnEnter) {
                     this.items = []
                 }
+            },
+            searchDisplayPrice(row) {
+                this.itemSetSaleUnitPrice(row)
+                const labelId = /^price_label_(\d+)$/.exec(this.selectedOptionPrice)?.[1]
+                const price = !this.configuration.enable_list_product && labelId
+                    ? row.item_unit_types?.[0]?.prices?.find(entry => String(entry.price_label_id) === labelId)
+                    : null
+                return price?.calculation_snapshot?.values?.price ?? price?.price
+                    ?? row.calculation_snapshot?.values?.sale_unit_price ?? row.sale_unit_price
             },
             itemSetSaleUnitPrice(row)
             {

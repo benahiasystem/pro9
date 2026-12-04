@@ -38,7 +38,7 @@
                         <td>{{ row.brand_description }}</td>
                         <td class="text-center">{{ row.unit_type_id }}</td>
                         <td class="text-center">{{ row.quantity_sale }}</td>
-                        <td class="text-center">{{ row.purchase_unit_price }}</td>
+                        <td class="text-center">{{ displayUnitPrice(row, 'purchase_unit_price') }}</td>
                         <td class="text-center">{{ row.item_cost }}</td>
                         <td class="text-center">{{ row.valued_unit }}</td>
                         <td class="text-center">{{ row.weighted_cost }}</td>

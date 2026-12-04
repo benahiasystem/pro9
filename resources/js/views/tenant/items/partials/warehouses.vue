@@ -90,7 +90,7 @@
                                             <th>{{ row.quantity_unit }}</th>
                                             <template v-for="(price, priceIndex) in row.prices">
                                                 <th v-if="price_labels[priceIndex] && price_labels[priceIndex].is_active !== false">
-                                                    {{ price.price }}
+                                                    {{ displayUnitPrice(price, 'price') }}
                                                 </th>
                                             </template>
                                         </tr>

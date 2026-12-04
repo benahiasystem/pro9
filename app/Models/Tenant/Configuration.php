@@ -691,6 +691,7 @@ use Illuminate\Support\Facades\Log;
                 'compact_sidebar' => (bool)$this->compact_sidebar,
                 'subtotal_account' => $this->subtotal_account,
                 'decimal_quantity' => $this->decimal_quantity,
+                'price_display_decimals' => $this->priceDisplayDecimals(),
                 'date_format' => $this->date_format ?: 'DD-MM-YYYY',
                 'time_format' => $this->time_format ?: 'HH:mm:ss',
                 'colums_grid_item' => $this->colums_grid_item,
@@ -1154,8 +1155,23 @@ use Illuminate\Support\Facades\Log;
             return (is_null($value)) ? null : (object)json_decode($value);
         }
 
+        public function priceDisplayDecimals(): int
+        {
+            foreach ([$this->visual->price_display_decimals ?? null, $this->decimal_quantity] as $value) {
+                if ((is_int($value) || is_string($value)) && preg_match('/^(?:[2-9]|10)$/D', (string) $value)) {
+                    return (int) $value;
+                }
+            }
+
+            return 2;
+        }
+
         public function setVisualAttribute($value)
         {
+            $current = $this->visual;
+            if (isset($current->price_display_decimals) && !isset(((object) $value)->price_display_decimals)) {
+                $value = array_merge((array) $value, ['price_display_decimals' => $current->price_display_decimals]);
+            }
             $this->attributes['visual'] = (is_null($value)) ? null : json_encode($value);
         }
 

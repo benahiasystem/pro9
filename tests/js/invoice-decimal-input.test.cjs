@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path')
 const Vue=require('vue/dist/vue.common.js'),compiler=require('vue-template-compiler'),babel=require('@babel/core')
+const {formatDisplayPrice}=require('./helpers/load-module.cjs')(path.resolve('resources/js/helpers/price-display.js'))
 const runtime=require('./support/exact-runtime.cjs'),math=runtime('exchange-rate-math'),creation=runtime('document-creation')
 function component(file) {
     const parsed=compiler.parseComponent(fs.readFileSync(file,'utf8')),exports={}
@@ -119,9 +120,10 @@ test('the invoice summary keeps rows for positive tax bases and discounts projec
         methods: {
             itemDiscountExactAmount: invoice.methods.itemDiscountExactAmount,
             hasPositiveInvoiceAmount: invoice.methods.hasPositiveInvoiceAmount,
+            displayUnitPrice(record, field) { return formatDisplayPrice(record, field, {decimals: this.displayDecimals}) },
         },
         data: () => ({form: {items: [], discounts: []}, documentCurrencySymbol: 'Bs.',
-            isGlobalDiscountBase: false, percentage_igv: '0.16'}),
+            isGlobalDiscountBase: false, percentage_igv: '0.16', displayDecimals: 2}),
     })
     const text = node => [node.text, ...(node.children || []).map(text)].filter(Boolean).join(' ')
     const {documentTotals} = runtime('exact-document')
@@ -137,6 +139,21 @@ test('the invoice summary keeps rows for positive tax bases and discounts projec
             for (const field of ['total_taxed', 'total_exonerated', 'total_exportation', 'total_igv']) assert.equal(header[field], '0')
             view.form = {...header, items: [line], discounts: []}
             for (const label of labels) assert.equal(text(view._render()).includes(label), expected.includes(label), label)
+        }
+
+        view.form = {
+            items: [], discounts: [], total_taxed: '25.862068965517', total_igv: '4.137931034483',
+            calculation_snapshot: math.exactSnapshot({total_taxed: {n: '750', d: '29'}, total_igv: {n: '120', d: '29'}}),
+        }
+        const before = JSON.stringify(view.form)
+        for (const [decimals, taxable, iva] of [
+            [2, '25.86', '4.14'], [4, '25.8621', '4.1379'], [10, '25.8620689655', '4.1379310345'],
+        ]) {
+            view.displayDecimals = decimals
+            const summary = text(view._render())
+            assert.ok(summary.includes(taxable), summary)
+            assert.ok(summary.includes(iva), summary)
+            assert.equal(JSON.stringify(view.form), before)
         }
 
         const line = {affectation_igv_type_id: 'EXP', total_value: '1'}

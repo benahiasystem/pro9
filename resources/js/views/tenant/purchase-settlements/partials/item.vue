@@ -121,12 +121,12 @@
                                         <el-option label="$"
                                                    value="USD"></el-option>
                                     </el-select>
-                                    <el-input v-if="form.item.currency_type_id !== undefined"
+                                    <display-price-input v-if="form.item.currency_type_id !== undefined"
                                               v-model="form.unit_price"
                                               class="input-with-select"
                                               :filterable="false"
                                     >
-                                    </el-input>
+                                    </display-price-input>
                                 </div>
                                 <small v-if="errors.unit_price"
                                        class="form-control-feedback"
@@ -150,7 +150,7 @@
                                         <i class="fa fa-info-circle"></i>
                                     </el-tooltip>
                                 </label>
-                                <el-input v-model="sale_unit_price"></el-input>
+                                <display-price-input v-model="sale_unit_price"></display-price-input>
                                 <small v-if="errors.sale_unit_price"
                                        class="form-control-feedback"
                                        v-text="errors.sale_unit_price[0]"></small>
@@ -300,27 +300,27 @@
                                         <td class="text-center">{{ row.quantity_unit }}</td>
                                         <td class="text-center">
                                             <template v-if=" canEditPrice === false">
-                                                {{ row.price1 }}
+                                                {{ displayUnitPrice(row, 'price1') }}
                                             </template>
                                             <template v-else>
-                                                <el-input v-model="row.price1"></el-input>
+                                                <display-price-input v-model="row.price1"></display-price-input>
                                             </template>
                                         </td>
                                         <td class="text-center">
                                             <template v-if=" canEditPrice === false">
-                                                {{ row.price2 }}
+                                                {{ displayUnitPrice(row, 'price2') }}
                                             </template>
                                             <template v-else>
-                                                <el-input v-model="row.price2"></el-input>
+                                                <display-price-input v-model="row.price2"></display-price-input>
                                             </template>
 
                                         </td>
                                         <td class="text-center">
                                             <template v-if=" canEditPrice === false">
-                                                {{ row.price3 }}
+                                                {{ displayUnitPrice(row, 'price3') }}
                                             </template>
                                             <template v-else>
-                                                <el-input v-model="row.price3"></el-input>
+                                                <display-price-input v-model="row.price3"></display-price-input>
                                             </template>
                                         </td>
                                         <td class="text-center">Precio {{ row.price_default }}</td>

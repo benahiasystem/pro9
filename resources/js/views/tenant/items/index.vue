@@ -347,9 +347,9 @@
                                     <button class="btn waves-effect waves-light btn-xs btn-primary" type="button" @click.prevent="clickStockItems(row)"><i class="fa fa-database"></i></button>
                                 </template>
                             </td>
-                            <td v-if="col.visible && col.key === 'sale_unit_price'" :key="col.key" class="text-end text-primary fw-semibold">{{ row.sale_unit_price }}</td>
-                            <td v-if="col.visible && col.key === 'purchase_unit_price' && typeUser != 'seller'" :key="col.key" class="text-end">{{ row.purchase_unit_price }}</td>
-                            <td v-if="col.visible && col.key === 'real_unit_price'" :key="col.key" class="text-end">{{ row.sale_unit_price_with_igv }}</td>
+                            <td v-if="col.visible && col.key === 'sale_unit_price'" :key="col.key" class="text-end text-primary fw-semibold">{{ row.display_sale_unit_price ?? displayUnitPrice(row, 'sale_unit_price') }}</td>
+                            <td v-if="col.visible && col.key === 'purchase_unit_price' && typeUser != 'seller'" :key="col.key" class="text-end">{{ row.display_purchase_unit_price ?? displayUnitPrice(row, 'purchase_unit_price') }}</td>
+                            <td v-if="col.visible && col.key === 'real_unit_price'" :key="col.key" class="text-end">{{ row.display_sale_unit_price_with_igv ?? row.sale_unit_price_with_igv }}</td>
                             <td v-if="col.visible && col.key === 'has_igv'" :key="col.key" class="text-start">{{ row.has_igv_description }}</td>
                             <td v-if="col.visible && col.key === 'purchase_has_igv_description'" :key="col.key" class="text-start">{{ row.purchase_has_igv_description }}</td>
                             <td v-if="col.visible && col.key === 'actions'" :key="col.key" class="text-end" @click.stop>
@@ -498,7 +498,7 @@
                                 <td v-if="col.visible && col.key === 'history' && typeUser == 'admin'" :key="col.key"></td>
                                 <td v-if="col.visible && col.key === 'stock'" :key="col.key" class="fw-semibold">{{ formatStock(variation.stock, row.unit_type_id) }}</td>
                                 <td v-if="col.visible && col.key === 'extra_data'" :key="col.key"></td>
-                                <td v-if="col.visible && col.key === 'sale_unit_price'" :key="col.key" class="text-end text-primary fw-semibold">{{ row.currency_type_symbol }} {{ variation.sale_unit_price }}</td>
+                                <td v-if="col.visible && col.key === 'sale_unit_price'" :key="col.key" class="text-end text-primary fw-semibold">{{ row.currency_type_symbol }} {{ displayUnitPrice(variation, 'sale_unit_price') }}</td>
                                 <td v-if="col.visible && col.key === 'purchase_unit_price' && typeUser != 'seller'" :key="col.key"></td>
                                 <td v-if="col.visible && col.key === 'real_unit_price'" :key="col.key"></td>
                                 <td v-if="col.visible && col.key === 'has_igv'" :key="col.key"></td>

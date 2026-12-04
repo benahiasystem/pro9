@@ -50,6 +50,8 @@ use Illuminate\Support\Facades\Log;
 use Exception;
 use App\Services\Tenant\OrderDocumentFromStatusService;
 use App\Support\Venezuela\IdentityDocument;
+use App\Support\Exact\Decimal;
+use App\Support\Exact\JsonDecimals;
 use Illuminate\Validation\Rule;
 use Modules\Ecommerce\Services\CampaignPriceService;
 
@@ -301,11 +303,7 @@ class EcommerceController extends Controller
     public function item(Request $request, $id, $slug = null)
     {
         $id = (int) $id;
-        $row = Item::with(['brand', 'category', 'items_sets'])->find($id);
-
-        if (!$row) {
-            abort(404);
-        }
+        $row = Item::with(['brand', 'category', 'items_sets'])->where('apply_store', true)->findOrFail($id);
 
         // Un padre con variaciones no es vendible: redirige a una variación publicada
         if ($row->variations()->exists()) {
@@ -630,7 +628,7 @@ class EcommerceController extends Controller
 
     public function partialItem($id)
     {
-        $record = Item::find($id);
+        $record = Item::where('apply_store', true)->findOrFail($id);
         return view('ecommerce::items.partial', compact('record'));
     }
 
@@ -707,7 +705,10 @@ class EcommerceController extends Controller
             $bank_accounts = collect();
         }
 
+        $hasGoogleMaps = filled($this->getGoogleMaps());
+
         return view('ecommerce::cart.detail', compact(
+            'hasGoogleMaps',
             'configuration',
             'categories',
             'global_discount_type',
@@ -1418,49 +1419,86 @@ class EcommerceController extends Controller
             $formData = $formData['formData'];
         }
 
-        $paymentReq = new Request([
-            'isTenant' => true,
-            'form_data' => $formData,
-        ]);
+        $purchase = is_string($request->purchase)
+            ? (json_decode($request->purchase, true) ?: [])
+            : (array) ($request->purchase ?? []);
+        $isGuestOverride = $request->has('is_guest')
+            ? filter_var($request->input('is_guest'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+            : (isset($purchase['checkout']['is_guest']) ? (bool) $purchase['checkout']['is_guest'] : null);
+        $ecommerceUser = $isGuestOverride === true ? null : auth('ecommerce')->user();
+        $personId = $ecommerceUser instanceof Person ? (int) $ecommerceUser->id : null;
+        $purchase = Order::attachEcommerceCheckoutMeta($purchase, $ecommerceUser, $isGuestOverride);
+        $shippingAddress = (string) $request->input('shipping_address', '');
+        $delivery = $request->input('delivery');
+        if (!is_array($delivery)) {
+            $delivery = ['mode' => $this->isPickupShippingAddress($shippingAddress) ? 'pickup' : 'delivery'];
+        }
+        if (is_string($request->items)) {
+            $request->merge(['items' => json_decode($request->items, true)]);
+        }
 
-        $mpController = app(\Modules\Payment\Http\Controllers\PaymentGatewayController::class);
-        $result = $mpController->mercadoPagoCreatePayment($paymentReq);
+        try {
+            [$result, $order] = \Illuminate\Support\Facades\DB::connection('tenant')->transaction(function () use (
+                $request, $delivery, $personId, $formData, $purchase, $customer, $shippingAddress
+            ) {
+                $calculation = $this->calculateManualCheckout($request, $delivery, $personId);
+                $payable = $calculation['total_payable'];
+                $submitted = Decimal::input($request->input('precio_culqi'), 'total', 2);
+                $gatewayAmount = Decimal::input(data_get($formData, 'transaction_amount'), 'transaction_amount', 2);
+                if ($submitted !== $payable || $gatewayAmount !== $payable) {
+                    \App\Services\Fiscal\FiscalAmounts::error('total', 'El total cambió. Actualice el carrito y revise el importe antes de confirmar.');
+                }
+                if (!Decimal::of($payable)->isPositive() || Decimal::of($payable)->isGreaterThan('90071992547409.91')) {
+                    \App\Services\Fiscal\FiscalAmounts::error('total', 'El importe está fuera del rango compatible con Mercado Pago.');
+                }
 
-        if (!empty($result['paid']) || !empty($result['pending'])) {
-            // Igual que Culqi: pago aprobado → action_mark_payment; pendiente → estado inicial de pago.
-            $paymentStatusId = ! empty($result['paid'])
-                ? StatusOrder::resolvePaidPaymentStatusId()
-                : StatusOrder::resolveInitialPaymentStatusId();
+                $formData['transaction_amount'] = $payable;
+                $paymentRequest = new Request(['isTenant' => true, 'form_data' => $formData]);
+                $gateway = app(\Modules\Payment\Http\Controllers\PaymentGatewayController::class);
+                $result = $gateway->mercadoPagoCreatePayment($paymentRequest);
+                if (empty($result['paid']) && empty($result['pending'])) {
+                    return [$result, null];
+                }
 
-            $purchase = is_string($request->purchase)
-                ? (json_decode($request->purchase, true) ?: [])
-                : (array) ($request->purchase ?? []);
+                $calculator = app(\Modules\Ecommerce\Services\StorefrontCheckoutCalculation::class);
+                $order = Order::create([
+                    'external_id' => Str::uuid()->toString(),
+                    'customer' => $customer,
+                    'shipping_address' => $shippingAddress,
+                    'items' => $calculator->orderItems($calculation),
+                    'total' => Decimal::represent($calculation['total']),
+                    'total_discount' => Decimal::represent($calculation['discount']),
+                    'discount_coupon_code' => $calculation['coupon']['code'] ?? null,
+                    'discount_coupon_id' => $calculation['coupon']['id'] ?? null,
+                    'reference_payment' => 'mp',
+                    'status_order_id' => StatusOrder::resolveInitialOrderStatusId(),
+                    'payment_status_order_id' => !empty($result['paid'])
+                        ? StatusOrder::resolvePaidPaymentStatusId()
+                        : StatusOrder::resolveInitialPaymentStatusId(),
+                    'shipping_status_order_id' => StatusOrder::resolveInitialShippingStatusId(),
+                    'purchase' => $calculator->purchase($purchase, $calculation),
+                ]);
+                $order->setExactValues([
+                    'total' => Decimal::of($calculation['total']),
+                    'total_discount' => Decimal::of($calculation['discount']),
+                ]);
+                $order->saveQuietly();
 
-            $ecommerceUser = auth('ecommerce')->user();
-            $isGuestOverride = $request->has('is_guest')
-                ? filter_var($request->input('is_guest'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
-                : (isset($purchase['checkout']['is_guest'])
-                    ? (bool) $purchase['checkout']['is_guest']
-                    : null);
-            if ($isGuestOverride === true) {
-                $ecommerceUser = null;
-            }
-            $purchase = Order::attachEcommerceCheckoutMeta($purchase, $ecommerceUser, $isGuestOverride);
+                if ($calculation['coupon']) {
+                    DiscountCouponUsage::create([
+                        'discount_coupon_id' => $calculation['coupon']['id'],
+                        'person_id' => $personId,
+                        'order_id' => $order->id,
+                    ]);
+                }
 
-            $rawItems = is_string($request->items) ? json_decode($request->items, true) : $request->items;
-            $order = Order::create([
-                'external_id' => Str::uuid()->toString(),
-                'customer' => $customer,
-                'shipping_address' => $request->input('shipping_address', ''),
-                'items' => $this->applyAuthoritativeCampaignPrices((array) $rawItems),
-                'total' => $request->precio_culqi,
-                'reference_payment' => $request->input('reference_payment', 'mp'),
-                'status_order_id' => StatusOrder::resolveInitialOrderStatusId(),
-                'payment_status_order_id' => $paymentStatusId,
-                'shipping_status_order_id' => StatusOrder::resolveInitialShippingStatusId(),
-                'purchase' => $purchase,
-            ]);
+                return [$result, $order];
+            });
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first()], 422);
+        }
 
+        if ($order) {
             if (! empty($result['paid'])) {
                 try {
                     $result['document'] = app(OrderDocumentFromStatusService::class)
@@ -2469,6 +2507,11 @@ class EcommerceController extends Controller
 
     public function searchDocument($type, $number)
     {
+        $rif = IdentityDocument::normalizeNumber('6', $number);
+        if ($type === 'ruc' && preg_match('/^[0-9]{9}$/', $rif) === 1) {
+            return ['success' => false, 'message' => 'Completa la razón social manualmente.'];
+        }
+
         return (new ServiceData)->service($type, $number);
     }
 
@@ -2492,31 +2535,38 @@ class EcommerceController extends Controller
      */
     public function searchDocumentPublic(Request $request, $number)
     {
-        $number = preg_replace('/\D/', '', (string) $number);
-
-        if (strlen($number) === 8) {
-            $type = 'dni';
-        } elseif (strlen($number) === 11) {
-            $type = 'ruc';
-        } else {
-            return [
-                'success' => false,
-                'message' => 'El número debe tener 8 dígitos (DNI) u 11 dígitos (RIF).',
-            ];
-        }
-
         $isCheckout = $request->boolean('checkout')
             || $request->get('context') === 'checkout';
+        $requestedDocTypeId = (string) $request->input('identity_document_type_id', '');
+        $rawNumber = strtoupper(trim((string) $number));
 
+        $docTypeId = $requestedDocTypeId;
+        if ($docTypeId === '') {
+            $docTypeId = match (true) {
+                str_starts_with($rawNumber, 'J'), preg_match('/^(?:[0-9]{9}|[0-9]{11})$/', $rawNumber) === 1 => '6',
+                default => '1',
+            };
+        }
+        $number = IdentityDocument::normalizeNumber($docTypeId, $rawNumber);
+        $pattern = match ($docTypeId) {
+            '1' => '/^[0-9]{6,8}$/',
+            '6' => '/^(?:[0-9]{9}|[0-9]{11})$/',
+            default => null,
+        };
+        if ($pattern === null || preg_match($pattern, $number) !== 1) {
+            return ['success' => false, 'message' => 'Ingresa una cédula o un RIF válido.'];
+        }
+
+        $type = $docTypeId === '6' ? 'ruc' : 'dni';
         $email = strtolower(trim((string) $request->input('email', '')));
         $telephone = preg_replace('/\D/', '', (string) $request->input('telephone', ''));
-        $requestedDocTypeId = (string) $request->input('identity_document_type_id', '');
         $hasTripleInput = $isCheckout
             && $email !== ''
             && strlen($telephone) >= 7
             && in_array($requestedDocTypeId, ['1', '6'], true);
 
         $person = Person::where('number', $number)
+            ->where('identity_document_type_id', $docTypeId)
             ->where('type', 'customers')
             ->first();
 
@@ -2891,7 +2941,7 @@ class EcommerceController extends Controller
             ]);
         }
 
-        $order = Order::with(['shipping_status_order', 'payment_status_order'])->findByPublicNumber($raw);
+        $order = Order::findByPublicNumber($raw)?->load(['shipping_status_order', 'payment_status_order']);
         if (! $order || ! $this->orderTrackingDocumentMatches($order, $document)) {
             return response()->json($denied);
         }
@@ -2920,38 +2970,36 @@ class EcommerceController extends Controller
         $deliveryLabel = $isPickup ? ($shipping ?: 'Recojo en tienda') : 'Envío a domicilio';
 
         $items = [];
-        $rawItems = $order->items;
-        if (is_string($rawItems)) {
-            $rawItems = json_decode($rawItems, true);
+        $rawItems = ltrim($order->getRawOriginal('items') ?? '');
+        // Legacy orders can store their item JSON as an encoded string.
+        if (str_starts_with($rawItems, '"')) {
+            $rawItems = ltrim(json_decode($rawItems, true) ?? '');
         }
-        if (is_object($rawItems)) {
-            $rawItems = (array) $rawItems;
-        }
-        if (is_array($rawItems)) {
-            foreach ($rawItems as $item) {
-                $row = is_object($item) ? (array) $item : $item;
-                if (! is_array($row)) {
-                    continue;
-                }
-                $qty = (float) ($row['cantidad'] ?? $row['quantity'] ?? 1);
-                $price = (float) ($row['sale_unit_price'] ?? $row['unit_price'] ?? $row['price'] ?? 0);
-                $image = $row['image'] ?? $row['image_url'] ?? null;
-                if (is_string($image) && $image !== '' && $image !== 'imagen-no-disponible.jpg' && ! preg_match('#^https?://#i', $image)) {
-// ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
-                    $image = tenant_asset('storage/uploads/items/'.$image);
-// ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
-                }
-                if (! is_string($image) || $image === '' || $image === 'imagen-no-disponible.jpg') {
-                    $image = asset('logo/imagen-no-disponible.jpg');
-                }
-                $items[] = [
-                    'description' => (string) ($row['description'] ?? $row['name'] ?? 'Producto'),
-                    'quantity' => $qty > 0 ? $qty : 1,
-                    'unit_price' => round($price, 2),
-                    'total' => round($qty * $price, 2),
-                    'image' => $image,
-                ];
+        $rows = str_starts_with($rawItems, '[') || str_starts_with($rawItems, '{')
+            ? JsonDecimals::decode($rawItems) : [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
             }
+            $quantityField = array_key_exists('cantidad', $row) ? 'cantidad' : 'quantity';
+            $qty = isset($row[$quantityField]) ? Decimal::read($row, $quantityField) : Decimal::of(1);
+            $priceField = isset($row['sale_unit_price']) ? 'sale_unit_price' : (isset($row['unit_price']) ? 'unit_price' : 'price');
+            $price = Decimal::read($row, $priceField);
+            $total = isset($row['sub_total']) ? Decimal::read($row, 'sub_total') : $qty->multipliedBy($price);
+            $image = $row['image'] ?? $row['image_url'] ?? null;
+            if (is_string($image) && $image !== '' && $image !== 'imagen-no-disponible.jpg' && ! preg_match('#^https?://#i', $image)) {
+                $image = tenant_asset('storage/uploads/items/'.$image);
+            }
+            if (! is_string($image) || $image === '' || $image === 'imagen-no-disponible.jpg') {
+                $image = asset('logo/imagen-no-disponible.jpg');
+            }
+            $items[] = [
+                'description' => (string) ($row['description'] ?? $row['name'] ?? 'Producto'),
+                'quantity' => Decimal::represent($qty->isPositive() ? $qty : 1),
+                'unit_price' => Decimal::represent($price, 2, true),
+                'total' => Decimal::represent($total, 2, true),
+                'image' => $image,
+            ];
         }
 
         $allShippingStatuses = StatusOrder::where('is_shipping_status', true)
@@ -3144,7 +3192,7 @@ class EcommerceController extends Controller
                 'id' => (int) $order->id,
                 'number' => '#' . $order->publicNumber(),
                 'order_code' => $order->order_code,
-                'total' => round((float) $order->total, 2),
+                'total' => Decimal::represent(Decimal::read($order, 'total'), 2, true),
                 'payment_label' => $paymentLabel,
                 'delivery_label' => $deliveryLabel,
                 'is_pickup' => $isPickup,

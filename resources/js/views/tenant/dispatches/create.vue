@@ -520,7 +520,7 @@
                                                         [Lotes]
                                                     </a>
                                                 </td>
-                                                <td class="text-end">Bs.{{ getFormatQuantity(row.unit_price || row.item?.unit_price || 0) }}</td>
+                                                <td class="text-end">Bs.{{ displayUnitPrice(row.unit_price != null ? row : (row.item || { unit_price: 0 }), 'unit_price') }}</td>
                                                 <td class="text-end">Bs.{{ getFormatQuantity(row.total || row.item?.total || 0) }}</td>
                                                 <td class="text-end">
                                                     <button class="btn waves-effect waves-light btn-xs btn-danger"
