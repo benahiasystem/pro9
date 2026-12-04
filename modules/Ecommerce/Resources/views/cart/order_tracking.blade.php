@@ -444,11 +444,8 @@
     const courierCode = document.getElementById('ot-courier-code');
 
     function money(amount) {
-        const value = Number(amount) || 0;
-        return 'Bs. ' + value.toLocaleString('es-VE', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        });
+        const [whole, cents = '00'] = String(amount ?? '0').split('.');
+        return 'Bs. ' + whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + cents.padEnd(2, '0');
     }
 
     function showFeedback(message, isError) {

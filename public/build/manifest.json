@@ -96,7 +96,7 @@
     "src": "modules/ClaimsBook/Resources/assets/js/app.js"
   },
   "modules/Ecommerce/Resources/assets/js/frontend/cart-app.js": {
-    "file": "assets/cart-app-63375b68.js",
+    "file": "assets/cart-app-47202965.js",
     "imports": [
       "_exchange-rate-math-d526ac5f.js",
       "_storefront-cart-amounts-8effdbd3.js",

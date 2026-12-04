@@ -88,7 +88,7 @@
     "modules/DocumentaryProcedure/Resources/assets/js/views/status/Status.vue": "3d0dae71bb7a9e16c3af7ac6cac78a6b37c48cdf50c5c911603ca7d6cc35c2cd",
     "modules/Ecommerce/Resources/assets/js/components/Datatable.vue": "e2e3c1bfaee39b98283f073bdb48a9fadc0217a96f9d002de3c4f76b0cd1d101",
     "modules/Ecommerce/Resources/assets/js/components/TablerIconPicker.vue": "c4f7de41dc9d452da3b53a6a67d9362e2b13fca6ee914ab1c6c15455849c4332",
-    "modules/Ecommerce/Resources/assets/js/frontend/cart-app.js": "f021affca51be89353c694c888d9f53ffd4afa09bfb181d89839a5c32b711858",
+    "modules/Ecommerce/Resources/assets/js/frontend/cart-app.js": "61b418e2276b394491e8c64e590474ea5abc5a6dfa228e23ef9dd7770d791c14",
     "modules/Ecommerce/Resources/assets/js/frontend/components/FrequentlyBoughtTogether.vue": "dc1a8016753faafc06d8452cbad5847eceddb072299e3ee935970843764f4308",
     "modules/Ecommerce/Resources/assets/js/frontend/components/TrustBadges.vue": "874c592d86c70db20e37d2e28089d4fb70b6bedafbe5cbd267044438c496e91a",
     "modules/Ecommerce/Resources/assets/js/frontend/product-social-app.js": "68140c9fb8840b3aa8bcc9282dc05fd8791bd23c39305bc9b691d33ac45e5abe",

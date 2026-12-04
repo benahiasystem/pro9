@@ -63,3 +63,25 @@ test('recommendation prices display original fractions and exact large amounts a
  assert.equal(format('0.005'),'0.01')
  assert.equal(format(null),'—')
 })
+
+test('guest checkout accepts Venezuelan RIF and existing 11-digit records', () => {
+ const validate = method('getGuestFormValidationErrors')
+ const guest = {
+  guest_form: {name: 'Empresa QA', email: 'qa@example.test', telephone: '04120000000', identity_document_type_id: '6'},
+  form_contact: {},
+  ensureGuestFormDocument() {},
+ }
+ for (const number of ['J-123456789', '12345678901']) {
+  guest.guest_form.number = number
+  assert.equal(validate.call(guest).length, 0)
+ }
+ guest.guest_form.number = 'J-12345678'
+ assert.match(validate.call(guest).join(' '), /RIF/)
+})
+
+test('tracking formats large amounts without converting them to numbers', () => {
+ const source = fs.readFileSync('modules/Ecommerce/Resources/views/cart/order_tracking.blade.php', 'utf8')
+ const money = vm.runInNewContext('(' + source.match(/function money\(amount\) \{[^\n]*(?:\n(?!    \})[^\n]*)*\n    \}/)[0] + ')')
+ assert.equal(money('9007199254740993.01'), 'Bs. 9.007.199.254.740.993,01')
+ assert.equal(money('70.25'), 'Bs. 70,25')
+})

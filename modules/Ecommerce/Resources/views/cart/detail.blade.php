@@ -4817,6 +4817,8 @@
 
 </script>
 
-<script src="{{ route('google_maps_script') }}"></script>
+@if ($hasGoogleMaps)
+    <script src="{{ route('google_maps_script') }}"></script>
+@endif
 
 @endpush

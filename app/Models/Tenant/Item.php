@@ -639,6 +639,9 @@ class Item extends ModelTenant
     public function getStockByWarehouseMain()
     {
         $warehouse = Warehouse::where('establishment_id', 1)->first();
+        if (!$warehouse) {
+            return 0;
+        }
         $item_warehouse = $this->warehouses->where('warehouse_id',$warehouse->id)->first();
         return ($item_warehouse) ? $item_warehouse->stock : 0;
     }
