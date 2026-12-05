@@ -312,6 +312,47 @@ final class CoreIntegrationTest extends TestCase
         $e = $s->transition($e->id, $e->version, $this->admin->id, 'submit');
         return $s->transition($e->id, $e->version, $this->admin->id, 'approve', 'Autocontrol explícito del caso de prueba.');
     }
+    public function test_sab_web_entry_selects_only_an_authorized_linked_book(): void
+    {
+        $sourceId = DB::table('companies')->insertGetId(['name' => 'SAB ficticia', 'number' => $this->b->tax_id]);
+        $this->b->update(['settings' => ['source_company_id' => $sourceId]]);
+        $request = \Illuminate\Http\Request::create('/api/accounting/v1/companies');
+        $request->setUserResolver(fn () => $this->admin);
+        $request->attributes->set('accounting_web_session', true);
+
+        $response = app(\Modules\Accounting\Http\Middleware\SessionVerification::class)->handle(
+            $request,
+            fn ($request) => app(\Modules\Accounting\Http\Controllers\CompanyController::class)->index($request)
+        );
+        self::assertCount(2, $response['data']);
+        self::assertSame($this->b->id, $response['sab_company_id']);
+
+        DB::table('accounting_memberships')->where('company_id', $this->b->id)
+            ->where('user_id', $this->admin->id)->update(['active' => false]);
+        $response = app(\Modules\Accounting\Http\Controllers\CompanyController::class)->index($request);
+        self::assertNull($response['sab_company_id']);
+        self::assertSame([$this->a->id], $response['data']->pluck('id')->all());
+    }
+
+    public function test_sab_web_entry_preserves_verification_for_writes_and_bearer_reads(): void
+    {
+        app()->instance('env', 'testing');
+        foreach ([['POST', true], ['GET', false]] as [$method, $webSession]) {
+            $request = \Illuminate\Http\Request::create('/api/accounting/v1/companies', $method);
+            $request->setUserResolver(fn () => $this->admin);
+            $request->headers->set('X-Accounting-Session', 'sab');
+            $request->attributes->set('accounting_web_session', $webSession);
+
+            try {
+                app(\Modules\Accounting\Http\Middleware\SessionVerification::class)->handle(
+                    $request, fn () => self::fail('The request still needs a verified session.')
+                );
+            } catch (ApiProblem $problem) {
+                self::assertSame('MFA_ENROLLMENT_REQUIRED', $problem->errorCode);
+            }
+        }
+    }
+
     public function test_decimal_inputs_preserve_precision_and_reject_floats(): void
     {
         $this->assertSame('0.30', Exact::total(['0.10', '0.20']));

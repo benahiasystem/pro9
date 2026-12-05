@@ -4,7 +4,7 @@ namespace Modules\Accounting\Http\Controllers;
 
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
 use Modules\Accounting\Models\Company;
-use Modules\Accounting\Services\{CompanyService, AuditService, SabBookLink};
+use Modules\Accounting\Services\{CompanyService, AuditService, SabBookLink, TenantAccountingAccess};
 use Illuminate\Http\Request;
 use Modules\Accounting\Support\TenantDB as DB;
 final class CompanyController extends \App\Http\Controllers\Controller
@@ -16,12 +16,15 @@ final class CompanyController extends \App\Http\Controllers\Controller
     public function index(Request $r): array
     {
         $rows = DB::table('accounting_memberships')->join('accounting_companies', 'accounting_memberships.company_id', '=', 'accounting_companies.id')->join('accounting_organizations', 'accounting_companies.organization_id', '=', 'accounting_organizations.id')->where('accounting_memberships.user_id', $r->user()->id)->where('accounting_memberships.active', true)->where('accounting_companies.active', true)->select('accounting_companies.*', 'accounting_memberships.role', 'accounting_memberships.roles', 'accounting_organizations.name as organization_name')->orderBy('accounting_companies.name')->get();
+        $sabBookId = $r->attributes->get('accounting_web_session')
+            ? app(TenantAccountingAccess::class)->linkedBook()?->id
+            : null;
         return ['data' => $rows->map(function ($x) {
             $x->settings = json_decode($x->settings ?? '{}', true);
             $x->permissions = app(Permissions::class)->forMembership($x);
             $x->roles = app(Permissions::class)->roles($x);
             return $x;
-        }), 'server_time' => now()->toIso8601String()];
+        }), 'sab_company_id' => $rows->contains('id', $sabBookId) ? $sabBookId : null, 'server_time' => now()->toIso8601String()];
     }
     public function store(Request $r, CompanyService $service): array
     {

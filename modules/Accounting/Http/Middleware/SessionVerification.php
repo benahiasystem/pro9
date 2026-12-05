@@ -10,7 +10,10 @@ final class SessionVerification
 {
     public function handle(Request $request, Closure $next): mixed
     {
-        if (app(Permissions::class)->requiresMfa($request->user())) {
+        // Reading through the authenticated SAB web session does not require
+        // a second login. Writes keep their existing verification requirements.
+        if ((!$request->isMethodSafe() || !$request->attributes->get('accounting_web_session')) &&
+            app(Permissions::class)->requiresMfa($request->user())) {
             app(SecurityService::class)->requireVerified($request, false);
         }
         return $next($request);

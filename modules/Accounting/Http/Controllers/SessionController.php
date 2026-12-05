@@ -16,7 +16,19 @@ final class SessionController extends Controller
     {
         $u = $r->user();
         $mfaRequired = SecurityService::mfaRequired();
-        return [...($r->attributes->get('accounting_web_session') ? ['csrf_token' => $r->session()->token()] : []), 'user' => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email], 'mfa_required' => app(\Modules\Accounting\Domain\Permissions::class)->requiresMfa($u), 'mfa_disabled' => !$mfaRequired, 'mfa_session_verified' => !$mfaRequired || $this->security->verified($r, false), 'mfa_enabled' => $mfaRequired && $this->security->enabled($u->id), 'mfa_verified' => !$mfaRequired || $this->security->verified($r), 'server_time' => now()->toIso8601String(), 'demo' => (bool) config('accounting.demo'), 'backup_tenant' => WorkspaceBackupTenant::identity()];
+        $webSession = $r->attributes->get('accounting_web_session', false);
+        return [
+            ...($webSession ? ['csrf_token' => $r->session()->token()] : []),
+            'user' => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email],
+            'mfa_required' => !$webSession && app(\Modules\Accounting\Domain\Permissions::class)->requiresMfa($u),
+            'mfa_disabled' => !$mfaRequired,
+            'mfa_session_verified' => !$mfaRequired || $this->security->verified($r, false),
+            'mfa_enabled' => $mfaRequired && $this->security->enabled($u->id),
+            'mfa_verified' => !$mfaRequired || $this->security->verified($r),
+            'server_time' => now()->toIso8601String(),
+            'demo' => (bool) config('accounting.demo'),
+            'backup_tenant' => WorkspaceBackupTenant::identity(),
+        ];
     }
     public function logout(Request $r): array
     {
