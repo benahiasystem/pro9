@@ -41,8 +41,9 @@ final class AccountingPostgresFixture
             $app->instance('date', new \Illuminate\Support\DateFactory());
             $events = new \Illuminate\Events\Dispatcher($app);
             $app->instance('events', $events);
-            $app->instance('validator', new \Illuminate\Validation\Factory(
-                new \Illuminate\Translation\Translator(new \Illuminate\Translation\ArrayLoader(), 'es'), $app));
+            $translator = new \Illuminate\Translation\Translator(new \Illuminate\Translation\ArrayLoader(), 'es');
+            $app->instance('translator', $translator);
+            $app->instance('validator', new \Illuminate\Validation\Factory($translator, $app));
             $this->manager = new Manager($app);
             $this->manager->addConnection($connection, 'control');
             $control = $this->manager->getConnection('control');

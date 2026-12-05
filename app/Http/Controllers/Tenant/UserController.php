@@ -20,6 +20,8 @@ use Illuminate\Http\Request;
 use App\Helpers\UserControlHelper;
 use Illuminate\Support\Str;
 use Exception;
+use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
+use Modules\Accounting\Services\{MembershipService, SecurityService, TenantAccountingAccess};
 
 
 class UserController extends Controller
@@ -31,9 +33,21 @@ class UserController extends Controller
 
     public function record($id)
     {
-        $record = new UserResource(User::findOrFail($id));
+        $user = User::findOrFail($id);
+        $record = new UserResource($user);
+        $book = app(TenantAccountingAccess::class)->managedBook(auth('web')->user());
+        if (!$book) {
+            return $record;
+        }
 
-        return $record;
+        $member = DB::connection('tenant')->table('accounting_memberships')
+            ->where('company_id', $book->id)->where('user_id', $user->id)->first();
+
+        return $record->additional(['benahiacontable' => [
+            'active' => (bool) ($member->active ?? false),
+            'roles' => $member ? app(Permissions::class)->roles($member) : ['viewer'],
+            'version' => $member->version ?? null,
+        ]]);
     }
 
     private function prepareModules(Module $module): Module
@@ -90,7 +104,10 @@ class UserController extends Controller
 
         $identity_document_types = IdentityDocumentType::filterDataForPersons()->get();
 
-        return compact('modules', 'establishments', 'types', 'documents', 'series', 'config_permission_to_edit_cpe','zones', 'identity_document_types', 'config_regex_password_user');
+        $book = app(TenantAccountingAccess::class)->managedBook(auth('web')->user());
+        $benahiacontable = $book ? ['book' => $book->name, 'roles' => array_keys(Permissions::all()), 'mfa_required' => SecurityService::mfaRequired()] : null;
+
+        return compact('modules', 'establishments', 'types', 'documents', 'series', 'config_permission_to_edit_cpe','zones', 'identity_document_types', 'config_regex_password_user', 'benahiacontable');
     }
 
     public function regenerateToken(User $user){
@@ -133,59 +150,108 @@ class UserController extends Controller
             }
         }
 
-        DB::connection('tenant')->transaction(function () use ($request, $id) {
+        $book = null;
+        $accounting = null;
+        if ($request->has('benahiacontable')) {
+            $book = app(TenantAccountingAccess::class)->managedBook(auth('web')->user());
+            abort_unless($book, 403);
+            $accounting = $request->validate([
+                'benahiacontable' => 'required|array',
+                'benahiacontable.active' => 'required|boolean',
+                'benahiacontable.roles' => 'required|array|min:1|max:5',
+                'benahiacontable.roles.*' => 'string|distinct|in:' . implode(',', array_keys(Permissions::all())),
+                'benahiacontable.reason' => 'required|string|min:10|max:1000',
+                'benahiacontable.version' => 'nullable|integer|min:1',
+                ...(SecurityService::mfaRequired() ? [
+                    'benahiacontable.code' => ['required', 'string', 'regex:/\A(?:[0-9]{6}|[a-fA-F0-9]{16})\z/'],
+                ] : []),
+            ], [
+                'benahiacontable.code.regex' => 'Introduce un código de 6 dígitos del autenticador o un código de recuperación de 16 caracteres.',
+            ])['benahiacontable'];
+        }
 
-            /** @var User $user */
-            $user = User::firstOrNew(['id' => $id]);
-            $user->name = $request->input('name');
-            $user->email = $request->input('email');
-            $user->establishment_id = $request->input('establishment_id');
-            $user->type = $request->input('type');
-
-            if($request->input('restaurant_pin')){
-                $user->restaurant_pin = $request->input('restaurant_pin');
-            }
-
-            // Zona por usuario
-            // $user->zone_id = $request->input('zone_id');
-
-            if (!$id) {
-                $user->api_token = Str::random(50);
-                $user->password = bcrypt($request->input('password'));
-            } elseif ($request->has('password')) {
-                if (config('tenant.password_change')) {
-                    $user->password = bcrypt($request->input('password'));
+        try {
+            DB::connection('tenant')->transaction(function () use ($request, $id, $book, $accounting) {
+                if ($book) {
+                    DB::connection('tenant')->table('accounting_companies')->where('id', $book->id)->lockForUpdate()->first();
+                    $actor = auth('web')->user();
+                    if (SecurityService::mfaRequired()) {
+                        $security = app(SecurityService::class);
+                        if (!$security->enabled($actor->id)) {
+                            throw new ApiProblem('MFA_ENROLLMENT_REQUIRED', 'Configura el segundo factor en Mi cuenta de BenahiaContable.', 403);
+                        }
+                        $rateKey = 'accounting-membership-mfa:' . app(\App\Tenancy\Environment::class)->tenant()->uuid . ':' . $actor->id;
+                        $limiter = app(\Illuminate\Cache\RateLimiter::class);
+                        if ($limiter->tooManyAttempts($rateKey, 5)) {
+                            throw new ApiProblem('MFA_RATE_LIMIT', 'Espera un minuto antes de volver a verificar.', 429);
+                        }
+                        $limiter->hit($rateKey);
+                        $security->verify($request, strtolower($accounting['code']));
+                        $limiter->clear($rateKey);
+                    }
                 }
-            }
 
-            $user->setDocumentId($request->input('document_id'))
-                ->setSeriesId($request->input('series_id'));
-            $user->establishment_id = $request->input('establishment_id');
+                /** @var User $user */
+                $user = User::firstOrNew(['id' => $id]);
+                $user->name = $request->input('name');
+                $user->email = $request->input('email');
+                $user->establishment_id = $request->input('establishment_id');
+                $user->type = $request->input('type');
 
-            $user->recreate_documents = $request->input('recreate_documents');
-            $user->permission_edit_cpe = $request->input('permission_edit_cpe');
-            $user->create_payment = $request->input('create_payment');
-            $user->delete_payment = $request->input('delete_payment');
+                if($request->input('restaurant_pin')){
+                    $user->restaurant_pin = $request->input('restaurant_pin');
+                }
 
-            $user->edit_purchase = $request->input('edit_purchase');
-            $user->annular_purchase = $request->input('annular_purchase');
-            $user->delete_purchase = $request->input('delete_purchase');
-            $user->permission_edit_item_prices = $request->permission_edit_item_prices;
+                // Zona por usuario
+                // $user->zone_id = $request->input('zone_id');
 
-            if($user->isDirty('password')) $user->last_password_update = date('Y-m-d H:i:s');
+                if (!$id) {
+                    $user->api_token = Str::random(50);
+                    $user->password = bcrypt($request->input('password'));
+                } elseif ($request->has('password')) {
+                    if (config('tenant.password_change')) {
+                        $user->password = bcrypt($request->input('password'));
+                    }
+                }
 
-            $this->setAdditionalData($user, $request);
+                $user->setDocumentId($request->input('document_id'))
+                    ->setSeriesId($request->input('series_id'));
+                $user->establishment_id = $request->input('establishment_id');
 
-            $user->save();
+                $user->recreate_documents = $request->input('recreate_documents');
+                $user->permission_edit_cpe = $request->input('permission_edit_cpe');
+                $user->create_payment = $request->input('create_payment');
+                $user->delete_payment = $request->input('delete_payment');
 
-            $this->savePhoto($user, $request);
-            $this->saveDefaultDocumentTypes($user, $request);
+                $user->edit_purchase = $request->input('edit_purchase');
+                $user->annular_purchase = $request->input('annular_purchase');
+                $user->delete_purchase = $request->input('delete_purchase');
+                $user->permission_edit_item_prices = $request->permission_edit_item_prices;
 
-            if ($user->id != 1) {
-                $user->setModuleAndLevelModule($request->modules,$request->levels);
-            }
+                if($user->isDirty('password')) $user->last_password_update = date('Y-m-d H:i:s');
 
-        });
+                $this->setAdditionalData($user, $request);
+
+                $user->save();
+
+                $this->savePhoto($user, $request);
+                $this->saveDefaultDocumentTypes($user, $request);
+
+                if ($user->id != 1) {
+                    $user->setModuleAndLevelModule($request->modules,$request->levels);
+                }
+
+                if ($book) {
+                    app(CompanyContext::class)->run($book, fn () => app(MembershipService::class)->save(
+                        $actor,
+                        [...$accounting, 'user_id' => $user->id],
+                        isset($accounting['version']) ? (string) $accounting['version'] : null,
+                    ));
+                }
+            }, 3);
+        } catch (ApiProblem $problem) {
+            return response()->json(['code' => $problem->errorCode, 'message' => $problem->getMessage()], $problem->status);
+        }
 
         return [
             'success' => true,

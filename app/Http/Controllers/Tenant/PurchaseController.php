@@ -1215,7 +1215,7 @@ use Modules\Purchase\Helpers\WeightedAverageCostHelper;
                     $itemIds=$row->items()->orderBy('item_id')->pluck('item_id')->unique()->values()->all();
                     Item::withoutEagerLoads()->whereIn('id',$itemIds)->orderBy('id')->lockForUpdate()->get();
                     $items=$row->items()->orderBy('id')->lockForUpdate()->get();
-                    $this->deleteAllPayments($row->purchase_payments);
+                    app(\Modules\Accounting\Services\NativePurchasePaymentRemoval::class)->removePaymentsBeforeDeletingPurchase($row);
                     foreach ($items as $line) $line->delete();
                     $row->delete();
                     // ######## FIN REVERSIÓN AL ELIMINAR COMPRA ########

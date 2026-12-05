@@ -761,6 +761,18 @@ trait PaymentClassificationPersistenceCases
             \Modules\Sale\Http\Requests\QuotationPaymentRequest::create('/', 'POST', $row + ['quotation_id'=>$quotation]))['success']);
         self::assertTrue((new \Modules\Sale\Http\Controllers\TechnicalServicePaymentController())->store(
             \Modules\Sale\Http\Requests\TechnicalServicePaymentRequest::create('/', 'POST', $row + ['technical_service_id'=>$service]))['success']);
+        foreach ([\Modules\Sale\Models\QuotationPayment::class => $quotation,
+            \Modules\Sale\Models\TechnicalServicePayment::class => $service] as $type => $ownerId) {
+            $movement = $db->table('global_payments')->where('payment_type', $type)->sole();
+            $context = json_decode($movement->report_context, true, 512, JSON_THROW_ON_ERROR);
+            self::assertEquals(['version' => 1, 'company_id' => '1', 'issuer_rif' => 'J123456789',
+                'payment_id' => (string) $movement->payment_id, 'owner_id' => (string) $ownerId,
+                'customer_id' => (string) $input['customer_id']], $context['commercial_origin']);
+        }
+        foreach ($db->table('global_payments')->where('payment_type', \Modules\Finance\Models\PaymentCommission::class)->pluck('report_context') as $raw) {
+            $context = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+            self::assertArrayNotHasKey('commercial_origin', $context);
+        }
         $contract=\Modules\Sale\Models\Contract::withoutEagerLoads()->findOrFail($contractId);
         $save=new \ReflectionMethod(\Modules\Sale\Http\Controllers\ContractController::class,'savePayments');
         $save->setAccessible(true);
@@ -2085,8 +2097,19 @@ trait PaymentClassificationPersistenceCases
         $app->instance(\Illuminate\Contracts\Routing\UrlGenerator::class,$url);
         $db->table('establishments')->where('id',$input['establishment_id'])->update(['template_pdf'=>'marca_de_agua']);
         $removed=$note->payments()->orderBy('id')->firstOrFail();
+        $movement=$removed->global_payment()->firstOrFail();
+        $origin=$movement->report_context['sale_note_origin'];
+        self::assertSame((string)$note->id,$origin['note_id']);
+        self::assertSame((string)$removed->id,$origin['payment_id']);
+        self::assertSame($note->issuer_rif,$origin['issuer_rif']);
+        self::assertSame(hash('sha256',strtolower($note->external_id)),$origin['note_generation']);
+        self::assertSame('VES',$origin['note_currency']);
+        self::assertSame(['n'=>'116','d'=>'1'],$origin['applied']);
         $paymentController=new \App\Http\Controllers\Tenant\SaleNotePaymentController();
         self::assertTrue($paymentController->destroy($removed->id)['success']);
+        $preserved=$movement->fresh()->report_context;
+        self::assertSame($origin,$preserved['sale_note_origin']);
+        self::assertSame(['n'=>'58','d'=>'5'],$preserved['reversal']['amounts']['values']['amount']);
         self::assertSame(1,$note->payments()->count());
         self::assertSame('116',(new \App\Http\Controllers\Tenant\SaleNotePaymentController())->document($note->id)['total_difference']);
         self::assertFalse((bool)$note->fresh()->total_canceled);

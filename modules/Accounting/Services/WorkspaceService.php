@@ -5,7 +5,7 @@ namespace Modules\Accounting\Services;
 use App\Models\Tenant\User;
 use Carbon\CarbonImmutable;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
-use Modules\Accounting\Models\{Device, Account, ThirdParty, Period, JournalEntry, SourceDocument, ExchangeRate, TaxProfile, RuleSet, OpenItem};
+use Modules\Accounting\Models\{Device, Account, ThirdParty, Period, JournalEntry, SourceDocument, ExchangeRate, TaxProfile, RuleSet, OpenItem, Retention};
 use Modules\Accounting\Support\TenantDB as DB;
 final class WorkspaceService
 {
@@ -55,6 +55,11 @@ final class WorkspaceService
             $package = ['schema' => 1, 'device_id' => $input['device_id'], 'issued_at' => now()->toIso8601String(), 'expires_at' => $until->toIso8601String(), 'period' => $input['period'], 'scope' => ['from' => $from, 'to' => $to, 'maximum_days' => $maximum, 'entries_limit' => 2000, 'documents_limit' => 2000, 'complete_within_scope' => true], 'company' => [...$company->toArray(), 'role' => $membership->role, 'roles' => app(Permissions::class)->roles($membership), 'permissions' => app(Permissions::class)->forMembership($membership)], 'user' => $user->only(['id', 'name', 'email']), 'accounts' => $this->bounded(Account::class, 'cuentas'), 'parties' => $this->bounded(ThirdParty::class, 'terceros'), 'periods' => $this->bounded(Period::class, 'períodos'), 'entries' => $entries->map(fn($entry) => app(EntryService::class)->resource($entry))->all(), 'documents' => $documents->map(fn($document) => app(DocumentService::class)->resource($document))->all(), 'tax_configuration' => ['profiles' => $this->bounded(TaxProfile::class, 'perfiles fiscales'), 'rules' => $this->bounded(RuleSet::class, 'reglas fiscales')], 'exchange_rates' => $this->bounded(ExchangeRate::class, 'tasas de cambio'), 'reports' => [], 'report_snapshots' => [], 'report_ranges' => [], 'demo' => (bool) config('accounting.demo')];
             $package['open_items'] = app(OpenItemReader::class)->many($openItems, true)->values()->all();
             $package['scope'] += ['open_items_limit' => 2000, 'open_items_allocations_limit' => 10000, 'open_items_as_of' => $package['issued_at'], 'open_items_complete' => true, 'open_items_basis' => 'current_balances_all_statuses'];
+            $retentions = Retention::whereBetween('event_date', [$from, $to])->orderByDesc('event_date')->orderByDesc('id')->limit(2001)->get();
+            if ($retentions->count() > 2000) {
+                throw new ApiProblem('WORKSPACE_RETENTIONS_TOO_LARGE', 'Reduce el intervalo para conservar todas sus retenciones en la copia.', 413);
+            }
+            $package['retentions'] = $retentions->map(fn($record) => app(RetentionAccounting::class)->resource($record))->all();
             $ranges = [[$from, $to]];
             for ($month = $start->startOfMonth(); !$month->isAfter($end); $month = $month->addMonth()) {
                 $monthFrom = max($from, $month->format('Y-m-d'));

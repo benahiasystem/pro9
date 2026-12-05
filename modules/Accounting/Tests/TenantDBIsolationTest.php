@@ -31,9 +31,11 @@ final class TenantDBIsolationTest extends TestCase
             // This discarded, scratch-only session deliberately differs from
             // the module's requirement. Production never sets SESSION options.
             $connection->statement('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL READ COMMITTED');
-            $attempts = 0;
-            $counts = TenantDB::transaction(function () use (&$attempts, $connection, $writer, $table, $state) {
+            $attempts = 0; $identities = [];
+            $counts = TenantDB::transaction(function () use (&$attempts, &$identities, $connection, $writer, $table, $state) {
                 ++$attempts;
+                $identities[] = TenantDB::snapshotIdentity();
+                $this->assertSame(end($identities), TenantDB::transaction(fn() => TenantDB::snapshotIdentity()));
                 $before = $connection->table($table)->count();
                 if ($attempts === 1) {
                     $connection->unprepared("DO \$controlled\$ BEGIN RAISE EXCEPTION USING ERRCODE = '{$state}', MESSAGE = 'Controlled transaction retry'; END; \$controlled\$;");
@@ -42,6 +44,8 @@ final class TenantDBIsolationTest extends TestCase
                 return TenantDB::readSnapshot(fn() => [$before, $connection->table($table)->count()]);
             }, 2);
             $this->assertSame(2, $attempts);
+            $this->assertNotSame($identities[0], $identities[1]);
+            $this->assertNotSame($identities[1], TenantDB::readSnapshot(fn() => TenantDB::snapshotIdentity()));
             $this->assertSame([1, 1], $counts);
             $this->assertSame(2, $connection->table($table)->count());
             $this->assertSame('read committed', $connection->selectOne('SHOW default_transaction_isolation')->default_transaction_isolation);

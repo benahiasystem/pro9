@@ -36,9 +36,14 @@ class IsolatedClient:
             if actor.get('verification'):
                 h['X-Accounting-Verification'] = actor['verification']
         h.update(headers or {})
-        if data is not None:
+        if isinstance(data, bytes):
+            body = data
+        elif data is not None:
             h['Content-Type'] = 'application/json'
-        req = urllib.request.Request('http://127.0.0.1:9080' + path, data=json.dumps(data).encode() if data is not None else None, headers=h, method=method)
+            body = json.dumps(data).encode()
+        else:
+            body = None
+        req = urllib.request.Request('http://127.0.0.1:9080' + path, data=body, headers=h, method=method)
         try:
             response = urllib.request.urlopen(req, timeout=45)
         except urllib.error.HTTPError as error:

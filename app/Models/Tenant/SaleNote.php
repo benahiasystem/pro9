@@ -285,12 +285,20 @@ use Modules\Sale\Models\Agent;
             parent::boot();
             static::creating(function (self $model) {
                 \Modules\Hotel\Services\CheckoutCreation::assertAllowed($model);
+                if ($model->getConnection()->getSchemaBuilder()->hasColumn($model->getTable(), 'issuer_rif')) {
+                    $model->issuer_rif = Company::query()->value('number');
+                }
                 $model->number = \App\Services\SeriesNumbering::next(
                     $model, '80', $model->series, $model->getAttributes()['number'] ?? '#', $model->establishment_id
                 );
                 self::adjustSellerIdField($model);
             });
-            static::updating(fn (self $model) => \Modules\Hotel\Services\CheckoutCreation::assertLinkUnchanged($model));
+            static::updating(function (self $model) {
+                \Modules\Hotel\Services\CheckoutCreation::assertLinkUnchanged($model);
+                if ($model->isDirty('issuer_rif')) {
+                    $model->issuer_rif = $model->getRawOriginal('issuer_rif');
+                }
+            });
 
 
             static::created(function (self $model) {

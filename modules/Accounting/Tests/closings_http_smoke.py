@@ -34,6 +34,21 @@ def close_input(preview):
             'exceptions': {k: 'Tratamiento ficticio de los pendientes documentado y revisado.' for k in preview['pending']}}
 
 
+def attach_workpaper(base, period, actor, expected=200):
+    boundary = 'AccountingWorkpaper' + uuid.uuid4().hex
+    content = [
+        f'--{boundary}\r\nContent-Disposition: form-data; name="title"\r\n\r\nConciliacion bancaria\r\n',
+        f'--{boundary}\r\nContent-Disposition: form-data; name="reason"\r\n\r\nCotejo del saldo ficticio con el extracto.\r\n',
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="conciliacion.txt"\r\n'
+        f'Content-Type: text/plain\r\n\r\nConciliacion ficticia. Saldo conciliado: 100.25 VES.\r\n--{boundary}--\r\n',
+    ]
+    return client.request(base + '/evidence/period/' + period['id'] + '/attachments',
+        ''.join(content).encode(), actor, expected=expected, headers={
+            'Content-Type': 'multipart/form-data; boundary=' + boundary,
+            'If-Match': str(period['version']), 'Idempotency-Key': str(uuid.uuid4()),
+        })
+
+
 company, base = new_book('Cierres ficticios HTTP')
 client.request(base + '/users', {'user_id': author['id'], 'roles': ['auxiliary'], 'active': True, 'reason': 'Autor de borradores sin facultad de cierre para la prueba aislada.'}, reviewer)
 periods = client.request(base + '/periods?year=' + str(year), actor=author)['data']['periods']
@@ -80,13 +95,20 @@ checks.append('permiso, MFA y versión exigidos por SAB para cerrar')
 invalid = dict(payload)
 invalid['exceptions'] = {}
 assert client.request(path, invalid, reviewer, headers=headers, expected=422)['code'] == 'CLOSE_EXCEPTION_REQUIRED'
+assert client.request(path, payload, reviewer, headers=headers, expected=422)['code'] == 'CLOSE_WORKPAPER_REQUIRED'
+assert attach_workpaper(base, january, author, expected=403)['code'] == 'FORBIDDEN_ACTION'
+paper = attach_workpaper(base, january, reviewer)['data']['attachment']
+preview = client.request(base + '/periods/' + january['id'] + '/review', actor=author)['data']
+payload = close_input(preview)
+headers = {'If-Match': str(preview['period']['version']), 'Idempotency-Key': str(uuid.uuid4())}
 closed = client.request(path, payload, reviewer, headers=headers)['data']
-assert closed['period']['status'] == 'closed' and closed['period']['version'] == 2
+assert closed['period']['status'] == 'closed' and closed['period']['version'] == 3
 assert client.request(path, payload, reviewer, headers=headers)['data'] == closed
 receipt = client.request(base + '/operations/period.close/' + headers['Idempotency-Key'], actor=reviewer)['data']
 assert receipt['status'] == 'confirmed' and receipt['result'] == closed
 saved = client.request(base + '/periods/' + january['id'] + '/history/' + closed['review_id'], actor=author)['data']
 assert saved['snapshot_sha256'] == closed['snapshot_sha256']
+assert saved['snapshot']['cash_bank_workpaper']['items'][0]['sha256'] == paper['sha256']
 assert saved['snapshot']['reports']['trial-balance']['totals']['debit'] == '100.25'
 assert client.request(path, payload, reviewer, headers={'If-Match': '1', 'Idempotency-Key': str(uuid.uuid4())}, expected=412)['code'] == 'PERIOD_VERSION_CONFLICT'
 checks.append('cierre idempotente, recibo recuperable e instantánea íntegra de informes')
@@ -100,13 +122,14 @@ late = client.request(base + '/entries', {'accounting_date': str(year) + '-01-20
 assert late['status'] == 'observed' and not late['posted_at']
 checks.append('período cerrado rechaza reversos y recibe borradores como observados')
 
+attach_workpaper(base, february, reviewer)
 feb_review = client.request(base + '/periods/' + february['id'] + '/review', actor=author)['data']
 assert not feb_review['blockers']
 feb_input = close_input(feb_review)
 
 
 def close_february():
-    return client.request(base + '/periods/' + february['id'] + '/close', feb_input, reviewer, headers={'If-Match': '1', 'Idempotency-Key': 'concurrent-monthly-close-001'})['data']
+    return client.request(base + '/periods/' + february['id'] + '/close', feb_input, reviewer, headers={'If-Match': str(feb_review['period']['version']), 'Idempotency-Key': 'concurrent-monthly-close-001'})['data']
 
 
 with ThreadPoolExecutor(max_workers=2) as pool:
@@ -117,11 +140,11 @@ checks.append('dos cierres concurrentes con la misma identidad producen una sola
 
 reopen_review = client.request(base + '/periods/' + january['id'] + '/reopening', actor=author)['data']
 assert len(reopen_review['affected_periods']) == 2
-reopened = client.request(base + '/periods/' + january['id'] + '/reopen', {'review_token': reopen_review['review_token'], 'reason': 'Reapertura ficticia para corregir soporte y revisar los meses siguientes.'}, reviewer, headers={'If-Match': '2', 'Idempotency-Key': str(uuid.uuid4())})['data']
-assert [p['version'] for p in reopened['periods']] == [3, 3]
+reopened = client.request(base + '/periods/' + january['id'] + '/reopen', {'review_token': reopen_review['review_token'], 'reason': 'Reapertura ficticia para corregir soporte y revisar los meses siguientes.'}, reviewer, headers={'If-Match': str(closed['period']['version']), 'Idempotency-Key': str(uuid.uuid4())})['data']
+assert [p['version'] for p in reopened['periods']] == [4, 4]
 assert all(p['status'] == 'open' for p in reopened['periods'])
 report = client.request(base + '/reports/trial-balance?from=' + str(year) + '-01-01&to=' + str(year) + '-02-28', actor=author)['data']
-assert [p['version'] for p in report['period_versions']] == [3, 3]
+assert [p['version'] for p in report['period_versions']] == [4, 4]
 assert client.request(base + '/periods/' + january['id'] + '/history/' + closed['review_id'], actor=author)['data']['snapshot_sha256'] == saved['snapshot_sha256']
 checks.append('reapertura invalida cierres posteriores y conserva sus informes anteriores')
 

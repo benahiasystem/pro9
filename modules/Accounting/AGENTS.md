@@ -10,7 +10,9 @@ Laravel, servidor de API, tabla de usuarios ni autenticación paralela.
   Cada libro se delimita por organización y empresa, con claves compuestas.
 - Compatibilidad actual: Laravel 10, PHP 8.2 y PostgreSQL 17 de SAB. No actualizar
   las dependencias globales como consecuencia de añadir este módulo.
-- Trabajo autorizado en `develop`, dentro del worktree aislado de contabilidad. No cambiar, limpiar ni guardar los cambios ajenos del original.
+- Trabajo autorizado en `codex/contabilidad-sab-v1`, dentro del worktree aislado
+  de contabilidad, creado desde `develop`. Mantener `develop` libre y no cambiar,
+  limpiar ni guardar los cambios ajenos del original.
 - Todas las pruebas deben usar bases, red, caché y almacenamiento aislados.
   Los datos reales de SAB se prueban solo en una copia privada en esta PC.
   No subir datos reales, claves ni credenciales a AWS.

@@ -30,7 +30,7 @@ final class FinancialEffects
             $keys = [];
             foreach ($lines as $line) {
                 $get = fn($key, $default = null) => is_array($line) ? $line[$key] ?? $default : $line->{$key} ?? $default;
-                $keys[] = json_encode([$get('account_id'), $get('third_party_id'), (string) Exact::of($get('debit', '0'), 8), (string) Exact::of($get('credit', '0'), 8), $get('original_currency', 'VES'), $get('original_amount') !== null ? (string) Exact::of($get('original_amount'), 12) : null, $get('exchange_rate') !== null ? (string) Exact::of($get('exchange_rate'), 12) : null]);
+                $keys[] = json_encode([$get('account_id'), $get('third_party_id'), $get('cost_center_id'), (string) Exact::of($get('debit', '0'), 8), (string) Exact::of($get('credit', '0'), 8), $get('original_currency', 'VES'), $get('original_amount') !== null ? (string) Exact::of($get('original_amount'), 12) : null, $get('exchange_rate') !== null ? (string) Exact::of($get('exchange_rate'), 12) : null]);
             }
             sort($keys);
             return $keys;
@@ -50,6 +50,20 @@ final class FinancialEffects
             $original = JournalEntry::findOrFail($entry->reversal_of);
             $expected = $original->lines()->get()->map(fn($l) => [...$l->toArray(), 'debit' => $l->credit, 'credit' => $l->debit])->all();
             self::sameLines($lines, $expected, 'REVERSAL_LINES_CHANGED');
+            app(OpeningCorrection::class)->reversal($original, $entry->accounting_date->format('Y-m-d'));
+            app(SettlementService::class)->validateReversalDate($original, $entry->accounting_date->format('Y-m-d'));
+            app(NoteAccounting::class)->validateReversal($original, $entry->accounting_date->format('Y-m-d'));
+            app(RetentionAccounting::class)->validateReversal($original, $entry->accounting_date->format('Y-m-d'));
+            app(IgtfReceiptAccounting::class)->validateRefundReversal($original, $entry->accounting_date->toDateString());
+            app(CommercialAdvanceAccounting::class)->validateReversal($original, $entry->accounting_date->toDateString());
+            app(SaleNoteAdvanceApplication::class)->validateReversal($original, $entry->accounting_date->toDateString());
+            app(SaleNoteDirectReceipt::class)->validateReversal($original, $entry->accounting_date->toDateString());
+            app(SaleNoteReceiptTransfer::class)->validateReversal($original, $entry->accounting_date->toDateString());
+            if (($original->metadata['financial_effect']['kind'] ?? null) === 'opening' &&
+                mb_strlen(trim($entry->metadata['reversal_evidence_reference'] ?? '')) < 5 &&
+                !app(EvidenceManifest::class)->snapshot([['type' => 'journal_entry', 'id' => $entry->id]])['items']) {
+                throw new ApiProblem('OPENING_REVERSAL_EVIDENCE', 'Indica una referencia de soporte o adjunta evidencia al reverso de apertura.');
+            }
             return;
         }
         if ($effect) {
@@ -58,6 +72,20 @@ final class FinancialEffects
                 app(SettlementService::class)->validate($entry, $effect);
             } elseif ($effect['kind'] === 'opening') {
                 app(OpeningService::class)->validate($entry, $effect);
+            } elseif ($effect['kind'] === 'commercial_advance') {
+                app(CommercialAdvanceAccounting::class)->validate($entry, $effect);
+            } elseif ($effect['kind'] === 'sale_note_receipt_transfer') {
+                app(SaleNoteReceiptTransfer::class)->validate($entry, $effect);
+            } elseif ($effect['kind'] === 'sale_note_direct_receipt') {
+                app(SaleNoteDirectReceipt::class)->validate($entry, $effect);
+            } elseif ($effect['kind'] === 'sale_note_advance_application') {
+                app(SaleNoteAdvanceApplication::class)->validate($entry, $effect);
+            } elseif ($effect['kind'] === 'note') {
+                app(NoteAccounting::class)->validate($entry, $effect);
+            } elseif ($effect['kind'] === 'retention') {
+                app(RetentionAccounting::class)->validate($entry, $effect);
+            } elseif ($effect['kind'] === 'igtf_refund') {
+                app(IgtfReceiptAccounting::class)->validateRefundEntry($entry, $effect, $lines);
             } else {
                 throw new ApiProblem('UNSUPPORTED_FINANCIAL_EFFECT', 'La operación requiere un flujo de auxiliar reconocido.');
             }
@@ -77,6 +105,21 @@ final class FinancialEffects
         }
         if (($effect['kind'] ?? null) === 'opening') {
             app(OpeningService::class)->apply($entry, $effect);
+        }
+        if (($effect['kind'] ?? null) === 'commercial_advance') {
+            app(CommercialAdvanceAccounting::class)->apply($entry, $effect);
+        }
+        if (($effect['kind'] ?? null) === 'sale_note_receipt_transfer') {
+            app(SaleNoteReceiptTransfer::class)->apply($entry, $effect);
+        }
+        if (($effect['kind'] ?? null) === 'sale_note_advance_application') {
+            app(SaleNoteAdvanceApplication::class)->apply($entry, $effect);
+        }
+        if (($effect['kind'] ?? null) === 'note') {
+            app(NoteAccounting::class)->apply($entry, $effect);
+        }
+        if (($effect['kind'] ?? null) === 'retention') {
+            app(RetentionAccounting::class)->apply($entry, $effect);
         }
     }
 }

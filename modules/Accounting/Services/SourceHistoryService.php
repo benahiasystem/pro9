@@ -4,6 +4,7 @@ namespace Modules\Accounting\Services;
 
 use Illuminate\Support\Str;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext};
+use Modules\Accounting\Domain\SourceOrigin;
 use Modules\Accounting\Models\{SourceDocument, SourceVersion};
 use Modules\Accounting\Support\{AuditPayload, SourceHistoryHash, TenantDB as DB};
 
@@ -46,7 +47,7 @@ final class SourceHistoryService
     {
         $version = SourceVersion::where('source_document_id', $document->id)->where('revision', $document->source_revision)->first();
         if (!$version) { throw new ApiProblem('SOURCE_HISTORY_MISSING', 'Falta el antecedente conservado de esta revisión. Revisa su recuperación antes de continuar.', 409); }
-        if ($this->integrity($version)['state'] === 'failed' || $document->origin === 'pro9' && !hash_equals((string) ($document->metadata['source_hash'] ?? ''), $version->hash)) {
+        if ($this->integrity($version)['state'] === 'failed' || SourceOrigin::isNative($document->origin) && !hash_equals((string) ($document->metadata['source_hash'] ?? ''), $version->hash)) {
             throw new ApiProblem('SOURCE_HISTORY_INTEGRITY', 'El antecedente no coincide con su contenido o referencia conservados. Revisa la evidencia antes de continuar.', 409);
         }
         return $version;
@@ -67,7 +68,7 @@ final class SourceHistoryService
             $document = SourceDocument::findOrFail($documentId);
             $version = SourceVersion::where('source_document_id', $document->id)->findOrFail($versionId);
             $raw = $version->getRawOriginal();
-            $snapshot = is_array($version->snapshot) ? $version->snapshot : []; $native = ($version->origin_kind ?? $document->origin) === 'pro9';
+            $snapshot = is_array($version->snapshot) ? $version->snapshot : []; $native = SourceOrigin::isNative($version->origin_kind ?? $document->origin);
             $amounts = is_array($snapshot['amounts'] ?? null) ? $snapshot['amounts'] : [];
             $metadata = is_array($snapshot['metadata'] ?? null) ? $snapshot['metadata'] : [];
             $candidate = $native ? ($snapshot['party'] ?? null) : ($snapshot['party_snapshot'] ?? $metadata['party_snapshot'] ?? null);
@@ -78,7 +79,12 @@ final class SourceHistoryService
                 'party' => $party ? ['name' => $text($party['name'] ?? null), 'tax_id' => $text($party['tax_id'] ?? null)] : null,
                 'state' => $text($snapshot['state'] ?? $snapshot['status'] ?? null), 'amounts' => ['base' => $money($amounts[$native ? 'total_value' : 'base'] ?? null), 'vat' => $money($amounts[$native ? 'total_igv' : 'vat'] ?? null), 'total' => $money($amounts['total'] ?? null)]];
             $fiscal = \Modules\Accounting\Models\FiscalRecord::where('source_document_id', $document->id)->where('rule_snapshot->source_revision', $version->revision)->orderBy('version')->get()->toArray();
-            $resolutions = \Modules\Accounting\Models\SourceResolution::where('source_document_id', $document->id)->where(fn($q) => $q->where('source_version_id', $version->id)->orWhere('base_revision', $version->revision))->orderBy('created_at')->get(['id', 'incident_id', 'action', 'reason', 'reviewed_by_name', 'source_version_id', 'base_revision', 'integrity_hash', 'created_at'])->toArray();
+            $resolutions = \Modules\Accounting\Models\SourceResolution::where('source_document_id', $document->id)->where(fn($q) => $q->where('source_version_id', $version->id)->orWhere('base_revision', $version->revision))->orderBy('created_at')->get()->map(function ($row) {
+                $verified = \Modules\Accounting\Support\SourceResolutionHash::verify($row->getRawOriginal());
+                $metadata = $row->only(['id', 'incident_id', 'action', 'reason', 'reviewed_by_name', 'source_version_id', 'base_revision', 'integrity_hash', 'created_at']);
+                if (!$verified) { $metadata['action'] = ''; $metadata['reason'] = ''; $metadata['reviewed_by_name'] = ''; }
+                return [...$metadata, 'integrity' => $verified ? 'verified' : 'failed', 'integrity_note' => $verified ? 'La decisión conserva su contenido y contexto comprobados.' : 'La decisión no coincide con su huella conservada. Revisa la recuperación de su evidencia.'];
+            })->all();
             return [...$this->metadata($version, $document), 'summary' => $summary, 'integrity' => $this->integrity($version), 'origin_snapshot_json' => AuditPayload::text($raw['snapshot']),
                 'document_snapshot_json' => isset($raw['document_snapshot']) ? AuditPayload::text($raw['document_snapshot']) : null,
                 'fiscal_records_json' => AuditPayload::text(json_encode($fiscal, JSON_THROW_ON_ERROR)), 'resolutions' => $resolutions,

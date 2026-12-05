@@ -6,7 +6,7 @@ use App\Models\Tenant\User;
 use Modules\Accounting\Support\TenantDB as DB;
 final class Permissions
 {
-    private const ROLES = ['viewer' => ['read', 'reports', 'local'], 'auditor' => ['read', 'reports', 'local', 'audit'], 'auxiliary' => ['read', 'draft', 'settlements', 'documents', 'attachments', 'import', 'local', 'reports'], 'accountant' => ['read', 'draft', 'opening', 'documents', 'attachments', 'import', 'local', 'reports', 'audit', 'review', 'approve', 'post', 'reverse', 'close', 'reopen', 'catalogs', 'rules', 'rates', 'settlements'], 'admin' => ['read', 'reports', 'audit', 'local', 'catalogs', 'users', 'company', 'integration', 'backup']];
+    private const ROLES = ['viewer' => ['read', 'reports', 'local'], 'auditor' => ['read', 'reports', 'local', 'audit'], 'auxiliary' => ['read', 'draft', 'settlements', 'documents', 'attachments', 'import', 'local', 'reports'], 'accountant' => ['read', 'draft', 'opening', 'documents', 'attachments', 'import', 'local', 'reports', 'audit', 'review', 'approve', 'post', 'reverse', 'close', 'reopen', 'catalogs', 'rules', 'rates', 'settlements', 'reconcile'], 'admin' => ['read', 'reports', 'audit', 'local', 'catalogs', 'users', 'company', 'integration', 'backup', 'reconcile']];
     public function roles(object $membership): array
     {
         $roles = $membership->roles ?? null;
@@ -25,6 +25,13 @@ final class Permissions
     }
     public function requiresMfa(User $user): bool
     {
+        if (!\Modules\Accounting\Services\SecurityService::mfaRequired()) {
+            return false;
+        }
+        if (app()->environment('local') && !config('accounting.login_mfa_required', true)) {
+            return false;
+        }
+
         if (DB::table('accounting_organization_memberships')->where('user_id', $user->id)->where('active', true)->exists()) {
             return true;
         }

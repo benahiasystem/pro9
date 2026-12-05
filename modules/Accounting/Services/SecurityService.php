@@ -9,6 +9,20 @@ use Modules\Accounting\Domain\{ApiProblem, Totp};
 use Modules\Accounting\Support\TenantDB as DB;
 final class SecurityService
 {
+    public static function mfaRequired(): bool
+    {
+        return !app()->environment('local') || (bool) config('accounting.mfa_required', true);
+    }
+
+    private function identityHash(Request $request): string
+    {
+        if ($request->hasSession()) {
+            return hash('sha256', 'sab-web:' . $request->session()->getId());
+        }
+
+        return hash('sha256', (string) $request->bearerToken());
+    }
+
     public function enabled(int $user): bool
     {
         return DB::table('accounting_user_security')->where('user_id', $user)->whereNotNull('totp_secret')->exists();
@@ -16,15 +30,44 @@ final class SecurityService
     public function verified(Request $r, bool $critical = true): bool
     {
         $token = (string) $r->header('X-Accounting-Verification');
-        return strlen($token) >= 32 && DB::table('accounting_auth_grants')->where('user_id', $r->user()->id)->where('pro9_token_hash', hash('sha256', (string) $r->bearerToken()))->where('verification_hash', hash('sha256', $token))->where($critical ? 'expires_at' : 'session_until', '>', now())->exists();
+        return strlen($token) >= 32 && DB::table('accounting_auth_grants')->where('user_id', $r->user()->id)->where('pro9_token_hash', $this->identityHash($r))->where('verification_hash', hash('sha256', $token))->where($critical ? 'expires_at' : 'session_until', '>', now())->exists();
     }
     public function requireVerified(Request $r, bool $critical = true): void
     {
+        if (!self::mfaRequired()) {
+            return;
+        }
         if (!$this->enabled($r->user()->id)) {
             throw new ApiProblem('MFA_ENROLLMENT_REQUIRED', 'Activa la verificación en dos pasos en Mi cuenta antes de realizar operaciones definitivas.', 403);
         }
         if (!$this->verified($r, $critical)) {
             throw new ApiProblem('MFA_REQUIRED', 'Confirma la verificación en dos pasos para continuar.', 403);
+        }
+    }
+
+    /** Current locking reads for a critical decision after its book lock. */
+    public function requireVerifiedCurrent(Request $r): void
+    {
+        DB::assertReadSnapshot();
+        $this->lockNativeUser((int) $r->user()->id);
+        if (!self::mfaRequired()) {
+            return;
+        }
+        $security = DB::table('accounting_user_security')->where('user_id', $r->user()->id)->lockForUpdate()->first();
+        if (!$security?->totp_secret) {
+            throw new ApiProblem('MFA_ENROLLMENT_REQUIRED', 'Activa la verificación en dos pasos en Mi cuenta antes de realizar operaciones definitivas.', 403);
+        }
+        $token = (string) $r->header('X-Accounting-Verification');
+        $grant = strlen($token) >= 32 ? DB::table('accounting_auth_grants')->where('user_id', $r->user()->id)->where('pro9_token_hash', $this->identityHash($r))->where('verification_hash', hash('sha256', $token))->where('expires_at', '>', now())->lockForUpdate()->first() : null;
+        // A locking SELECT may have waited beyond the PHP time bound used in
+        // its WHERE. Check the clock again after the row was acquired.
+        if (!$grant || !now()->lessThan($grant->expires_at)) { throw new ApiProblem('MFA_REQUIRED', 'Confirma la verificación en dos pasos para continuar.', 403); }
+    }
+
+    private function lockNativeUser(int $id): void
+    {
+        if (!DB::table('users')->where('id', $id)->where('active', true)->where('locked', false)->lockForUpdate()->first()) {
+            throw new ApiProblem('FORBIDDEN_ACTION', 'La cuenta no puede realizar esta operación.', 403);
         }
     }
     public function enroll(Request $r, string $password): array
@@ -44,6 +87,9 @@ final class SecurityService
     public function confirm(Request $r, string $code): array
     {
         return DB::transaction(function () use ($r, $code) {
+            // Keep the parent user before security/grants, including the FK
+            // check made by a new grant. Critical book decisions use this order.
+            $this->lockNativeUser((int) $r->user()->id);
             $security = DB::table('accounting_user_security')->where('user_id', $r->user()->id)->lockForUpdate()->first();
             if (!$security?->pending_secret || !$security->pending_until || now()->greaterThan($security->pending_until)) {
                 throw new ApiProblem('ENROLLMENT_EXPIRED', 'Vuelve a iniciar la configuración del segundo factor.');
@@ -65,6 +111,7 @@ final class SecurityService
     public function verify(Request $r, string $code): string
     {
         return DB::transaction(function () use ($r, $code) {
+            $this->lockNativeUser((int) $r->user()->id);
             $security = DB::table('accounting_user_security')->where('user_id', $r->user()->id)->lockForUpdate()->first();
             if (!$security?->totp_secret) {
                 throw new ApiProblem('MFA_ENROLLMENT_REQUIRED', 'Activa la verificación en dos pasos en Mi cuenta.', 403);
@@ -87,11 +134,11 @@ final class SecurityService
     private function grant(Request $r): string
     {
         $token = bin2hex(random_bytes(32));
-        DB::table('accounting_auth_grants')->insert(['id' => (string) Str::uuid(), 'user_id' => $r->user()->id, 'pro9_token_hash' => hash('sha256', (string) $r->bearerToken()), 'verification_hash' => hash('sha256', $token), 'expires_at' => now()->addMinutes((int) config('accounting.mfa_minutes', 15)), 'session_until' => now()->addHours(8), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('accounting_auth_grants')->insert(['id' => (string) Str::uuid(), 'user_id' => $r->user()->id, 'pro9_token_hash' => $this->identityHash($r), 'verification_hash' => hash('sha256', $token), 'expires_at' => now()->addMinutes((int) config('accounting.mfa_minutes', 15)), 'session_until' => now()->addHours(8), 'created_at' => now(), 'updated_at' => now()]);
         return $token;
     }
     public function logout(Request $r): void
     {
-        DB::table('accounting_auth_grants')->where('user_id', $r->user()->id)->where('verification_hash', hash('sha256', (string) $r->header('X-Accounting-Verification')))->delete();
+        DB::table('accounting_auth_grants')->where('user_id', $r->user()->id)->where('pro9_token_hash', $this->identityHash($r))->where('verification_hash', hash('sha256', (string) $r->header('X-Accounting-Verification')))->delete();
     }
 }

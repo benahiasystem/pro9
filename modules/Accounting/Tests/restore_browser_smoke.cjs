@@ -20,7 +20,29 @@ async function upload(file,passphrase){await page.getByLabel('Archivo de respald
  await page.getByRole('link',{name:'Preparar trabajo local',exact:true}).click();await upload(file,phrase);await page.getByText(/Recuperación completada: 2 borradores conservados/).waitFor();await page.getByRole('link',{name:concept,exact:true}).waitFor();await page.getByRole('link',{name:changed,exact:true}).waitFor();checks.push('recuperación conserva la edición actual y la alternativa del respaldo');
  await upload(file,phrase);await page.getByText(/Recuperación completada: 2 borradores conservados/).first().waitFor();assert.equal(await page.getByRole('row').filter({has:page.getByRole('link',{name:concept,exact:true})}).count(),1);checks.push('reimportar el mismo respaldo no multiplica sus alternativas');
  await upload(file,'frase que no corresponde');await page.getByRole('alert').filter({hasText:/integridad/}).waitFor();await page.getByRole('link',{name:changed,exact:true}).waitFor();
- const corrupt=JSON.parse(text);assert(corrupt.drafts.length);const original=corrupt.drafts[0].cipher.data;corrupt.drafts[0].cipher.data=(original[0]==='A'?'B':'A')+original.slice(1);const corruptFile=root+'/restore-corrupt-backup.json';fs.writeFileSync(corruptFile,JSON.stringify(corrupt),{mode:0o600});await upload(corruptFile,phrase);await page.getByRole('alert').filter({hasText:/integridad/}).waitFor();assert.equal(await page.getByRole('link',{name:changed,exact:true}).count(),1);checks.push('frase incorrecta y contenido alterado no sustituyen ningún borrador');await page.screenshot({path:root+'/restore-merge-desktop.png',fullPage:true});await context.close();
+ const corrupt=JSON.parse(text);assert(corrupt.drafts.length);const original=corrupt.drafts[0].cipher.data;corrupt.drafts[0].cipher.data=(original[0]==='A'?'B':'A')+original.slice(1);const corruptFile=root+'/restore-corrupt-backup.json';fs.writeFileSync(corruptFile,JSON.stringify(corrupt),{mode:0o600});await upload(corruptFile,phrase);await page.getByRole('alert').filter({hasText:/integridad/}).waitFor();assert.equal(await page.getByRole('link',{name:changed,exact:true}).count(),1);checks.push('frase incorrecta y contenido alterado no sustituyen ningún borrador');
+ const legacy=process.env.ACCOUNTING_LEGACY_WORKSPACE_BACKUP;
+ if(legacy){
+  assert.equal(JSON.parse(fs.readFileSync(legacy,'utf8')).version,5);
+  await upload(legacy,phrase);
+  await page.getByText(/Recuperación completada: 3 borradores conservados/).waitFor();
+  checks.push('el respaldo v5 emitido por la compilación anterior sigue recuperando su borrador');
+ }
+ await page.screenshot({path:root+'/restore-merge-desktop.png',fullPage:true});
+ const logout = page.waitForResponse(r => r.url().endsWith('/auth/logout') && r.request().method() === 'POST');
+ await page.getByRole('button', {name:'Cerrar sesión',exact:true}).click();
+ assert.equal((await logout).status(),200);
+ await page.waitForURL('**/acceso');
+ await login(context,actors.revisor);
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.getByRole('link',{name:'Preparar trabajo local',exact:true}).click();
+ await page.getByRole('button',{name:'Desbloquear copia',exact:true}).waitFor();
+ await page.getByLabel('Frase local',{exact:true}).fill(phrase);
+ await page.getByRole('button',{name:'Desbloquear copia',exact:true}).click();
+ await page.getByRole('alert').filter({hasText:/Esta copia pertenece a otro usuario/}).waitFor();
+ assert.equal(await page.getByRole('link',{name:concept,exact:true}).count(),0);
+ checks.push('cambiar de usuario en el mismo navegador impide abrir la copia anterior incluso con su frase');
+ await context.close();
  const foreign=await browser.newContext({viewport:{width:1500,height:1050}});await login(foreign,actors.revisor);page.on('pageerror',e=>errors.push(e.message));await page.getByRole('link',{name:'Preparar trabajo local',exact:true}).click();await upload(file,phrase);await page.getByRole('alert').filter({hasText:/otra empresa o usuario/}).waitFor();checks.push('un usuario distinto no puede incorporar el respaldo de otro propietario');await foreign.close();
  const fresh=await browser.newContext({viewport:{width:1500,height:1050}});await login(fresh,actors.autor);page.on('pageerror',e=>errors.push(e.message));await page.getByRole('link',{name:'Preparar trabajo local',exact:true}).click();await upload(file,phrase);await page.getByText(/Recuperación completada: 1 borradores conservados/).waitFor();await page.getByRole('link',{name:concept,exact:true}).waitFor();await fresh.setOffline(true);await page.reload();await page.getByRole('link',{name:'Abrir copia local',exact:true}).click();await page.getByLabel('Frase local',{exact:true}).fill(phrase);await page.getByRole('button',{name:'Desbloquear copia',exact:true}).click();await page.getByRole('heading',{name:'Copia desbloqueada',exact:true}).waitFor();await page.getByRole('link',{name:'Abrir comprobantes',exact:true}).click();await page.getByText(concept,{exact:true}).first().waitFor();checks.push('restauración en un navegador limpio con nueva autorización y reinicio sin conexión');await page.screenshot({path:root+'/restored-offline.png',fullPage:true});assert.deepEqual(errors,[]);
  const result={passed:checks.length,checks,pageErrors:errors};fs.writeFileSync(root+'/restore-browser-tests.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));await browser.close();

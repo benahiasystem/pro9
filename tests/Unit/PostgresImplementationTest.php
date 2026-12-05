@@ -87,6 +87,83 @@ final class PostgresImplementationTest extends \Tests\TestCase
         self::assertSame(1, $rows->count());
     }
 
+    public function test_accounting_recovery_command_requires_matching_external_controls_for_a_provisioned_tenant(): void
+    {
+        $this->install();
+        $this->withoutMockingConsoleOutput();
+        config(['tenant.prefix_database' => $this->prefix, 'tenant.app_url_base' => 'example.test', 'tenancy.website.cache' => 0]);
+        $this->actingAs(\App\Models\System\User::first(), 'admin');
+        $request = \App\Http\Requests\System\ClientRequest::create('/clients', 'POST', [
+            'name' => 'Empresa de recuperación', 'email' => 'recovery@example.test', 'number' => 'J123456789',
+            'password' => 'Fictional-test-password-17', 'subdomain' => 'recovery',
+            'plan_id' => DB::connection('system')->table('plans')->where('name', 'Ilimitado')->value('id'),
+            'plan_period_id' => 1, 'price' => '99', 'locked_emission' => false, 'enable_list_product' => true,
+            'type' => 'admin', 'fiscal_environment' => 'demo', 'fiscal_emission_mode' => 'free_form',
+            'fiscal_configuration' => [], 'fiscal_credentials' => null, 'modules' => [], 'levels' => [],
+        ]);
+        $created = app(\App\Http\Controllers\System\ClientController::class)->store($request);
+        self::assertTrue($created['success'], $created['message'] ?? 'Alta fallida');
+        $hostname = \App\Tenancy\Models\Hostname::query()->where('fqdn', 'recovery.example.test')->firstOrFail();
+        $tenant = $this->connect(app(\App\Tenancy\Database\Connection::class)->generateConfigurationArray($hostname->website));
+        $owner = $tenant->table('users')->where('type', 'admin')->value('id');
+        $options = ['--hostname' => $hostname->fqdn];
+        $console = \Illuminate\Support\Facades\Artisan::class;
+        self::assertSame(0, $console::call('accounting:install', $options + ['--owner-user' => (string) $owner]), $console::output());
+        $verify = static function (array $arguments, int $expectedExit) use ($console, $options): array {
+            $buffer = new \Symfony\Component\Console\Output\BufferedOutput();
+            $exit = $console::call('accounting:verify-recovery', $options + $arguments, $buffer);
+            $output = $buffer->fetch();
+            self::assertSame($expectedExit, $exit, $output);
+            self::assertJson($output);
+            return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        };
+        $inactive = ['--native-mode' => 'inactive'];
+        $recorded = $verify($inactive + ['--record-controls' => true], 0);
+        self::assertSame('checks_passed', $recorded['state']);
+        self::assertCount(1, $recorded['companies']);
+
+        $verified = $verify($inactive + ['--expected-controls-sha256' => $recorded['controls_sha256']], 0);
+        self::assertSame('ready', $verified['state']);
+        self::assertTrue($verified['external_controls_matched']);
+
+        $blocked = $verify($inactive + ['--expected-controls-sha256' => str_repeat('0', 64)], 1);
+        self::assertSame('blocked', $blocked['state']);
+        self::assertFalse($blocked['external_controls_matched']);
+
+        $exit = $console::call('accounting:native-changes', $options + ['action' => 'activate']);
+        $output = $console::output();
+        self::assertSame(0, $exit, $output);
+        $epoch = json_decode($output, true, 512, JSON_THROW_ON_ERROR)['epoch'];
+        $manual = ['--native-mode' => 'manual', '--native-epoch' => $epoch];
+        $active = $verify($manual + ['--checkpoint-sequence' => '0', '--record-controls' => true], 0);
+        self::assertTrue($active['native']['external_checkpoint_matched']);
+        self::assertTrue($active['native']['binding_matches']);
+
+        $expected = ['--expected-controls-sha256' => $active['controls_sha256']];
+        $recovered = $verify($manual + $expected + ['--checkpoint-sequence' => '0'], 0);
+        self::assertSame('ready', $recovered['state']);
+
+        $later = $verify($manual + $expected + ['--checkpoint-sequence' => '1', '--checkpoint-hash' => str_repeat('a', 64)], 1);
+        self::assertTrue($later['external_controls_matched']);
+        self::assertSame('blocked', $later['state']);
+        self::assertSame('NATIVE_STREAM_CHECKPOINT_MISMATCH', $later['native']['code']);
+
+        $tenant->table('global_payments')->insert([
+            'fiscal_environment' => 'demo', 'destination_type' => 'fixture', 'payment_type' => 'fixture', 'payment_id' => 1,
+        ]);
+        $exit = $console::call('accounting:native-changes', $options + ['action' => 'publish', '--epoch' => $epoch]);
+        $output = $console::output();
+        self::assertSame(0, $exit, $output);
+        $published = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(1, $published['published']);
+        $checkpoint = ['--checkpoint-sequence' => '1', '--checkpoint-hash' => $published['stream_hash']];
+        $verified = $verify($manual + $expected + $checkpoint, 0);
+        self::assertSame('ready', $verified['state']);
+        self::assertTrue($verified['native']['external_checkpoint_matched']);
+        $outdated = $verify($manual + $expected + ['--checkpoint-sequence' => '0'], 1);
+        self::assertSame('NATIVE_STREAM_CHECKPOINT_MISMATCH', $outdated['native']['code']);
+    }
+
     /** @dataProvider databaseMaintenanceOperations */
     public function test_restricted_provisioner_can_maintain_a_database_during_autovacuum(bool $rename): void
     {
@@ -419,6 +496,8 @@ final class PostgresImplementationTest extends \Tests\TestCase
         };
         $root=storage_path('app/sab-native-backup-'.$this->prefix);mkdir($root,0700,true);
         $fileDirectories=[];
+        $privateAccounting=\Modules\Accounting\Support\PrivateStorage::class;
+        config(['accounting.private_storage'=>$root.'/accounting-private']);
         try {
             foreach (['one','two'] as $suffix) {
                 $request=\App\Http\Requests\System\ClientRequest::create('/clients','POST',[
@@ -433,10 +512,40 @@ final class PostgresImplementationTest extends \Tests\TestCase
                 $c=app(\App\Tenancy\Database\Connection::class)->generateConfigurationArray($site);$configs[]=$c;$names[]=$c['database'];
                 $db=$this->connect($c);$db->statement('CREATE TABLE amounts(id bigserial PRIMARY KEY,company_id bigint REFERENCES companies(id),amount numeric(30,12),snapshot json)');
                 $db->table('amounts')->insert(['id'=>40,'company_id'=>1,'amount'=>'0.300000000001','snapshot'=>'{"n":"1","d":"3"}']);SequenceSynchronizer::sync($db);
+                if ($suffix==='one') {
+                    $org=(string)\Illuminate\Support\Str::uuid();
+                    $company=(string)\Illuminate\Support\Str::uuid();
+                    $job=(string)\Illuminate\Support\Str::uuid();
+                    $legacyReference=$org.'/'.$company.'/imports/'.$job.'.json';
+                    $legacyPath=$root.'/accounting-private/imports/'.$org.'/'.$company.'/'.$job.'.json';
+                    mkdir(dirname($legacyPath),0700,true);
+                    file_put_contents($legacyPath,'{"rows":[]}');
+                    $db->statement('CREATE TABLE accounting_companies (id uuid PRIMARY KEY, organization_id uuid NOT NULL)');
+                    $db->statement('CREATE TABLE accounting_import_jobs (id uuid PRIMARY KEY, company_id uuid NOT NULL, organization_id uuid NOT NULL, path text NOT NULL, data_hash char(64) NOT NULL)');
+                    $db->table('accounting_companies')->insert(['id'=>$company,'organization_id'=>$org]);
+                    $db->table('accounting_import_jobs')->insert([
+                        'id'=>$job,'company_id'=>$company,'organization_id'=>$org,
+                        'path'=>$legacyPath,'data_hash'=>hash_file('sha256',$legacyPath),
+                    ]);
+                    $attachment = (string) \Illuminate\Support\Str::uuid();
+                    $supportReference = "$org/$company/attachments/$attachment/original.bin";
+                    $supportPath = $privateAccounting::tenantRoot($c['database']).'/'.$supportReference;
+                    mkdir(dirname($supportPath), 0700, true);
+                    file_put_contents($supportPath, 'original ficticio de soporte contable');
+                    $db->statement('CREATE TABLE accounting_attachments (id uuid PRIMARY KEY, company_id uuid NOT NULL, organization_id uuid NOT NULL, path text NOT NULL, sha256 char(64) NOT NULL, preview_path text NULL, preview_sha256 char(64) NULL)');
+                    $db->table('accounting_attachments')->insert([
+                        'id' => $attachment, 'company_id' => $company, 'organization_id' => $org,
+                        'path' => 'attachments/'.$attachment.'/original.bin',
+                        'sha256' => hash_file('sha256', $supportPath),
+                    ]);
+                }
                 $schemas[$c['database']]=SchemaInspector::snapshot($db);$data[$c['database']]=$fingerprint($db);
                 self::assertGreaterThanOrEqual(350,count($schemas[$c['database']]));
                 $directory=storage_path('app/tenancy/tenants/'.$c['database']);if (!is_dir($directory)) mkdir($directory,0700,true);$fileDirectories[]=$directory;
                 file_put_contents($directory.'/private.txt',$c['database']);
+                $accountingDirectory=$privateAccounting::tenantRoot($c['database']);
+                if (!is_dir($accountingDirectory)) mkdir($accountingDirectory,0700,true);
+                file_put_contents($accountingDirectory.'/private.txt','support-'.$suffix);
             }
             $shared=storage_path('app/public/uploads/'.$this->prefix);mkdir($shared,0700,true);$fileDirectories[]=$shared;file_put_contents($shared.'/file.txt','shared temporary file');
             // Capture the actual central cut before restores add their own provisioning ledger rows.
@@ -490,12 +599,36 @@ final class PostgresImplementationTest extends \Tests\TestCase
                 DB::purge('pg_backup_writer');
             }
             foreach (DB::getConnections() as $name=>$db) if ($name!=='pg_control') $db->disconnect();
+            rename($supportPath, $supportPath.'.absent');
+            try {
+                $assertCutRejected('no contiene un soporte contable registrado');
+            } finally {
+                rename($supportPath.'.absent', $supportPath);
+            }
+            DB::connection('system')->disconnect();
+            file_put_contents($supportPath, 'copia ficticia alterada');
+            try {
+                $assertCutRejected('cambió durante el respaldo');
+            } finally {
+                file_put_contents($supportPath, 'original ficticio de soporte contable');
+            }
+            DB::connection('system')->disconnect();
             $manifest=$manager->backup($databases,$package,true);
+            self::assertSame(hash_file('sha256', $supportPath),
+                $manifest['files']['files/'.$names[0].'/accounting/'.$supportReference]['sha256']);
             self::assertTrue($manifest['global_coherent']);self::assertCount(3,$manifest['databases']);
             self::assertSame($temporaryDumps,glob(sys_get_temp_dir().'/sab-pgdump-*'));
-            foreach ($configs as $source) {
+            foreach ($configs as $index=>$source) {
                 $result=app(\App\Tenancy\TenantRestore::class)->restore($source['database'],$package,$source['database']);
                 self::assertFalse($result['activated']);$fileDirectories[]=$result['files'];
+                self::assertSame($index===0 ? 'support-one' : 'support-two',file_get_contents($result['files'].'/accounting/private.txt'));
+                if ($index===0) {
+                    self::assertSame('{"rows":[]}',file_get_contents($result['files'].'/accounting-legacy/'.$legacyReference));
+                    self::assertSame('original ficticio de soporte contable',
+                        file_get_contents($result['files'].'/accounting/'.$supportReference));
+                } else {
+                    self::assertDirectoryDoesNotExist($result['files'].'/accounting-legacy');
+                }
                 self::assertSame($source['database'],file_get_contents($result['files'].'/tenant/private.txt'));
                 self::assertSame('shared temporary file',file_get_contents($result['files'].'/uploads/'.$this->prefix.'/file.txt'));
                 // Provisioner membership permits a separate validation connection without exposing a staging password.
@@ -533,8 +666,14 @@ final class PostgresImplementationTest extends \Tests\TestCase
             self::assertGreaterThan($centralMaximumPlan,$copy->table('plans')->insertGetId($plan));
             foreach (DB::getConnections() as $name=>$db) if ($name!=='pg_control') $db->disconnect();
             $source=$configs[0];$changed=$this->connect($source,'pg_activation');$changed->table('amounts')->where('id',40)->update(['amount'=>'0.9']);DB::purge('pg_activation');
+            $accountingPath=$privateAccounting::tenantRoot($source['database']).'/private.txt';
+            file_put_contents($accountingPath,'support-before-activation');
             $active=app(\App\Tenancy\TenantRestore::class)->restore($source['database'],$package,$source['database'],true);
             self::assertTrue($active['activated']);
+            self::assertSame('support-one',file_get_contents($accountingPath));
+            self::assertSame('support-before-activation',file_get_contents($active['previous_accounting_files'].'/private.txt'));
+            self::assertSame(0600,fileperms($accountingPath) & 0777);
+            file_put_contents($accountingPath,'support-before-rollback');
             clearstatcache();self::assertSame(0644,fileperms($shared.'/file.txt') & 0777);
             self::assertSame(0600,fileperms(storage_path('app/tenancy/tenants/'.$source['database'].'/private.txt')) & 0777);$fileDirectories[]=$active['previous_files'];
             $fileDirectories[]=dirname($active['shared_files_recovery']);
@@ -543,8 +682,20 @@ final class PostgresImplementationTest extends \Tests\TestCase
             unlink($shared.'/file.txt');symlink($root.'/target-does-not-exist',$shared.'/file.txt');
             try {app(\App\Tenancy\TenantRestore::class)->restore($source['database'],$package,$source['database'],true);self::fail('Debe deshacer la activación incompleta.');}
             catch (\LogicException $error) {self::assertStringContainsString('simbólicos',$error->getMessage());}
+            self::assertSame('support-before-rollback',file_get_contents($accountingPath));
             self::assertSame('0.900000000000',$this->connect($source,'pg_activation')->table('amounts')->where('id',40)->value('amount'));
             self::assertSame($source['database'],file_get_contents(storage_path('app/tenancy/tenants/'.$source['database'].'/private.txt')));
+            DB::purge('pg_activation');
+            $empty=$root.'/empty-accounting.zip';
+            $backup->pack([$names[1]=>$root.'/dump/'.$names[1].'.dump'],[],$empty,[
+                'accounting_tenant_storage'=>[$names[1]],
+            ]);
+            $emptyActivated=app(\App\Tenancy\TenantRestore::class)->restore($names[1],$empty,$names[1],true);
+            self::assertTrue($emptyActivated['activated']);
+            self::assertDirectoryDoesNotExist($privateAccounting::tenantRoot($names[1]));
+            self::assertSame('support-two',file_get_contents($emptyActivated['previous_accounting_files'].'/private.txt'));
+            $fileDirectories[]=$emptyActivated['previous_files'];
+            $fileDirectories[]=dirname($emptyActivated['shared_files_recovery']);
             $invalid=$root.'/invalid.zip';copy($package,$invalid);$zip=new \ZipArchive();$zip->open($invalid);$zip->addFromString('databases/'.$names[0].'.dump','truncated');$zip->close();
             try {$backup->verify($invalid);self::fail('No debe aceptar archivos alterados.');}catch (\InvalidArgumentException $e) {self::assertStringContainsString('checksum',$e->getMessage());}
             $this->artisan('up')->assertExitCode(0);

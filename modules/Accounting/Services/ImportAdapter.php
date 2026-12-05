@@ -3,7 +3,7 @@
 namespace Modules\Accounting\Services;
 
 use Illuminate\Support\Facades\Validator;
-use Modules\Accounting\Domain\{ApiProblem, Exact};
+use Modules\Accounting\Domain\{ApiProblem, Exact, OpenItemNature};
 use Modules\Accounting\Models\{Account, CostCenter, ThirdParty};
 use Modules\Accounting\Support\{ImportSchema, EntryInput, OpeningInput, DocumentInput, ThirdPartyInput};
 
@@ -168,13 +168,24 @@ final class ImportAdapter
         foreach ($rows as $row) {
             $r = $row['data'];
             $account = $this->account($row);
+            $nature = $r['naturaleza_partida'] ?? '';
             if ($r['tipo_fila'] === 'saldo') {
+                if ($nature !== '') { $this->fail($row, 'naturaleza_partida', 'IMPORT_OPENING_NATURE', 'Indica la naturaleza en la fila de partida.'); }
                 $party = $this->findParty($row, false);
                 $balances[] = ['account_id' => $account->id, 'third_party_id' => $party?->id, 'debit' => $r['debe_ves'] ?: '0', 'credit' => $r['haber_ves'] ?: '0'];
                 $balanceRows[] = $row;
             } elseif ($r['tipo_fila'] === 'partida') {
                 $party = $this->findParty($row, true);
-                $items[] = ['account_id' => $account->id, 'third_party_id' => $party->id, 'reference' => $r['referencia_partida'], 'issue_date' => $r['fecha_emision'], 'due_date' => $r['fecha_vencimiento'] ?: null, 'currency' => $r['moneda'], 'original_amount' => $r['importe_original'], 'book_amount' => $r['valor_libro_ves'], 'exchange_rate' => $r['tasa_cambio'], 'exchange_date' => $r['fecha_tasa'], 'exchange_source' => $r['fuente_tasa'], 'evidence_reference' => $r['soporte_partida']];
+                $item = ['account_id' => $account->id, 'third_party_id' => $party->id, 'reference' => $r['referencia_partida'], 'issue_date' => $r['fecha_emision'], 'due_date' => $r['fecha_vencimiento'] ?: null, 'currency' => $r['moneda'], 'original_amount' => $r['importe_original'], 'book_amount' => $r['valor_libro_ves'], 'exchange_rate' => $r['tasa_cambio'], 'exchange_date' => $r['fecha_tasa'], 'exchange_source' => $r['fuente_tasa'], 'evidence_reference' => $r['soporte_partida']];
+                if ($nature !== '') {
+                    $item['nature'] = match ($nature) {
+                        'deuda' => OpenItemNature::DEBT,
+                        'saldo_a_favor' => OpenItemNature::CREDIT,
+                        'anticipo' => OpenItemNature::ADVANCE,
+                        default => $this->fail($row, 'naturaleza_partida', 'IMPORT_OPENING_NATURE', 'Usa deuda, saldo_a_favor o anticipo.'),
+                    };
+                }
+                $items[] = $item;
                 $itemRows[] = $row;
             } else {
                 $this->fail($row, 'tipo_fila', 'IMPORT_OPENING_ROW', 'Usa saldo para el mayor o partida para el detalle de clientes y proveedores.');

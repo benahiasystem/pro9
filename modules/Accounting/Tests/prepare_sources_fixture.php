@@ -38,10 +38,11 @@ try {
     $rule = $tax->createRule(['code' => 'IVA-FICTICIO', 'name' => 'IVA del ejemplo ficticio', 'tax' => 'IVA', 'scenario' => 'invoice', 'rate_percent' => '16', 'effective_from' => $year . '-01-01', 'source_reference' => 'Prueba ficticia, sin alícuota predeterminada del producto.'], 3); $rule = $tax->approveRule($rule->id, $rule->version, 3);
     $template = (array) $db->table('documents')->first(); unset($template['id']);
     if (!$template) { throw new RuntimeException('La copia privada necesita una estructura de documento para estos casos.'); }
-    $result = ['company_id' => $company->id, 'company_name' => $company->name, 'date' => $date, 'cases' => []];
-    foreach (['metadata', 'monetary', 'missing'] as $index => $kind) {
+    $result = ['company_id' => $company->id, 'company_name' => $company->name, 'source_company_id' => $nativeId, 'date' => $date, 'cases' => []];
+    $cases = $argv[1] === 'ui' ? ['metadata', 'metadata_mfa', 'metadata_cancel', 'monetary', 'missing'] : ['metadata', 'monetary', 'missing'];
+    foreach ($cases as $index => $kind) {
         $native = array_replace($template, ['external_id' => (string) Str::uuid(), 'unique_filename' => 'ficticio-origen-' . Str::uuid(), 'series' => 'ACCT-' . strtoupper(Str::random(6)), 'number' => $index + 1, 'document_type_id' => '01', 'date_of_issue' => $date, 'state_type_id' => '01', 'currency_type_id' => 'VES',
-            'customer' => json_encode(['name' => 'Cliente ficticio de origen', 'number' => 'J-11111111-1']), 'total' => '1160', 'total_value' => '1000', 'total_igv' => '160', 'total_taxes' => '160', 'exchange_rate_sale' => '1', 'calculation_snapshot' => null, 'fiscal_emission_mode' => 'local', 'control_number' => null, 'created_at' => $date . ' 08:00:00', 'updated_at' => $date . ' 08:00:00']);
+            'issuer' => json_encode(['name' => 'Empresa emisora ficticia', 'number' => $company->tax_id]), 'customer' => json_encode(['name' => 'Cliente ficticio de origen', 'number' => 'J-11111111-1']), 'total' => '1160', 'total_value' => '1000', 'total_igv' => '160', 'total_taxes' => '160', 'exchange_rate_sale' => '1', 'calculation_snapshot' => null, 'fiscal_emission_mode' => 'local', 'control_number' => null, 'created_at' => $date . ' 08:00:00', 'updated_at' => $date . ' 08:00:00']);
         $id = $db->table('documents')->insertGetId($native);
         $document = app(SabSourceReader::class)->receive('sales', $id, 3)['data'];
         $document = app(DocumentService::class)->validate($document->id, $document->version, ['source_confirmed' => true, 'tax_components' => [['tax' => 'IVA', 'rule_id' => $rule->id, 'base' => '1000', 'amount' => '160']]], 3);
@@ -58,6 +59,13 @@ try {
             $received = app(SabSourceReader::class)->receive('sales', $id, 3); $case['incident_id'] = $received['incident_id'];
         }
         $result['cases'][$kind] = $case;
+    }
+    if (($argv[2] ?? '') === 'attribution') {
+        $canonical = \App\Support\System\Rif::normalize($company->tax_id); $result['attribution'] = [];
+        foreach (['foreign' => 'J-99999999-9', 'unknown' => null, 'accented' => substr($canonical, 0, 1) . "\u{0301}" . substr($canonical, 1)] as $kind => $taxId) {
+            $copy = array_replace($native, ['external_id' => (string) Str::uuid(), 'unique_filename' => 'ficticio-atribucion-' . Str::uuid(), 'series' => 'ATR-' . strtoupper(Str::random(6)), 'issuer' => json_encode($taxId === null ? new \stdClass() : ['number' => $taxId]), 'customer' => json_encode(['name' => 'ATRIBUCION_SECRETO_' . strtoupper($kind), 'number' => 'J-99999999-9'])]);
+            $result['attribution'][$kind] = $db->table('documents')->insertGetId($copy);
+        }
     }
     $foreign = $makeCompany('Empresa ajena ficticia de origen'); $result['foreign_company_id'] = $foreign->id;
     $file = dirname(__DIR__, 3) . '/.accounting-isolated/sources-' . $argv[1] . '-fixture.json'; file_put_contents($file, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)); chmod($file, 0600);

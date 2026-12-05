@@ -31,6 +31,66 @@ trait AttachmentIntegrationAssertions
     }
 
     /** @group accounting-attachments */
+    public function test_period_workpaper_changes_review_and_is_sealed_with_the_close(): void
+    {
+        $this->supportConfiguration();
+        $period = \Modules\Accounting\Models\Period::where('month', 1)->firstOrFail();
+        $closing = app(\Modules\Accounting\Services\ClosingService::class);
+        $before = $closing->preview($period->id);
+        $file = $this->supportUpload("Conciliación ficticia del saldo bancario de enero.\n");
+        try {
+            $support = app(AttachmentService::class)->upload('period', $period->id, $file,
+                ['title' => 'Conciliación bancaria de enero', 'reason' => 'Cotejo ficticio con el extracto del período.'],
+                $period->version, $this->admin->id, 'monthly-workpaper-upload');
+        } finally {
+            unlink($file->getPathname());
+        }
+
+        $revision = $period->fresh()->version;
+        $this->assertSame($period->version + 1, $revision);
+        $this->assertTrue($support['review_invalidated']);
+        try {
+            $closing->close($period->id, $revision, $this->closeInput($before), $this->admin->id, 'monthly-workpaper-stale');
+            $this->fail('El papel de trabajo invalidó la revisión anterior.');
+        } catch (ApiProblem $problem) {
+            $this->assertSame('CLOSE_REVIEW_CHANGED', $problem->errorCode);
+        }
+
+        $review = $closing->preview($period->id);
+        $workpaper = $review['cash_bank_workpaper'];
+        $this->assertSame($support['attachment']['id'], $workpaper['items'][0]['id']);
+        $this->assertSame($support['attachment']['sha256'], $workpaper['items'][0]['sha256']);
+        $closed = $closing->close($period->id, $revision, $this->closeInput($review), $this->admin->id, 'monthly-workpaper-close');
+        $snapshot = $closing->snapshot($period->id, $closed['review_id']);
+        $this->assertSame($workpaper, $snapshot['snapshot']['cash_bank_workpaper']);
+
+        $reopening = $closing->reopening($period->id);
+        $closing->reopen($period->id, $closed['period']['version'], [
+            'review_token' => $reopening['review_token'],
+            'reason' => 'Actualizar el cotejo bancario del período.',
+        ], $this->admin->id, 'monthly-workpaper-reopen');
+        $file = $this->supportUpload("Conciliación de enero revisada tras la reapertura.\n");
+        try {
+            $updated = app(AttachmentService::class)->upload('period', $period->id, $file, [
+                'title' => 'Conciliación bancaria de enero revisada',
+                'reason' => 'El extracto corregido requiere un papel actualizado.',
+                'supersedes_id' => $support['attachment']['id'],
+            ], $period->fresh()->version, $this->admin->id, 'monthly-workpaper-update');
+        } finally {
+            unlink($file->getPathname());
+        }
+        $review = $closing->preview($period->id);
+        $closedAgain = $closing->close($period->id, $period->fresh()->version,
+            $this->closeInput($review), $this->admin->id, 'monthly-workpaper-close-again');
+        $newSnapshot = $closing->snapshot($period->id, $closedAgain['review_id']);
+        $this->assertSame([$updated['attachment']['id']],
+            array_column($newSnapshot['snapshot']['cash_bank_workpaper']['items'], 'id'));
+        $this->assertSame($snapshot, $closing->snapshot($period->id, $closed['review_id']));
+        $original = app(AttachmentService::class)->download($support['attachment']['id'], $this->admin->id);
+        $this->assertSame($support['attachment']['sha256'], hash_file('sha256', $original['path']));
+    }
+
+    /** @group accounting-attachments */
     public function test_support_upload_replays_its_receipt_without_duplicating_bytes_or_invalidating_again(): void
     {
         $this->supportConfiguration(); $entry = $this->draft();

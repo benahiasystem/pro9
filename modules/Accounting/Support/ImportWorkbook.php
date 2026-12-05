@@ -95,7 +95,7 @@ final class ImportWorkbook
                 if (!$messages) {
                     $messages = [$unit->status === 'invalid' ? 'Unidad rechazada completa; corrige también las demás filas de esta referencia.' : 'Unidad válida todavía sin confirmar.'];
                 }
-                $this->row($sheet, $index++, [...array_map(fn($header) => $row['data'][$header], $headers), (string) $row['row'], implode(', ', array_unique(array_column($errors, 'field'))), mb_substr(implode("\n", $messages), 0, 4096)]);
+                $this->row($sheet, $index++, [...array_map(fn($header) => $row['data'][$header] ?? '', $headers), (string) $row['row'], implode(', ', array_unique(array_column($errors, 'field'))), mb_substr(implode("\n", $messages), 0, 4096)]);
             }
         }
         for ($i = 1; $i <= count($headers) + 3; ++$i) {

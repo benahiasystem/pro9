@@ -3,6 +3,7 @@
 namespace Modules\Accounting\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext};
 use Modules\Accounting\Models\{OpenItem, OpeningBatch, Settlement, JournalEntry};
 use Modules\Accounting\Services\{OpeningService, SettlementService, OperationService, EntryService, OpenItemReader};
@@ -25,9 +26,9 @@ final class AuxiliaryController extends \App\Http\Controllers\Controller
     }
     public function index(Request $request): mixed
     {
-        $input = $request->validate(['side' => 'nullable|in:receivable,payable', 'status' => 'nullable|in:open,settled,reversed', 'third_party_id' => 'nullable|uuid', 'currency' => 'nullable|in:VES,USD,EUR', 'q' => 'nullable|string|max:100']);
+        $input = $request->validate(['side' => 'nullable|in:receivable,payable', 'nature' => 'nullable|in:debt,credit,advance', 'status' => 'nullable|in:open,settled,reversed', 'third_party_id' => 'nullable|uuid', 'currency' => 'nullable|in:VES,USD,EUR', 'q' => 'nullable|string|max:100']);
         $query = OpenItem::query();
-        foreach (['side', 'status', 'third_party_id', 'currency'] as $field) {
+        foreach (['side', 'nature', 'status', 'third_party_id', 'currency'] as $field) {
             if (!empty($input[$field])) {
                 $query->where($field, $input[$field]);
             }
@@ -46,8 +47,21 @@ final class AuxiliaryController extends \App\Http\Controllers\Controller
     }
     public function opening(): array
     {
-        $batch = OpeningBatch::orderByRaw('active_key IS NULL ASC')->orderByDesc('created_at')->orderByDesc('id')->first();
-        return ['data' => $batch, 'entry' => $batch ? app(EntryService::class)->resource(JournalEntry::findOrFail($batch->journal_entry_id)) : null, 'migration_date' => app(CompanyContext::class)->company()->migration_date];
+        $batches = OpeningBatch::orderByRaw('active_key IS NULL ASC')->orderByDesc('created_at')->orderByDesc('id')->limit(25)->get();
+        $batch = $batches->first();
+        $ids = $batches->pluck('journal_entry_id');
+        $entries = JournalEntry::whereIn('id', $ids)->get()->keyBy('id');
+        $reversals = JournalEntry::whereIn('reversal_of', $ids)->get()->keyBy('reversal_of');
+        $history = $batches->map(function ($record) use ($entries, $reversals) {
+            $entry = $entries->get($record->journal_entry_id);
+            $reverse = $reversals->get($record->journal_entry_id);
+            return [...$record->only(['id', 'status', 'cutoff_date', 'journal_entry_id']),
+                'reference' => $entry?->reference, 'correction' => $entry?->metadata['financial_effect']['correction'] ?? null,
+                'reversal' => $reverse ? [...$reverse->only(['id', 'reference', 'accounting_date', 'posted_at', 'reason']),
+                    'evidence_reference' => $reverse->metadata['reversal_evidence_reference'] ?? null] : null];
+        })->all();
+        return ['data' => $batch, 'entry' => $batch ? app(EntryService::class)->resource($entries->get($batch->journal_entry_id)) : null,
+            'migration_date' => app(CompanyContext::class)->company()->migration_date, 'history' => $history];
     }
     public function proposeOpening(Request $request): array
     {
@@ -70,7 +84,30 @@ final class AuxiliaryController extends \App\Http\Controllers\Controller
     }
     public function proposeSettlement(Request $request): array
     {
-        $input = $request->validate(['entry_id' => 'nullable|uuid', 'direction' => 'required|in:receipt,payment', 'accounting_date' => 'required|date_format:Y-m-d', 'reference' => 'required|string|max:100', 'third_party_id' => 'required|uuid', 'cash_account_id' => 'required|uuid', 'currency' => 'required|in:VES,USD,EUR', 'amount' => 'required|string|max:40', 'exchange_rate' => 'required|string|max:40', 'exchange_date' => 'required|date_format:Y-m-d', 'exchange_source' => 'required|string|min:3|max:255', 'evidence_reference' => 'required|string|min:5|max:1000', 'rate_reason' => 'required|string|min:10|max:1000', 'tax_review_reference' => 'required|string|min:10|max:2000', 'gain_account_id' => 'nullable|uuid', 'loss_account_id' => 'nullable|uuid', 'applications' => 'required|array|min:1|max:100', 'applications.*' => 'array:open_item_id,original_amount,measurement_rate', 'applications.*.open_item_id' => 'required|uuid', 'applications.*.original_amount' => 'required|string|max:40', 'applications.*.measurement_rate' => 'nullable|string|max:40']);
+        $input = $request->validate([
+            'entry_id' => 'nullable|uuid',
+            'direction' => ['required', Rule::in(Settlement::DIRECTIONS)],
+            'side' => 'required_if:direction,compensation|nullable|in:receivable,payable',
+            'accounting_date' => 'required|date_format:Y-m-d',
+            'reference' => 'required|string|max:100',
+            'third_party_id' => 'required|uuid',
+            'cash_account_id' => 'required_unless:direction,compensation|prohibited_if:direction,compensation|nullable|uuid',
+            'currency' => 'required|in:VES,USD,EUR',
+            'amount' => 'required_unless:direction,compensation|prohibited_if:direction,compensation|nullable|string|max:40',
+            'exchange_rate' => 'required|string|max:40',
+            'exchange_date' => 'required|date_format:Y-m-d',
+            'exchange_source' => 'required|string|min:3|max:255',
+            'evidence_reference' => 'required|string|min:5|max:1000',
+            'rate_reason' => 'required|string|min:10|max:1000',
+            'tax_review_reference' => 'required|string|min:10|max:2000',
+            'gain_account_id' => 'nullable|uuid',
+            'loss_account_id' => 'nullable|uuid',
+            'applications' => 'required|array|min:1|max:100',
+            'applications.*' => 'array:open_item_id,original_amount,measurement_rate',
+            'applications.*.open_item_id' => 'required|uuid',
+            'applications.*.original_amount' => 'required|string|max:40',
+            'applications.*.measurement_rate' => 'nullable|string|max:40',
+        ]);
         if ($input['exchange_date'] > $input['accounting_date']) {
             throw new ApiProblem('FUTURE_SETTLEMENT_RATE', 'La tasa debe corresponder a la liquidación o a un antecedente documentado.');
         }

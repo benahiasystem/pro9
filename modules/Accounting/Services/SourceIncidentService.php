@@ -4,9 +4,9 @@ namespace Modules\Accounting\Services;
 
 use App\Models\Tenant\User;
 use Illuminate\Support\Str;
-use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
-use Modules\Accounting\Models\{Incident, SourceDocument, SourceVersion, SourceResolution, JournalEntry, OpenItem, FiscalRecord};
-use Modules\Accounting\Support\{TenantDB as DB, AuditHash, AuditPayload, SourceResolutionHash};
+use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions, SourceOrigin};
+use Modules\Accounting\Models\{Incident, SourceDocument, SourceVersion, SourceResolution, JournalEntry, OpenItem, FiscalRecord, OperationResult};
+use Modules\Accounting\Support\{TenantDB as DB, AuditHash, AuditPayload, ReconciliationHash, SourceResolutionHash};
 
 final class SourceIncidentService
 {
@@ -21,7 +21,7 @@ final class SourceIncidentService
     private function target(string $id, bool $lock = false): array
     {
         $incident = Incident::where('kind', 'source_changed')->where('resource_type', 'source_document')->when($lock, fn($q) => $q->lockForUpdate())->findOrFail($id);
-        $document = SourceDocument::where('origin', 'pro9')->when($lock, fn($q) => $q->lockForUpdate())->findOrFail($incident->resource_id);
+        $document = SourceDocument::whereIn('origin', [SourceOrigin::LEGACY, SourceOrigin::CURRENT])->when($lock, fn($q) => $q->lockForUpdate())->findOrFail($incident->resource_id);
         $q = SourceVersion::where('source_document_id', $document->id);
         $version = !empty($incident->details['source_version_id']) ? $q->findOrFail($incident->details['source_version_id']) : $q->where('revision', $incident->details['revision'] ?? 0)->firstOrFail();
         return [$incident, $document, $version];
@@ -41,7 +41,9 @@ final class SourceIncidentService
 
     private function businessHash(array $snapshot): string
     {
-        unset($snapshot['hash'], $snapshot['source_updated_at']);
+        // Attribution continuity is checked separately below. Its raw RIF
+        // formatting and the observation digest are not financial operands.
+        unset($snapshot['hash'], $snapshot['source_updated_at'], $snapshot['observation'], $snapshot['source_attribution'], $snapshot['purchase_review'], $snapshot['source_generation_hash']);
         return AuditHash::contentDigest(json_decode(json_encode($snapshot, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR));
     }
 
@@ -54,33 +56,50 @@ final class SourceIncidentService
         foreach ($revisions as $revision) {
             $old = SourceVersion::where('source_document_id', $document->id)->where('revision', $revision)->first();
             if (!$old || !is_array($old->snapshot) || app(SourceHistoryService::class)->integrity($old)['state'] === 'failed' || !hash_equals($target, $this->businessHash($old->snapshot))) { return false; }
+            $before = $old->snapshot['source_attribution'] ?? null; $after = $observed->snapshot['source_attribution'] ?? null;
+            // Two genuinely legacy observations retain their original receipt
+            // semantics; a new decision cannot certify legacy missing evidence.
+            if (($before !== null || $after !== null) && !\Modules\Accounting\Domain\NativeDocumentAttribution::sameAssessment($before, $after)) { return false; }
+            $knownGeneration = $old->snapshot['source_generation_hash'] ?? null;
+            if ($knownGeneration !== null && $knownGeneration !== ($observed->snapshot['source_generation_hash'] ?? null)) { return false; }
+            if (($observed->snapshot['source_kind'] ?? '') === 'purchases' &&
+                (!isset($old->snapshot['purchase_review'], $observed->snapshot['purchase_review']) ||
+                    ReconciliationHash::content($old->snapshot['purchase_review']) !== ReconciliationHash::content($observed->snapshot['purchase_review']))) { return false; }
         }
         return true;
     }
 
     public function effectiveHash(SourceDocument $document): string
     {
+        return $this->acknowledgedObservation($document)?->hash ?? (string) ($document->metadata['source_hash'] ?? '');
+    }
+
+    public function effectiveObservation(SourceDocument $document): SourceVersion
+    {
+        return $this->acknowledgedObservation($document) ?? app(SourceHistoryService::class)->requireCurrent($document);
+    }
+
+    private function acknowledgedObservation(SourceDocument $document): ?SourceVersion
+    {
         $row = SourceResolution::join('accounting_source_versions as v', function ($join) { $join->on('v.id', '=', 'accounting_source_resolutions.source_version_id')->on('v.organization_id', '=', 'accounting_source_resolutions.organization_id')->on('v.company_id', '=', 'accounting_source_resolutions.company_id'); })
             ->where('accounting_source_resolutions.source_document_id', $document->id)->where('v.source_document_id', $document->id)->where('action', 'acknowledge_metadata')->where('base_revision', $document->source_revision)
             ->orderByDesc('v.revision')->select('accounting_source_resolutions.*')->first();
-        if (!$row) { return (string) ($document->metadata['source_hash'] ?? ''); }
+        if (!$row) { return null; }
         $this->requireResolutionIntegrity($row);
         $version = SourceVersion::where('source_document_id', $document->id)->findOrFail($row->source_version_id);
         if (app(SourceHistoryService::class)->integrity($version)['state'] === 'failed') { throw new ApiProblem('SOURCE_HISTORY_INTEGRITY', 'La versión reconocida del origen no conserva su integridad.', 409); }
-        return $version->hash;
+        return $version;
     }
 
     private function requireResolutionIntegrity(SourceResolution $row): void
     {
-        try { $valid = is_string($row->integrity_hash) && hash_equals($row->integrity_hash, SourceResolutionHash::digest($row->getRawOriginal())); }
-        catch (\Throwable) { $valid = false; }
-        if (!$valid) { throw new ApiProblem('SOURCE_RESOLUTION_INTEGRITY', 'La resolución conservada no coincide con su evidencia. Revisa la recuperación del historial.', 409); }
+        if (!SourceResolutionHash::verify($row->getRawOriginal())) { throw new ApiProblem('SOURCE_RESOLUTION_INTEGRITY', 'La resolución conservada no coincide con su evidencia. Revisa la recuperación del historial.', 409); }
     }
 
     public function requireReplacementPermit(SourceDocument $document): void
     {
         $version = app(SourceHistoryService::class)->requireCurrent($document);
-        $resolution = $document->origin === 'pro9' ? SourceResolution::where('source_document_id', $document->id)->where('source_version_id', $version->id)->where('action', 'apply_after_reversal')->first() : null;
+        $resolution = SourceOrigin::isNative($document->origin) ? SourceResolution::where('source_document_id', $document->id)->where('source_version_id', $version->id)->where('action', 'apply_after_reversal')->first() : null;
         if (!$resolution || JournalEntry::where('source_document_id', $document->id)->whereNotNull('posted_at')->whereNull('reversal_of')->whereDoesntHave('reversal', fn($q) => $q->whereNotNull('posted_at'))->exists()) {
             throw new ApiProblem('SOURCE_CORRECTION_PENDING', 'Resuelve la corrección de origen y contabiliza sus reversos antes de preparar un reemplazo.', 409);
         }
@@ -96,6 +115,36 @@ final class SourceIncidentService
         $this->requireResolutionIntegrity($row);
         return [...$row->only(['id', 'incident_id', 'source_document_id', 'source_version_id', 'action', 'reason', 'base_revision', 'reviewed_by', 'reviewed_by_name', 'integrity_hash']),
             'company_id' => app(CompanyContext::class)->id(), 'integrity' => 'verified', 'created_at' => $row->created_at->setTimezone('America/Caracas')->toIso8601String(), 'evidence_json' => AuditPayload::text($row->getRawOriginal('evidence'))];
+    }
+
+    /** A cached receipt is not evidence that a restored resolution is intact. */
+    public function confirmedOperationResult(OperationResult $operation): array
+    {
+        $invalid = fn() => new ApiProblem('SOURCE_RECEIPT_INTEGRITY', 'El recibo no coincide con la resolución y su evidencia conservadas. Mantén la identidad del envío y revisa la recuperación del historial.', 409);
+        $result = $operation->result; $input = $operation->request_payload;
+        if ($operation->action !== 'source.resolve' || $operation->state !== 'confirmed' || !is_array($result) || !is_array($input) || !is_string($result['resolution']['id'] ?? null)) { throw $invalid(); }
+        $row = SourceResolution::find($result['resolution']['id']);
+        if (!$row) { throw $invalid(); }
+        $this->requireResolutionIntegrity($row);
+        $before = $row->evidence['before_document'] ?? []; $after = $row->evidence['after_document'] ?? [];
+        $incident = Incident::find($row->incident_id);
+        if (!$incident || $incident->kind !== 'source_changed' || $incident->resource_type !== 'source_document' || $incident->resource_id !== $row->source_document_id || $incident->status !== 'resolved' || (int) $incident->resolved_by !== (int) $row->reviewed_by || $incident->resolution !== $row->reason ||
+            (int) $row->reviewed_by !== (int) $operation->user_id || ($input['incident_id'] ?? null) !== $row->incident_id || ($input['source_version_id'] ?? null) !== $row->source_version_id || ($input['action'] ?? null) !== $row->action || !is_string($input['reason'] ?? null) || trim($input['reason']) !== $row->reason ||
+            filter_var($input['incident_version'] ?? null, FILTER_VALIDATE_INT) === false || (int) $input['incident_version'] < 1 || (int) $incident->version !== (int) $input['incident_version'] + 1 ||
+            filter_var($input['document_version'] ?? null, FILTER_VALIDATE_INT) === false || (int) $input['document_version'] < 1 || (int) $input['document_version'] !== ($before['version'] ?? null) ||
+            ($before['id'] ?? null) !== $row->source_document_id || ($after['id'] ?? null) !== $row->source_document_id || ($before['company_id'] ?? null) !== $row->company_id || ($after['company_id'] ?? null) !== $row->company_id ||
+            ($before['organization_id'] ?? null) !== $row->organization_id || ($after['organization_id'] ?? null) !== $row->organization_id || (int) $row->base_revision !== ($before['source_revision'] ?? null)) { throw $invalid(); }
+        $expected = ['incident_id' => $row->incident_id, 'resolution' => $this->resolution($row), 'document' => \Illuminate\Support\Arr::only($after, ['id', 'version', 'source_revision', 'status'])];
+        // MySQL reorders JSON object keys. Compare typed canonical content,
+        // including the redacted evidence object, rather than its whitespace.
+        $digest = function (array $value): string {
+            $value['resolution']['evidence_json'] = json_decode($value['resolution']['evidence_json'], false, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+            return AuditHash::contentDigest(json_decode(json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION), false, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING));
+        };
+        try { $matches = hash_equals($digest($expected), $digest($result)); }
+        catch (\Throwable) { throw $invalid(); }
+        if (!$matches) { throw $invalid(); }
+        return $expected;
     }
 
     public function listing(array $filters): array
@@ -135,8 +184,11 @@ final class SourceIncidentService
     {
         return DB::transaction(function () use ($id, $version, $input, $user, $key) {
             DB::table('accounting_companies')->where('id', app(CompanyContext::class)->id())->lockForUpdate()->first(); $actor = $this->actor($user);
-            [$incident, $document, $observed] = $this->target($id, true);
-            return app(OperationService::class)->execute($user, 'source.resolve', $key, ['incident_id' => $id, 'incident_version' => $version, ...$input], function () use ($incident, $document, $observed, $version, $input, $user, $actor) {
+            return app(OperationService::class)->execute($user, 'source.resolve', $key, ['incident_id' => $id, 'incident_version' => $version, ...$input], function () use ($id, $version, $input, $user, $actor) {
+                $hint = Incident::where('kind', 'source_changed')->where('resource_type', 'source_document')->findOrFail($id);
+                app(PurchaseClaimMutex::class)->documents([$hint->resource_id]);
+                [$incident, $document, $observed] = $this->target($id, true);
+                if ($incident->resource_id !== $hint->resource_id) { throw new ApiProblem('SOURCE_CONTEXT_CHANGED', 'El antecedente de la incidencia cambió. Consulta nuevamente.', 409); }
                 if ($incident->version !== $version || $incident->status !== 'open' || $document->version !== (int) $input['document_version']) { throw new ApiProblem('VERSION_CONFLICT', 'La incidencia o el documento cambiaron. Conserva el motivo y revisa la versión actual.', 412); }
                 $latest = SourceVersion::where('source_document_id', $document->id)->orderByDesc('revision')->value('id');
                 if ($observed->id !== $input['source_version_id'] || $latest !== $observed->id) { throw new ApiProblem('SOURCE_REVIEW_SUPERSEDED', 'Se recibió otra revisión. Resuelve el cambio más reciente y conserva los antecedentes.', 409); }
@@ -144,9 +196,11 @@ final class SourceIncidentService
                 $reason = trim($input['reason']); $action = $input['action'];
                 if (mb_strlen($reason) < 10 || mb_strlen($reason) > 2000 || !in_array($action, ['acknowledge_metadata', 'apply_after_reversal', 'review_received'], true)) { throw new ApiProblem('SOURCE_RESOLUTION_INPUT', 'Selecciona una resolución y explica su motivo entre 10 y 2000 caracteres.'); }
                 $snapshot = app(SabSourceReader::class)->snapshot($document->metadata['source_kind'] ?? '', (int) ($document->metadata['source_record_id'] ?? 0), true);
-                if (!hash_equals($observed->hash, $snapshot['hash'])) { throw new ApiProblem('SOURCE_REVIEW_STALE', 'SAB volvió a cambiar. Recibe su versión actual antes de confirmar esta revisión.', 409); }
+                app(SabSourceReader::class)->assertSalesAttribution($snapshot);
+                if (!hash_equals($observed->hash, $snapshot['hash']) || !is_array($observed->snapshot) || !\Modules\Accounting\Support\NativeSourceObservation::same($observed->snapshot, $snapshot)) { throw new ApiProblem('SOURCE_REVIEW_STALE', 'SAB volvió a cambiar. Recibe su versión actual antes de confirmar esta revisión.', 409); }
                 $ledger = $this->ledger($document); $clear = !array_filter($ledger, fn($entry) => $entry['active_effect']) && !OpenItem::where('source_document_id', $document->id)->where('is_opening', true)->where('status', '!=', 'reversed')->exists();
                 if ($action === 'acknowledge_metadata' && (!$this->basisUnchanged($document, $observed, $ledger) || (!$ledger && $document->source_revision === $observed->revision))) { throw new ApiProblem('SOURCE_FINANCIAL_CHANGE', 'El cambio requiere validar la revisión recibida o corregir sus efectos anteriores antes de confirmar otra revisión.', 409); }
+                if ($action === 'apply_after_reversal' && $document->source_revision === $observed->revision) { throw new ApiProblem('SOURCE_REVISION_ALREADY_APPLIED', 'Esta revisión de origen ya está recibida. Conserva su validación y confirma la revisión del documento.', 409); }
                 if ($action === 'apply_after_reversal' && !$clear) { throw new ApiProblem('SOURCE_EFFECTS_ACTIVE', 'Contabiliza los reversos aprobados y resuelve los auxiliares vinculados antes de aplicar la nueva revisión.', 409); }
                 if ($action === 'review_received' && (!$clear || $document->source_revision !== $observed->revision || !in_array($document->status, ['validated', 'proposed'], true))) { throw new ApiProblem('SOURCE_REVIEW_INCOMPLETE', 'Valida la revisión recibida y resuelve los efectos anteriores antes de cerrar esta incidencia.', 409); }
                 $before = $document->toArray(); $fiscal = FiscalRecord::where('source_document_id', $document->id)->whereIn('status', ['validated', 'source_changed'])->get()->toArray();

@@ -22,6 +22,8 @@
     use App\Tenancy\Repositories\HostnameRepository;
     use App\Tenancy\Repositories\WebsiteRepository;
     use App\Tenancy\Environment;
+    use Modules\Accounting\Services\TenantAccountingAccess;
+    use Illuminate\Validation\ValidationException;
     use App\Tenancy\Models\Hostname;
     use App\Tenancy\Models\Website;
     use Illuminate\Http\Request;
@@ -158,10 +160,38 @@ use Illuminate\Support\Facades\Mail;
                     'is_parent' => false,
                 ]);
             }
+            if ($module->value === 'accounting' && $this->canConfigureAccounting()) {
+                $levels[] = [
+                    'id' => 'benahiacontable',
+                    'description' => 'BenahiaContable',
+                    'module_id' => $module->id,
+                    'is_parent' => false,
+                ];
+            }
             unset($module->levels);
             $module->is_parent = true;
             $module->childrens = $levels;
             return $module;
+        }
+
+        private function canConfigureAccounting(): bool
+        {
+            $admin = auth('admin')->user();
+            return $admin instanceof SystemUser && $admin->reseller_id === null;
+        }
+
+        private function requestedAccounting(Request $request): ?bool
+        {
+            if (!$request->has('benahiacontable_enabled')) {
+                return null;
+            }
+            abort_unless($this->canConfigureAccounting(), 403);
+            $request->validate(['benahiacontable_enabled' => 'required|boolean']);
+            $enabled = $request->boolean('benahiacontable_enabled');
+            if ($enabled && !Module::query()->where('value', 'accounting')->whereIn('id', $request->input('modules', []))->exists()) {
+                throw ValidationException::withMessages(['benahiacontable_enabled' => 'Habilita Contabilidad para agregar BenahiaContable.']);
+            }
+            return $enabled;
         }
 
         public function records()
@@ -326,6 +356,9 @@ use Illuminate\Support\Facades\Mail;
                 ->table('configurations')
                 ->first();
 
+            if ($this->canConfigureAccounting()) {
+                $client->benahiacontable_enabled = (bool) ($config->benahiacontable_enabled ?? false);
+            }
             $tenant_plan = json_decode($config->plan);
             $module_permissions = data_get($tenant_plan, 'module_permissions', $client->plan->module_permissions);
 
@@ -450,6 +483,7 @@ use Illuminate\Support\Facades\Mail;
              * @var Collection $valueModules
              * @var Collection $valueLevels
              */
+            $accountingEnabled = $this->requestedAccounting($request);
             $user_id = 1;
             $array_modules = [];
             $array_levels = [];
@@ -473,140 +507,148 @@ use Illuminate\Support\Facades\Mail;
                     ];
                 }
 
-                $plan = Plan::find($request->plan_id);
-                $selected_business = $request->input('business', data_get($plan->module_permissions ?? [], 'business'));
-                $selected_business = is_null($selected_business) ? null : (int) $selected_business;
+                return DB::connection('system')->transaction(fn () => DB::connection('tenant')->transaction(
+                    function () use ($request, $client, $accountingEnabled, $user_id, &$array_modules, &$array_levels, $smtp_host, $smtp_port, $smtp_user, $smtp_password, $smtp_encryption) {
+                        $plan = Plan::find($request->plan_id);
+                        $selected_business = $request->input('business', data_get($plan->module_permissions ?? [], 'business'));
+                        $selected_business = is_null($selected_business) ? null : (int) $selected_business;
 
-                FiscalEmissionSettings::update(TenantCompany::firstOrFail(), $request->all(), 'system', (int) auth('admin')->id());
+                        FiscalEmissionSettings::update(TenantCompany::firstOrFail(), $request->all(), 'system', (int) auth('admin')->id());
 
-                $client
-                    ->setSmtpHost($smtp_host)
-                    ->setSmtpPort($smtp_port)
-                    ->setSmtpUser($smtp_user)
-                    //    ->setSmtpPassword($smtp_password)
-                    ->setSmtpEncryption($smtp_encryption);
-                if (!empty($smtp_password)) {
-                    $client->setSmtpPassword($smtp_password);
-                }
-                $client->plan_id = $request->plan_id;
-                // ########## INICIO CAMBIO RIF SUPER ADMIN
-                $client->number = $request->number;
-                // ######### FIN CAMBIO RIF SUPER ADMIN
-                $client->whatsapp_messages_limit_override = ($request->whatsapp_messages_limit_override === '' ? null : $request->whatsapp_messages_limit_override);
-                $client->price = $request->price;
-                $client->plan_period_id = $request->plan_period_id;
-                $client->phone_ws = $request->phone_ws;
-                $client->client_name = $request->client_name;
-                $client->contact_email = $request->contact_email;
-
-                $client->enable_list_product = $request->enable_list_product;
-                $client->save();
-
-                $plan_for_config = $plan->toArray();
-                $module_permissions = $plan_for_config['module_permissions'] ?? [];
-                $module_permissions = is_array($module_permissions) ? $module_permissions : (array) $module_permissions;
-                $module_permissions['business'] = $selected_business;
-
-                $plan_for_config['module_permissions'] = $module_permissions;
-
-                $tenancy = app(Environment::class);
-                $tenancy->tenant($client->hostname->website);
-
-                $clientData = [
-                    'plan' => json_encode($plan_for_config),
-                    'limit_documents' => $plan->limit_documents,
-                    'smtp_host' => $client->smtp_host,
-                    'smtp_port' => $client->smtp_port,
-                    'smtp_user' => $client->smtp_user,
-                    'smtp_password' => $client->smtp_password,
-                    'smtp_encryption' => $client->smtp_encryption,
-                    'enable_list_product' => $client->enable_list_product,
-                ];
-                if (empty($client->smtp_password)) unset($clientData['smtp_password']);
-                DB::connection('tenant')
-                    ->table('configurations')
-                    ->where('id', 1)
-                    ->update($clientData);
-
-                DB::connection('tenant')
-                    ->table('companies')
-                    ->where('id', 1)
-                    ->update([
+                        $client
+                            ->setSmtpHost($smtp_host)
+                            ->setSmtpPort($smtp_port)
+                            ->setSmtpUser($smtp_user)
+                            //    ->setSmtpPassword($smtp_password)
+                            ->setSmtpEncryption($smtp_encryption);
+                        if (!empty($smtp_password)) {
+                            $client->setSmtpPassword($smtp_password);
+                        }
+                        $client->plan_id = $request->plan_id;
                         // ########## INICIO CAMBIO RIF SUPER ADMIN
-                        'number' => $request->number,
+                        $client->number = $request->number;
                         // ######### FIN CAMBIO RIF SUPER ADMIN
-                    ]);
+                        $client->whatsapp_messages_limit_override = ($request->whatsapp_messages_limit_override === '' ? null : $request->whatsapp_messages_limit_override);
+                        $client->price = $request->price;
+                        $client->plan_period_id = $request->plan_period_id;
+                        $client->phone_ws = $request->phone_ws;
+                        $client->client_name = $request->client_name;
+                        $client->contact_email = $request->contact_email;
+
+                        $client->enable_list_product = $request->enable_list_product;
+                        $client->save();
+
+                        $plan_for_config = $plan->toArray();
+                        $module_permissions = $plan_for_config['module_permissions'] ?? [];
+                        $module_permissions = is_array($module_permissions) ? $module_permissions : (array) $module_permissions;
+                        $module_permissions['business'] = $selected_business;
+
+                        $plan_for_config['module_permissions'] = $module_permissions;
+
+                        $tenancy = app(Environment::class);
+                        $tenancy->tenant($client->hostname->website);
+
+                        $clientData = [
+                            'plan' => json_encode($plan_for_config),
+                            'limit_documents' => $plan->limit_documents,
+                            'smtp_host' => $client->smtp_host,
+                            'smtp_port' => $client->smtp_port,
+                            'smtp_user' => $client->smtp_user,
+                            'smtp_password' => $client->smtp_password,
+                            'smtp_encryption' => $client->smtp_encryption,
+                            'enable_list_product' => $client->enable_list_product,
+                        ];
+                        if (empty($client->smtp_password)) unset($clientData['smtp_password']);
+                        DB::connection('tenant')
+                            ->table('configurations')
+                            ->where('id', 1)
+                            ->update($clientData);
+
+                        DB::connection('tenant')
+                            ->table('companies')
+                            ->where('id', 1)
+                            ->update([
+                                // ########## INICIO CAMBIO RIF SUPER ADMIN
+                                'number' => $request->number,
+                                // ######### FIN CAMBIO RIF SUPER ADMIN
+                            ]);
 
 
-                //modules
-                DB::connection('tenant')
-                    ->table('module_user')
-                    ->where('user_id', $user_id)
-                    ->delete();
-                DB::connection('tenant')
-                    ->table('module_level_user')
-                    ->where('user_id', $user_id)
-                    ->delete();
+                        //modules
+                        DB::connection('tenant')
+                            ->table('module_user')
+                            ->where('user_id', $user_id)
+                            ->delete();
+                        DB::connection('tenant')
+                            ->table('module_level_user')
+                            ->where('user_id', $user_id)
+                            ->delete();
 
-                // Obtenemos los value de las tablas
-                $valueModules = DB::connection('system')
-                    ->table('modules')
-                    ->wherein('id', $request->modules)
-                    ->get()
-                    ->pluck('value');
-                $valueLevels = DB::connection('system')
-                    ->table('module_levels')
-                    ->wherein('id', $request->levels)
-                    ->get()
-                    ->pluck('value');
+                        // Obtenemos los value de las tablas
+                        $valueModules = DB::connection('system')
+                            ->table('modules')
+                            ->wherein('id', $request->modules)
+                            ->get()
+                            ->pluck('value');
+                        $valueLevels = DB::connection('system')
+                            ->table('module_levels')
+                            ->wherein('id', $request->levels)
+                            ->get()
+                            ->pluck('value');
 
-                // Obtenemos el modelo del modulo, asi se obtendrá el id del elemento
-                DB::connection('tenant')
-                    ->table('modules')
-                    ->wherein('value', $valueModules)
-                    ->select(
-                        'id as module_id',
-                        DB::raw(" CONCAT($user_id) as user_id")
-                    )
-                    ->get()
-                    ->transform(function ($module) use (&$array_modules) {
-                        $array_modules[] = (array)$module;
-                    });
-                DB::connection('tenant')
-                    ->table('module_levels')
-                    ->wherein('value', $valueLevels)
-                    ->select(
-                        'id as module_level_id',
-                        DB::raw(" CONCAT($user_id) as user_id")
-                    )
-                    ->get()
-                    ->transform(function ($level) use (&$array_levels) {
-                        $array_levels[] = (array)$level;
-                    });
+                        // Obtenemos el modelo del modulo, asi se obtendrá el id del elemento
+                        DB::connection('tenant')
+                            ->table('modules')
+                            ->wherein('value', $valueModules)
+                            ->select(
+                                'id as module_id',
+                                DB::raw(" CONCAT($user_id) as user_id")
+                            )
+                            ->get()
+                            ->transform(function ($module) use (&$array_modules) {
+                                $array_modules[] = (array)$module;
+                            });
+                        DB::connection('tenant')
+                            ->table('module_levels')
+                            ->wherein('value', $valueLevels)
+                            ->select(
+                                'id as module_level_id',
+                                DB::raw(" CONCAT($user_id) as user_id")
+                            )
+                            ->get()
+                            ->transform(function ($level) use (&$array_levels) {
+                                $array_levels[] = (array)$level;
+                            });
 
-                // Se actualiza las tablas de permisos
-                DB::connection('tenant')
-                    ->table('module_user')
-                    ->insert($array_modules);
-                DB::connection('tenant')
-                    ->table('module_level_user')
-                    ->insert($array_levels);
+                        // Se actualiza las tablas de permisos
+                        DB::connection('tenant')
+                            ->table('module_user')
+                            ->insert($array_modules);
+                        DB::connection('tenant')
+                            ->table('module_level_user')
+                            ->insert($array_levels);
 
-                // Actualiza el modulo de farmacia.
-                $config = (array)DB::connection('tenant')
-                    ->table('configurations')
-                    ->first();
-                $config['is_pharmacy'] = (self::EnablePharmacy($user_id)) ? 1 : 0;
-                DB::connection('tenant')
-                    ->table('configurations')
-                    ->update($config);
-                return [
-                    'success' => true,
-                    'message' => 'Cliente Actualizado satisfactoriamente',
-                    'modules' => $array_modules,
-                    'levels' => $array_levels,
-                ];
+                        // Actualiza el modulo de farmacia.
+                        $config = (array)DB::connection('tenant')
+                            ->table('configurations')
+                            ->first();
+                        $config['is_pharmacy'] = (self::EnablePharmacy($user_id)) ? 1 : 0;
+                        DB::connection('tenant')
+                            ->table('configurations')
+                            ->update($config);
+                        if ($accountingEnabled !== null) {
+                            $owner = \App\Models\Tenant\User::findOrFail($user_id);
+                            app(TenantAccountingAccess::class)->setEnabled($accountingEnabled, $owner);
+                        }
+                        return [
+                            'success' => true,
+                            'message' => 'Cliente Actualizado satisfactoriamente',
+                            'modules' => $array_modules,
+                            'levels' => $array_levels,
+                        ];
 
+                    }
+                ));
             } catch (\Illuminate\Validation\ValidationException $e) {
                 throw $e;
             } catch (Exception $e) {
@@ -645,12 +687,16 @@ use Illuminate\Support\Facades\Mail;
 
         public function store(ClientRequest $request)
         {
+            $accountingEnabled = $this->requestedAccounting($request) === true;
+            if ($accountingEnabled && $request->input('type') !== 'admin') {
+                throw ValidationException::withMessages(['benahiacontable_enabled' => 'La empresa necesita un administrador para iniciar BenahiaContable.']);
+            }
             // ########## INICIO CAMBIO POSTGRESQL 17
-            return \App\Tenancy\TenantOnboarding::run(fn () => $this->storeNewTenant($request));
+            return \App\Tenancy\TenantOnboarding::run(fn () => $this->storeNewTenant($request, $accountingEnabled));
             // ######### FIN CAMBIO POSTGRESQL 17
         }
 
-        private function storeNewTenant(ClientRequest $request)
+        private function storeNewTenant(ClientRequest $request, bool $accountingEnabled)
         {
             // Establecer tiempo de ejecución manual para evitar timeout
             set_time_limit(3600); // 60 minutos
@@ -953,6 +999,10 @@ use Illuminate\Support\Facades\Mail;
                     ['module_id' => 5, 'user_id' => $user_id],
                 ]);
                 \Log::info('Módulos básicos insertados');
+            }
+
+            if ($accountingEnabled) {
+                app(TenantAccountingAccess::class)->setEnabled(true, \App\Models\Tenant\User::findOrFail($user_id));
             }
 
             \Log::info('=== CLIENTE REGISTRADO EXITOSAMENTE ===', ['timestamp' => now()]);

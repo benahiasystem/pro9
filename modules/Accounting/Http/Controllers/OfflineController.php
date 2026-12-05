@@ -5,14 +5,36 @@ namespace Modules\Accounting\Http\Controllers;
 use Illuminate\Http\Request;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
 use Modules\Accounting\Models\{Device};
-use Modules\Accounting\Services\{AuditService, EntryService, OperationService};
+use Modules\Accounting\Services\{AuditService, EntryService, OperationService, WorkspaceService};
 use Modules\Accounting\Support\TenantDB as DB;
+use Modules\Accounting\Support\WorkspaceBackupTenant;
+use Modules\Accounting\Support\WorkspaceAuthorizationSigner;
 final class OfflineController extends \App\Http\Controllers\Controller
 {
     public function prepare(Request $r): array
     {
-        $input = $r->validate(['device_id' => 'required|uuid', 'name' => 'required|string|max:100', 'period' => 'required|date_format:Y-m', 'from' => 'required_with:to|date_format:Y-m-d', 'to' => 'required_with:from|date_format:Y-m-d']);
-        return ['data' => app(\Modules\Accounting\Services\WorkspaceService::class)->prepare($r->user(), $input)];
+        $input = $r->validate(['device_id' => 'required|uuid', 'authorization_challenge' => 'nullable|uuid', 'name' => 'required|string|max:100', 'period' => 'required|date_format:Y-m', 'from' => 'required_with:to|date_format:Y-m-d', 'to' => 'required_with:from|date_format:Y-m-d']);
+        $tenant = WorkspaceBackupTenant::identity();
+        $signer = WorkspaceAuthorizationSigner::configured();
+        $package = [...app(WorkspaceService::class)->prepare($r->user(), $input), 'backup_tenant' => $tenant];
+        $package['authorization'] = $signer->seal($package, $r->getSchemeAndHttpHost(), $input['authorization_challenge'] ?? null);
+        return ['data' => $package];
+    }
+    public function authorization(Request $r, string $company, string $device): array
+    {
+        $registered = Device::where('user_id', $r->user()->id)->where('device_id', $device)->first();
+        if ($registered?->revoked_at) {
+            throw new ApiProblem('DEVICE_REVOKED', 'Este equipo fue revocado. Los borradores de su copia permanecen cifrados.', 403);
+        }
+        $now = now();
+        if (!$registered?->authorized_until || $registered->authorized_until->lessThanOrEqualTo($now)) {
+            throw new ApiProblem('OFFLINE_AUTHORIZATION_EXPIRED', 'Vuelve a autorizar el equipo con SAB para abrir su copia local.', 403);
+        }
+        return ['data' => [
+            'device_id' => $registered->device_id,
+            'expires_at' => $registered->authorized_until->toIso8601String(),
+            'server_time' => $now->toIso8601String(),
+        ]];
     }
     public function sync(Request $r): array
     {

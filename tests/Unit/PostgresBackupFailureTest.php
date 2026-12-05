@@ -83,6 +83,30 @@ final class PostgresBackupFailureTest extends \PHPUnit\Framework\TestCase
         self::assertSame(['sab_temporary_backup_probe'], $backup->verify($destination)['databases']);
     }
 
+    public function test_changed_historical_support_keeps_previous_package_and_leaves_no_partial(): void
+    {
+        $backup = new PostgresBackup();
+        $destination = $this->directory.'/previous.zip';
+        $support = $this->directory.'/support.json';
+        $entry = 'files/sab_temporary_backup_probe/accounting-legacy/imports/support.json';
+        $dumps = ['sab_temporary_backup_probe' => $this->directory.'/source.dump'];
+        file_put_contents($support, '{"rows":[]}');
+        $expected = hash_file('sha256', $support);
+        $backup->pack($dumps, [$entry=>$support], $destination, [], [$entry=>$expected]);
+        $previous = hash_file('sha256', $destination);
+
+        file_put_contents($support, '{"rows":[1]}');
+        try {
+            $backup->pack($dumps, [$entry=>$support], $destination, [], [$entry=>$expected]);
+            self::fail('El soporte alterado no debe publicarse.');
+        } catch (\LogicException $error) {
+            self::assertStringContainsString('cambió durante el respaldo', $error->getMessage());
+        }
+        self::assertSame($previous, hash_file('sha256', $destination));
+        self::assertSame([], glob($destination.'.partial-*'));
+        self::assertSame($expected, $backup->verify($destination)['files'][$entry]['sha256']);
+    }
+
     public function test_unprivileged_child_cannot_publish_in_a_read_only_temporary_directory(): void
     {
         $restricted = $this->directory.'/restricted';

@@ -4,6 +4,12 @@ namespace Modules\Accounting\Support;
 
 final class SourceResolutionHash
 {
+    public static function verify(array $row): bool
+    {
+        try { return is_string($row['integrity_hash'] ?? null) && hash_equals($row['integrity_hash'], self::digest($row)); }
+        catch (\Throwable) { return false; }
+    }
+
     public static function digest(array $row): string
     {
         $data = (object) ['format' => 'accounting.source-resolution.v1'];

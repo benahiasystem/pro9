@@ -13,7 +13,7 @@ final class DocumentController extends \App\Http\Controllers\Controller
     }
     private function input(Request $request): array
     {
-        return $request->validate(\Modules\Accounting\Support\DocumentInput::rules());
+        return \Modules\Accounting\Support\DocumentInput::fromArray($request->all());
     }
     private function taxFields(): array
     {
@@ -30,9 +30,9 @@ final class DocumentController extends \App\Http\Controllers\Controller
     }
     public function index(Request $request): mixed
     {
-        $input = $request->validate(['q' => 'nullable|string|max:100', 'status' => 'nullable|in:draft,received,validated,proposed,posted,changed,observed,excluded,opening_antecedent', 'kind' => 'nullable|string|max:40', 'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d']);
+        $input = $request->validate(['q' => 'nullable|string|max:100', 'status' => 'nullable|in:draft,received,validated,proposed,posted,changed,observed,excluded,opening_antecedent', 'kind' => 'nullable|string|max:40', 'third_party_id' => 'nullable|uuid', 'currency' => 'nullable|in:VES,USD,EUR', 'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d']);
         $query = SourceDocument::query();
-        foreach (['status', 'kind'] as $field) {
+        foreach (['status', 'kind', 'third_party_id', 'currency'] as $field) {
             if (!empty($input[$field])) {
                 $query->where($field, $input[$field]);
             }
@@ -66,7 +66,14 @@ final class DocumentController extends \App\Http\Controllers\Controller
     public function validateDocument(Request $request, string $company, string $id): array
     {
         app(SecurityService::class)->requireVerified($request);
-        $input = $request->validate(['source_confirmed' => 'sometimes|boolean', 'fiscal_date' => 'sometimes|required|date_format:Y-m-d', 'received_on' => 'nullable|date_format:Y-m-d', 'related_document_id' => 'nullable|uuid', 'exchange_rate' => 'sometimes|required|string|max:40', 'exchange_date' => 'sometimes|required|date_format:Y-m-d', 'exchange_source' => 'nullable|string|max:255', 'rate_evidence_reference' => 'nullable|string|max:1000', 'tax_explanation' => 'nullable|string|max:2000', 'rate_reason' => 'nullable|string|max:2000', ...$this->taxFields()]);
+        $input = $request->validate(['source_confirmed' => 'sometimes|boolean', 'fiscal_date' => 'sometimes|required|date_format:Y-m-d', 'received_on' => 'nullable|date_format:Y-m-d', 'related_document_id' => 'nullable|uuid', 'related_reference' => 'nullable|string|max:1000', 'exchange_rate' => 'sometimes|required|string|max:40', 'exchange_date' => 'sometimes|required|date_format:Y-m-d', 'exchange_source' => 'nullable|string|max:255', 'rate_evidence_reference' => 'nullable|string|max:1000', 'tax_explanation' => 'nullable|string|max:2000', 'rate_reason' => 'nullable|string|max:2000', ...$this->taxFields()]);
+        $input += $request->validate([
+            'non_taxed_vat' => 'sometimes|array|max:4',
+            'non_taxed_vat.*' => 'required|array:treatment,base,source_reference',
+            'non_taxed_vat.*.treatment' => 'required|in:exempt,exonerated,out_of_scope,export',
+            'non_taxed_vat.*.base' => 'required|string|max:40',
+            'non_taxed_vat.*.source_reference' => 'required|string|min:5|max:500',
+        ]);
         return ['data' => $this->service->resource($this->service->validate($id, $this->version($request), $input, $request->user()->id))];
     }
     public function propose(Request $request, string $company, string $id): array

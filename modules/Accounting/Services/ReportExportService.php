@@ -7,7 +7,7 @@ use Brick\Math\BigDecimal;
 use Illuminate\Support\Str;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
 use Modules\Accounting\Models\{ReportJob, ReportArtifact, Account, ThirdParty, CostCenter};
-use Modules\Accounting\Support\{ReportInput, ReportSchema, TenantDB as DB};
+use Modules\Accounting\Support\{PrivateStorage, ReportInput, ReportSchema, TenantDB as DB};
 
 /** Capture once under a consistent read; render and serve only immutable files. */
 final class ReportExportService
@@ -24,10 +24,9 @@ final class ReportExportService
         return $user;
     }
 
-    private function directory(string $id): string
+    private function directoryReference(string $id): string
     {
-        $c = app(CompanyContext::class);
-        return rtrim(config('accounting.private_storage', storage_path('app/accounting/private')), '/') . '/reports/' . $c->organizationId() . '/' . $c->id() . '/' . $id;
+        return 'reports/' . $id;
     }
 
     private function encoded(array $value): string
@@ -70,11 +69,11 @@ final class ReportExportService
                 }
                 $reports->assertBookPrecision($kind, $f);
                 $id = (string) Str::uuid();
-                $directory = $this->directory($id);
-                if (!mkdir($directory, 0700, true) && !is_dir($directory)) {
-                    throw new \RuntimeException('No se puede preparar el archivo privado del informe.');
-                }
-                $path = $directory . '/data.jsonl';
+                $directory = $this->directoryReference($id);
+                $reference = $directory . '/data.jsonl';
+                $storage = app(PrivateStorage::class);
+                $storage->directory($directory);
+                $path = $storage->resolve($reference);
                 $handle = fopen($path, 'xb');
                 if (!$handle) {
                     throw new \RuntimeException('No se puede conservar el informe.');
@@ -104,7 +103,7 @@ final class ReportExportService
                 $count = 0;
                 $debit = BigDecimal::zero();
                 $credit = BigDecimal::zero();
-                $book = BigDecimal::zero();
+                $openTotals = array_fill_keys(['book', 'receivable', 'payable', 'credits', 'advances'], BigDecimal::zero());
                 try {
                     $write(['type' => 'header', 'schema' => 2, 'report' => $header]);
                     foreach ($reports->iterate($kind, $f, $report) as $row) {
@@ -113,7 +112,13 @@ final class ReportExportService
                             $credit = $credit->plus($row['credit']);
                         }
                         if ($kind === 'open-items') {
-                            $book = $book->plus($row['remaining_book']);
+                            $bucket = match ($row['nature']) {
+                                'credit' => 'credits',
+                                'advance' => 'advances',
+                                default => $row['side'],
+                            };
+                            $openTotals['book'] = $openTotals['book']->plus($row['remaining_book']);
+                            $openTotals[$bucket] = $openTotals[$bucket]->plus($row['remaining_book']);
                         }
                         $write(['type' => 'row', 'row' => $row]);
                         ++$count;
@@ -124,8 +129,12 @@ final class ReportExportService
                     if (in_array($kind, ['journal', 'ledger', 'auxiliary'], true) && (!$debit->isEqualTo($report['totals']['debit']) || !$credit->isEqualTo($report['totals']['credit']))) {
                         throw new ApiProblem('REPORT_TOTAL_MISMATCH', 'Las filas no concilian con los controles del libro. No se publicó la descarga.', 409);
                     }
-                    if ($kind === 'open-items' && !$book->isEqualTo($report['totals']['book'])) {
-                        throw new ApiProblem('REPORT_TOTAL_MISMATCH', 'Las partidas no concilian con su saldo al corte. No se publicó la descarga.', 409);
+                    if ($kind === 'open-items') {
+                        foreach ($openTotals as $bucket => $sum) {
+                            if (!$sum->isEqualTo($report['totals'][$bucket])) {
+                                throw new ApiProblem('REPORT_TOTAL_MISMATCH', 'Las partidas no concilian con su saldo al corte. No se publicó la descarga.', 409);
+                            }
+                        }
                     }
                     $write(['type' => 'footer', 'rows' => $count, 'totals' => $report['totals']]);
                 } finally {
@@ -137,7 +146,7 @@ final class ReportExportService
                 unset($meta['presentation'], $meta['opening_groups']);
                 $meta['opening_groups_count'] = count($header['opening_groups'] ?? []);
                 $job = ReportJob::create(['id' => $id, 'user_id' => $user, 'kind' => $kind, 'format' => 'bundle', 'filters' => $f, 'status' => 'building', 'schema_version' => 2]);
-                $job->fill(['path' => $path, 'sha256' => $digest, 'row_count' => $count, 'snapshot' => $meta, 'view_token' => $token, 'status' => 'ready']);
+                $job->fill(['path' => $reference, 'sha256' => $digest, 'row_count' => $count, 'snapshot' => $meta, 'view_token' => $token, 'status' => 'ready']);
                 $job->save();
                 app(AuditService::class)->record($user, 'report.captured', 'report_job', $id, ['kind' => $kind, 'filters' => $f, 'data_version' => $report['data_version'], 'snapshot_sha256' => $digest, 'rows' => $count, 'totals' => $report['totals']]);
                 return $this->resource($job);
@@ -152,11 +161,13 @@ final class ReportExportService
 
     private function readable(ReportJob $job): string
     {
-        $path = $this->directory($job->id) . '/data.jsonl';
-        if ($job->status !== 'ready' || $job->schema_version !== 2 || $job->path !== $path || !is_file($path) || is_link($path) || filesize($path) > self::MAX_BYTES) {
+        $reference = $this->directoryReference($job->id) . '/data.jsonl';
+        $path = app(PrivateStorage::class)->archiveFile($job, $reference);
+        if ($job->status !== 'ready' || $job->schema_version !== 2 || $path === null || !is_file($path) || filesize($path) > self::MAX_BYTES) {
             throw new ApiProblem('REPORT_SNAPSHOT_MISSING', 'La copia conservada no está disponible. Revisa o restaura su respaldo antes de continuar.', 409);
         }
-        if (!hash_equals($job->sha256, hash_file('sha256', $path))) {
+        $digest = hash_file('sha256', $path);
+        if (!is_string($digest) || !hash_equals($job->sha256, $digest)) {
             throw new ApiProblem('REPORT_SNAPSHOT_CHANGED', 'La huella del informe conservado no coincide. No se genera otra descarga con datos alterados.', 409);
         }
         return $path;
@@ -213,8 +224,11 @@ final class ReportExportService
         $this->authorize($user);
         $job = ReportJob::findOrFail($id);
         $this->readable($job);
-        $directory = $this->directory($id);
-        $lock = fopen($directory . '/' . $format . '.lock', 'c');
+        $storage = app(PrivateStorage::class);
+        $directoryReference = $this->directoryReference($job->id);
+        $artifactReference = $directoryReference . '/' . $format . '.bin';
+        $directory = $storage->directory($directoryReference);
+        $lock = fopen($storage->resolve($directoryReference . '/' . $format . '.lock'), 'c');
         if (!$lock || !flock($lock, LOCK_EX)) {
             throw new \RuntimeException('No se puede preparar la descarga.');
         }
@@ -230,7 +244,7 @@ final class ReportExportService
                     throw new ApiProblem('REPORT_ARTIFACT_SIZE', 'El archivo supera el tamaño permitido. Selecciona un intervalo menor; no se entrega una copia parcial.', 413);
                 }
                 $digest = hash_file('sha256', $temporary);
-                $target = $directory . '/' . $format . '.bin';
+                $target = $storage->resolve($artifactReference);
                 if (is_file($target)) {
                     throw new ApiProblem('REPORT_ARTIFACT_CONFLICT', 'Existe un archivo sin su registro de integridad. Revisa el respaldo antes de reemplazarlo.', 409);
                 }
@@ -239,15 +253,16 @@ final class ReportExportService
                 }
                 $temporary = $target;
                 chmod($target, 0400);
-                $artifact = DB::transaction(function () use ($job, $format, $target, $digest, $bytes, $renderer, $user) {
+                $artifact = DB::transaction(function () use ($job, $format, $artifactReference, $digest, $bytes, $renderer, $user) {
                     DB::table('accounting_companies')->where('id', app(CompanyContext::class)->id())->lockForUpdate()->first();
                     $this->authorize($user);
-                    return ReportArtifact::create(['report_job_id' => $job->id, 'format' => $format, 'path' => $target, 'sha256' => $digest, 'bytes' => $bytes, 'renderer_revision' => $renderer->revision(), 'created_by' => $user]);
+                    return ReportArtifact::create(['report_job_id' => $job->id, 'format' => $format, 'path' => $artifactReference, 'sha256' => $digest, 'bytes' => $bytes, 'renderer_revision' => $renderer->revision(), 'created_by' => $user]);
                 });
                 $temporary = null;
             }
-            $path = $directory . '/' . $format . '.bin';
-            if ($artifact->path !== $path || !is_file($path) || is_link($path) || filesize($path) !== $artifact->bytes || !hash_equals($artifact->sha256, hash_file('sha256', $path))) {
+            $path = $storage->archiveFile($artifact, $artifactReference);
+            $digest = $path !== null && is_file($path) && filesize($path) === $artifact->bytes ? hash_file('sha256', $path) : false;
+            if (!is_string($digest) || !hash_equals($artifact->sha256, $digest)) {
                 throw new ApiProblem('REPORT_ARTIFACT_CHANGED', 'La descarga conservada falta o no coincide con su huella. Restaura su respaldo; no se sustituye silenciosamente.', 409);
             }
             DB::transaction(function () use ($job, $artifact, $user) {

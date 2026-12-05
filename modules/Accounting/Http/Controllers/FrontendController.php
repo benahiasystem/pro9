@@ -13,6 +13,7 @@ final class FrontendController extends Controller
         if ($path && preg_match('/\.[a-z0-9]{1,10}$/i', $path)) {
             abort(404);
         }
+        abort_unless(app(\Modules\Accounting\Services\TenantAccountingAccess::class)->enabled(), 404);
         $index = public_path('contabilidad/index.html');
         abort_unless(is_file($index), 503, 'El compilado de Contabilidad aún no está instalado.');
         return response()->file($index, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache', 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'same-origin']);

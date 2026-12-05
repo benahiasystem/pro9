@@ -127,6 +127,7 @@ final class Movement
                 Classification::error('payment', 'La comisión requiere el movimiento bancario original.');
             }
             $context = $origin->report_context;
+            unset($context['commercial_origin']);
             $context['direction'] = 'egress';
             $context['method']['description'] = 'Comisión bancaria · '.$context['method']['description'];
             $context['commission_source_id'] = $origin->id;
@@ -192,12 +193,42 @@ final class Movement
         $party=is_string($person) ? $person : (string)data_get($person,'name','');
         $global->cash_session_id = $cash?->id;
         $direction = in_array($source->getTable(), ['purchase_payments','purchase_settlement_payments','expense_payments','bank_loan_payments','document_note_refunds','document_change_disbursements'], true) ? 'egress' : 'income';
-        $global->report_context = ['version'=>2, 'method'=>$classification, 'currency_type_id'=>$currency,
+        $context = ['version'=>2, 'method'=>$classification, 'currency_type_id'=>$currency,
             'destination_label'=>$kind === 'cash' ? 'Caja' : trim((string)$account->description).' · '.$currency,
             'exchange_rate'=>(string)($source->exchange_rate ?? $parent->exchange_rate_sale ?? '1.00000000'),
             'direction'=>$direction, 'opening'=>$opening,
             'party'=>$party, 'number'=>(string)($opening ? $source->description : ($parent->number_full ?? $parent->number ?? '')),
             'date'=>substr((string)($source->getRawOriginal('date_of_payment') ?? $source->date ?? $parent->date_of_issue ?? date('Y-m-d')),0,10)];
+        if ($source->wasRecentlyCreated && $source instanceof \App\Models\Tenant\SaleNotePayment
+            && $source->getRawOriginal('original_amount') !== null
+            && is_string($parent->issuer_rif) && trim($parent->issuer_rif) !== ''
+            && \Illuminate\Support\Str::isUuid((string) $parent->external_id)) {
+            $context['sale_note_origin'] = [
+                'version' => 1,
+                'note_id' => (string) $parent->getKey(),
+                'note_generation' => hash('sha256', strtolower($parent->external_id)),
+                'issuer_rif' => $parent->issuer_rif,
+                'payment_id' => (string) $source->getKey(),
+                'note_currency' => $parent->currency_type_id,
+                'applied' => D::fraction(D::readRequired($source, 'payment')),
+                'received' => D::fraction(D::readRequired($source, 'original_amount')),
+            ];
+        }
+        if ($source->wasRecentlyCreated && ($source instanceof \Modules\Sale\Models\QuotationPayment ||
+            $source instanceof \Modules\Sale\Models\TechnicalServicePayment)) {
+            // SAB has one issuer per tenant. An ambiguous or historical
+            // configuration cannot establish who received this money.
+            $issuers = $db->table('companies')->orderBy('id')->limit(2)->get(['id', 'number']);
+            if ($issuers->count() === 1 && isset($parent->id, $parent->customer_id)) {
+                $issuer = $issuers->first();
+                $context['commercial_origin'] = [
+                    'version' => 1, 'company_id' => (string) $issuer->id, 'issuer_rif' => (string) $issuer->number,
+                    'payment_id' => (string) $source->id, 'owner_id' => (string) $parent->id,
+                    'customer_id' => (string) $parent->customer_id,
+                ];
+            }
+        }
+        $global->report_context = $context;
     }
 
     private static function captureTransfer(GlobalPayment $global, $source): void

@@ -21,7 +21,8 @@ final class TenantDB
             try {
                 return $connection->transaction(function () use ($connection, $pdo, $callback) {
                     $connection->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-                    self::$consistent[$pdo] = true;
+                    // Snapshot-scoped proofs must never survive a retry or commit.
+                    self::$consistent[$pdo] = new \stdClass();
                     try {
                         return $callback();
                     } finally {
@@ -52,6 +53,16 @@ final class TenantDB
         if ($connection->transactionLevel() < 1 || self::$consistent === null || !isset(self::$consistent[$connection->getPdo()])) {
             throw new \LogicException('Inicia la lectura consistente del informe antes de una transacción ajena al módulo.');
         }
+    }
+
+    public static function snapshotIdentity(): object
+    {
+        self::assertReadSnapshot();
+        $pdo = DB::connection('tenant')->getPdo();
+        if (self::$consistent === null || !isset(self::$consistent[$pdo])) {
+            throw new \LogicException('La caché de pruebas exige una transacción propia del módulo.');
+        }
+        return self::$consistent[$pdo];
     }
 
     public static function __callStatic(string $method, array $arguments): mixed

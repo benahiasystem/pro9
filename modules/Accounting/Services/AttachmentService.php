@@ -6,7 +6,7 @@ use App\Models\Tenant\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
-use Modules\Accounting\Models\{Attachment, JournalEntry, SourceDocument, OpenItem, FiscalRecord};
+use Modules\Accounting\Models\{Attachment, JournalEntry, SourceDocument, OpenItem, FiscalRecord, PurchaseClaimCase, Obligation, Period};
 use Modules\Accounting\Support\{TenantDB as DB, PrivateStorage, AttachmentFormat};
 
 final class AttachmentService
@@ -19,15 +19,23 @@ final class AttachmentService
         return $user;
     }
 
+    private function caseAccess(string $type, int $user, bool $lock = false): void
+    {
+        if ($type === 'purchase_claim_case') { app(PurchaseClaimAuthority::class)->actor($user, $lock); }
+    }
+
     public function target(string $type, string $id, bool $lock = false): mixed
     {
-        $class = ['journal_entry' => JournalEntry::class, 'source_document' => SourceDocument::class][$type] ?? null;
+        $class = ['journal_entry' => JournalEntry::class, 'source_document' => SourceDocument::class, 'purchase_claim_case' => PurchaseClaimCase::class, 'obligation' => Obligation::class, 'period' => Period::class][$type] ?? null;
         if (!$class) { throw new ApiProblem('EVIDENCE_RESOURCE', 'Este tipo de registro no admite soportes en esta ruta.'); }
-        return $class::whereKey($id)->when($lock, fn($q) => $q->lockForUpdate())->firstOrFail();
+        $record = $class::whereKey($id)->when($lock, fn($q) => $q->lockForUpdate())->firstOrFail();
+        if ($type === 'purchase_claim_case') { app(PurchaseClaimLedger::class)->verifyCase($record->getRawOriginal()); }
+        return $record;
     }
 
     private function posted(string $type, mixed $record): bool
     {
+        if (in_array($type, ['purchase_claim_case', 'obligation', 'period'], true)) { return false; }
         return $type === 'journal_entry' ? (bool) $record->posted_at : ($record->status === 'opening_antecedent' || JournalEntry::where('source_document_id', $record->id)->where('source_revision', $record->source_revision)->whereNotNull('posted_at')->exists());
     }
 
@@ -35,6 +43,7 @@ final class AttachmentService
     {
         if ($type === 'journal_entry') { return app(EvidenceManifest::class)->references($target); }
         $refs = [['type' => $type, 'id' => $target->id]];
+        if (in_array($type, ['purchase_claim_case', 'obligation', 'period'], true)) { return $refs; }
         $ids = JournalEntry::where('source_document_id', $target->id)->pluck('id')->merge(OpenItem::where('source_document_id', $target->id)->pluck('origin_entry_id'))->filter()->unique();
         foreach ($ids as $id) { $refs[] = ['type' => 'journal_entry', 'id' => $id]; }
         return $refs;
@@ -42,6 +51,17 @@ final class AttachmentService
 
     private function info(string $type, mixed $record): array
     {
+        if ($type === 'purchase_claim_case') { return ['type' => $type, 'id' => $record->id, 'version' => $record->version, 'reference' => $record->native_number, 'concept' => null, 'status' => 'unaccredited_private_observation', 'posted' => false, 'source_revision' => null]; }
+        if ($type === 'period') {
+            return ['type' => $type, 'id' => $record->id, 'version' => $record->version,
+                'reference' => sprintf('%04d-%02d', $record->year, $record->month), 'concept' => null,
+                'status' => $record->status, 'posted' => false, 'source_revision' => null];
+        }
+        if ($type === 'obligation') {
+            return ['type' => $type, 'id' => $record->id, 'version' => (int) $record->version,
+                'reference' => $record->source_reference, 'concept' => $record->name, 'status' => $record->status,
+                'posted' => false, 'source_revision' => null];
+        }
         return ['type' => $type, 'id' => $record->id, 'version' => (int) $record->version, 'reference' => $record->reference ?? $record->number,
             'concept' => $record->concept ?? null, 'status' => $record->status, 'posted' => $this->posted($type, $record), 'source_revision' => $record->source_revision];
     }
@@ -64,7 +84,7 @@ final class AttachmentService
 
     public function index(string $type, string $id, int $user, int $page = 1): array
     {
-        $this->actor($user);
+        $this->actor($user); $this->caseAccess($type, $user);
         return DB::readSnapshot(function () use ($type, $id, $page) {
             $record = $this->target($type, $id); $refs = $this->references($type, $record);
             $rows = $this->ownedQuery($refs)->orderByDesc('created_at')->orderByDesc('id')->paginate(25, ['*'], 'page', $page);
@@ -102,6 +122,24 @@ final class AttachmentService
 
     private function invalidate(string $type, mixed $target, int $user, string $file): bool
     {
+        if ($type === 'purchase_claim_case') { $target->version++; $target->save(); return false; }
+        if ($type === 'period') {
+            $target->increment('version');
+            return true;
+        }
+        if ($type === 'obligation') {
+            $invalidated = $target->status === 'reconciled';
+            if ($invalidated) {
+                app(AuditService::class)->record($user, 'obligation.reconciliation_invalidated', $type, $target->id,
+                    ['attachment_id' => $file, 'status' => $target->status, 'version' => $target->version,
+                        'reconciled_by' => $target->reconciled_by, 'reason' => $target->reconciliation_reason]);
+                $target->fill(['status' => 'determined', 'reconciliation_reason' => null,
+                    'reconciled_by' => null, 'reconciled_at' => null]);
+            }
+            $target->version++;
+            $target->save();
+            return $invalidated;
+        }
         $invalidated = false;
         if ($type === 'source_document' && !$this->posted($type, $target) && $target->status !== 'excluded') {
             $target->fill(['status' => 'draft', 'version' => $target->version + 1, 'validated_by' => null, 'validated_at' => null, 'validated_version' => null, 'metadata' => [...$target->metadata ?? [], 'validation' => null]]);
@@ -121,7 +159,10 @@ final class AttachmentService
 
     public function upload(string $type, string $id, UploadedFile $file, array $input, int $version, int $user, ?string $key): array
     {
-        $this->actor($user, 'attachments'); $this->target($type, $id);
+        $actor = $this->actor($user, 'attachments');
+        if ($type === 'period') { app(Permissions::class)->require($actor, 'close'); }
+        $this->caseAccess($type, $user);
+        $this->target($type, $id);
         if (!$file->isValid() || $file->getSize() < 1 || $file->getSize() > 5 * 1024 * 1024) { throw new ApiProblem('ATTACHMENT_TOO_LARGE', 'Adjunta un archivo válido de hasta 5 MiB.', 413); }
         $extension = strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION));
         if (!isset(AttachmentFormat::TYPES[$extension])) { throw new ApiProblem('ATTACHMENT_FORMAT', 'Selecciona PDF, PNG, JPG, XLSX, CSV, TXT o XML.'); }
@@ -140,7 +181,10 @@ final class AttachmentService
             return DB::transaction(function () use ($type, $id, $version, $user, $key, $input, $previous, $identity, $payload, $stage, $format, $scan, $name, $sha, $size, &$written) {
                 $c = app(CompanyContext::class);
                 DB::table('accounting_companies')->where('organization_id', $c->organizationId())->where('id', $c->id())->lockForUpdate()->first();
-                $actor = $this->actor($user, 'attachments'); $target = $this->target($type, $id, true);
+                $actor = $this->actor($user, 'attachments');
+                if ($type === 'period') { app(Permissions::class)->require($actor, 'close'); }
+                $this->caseAccess($type, $user, true);
+                $target = $this->target($type, $id, true);
                 return app(OperationService::class)->execute($user, 'attachment.add', $key, $payload, function () use ($type, $id, $version, $user, $input, $previous, $identity, $target, $actor, $stage, $format, $scan, $name, $sha, $size, &$written) {
                     if ($duplicate = Attachment::where('resource_type', $type)->where('resource_id', $id)->where('identity_hash', $identity)->first()) {
                         app(AttachmentStorage::class)->require($duplicate);
@@ -154,6 +198,9 @@ final class AttachmentService
                     if ($same) {
                         app(AttachmentStorage::class)->require($same);
                         return ['attachment' => $this->resource($same), 'resource' => $this->info($type, $target), 'duplicate' => true, 'review_invalidated' => false];
+                    }
+                    if ($type === 'period' && $target->status !== 'open') {
+                        throw new ApiProblem('PERIOD_ALREADY_CLOSED', 'Reabre el período antes de adjuntar un papel de trabajo.', 409);
                     }
                     if ((int) $target->version !== $version) { throw new ApiProblem('VERSION_CONFLICT', 'El registro cambió. Actualiza sus datos antes de adjuntar un soporte.', 412); }
                     if ($previous) {
@@ -176,7 +223,9 @@ final class AttachmentService
                         'uploaded_by' => $user, 'uploaded_by_name' => $actor->name, 'resource_version' => $version + ($willChange ? 1 : 0), 'resource_snapshot' => $before, 'after_posting' => $after, 'supersedes_id' => $previous]);
                     $invalidated = $this->invalidate($type, $target, $user, $record->id);
                     $target = $this->target($type, $id);
-                    app(AuditService::class)->record($user, 'attachment.added', $type, $id, ['attachment_id' => $record->id, 'reason' => $input['reason'], 'title' => $input['title'], 'sha256' => $sha, 'size' => $size, 'before_version' => $version, 'version' => $target->version, 'source_revision' => $target->source_revision, 'after_posting' => $after, 'supersedes_id' => $previous, 'review_invalidated' => $invalidated]);
+                    $audit = ['attachment_id' => $record->id, 'sha256' => $sha, 'size' => $size, 'before_version' => $version, 'version' => $target->version, 'source_revision' => $before['source_revision'], 'after_posting' => $after, 'supersedes_id' => $previous, 'review_invalidated' => $invalidated];
+                    if ($type !== 'purchase_claim_case') { $audit += ['reason' => $input['reason'], 'title' => $input['title']]; }
+                    app(AuditService::class)->record($user, 'attachment.added', $type, $id, $audit);
                     return ['attachment' => $this->resource($record), 'resource' => $this->info($type, $target), 'duplicate' => false, 'review_invalidated' => $invalidated];
                 });
             }, 5);
@@ -193,10 +242,10 @@ final class AttachmentService
 
     public function download(string $id, int $user, bool $preview = false): array
     {
-        $this->actor($user); $file = Attachment::findOrFail($id); $this->target($file->resource_type, $file->resource_id);
+        $this->actor($user); $file = Attachment::findOrFail($id); $this->caseAccess($file->resource_type, $user); $this->target($file->resource_type, $file->resource_id);
         $path = app(AttachmentStorage::class)->require($file, $preview);
         DB::transaction(function () use ($user, $file, $preview) {
-            DB::table('accounting_companies')->where('id', app(CompanyContext::class)->id())->lockForUpdate()->first(); $this->actor($user);
+            DB::table('accounting_companies')->where('id', app(CompanyContext::class)->id())->lockForUpdate()->first(); $this->actor($user); $this->caseAccess($file->resource_type, $user, true);
             app(AuditService::class)->record($user, 'attachment.downloaded', $file->resource_type, $file->resource_id, ['attachment_id' => $file->id, 'preview' => $preview, 'sha256' => $preview ? $file->preview_sha256 : $file->sha256]);
         });
         return ['path' => $path, 'filename' => $preview ? 'vista-soporte.png' : $file->original_name, 'mime' => $preview ? 'image/png' : $file->mime, 'sha256' => $preview ? $file->preview_sha256 : $file->sha256];

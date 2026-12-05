@@ -5,7 +5,7 @@ namespace Modules\Accounting\Services;
 use Illuminate\Support\Str;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
 use Modules\Accounting\Models\{ImportJob, ImportUnit, ImportReceipt};
-use Modules\Accounting\Support\{ImportSchema, TenantDB as DB};
+use Modules\Accounting\Support\{ImportSchema, PrivateStorage, TenantDB as DB};
 
 final class ImportService
 {
@@ -29,20 +29,19 @@ final class ImportService
         return hash('sha256', json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
     }
 
-    private function filePath(string $id): string
+    private function fileReference(string $id): string
     {
-        $context = app(CompanyContext::class);
-        return rtrim(config('accounting.private_storage', storage_path('app/accounting/private')), '/') . '/imports/' . $context->organizationId() . '/' . $context->id() . '/' . $id . '.json';
+        return 'imports/' . $id . '.json';
     }
 
     private function dataset(ImportJob $job): array
     {
-        $path = $this->filePath($job->id);
-        if ($job->path !== $path || !is_file($path) || is_link($path) || filesize($path) > 16777216) {
+        $path = app(PrivateStorage::class)->archiveFile($job, $this->fileReference($job->id));
+        if ($path === null || !is_file($path) || filesize($path) > 16777216) {
             throw new ApiProblem('IMPORT_EVIDENCE_MISSING', 'No se encuentra la copia privada de este archivo. Recupera el respaldo antes de continuar.', 409);
         }
         $bytes = file_get_contents($path);
-        if (!hash_equals($job->data_hash, hash('sha256', $bytes))) {
+        if (!is_string($bytes) || !hash_equals($job->data_hash, hash('sha256', $bytes))) {
             throw new ApiProblem('IMPORT_EVIDENCE_CHANGED', 'La copia de validación no coincide con su huella original. No se aplicó la importación.', 409);
         }
         return json_decode($bytes, true, 64, JSON_THROW_ON_ERROR);
@@ -73,10 +72,10 @@ final class ImportService
                     throw new ApiProblem('IMPORT_UNIT_LIMIT', 'Cada archivo admite hasta 200 referencias completas. Divide el lote sin separar sus comprobantes.');
                 }
                 $id = (string) Str::uuid();
-                $path = $this->filePath($id);
-                if (!is_dir(dirname($path)) && !mkdir(dirname($path), 0700, true) && !is_dir(dirname($path))) {
-                    throw new \RuntimeException('No se puede preparar el almacenamiento privado de importación.');
-                }
+                $reference = $this->fileReference($id);
+                $storage = app(PrivateStorage::class);
+                $storage->directory('imports');
+                $path = $storage->resolve($reference);
                 $bytes = json_encode($groups, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 $handle = fopen($path, 'xb');
                 if (!$handle) {
@@ -91,7 +90,7 @@ final class ImportService
                     fclose($handle);
                 }
                 chmod($path, 0400);
-                $job = ImportJob::create(['id' => $id, 'user_id' => $user, 'kind' => $kind, 'file_hash' => $fileHash, 'filename' => mb_substr(basename(str_replace('\\', '/', $filename)), 0, 180), 'path' => $path, 'parameters_hash' => $parameters, 'data_hash' => hash('sha256', $bytes), 'options' => $options, 'status' => 'validating']);
+                $job = ImportJob::create(['id' => $id, 'user_id' => $user, 'kind' => $kind, 'file_hash' => $fileHash, 'filename' => mb_substr(basename(str_replace('\\', '/', $filename)), 0, 180), 'path' => $reference, 'parameters_hash' => $parameters, 'data_hash' => hash('sha256', $bytes), 'options' => $options, 'status' => 'validating']);
                 $position = 0;
                 foreach ($groups as $key => $group) {
                     $canonical = array_map(function ($row) {

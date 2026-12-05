@@ -17,7 +17,11 @@ final class AttachmentStorage
         $expected = $preview ? $this->previewRelative($file->id) : $this->originalRelative($file->id);
         $sha = $preview ? $file->preview_sha256 : $file->sha256;
         if (!$relative || $relative !== $expected || !$sha) { return ['state' => 'unavailable']; }
-        $path = app(PrivateStorage::class)->resolve($relative);
+        try {
+            $path = app(PrivateStorage::class)->resolve($relative);
+        } catch (\UnexpectedValueException) {
+            return ['state' => 'changed'];
+        }
         clearstatcache(true, $path);
         if (!is_file($path)) { return ['state' => 'missing']; }
         if (is_link(dirname($path)) || is_link(dirname(dirname($path))) || is_link($path)) { return ['state' => 'changed']; }
