@@ -21,6 +21,9 @@ const filename = path.join(__dirname, '../../resources/js/views/tenant/sale_note
 const parsed = compiler.parseComponent(fs.readFileSync(filename, 'utf8'));
 const component = loadScript(parsed.script.content, name => {
     if (name.endsWith('.vue')) return {};
+    if (name === '@helpers/collect-sale-note-igtf') {
+        return require('./helpers/load-module.cjs')(path.resolve(__dirname, '../../resources/js/helpers/collect-sale-note-igtf.js'));
+    }
     if (name === '@mixins/functions') return {fnRestrictSaleItemsCpe: {}};
     if (name === '@mixins/fiscal-payment-settings') return {};
     if (name === '@helpers/document-series') {

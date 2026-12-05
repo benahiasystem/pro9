@@ -74,7 +74,7 @@ final class EntryController extends \App\Http\Controllers\Controller
     }
     public function reverse(Request $r, string $company, string $id): array
     {
-        $v = $r->validate(['date' => 'required|date_format:Y-m-d', 'reason' => 'required|string|max:500']);
-        return ['data' => $this->service->resource($this->service->prepareReversal($id, $v['date'], $v['reason'], $r->user()->id)), 'message' => 'Reverso preparado. Requiere revisión, aprobación y contabilización.'];
+        $v = $r->validate(['date' => 'required|date_format:Y-m-d', 'reason' => 'required|string|max:500', 'evidence_reference' => 'nullable|string|min:5|max:1000']);
+        return ['data' => $this->service->resource($this->service->prepareReversal($id, $v['date'], $v['reason'], $r->user()->id, $v['evidence_reference'] ?? null)), 'message' => 'Reverso preparado. Requiere revisión, aprobación y contabilización.'];
     }
 }

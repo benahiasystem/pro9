@@ -118,7 +118,9 @@ class Facturalo
         // ######## INICIO VERIFICACION FINAL DE CALCULOS ########
         $this->checkingCalculation = isset($inputs['expected_calculation']);
         $this->deferredPaymentFiles = [];
-        if ($this->checkingCalculation) \App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
+        if ($this->checkingCalculation || !empty($inputs['sale_note_id']) || !empty($inputs['sale_notes_relateds'])) {
+            \App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
+        }
         // ######## FIN VERIFICACION FINAL DE CALCULOS ########
         $this->actions = array_key_exists('actions', $inputs)?$inputs['actions']:[];
         $this->type = $inputs['type'];
@@ -244,6 +246,9 @@ class Facturalo
                 // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
                 // ######## FIN PERSISTENCIA FISCAL VENEZUELA ########
                 \App\Services\Payments\CalculationExpectation::verify($document,$inputs);
+                if (\App\Services\Fiscal\SaleNoteConversionIgtf::collect($document, $sourceNotes, $inputs['sale_note_igtf_confirmation'] ?? null)) {
+                    $outstanding = $document->exactBalance(true);
+                }
                 \App\Services\Fiscal\FiscalDocumentPersistence::assertFreeFormCashCollection($document,$outstanding);
                 foreach ($this->deferredPaymentFiles as [$fileInput,$receipt]) $this->saveFilesFromPayments($fileInput,$receipt,'documents');
                 $this->deferredPaymentFiles = [];

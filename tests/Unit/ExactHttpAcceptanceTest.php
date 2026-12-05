@@ -303,6 +303,8 @@ class ExactHttpAcceptanceTest extends TestCase
             $created=json_decode($body,true);
             self::assertTrue($created['success'],$body);
             $createdNote=$created['data']['id'];
+            self::assertSame($db->table('companies')->value('number'),
+                $db->table('sale_notes')->where('id',$createdNote)->value('issuer_rif'));
             $reused=$db->table('sale_note_payments')->where('sale_note_id',$createdNote)->first();
             self::assertNotNull($reused);
             self::assertSame('10',$reused->payment_method_type_id);

@@ -42,7 +42,19 @@ let page, browser;
   await page.locator('.months .month').filter({ hasText: 'Enero' }).click();
   await page.getByRole('heading', { name: 'Enero ' + fixture.year, exact: true }).waitFor();
   await page.getByRole('button', { name: 'Revisar y cerrar mes', exact: true }).waitFor({ state: 'visible' });
-  assert.equal(await page.getByRole('button', { name: 'Revisar y cerrar mes', exact: true }).isEnabled(), true);
+  const startClose = page.getByRole('button', { name: 'Revisar y cerrar mes', exact: true });
+  assert.equal(await startClose.isDisabled(), true);
+  await page.getByRole('button', { name: 'Adjuntar soporte', exact: true }).click();
+  const workpaper = Buffer.from('Conciliación ficticia de caja y bancos. Saldo conciliado: 0,00 VES.');
+  await page.getByLabel('Archivo del soporte', { exact: true }).setInputFiles({
+    name: 'conciliacion-enero.txt', mimeType: 'text/plain', buffer: workpaper,
+  });
+  await page.getByLabel('Descripción del soporte', { exact: true }).fill('Conciliación de enero');
+  await page.getByLabel('Motivo y relación con el registro', { exact: true }).fill('Cotejo de los saldos con el extracto bancario ficticio.');
+  await page.getByRole('button', { name: 'Conservar soporte en SAB', exact: true }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some(
+    button => button.textContent.trim() === 'Revisar y cerrar mes' && !button.disabled,
+  ));
   await page.screenshot({ path: root + '/closings-desktop.png', fullPage: true });
   checks.push('revisión mensual con períodos, controles y auxiliares desde la PWA compilada');
 
@@ -84,6 +96,9 @@ let page, browser;
   const download = await downloadEvent;
   const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
   assert.equal(exported.snapshot_sha256, confirmedClose.snapshot_sha256);
+  const workpaperDownload = page.waitForEvent('download');
+  await saved.getByRole('button', { name: 'Descargar Conciliación de enero', exact: true }).click();
+  assert.deepEqual(fs.readFileSync(await (await workpaperDownload).path()), workpaper);
   assert.equal(exported.snapshot.reports['trial-balance'].totals.debit, '0.00');
   await saved.getByRole('button', { name: 'Cerrar revisión', exact: true }).click();
   checks.push('revisión e informes conservados descargables con su hash');

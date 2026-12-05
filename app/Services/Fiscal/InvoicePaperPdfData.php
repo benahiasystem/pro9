@@ -150,7 +150,7 @@ final class InvoicePaperPdfData
         return $parts[0].'.'.str_pad($parts[1] ?? '', 2, '0');
     }
 
-    private static function taxes($document, Collection $taxes): array
+    public static function taxes($document, Collection $taxes): array
     {
         if ($taxes->isEmpty()) return [];
         $groups = $taxes->groupBy(fn ($row) => D::represent(D::read($row, 'percentage')));

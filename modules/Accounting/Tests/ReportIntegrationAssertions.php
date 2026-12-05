@@ -5,7 +5,7 @@ namespace Modules\Accounting\Tests;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext};
 use Modules\Accounting\Models\{Account, ThirdParty, JournalEntry, OpenItem};
 use Modules\Accounting\Services\{EntryService, ReportService, CompanyService, DocumentService, SettlementService};
-use Modules\Accounting\Support\TenantDB as DB;
+use Modules\Accounting\Support\{PrivateStorage, TenantDB as DB};
 use Modules\Accounting\Models\{ReportJob, ReportArtifact};
 use Modules\Accounting\Services\{ReportExportService, OperationService};
 
@@ -193,7 +193,8 @@ trait ReportIntegrationAssertions
     {
         $this->reportPost(now()->format('Y-m-d'), '10');
         $saved = $this->captureReport('journal'); $job = ReportJob::findOrFail($saved['id']);
-        chmod($job->path, 0600); file_put_contents($job->path, 'contenido sustituido');
+        $path = app(PrivateStorage::class)->resolve($job->path);
+        chmod($path, 0600); file_put_contents($path, 'contenido sustituido');
         try {
             iterator_to_array(app(ReportExportService::class)->read($job));
             $this->fail('No se puede generar otro formato con datos sustituidos.');

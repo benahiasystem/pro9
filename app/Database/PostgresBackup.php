@@ -97,15 +97,17 @@ final class PostgresBackup
             }
         } finally { $zip->close(); }
     }
-    public function pack(array $dumps, array $files, string $destination, array $metadata = []): array
+    public function pack(array $dumps, array $files, string $destination, array $metadata = [], array $expectedDigests = []): array
     {
         if (!$dumps) throw new \InvalidArgumentException('El respaldo debe contener al menos una base.');
         if (!is_dir(dirname($destination))) mkdir(dirname($destination),0700,true);
         $manifest = array_merge($metadata, ['format_version' => 1, 'engine' => 'postgresql', 'server_version' => '17', 'created_at' => gmdate('c'), 'databases' => array_keys($dumps), 'files' => []]);
         $partial = $destination.'.partial-'.bin2hex(random_bytes(6));
         $zip = new \ZipArchive();
+        $open = false;
         try {
             if ($zip->open($partial, \ZipArchive::CREATE | \ZipArchive::EXCL) !== true) throw new \RuntimeException('No se pudo crear el ZIP.');
+            $open = true;
             foreach ($dumps as $database => $path) {
                 PostgresBootstrap::identifier($database);
                 $files['databases/'.$database.'.dump'] = $path;
@@ -116,12 +118,25 @@ final class PostgresBackup
                 $manifest['files'][$entry] = ['sha256' => hash_file('sha256', $path), 'size' => filesize($path)];
                 if (!$zip->addFile($path, $entry)) throw new \RuntimeException('No se pudo añadir un archivo al ZIP.');
             }
+            foreach ($expectedDigests as $entry => $digest) {
+                if (($manifest['files'][$entry]['sha256'] ?? null) !== $digest) {
+                    throw new \LogicException('La huella de un soporte contable cambió durante el respaldo.');
+                }
+            }
             $zip->addFromString('manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            $open = false;
             if (!$zip->close()) throw new \RuntimeException('No se pudo cerrar el ZIP; compruebe el espacio disponible.');
+            $this->verify($partial);
             if (!rename($partial, $destination)) throw new \RuntimeException('No se pudo publicar el ZIP.');
             chmod($destination, 0600);
             return $manifest;
-        } finally { if (is_file($partial)) unlink($partial); }
+        } finally {
+            if ($open) {
+                $zip->unchangeAll();
+                $zip->close();
+            }
+            if (is_file($partial)) unlink($partial);
+        }
     }
     public function verify(string $path): array
     {
@@ -134,6 +149,15 @@ final class PostgresBackup
             foreach ($manifest['databases'] as $database) {
                 PostgresBootstrap::identifier($database);
                 if (!isset($manifest['files']['databases/'.$database.'.dump'])) throw new \InvalidArgumentException('Falta una base declarada.');
+            }
+            if (array_key_exists('accounting_tenant_storage', $manifest)) {
+                $covered = $manifest['accounting_tenant_storage'];
+                if (!is_array($covered) || !array_is_list($covered)) throw new \InvalidArgumentException('Cobertura de archivos contables inválida.');
+                foreach ($covered as $database) {
+                    if (!is_string($database) || !in_array($database, $manifest['databases'], true)) {
+                        throw new \InvalidArgumentException('La cobertura de archivos contables no corresponde al respaldo.');
+                    }
+                }
             }
             if ($zip->numFiles !== count($manifest['files']) + 1) throw new \InvalidArgumentException('El ZIP contiene archivos no declarados.');
             foreach ($manifest['files'] as $entry => $expected) {

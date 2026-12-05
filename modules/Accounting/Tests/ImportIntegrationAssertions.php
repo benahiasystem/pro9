@@ -4,8 +4,8 @@ namespace Modules\Accounting\Tests;
 
 use Modules\Accounting\Models\{ImportJob, ImportUnit, ImportReceipt, JournalEntry, ThirdParty, Account, SourceDocument, OpenItem};
 use Modules\Accounting\Domain\{CompanyContext, ApiProblem};
-use Modules\Accounting\Support\{ImportFileReader, ImportSchema, ImportWorkbook};
-use Modules\Accounting\Services\{ImportService, OperationService};
+use Modules\Accounting\Support\{ArchiveRecoveryReceipt, ImportFileReader, ImportSchema, ImportWorkbook, PrivateStorage};
+use Modules\Accounting\Services\{ArchiveRecovery, ImportService, OperationService};
 use Modules\Accounting\Support\TenantDB as DB;
 
 trait ImportIntegrationAssertions
@@ -39,6 +39,83 @@ trait ImportIntegrationAssertions
     {
         $units ??= array_column(array_values(array_filter($job['units'], fn($unit) => $unit['status'] === 'valid')), 'id');
         return app(ImportService::class)->apply($job['id'], $job['version'], $job['preview_hash'], $units, $this->admin->id);
+    }
+
+    public function test_import_recovers_its_absolute_legacy_reference_with_a_tenant_bound_receipt(): void
+    {
+        $config = app('config');
+        $previous = $config->get('accounting.private_storage');
+        $previousRecovery = $config->get('accounting.archive_recovery');
+        $restoreRoot = sys_get_temp_dir() . '/accounting-import-recovery-' . \Illuminate\Support\Str::uuid();
+        $storage = app(PrivateStorage::class);
+        $imports = app(ImportService::class);
+        $recovery = app(ArchiveRecovery::class);
+        $backup = tmpfile();
+        $different = tmpfile();
+        try {
+            $preview = $this->importFile('entries', [$this->importLine('RC1', '1.1.02', '17.05', '0'), $this->importLine('RC1', '3.1', '0', '17.05')]);
+            $job = ImportJob::findOrFail($preview['id']);
+            $reference = $job->path;
+            $rows = $imports->rows($job);
+            $bytes = file_get_contents($storage->resolve($reference));
+            fwrite($backup, $bytes); fflush($backup);
+            fwrite($different, str_repeat('x', strlen($bytes))); fflush($different);
+            $job->path = '/old/private/imports/' . $job->organization_id . '/' . $job->company_id . '/' . $job->id . '.json';
+            $job->save();
+            $frozen = $job->fresh()->getRawOriginal();
+            $keypair = sodium_crypto_sign_keypair();
+            $destination = (string) \Illuminate\Support\Str::uuid();
+            $config->set('accounting.private_storage', $restoreRoot);
+            $config->set('accounting.archive_recovery', ['destination' => $destination, 'public_key' => bin2hex(sodium_crypto_sign_publickey($keypair))]);
+            $sameRoot = clone $job;
+            $sameRoot->path = $restoreRoot . '/imports/' . $job->organization_id . '/' . $job->company_id . '/' . $job->id . '.json';
+            (new \Illuminate\Filesystem\Filesystem())->ensureDirectoryExists(dirname($sameRoot->path), 0700);
+            file_put_contents($sameRoot->path, $bytes);
+            $this->assertNull($storage->archiveFile($sameRoot, $reference));
+            $payload = [
+                'format' => ArchiveRecoveryReceipt::FORMAT, 'backup_id' => (string) \Illuminate\Support\Str::uuid(),
+                'source_deployment' => (string) \Illuminate\Support\Str::uuid(), 'destination_deployment' => $destination,
+                'tenant_schema' => DB::getDatabaseName(), 'organization_id' => $job->organization_id, 'company_id' => $job->company_id,
+                'kind' => 'import', 'record_id' => $job->id, 'reference' => $reference,
+                'legacy_path_sha256' => hash('sha256', $job->path), 'file_sha256' => $job->data_hash, 'bytes' => strlen($bytes),
+            ];
+            $sign = function (array $fields) use ($keypair): string {
+                $raw = json_encode($fields, JSON_THROW_ON_ERROR);
+                $signature = sodium_crypto_sign_detached(ArchiveRecoveryReceipt::FORMAT . "\0" . $raw, sodium_crypto_sign_secretkey($keypair));
+                return json_encode(['payload' => $raw, 'signature' => bin2hex($signature)], JSON_THROW_ON_ERROR);
+            };
+            $candidate = stream_get_meta_data($backup)['uri'];
+            $envelope = $sign($payload);
+            foreach ([
+                ['{}', $candidate, 'ARCHIVE_RECOVERY_UNVERIFIED'],
+                [$sign([...$payload, 'tenant_schema' => 'wrong_tenant']), $candidate, 'ARCHIVE_RECOVERY_UNVERIFIED'],
+                [$sign([...$payload, 'destination_deployment' => $payload['source_deployment']]), $candidate, 'ARCHIVE_RECOVERY_UNVERIFIED'],
+                [$sign([...$payload, 'legacy_path_sha256' => hash('sha256', '/other/archive')]), $candidate, 'ARCHIVE_RECOVERY_UNVERIFIED'],
+                [$envelope, stream_get_meta_data($different)['uri'], 'ARCHIVE_RECOVERY_CONTENT'],
+            ] as [$proof, $archive, $code]) {
+                try { $recovery->restore($proof, $archive); $this->fail('La evidencia no autoriza esa recuperación.'); }
+                catch (ApiProblem $problem) { $this->assertSame($code, $problem->errorCode); }
+                $this->assertFileDoesNotExist($storage->resolve($reference));
+            }
+            $this->assertSame($job->data_hash, $recovery->restore($envelope, $candidate)['file_sha256']);
+            $receiptPath = $storage->resolve($reference . '.recovery.json');
+            chmod($receiptPath, 0600);
+            file_put_contents($receiptPath, str_replace($destination, $payload['source_deployment'], $envelope));
+            try { $imports->rows($job); $this->fail('Una firma alterada no abre el archivo restaurado.'); }
+            catch (ApiProblem $problem) { $this->assertSame('IMPORT_EVIDENCE_MISSING', $problem->errorCode); }
+            unlink($receiptPath);
+            $this->assertSame($job->data_hash, $recovery->restore($envelope, $candidate)['file_sha256']);
+            $this->assertSame($rows, $imports->rows($job));
+            $this->assertSame($frozen, $job->fresh()->getRawOriginal());
+            app(CompanyContext::class)->run($this->b, function () use ($job, $reference, $storage) {
+                $this->assertNull($storage->archiveFile($job, $reference));
+            });
+        } finally {
+            fclose($backup); fclose($different);
+            $config->set('accounting.private_storage', $previous);
+            $config->set('accounting.archive_recovery', $previousRecovery);
+            (new \Illuminate\Filesystem\Filesystem())->deleteDirectory($restoreRoot);
+        }
     }
 
     public function test_import_preview_has_no_domain_side_effects_and_rejects_the_entire_unbalanced_entry(): void
@@ -149,6 +226,29 @@ trait ImportIntegrationAssertions
                 fclose($file);
             }
         }
+    }
+
+    public function test_import_opening_keeps_legacy_debts_and_accepts_a_credit_against_a_zero_net_control(): void
+    {
+        $party = ThirdParty::create(['name' => 'Cliente ficticio de la plantilla', 'tax_id' => 'J-20984110-0', 'kind' => 'customer']);
+        $base = ['empresa_rif' => $this->a->tax_id, 'referencia_importacion' => 'APERTURA-NETA',
+            'fecha_corte' => now('America/Caracas')->format('Y-m-d'), 'motivo' => 'Inicio ficticio con obligaciones compensadas.',
+            'soporte_general' => 'Detalle ficticio de control', 'cuenta' => '1.1.03'];
+        $before = now('America/Caracas')->subDay()->format('Y-m-d');
+        $item = [...$base, 'tipo_fila' => 'partida', 'rif_tercero' => $party->tax_id, 'referencia_partida' => 'DEUDA-FICTICIA',
+            'fecha_emision' => $before, 'moneda' => 'VES', 'importe_original' => '7.31', 'valor_libro_ves' => '7.31', 'tasa_cambio' => '1',
+            'fecha_tasa' => $before, 'fuente_tasa' => 'Moneda del libro', 'soporte_partida' => 'Soporte ficticio de la partida'];
+        $rows = [[...$base, 'tipo_fila' => 'saldo'], $item,
+            [...$item, 'referencia_partida' => 'CREDITO-FICTICIO', 'naturaleza_partida' => 'saldo_a_favor']];
+        $job = $this->importFile('opening', $rows);
+        $this->assertSame(1, $job['summary']['valid']);
+        $result = $this->importApply($job);
+        $this->assertSame('complete', $result['status']);
+        $this->assertSame(0, OpenItem::count());
+        $entry = JournalEntry::findOrFail($result['units'][0]['resource']['id']);
+        $this->assertSame(['debt', 'credit'], array_column($entry->metadata['financial_effect']['open_items'], 'nature'));
+        $this->postPrepared($entry, 'import-zero-net-opening');
+        $this->assertSame(['credit', 'debt'], OpenItem::orderBy('nature')->pluck('nature')->sort()->values()->all());
     }
 
     public function test_import_third_parties_are_new_only_and_normalized_rifs_detect_duplicates(): void

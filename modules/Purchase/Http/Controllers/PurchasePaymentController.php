@@ -76,9 +76,7 @@ class PurchasePaymentController extends Controller
     public function destroy($id)
     {
         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
-        DB::connection('tenant')->transaction(function () use ($id) {
-            PurchasePayment::withoutEagerLoads()->lockForUpdate()->findOrFail($id)->delete();
-        });
+        app(\Modules\Accounting\Services\NativePurchasePaymentRemoval::class)->remove($id);
         // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
 
         return [

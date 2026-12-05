@@ -748,20 +748,19 @@ class SaleNoteController extends Controller
                 'message' => 'La nota de venta asociada no existe.'
             ], 500);
         }
-        $saleNote->items = $saleNote->items
-            ->each(function ($item) {
-                $itemBD = Item::without(['item_type', 'unit_type', 'currency_type', 'warehouses', 'item_unit_types', 'tags'])
-                    ->findOrFail($item->item_id);
-
-                $itemToArray = json_decode(json_encode($item->item), true);
-                $itemToArray['internal_id'] = $itemBD->internal_id ?? '';
-                $itemToArray['item_code'] = $itemBD->item_code ?? '';
-                $itemToArray['item_code_gs1'] = $itemBD->item_code_gs1 ?? '';
-                $itemToArray['IdLoteSelected'] = null;
-
-                $item->item = $itemToArray;
-                return (object)$item;
-            });
+        abort_unless($user->type === 'admin' || (string)$user->establishment_id === (string)$saleNote->establishment_id, 403);
+        $items = $saleNote->items->map(function ($item) {
+            $catalog = Item::without(['item_type', 'unit_type', 'currency_type', 'warehouses', 'item_unit_types', 'tags'])
+                ->findOrFail($item->item_id);
+            $row = $item->toArray();
+            $row['item'] = (array)$item->item;
+            $row['item']['internal_id'] = $catalog->internal_id ?? '';
+            $row['item']['item_code'] = $catalog->item_code ?? '';
+            $row['item']['item_code_gs1'] = $catalog->item_code_gs1 ?? '';
+            $row['item']['IdLoteSelected'] ??= null;
+            return $row;
+        })->all();
+        $payments = \App\Http\Resources\Tenant\SaleNoteResource::getTransformPayments($saleNote->payments);
         $saleNote = $saleNote->toArray();
 
         $data = [
@@ -803,7 +802,7 @@ class SaleNoteController extends Controller
             "affectation_type_prepayment" => null,
             "was_deducted_prepayment" => 0,
             "pending_amount_prepayment" => 0,
-            "items" => $saleNote['items'],
+            "items" => $items,
             "charges" => $saleNote['charges'],
             "discounts" => $saleNote['discounts'],
             "prepayments" => $saleNote['prepayments'],
@@ -823,7 +822,8 @@ class SaleNoteController extends Controller
                 "send_email" => false,
                 "format_pdf" => "a4",
             ],
-            "payments" => [],
+            "payments" => $payments->all(),
+            'sale_note_igtf_confirmation' => $request->input('sale_note_igtf_confirmation'),
             "payment_method_type_id" => $saleNote['payment_method_type_id'],
             "reference_data" => $saleNote['reference_data'],
             "fee" => [],

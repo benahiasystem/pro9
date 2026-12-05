@@ -59,8 +59,9 @@ final class ReportExportService
     {
         ReportSchema::title($kind);
         $written = null;
+        $published = null;
         try {
-            return DB::transaction(function () use ($kind, $input, $token, $user, &$written) {
+            return DB::transaction(function () use ($kind, $input, $token, $user, &$written, &$published) {
                 $c = app(CompanyContext::class);
                 DB::table('accounting_companies')->where('organization_id', $c->organizationId())->where('id', $c->id())->lockForUpdate()->first();
                 $actor = $this->authorize($user);
@@ -103,7 +104,7 @@ final class ReportExportService
                 $count = 0;
                 $debit = BigDecimal::zero();
                 $credit = BigDecimal::zero();
-                $book = BigDecimal::zero();
+                $openTotals = array_fill_keys(['book', 'receivable', 'payable', 'credits', 'advances'], BigDecimal::zero());
                 try {
                     $write(['type' => 'header', 'schema' => 2, 'report' => $header]);
                     foreach ($reports->iterate($kind, $f, $report) as $row) {
@@ -112,7 +113,13 @@ final class ReportExportService
                             $credit = $credit->plus($row['credit']);
                         }
                         if ($kind === 'open-items') {
-                            $book = $book->plus($row['remaining_book']);
+                            $bucket = match ($row['nature']) {
+                                'credit' => 'credits',
+                                'advance' => 'advances',
+                                default => $row['side'],
+                            };
+                            $openTotals['book'] = $openTotals['book']->plus($row['remaining_book']);
+                            $openTotals[$bucket] = $openTotals[$bucket]->plus($row['remaining_book']);
                         }
                         $write(['type' => 'row', 'row' => $row]);
                         ++$count;
@@ -123,15 +130,20 @@ final class ReportExportService
                     if (in_array($kind, ['journal', 'ledger', 'auxiliary'], true) && (!$debit->isEqualTo($report['totals']['debit']) || !$credit->isEqualTo($report['totals']['credit']))) {
                         throw new ApiProblem('REPORT_TOTAL_MISMATCH', 'Las filas no concilian con los controles del libro. No se publicó la descarga.', 409);
                     }
-                    if ($kind === 'open-items' && !$book->isEqualTo($report['totals']['book'])) {
-                        throw new ApiProblem('REPORT_TOTAL_MISMATCH', 'Las partidas no concilian con su saldo al corte. No se publicó la descarga.', 409);
+                    if ($kind === 'open-items') {
+                        foreach ($openTotals as $bucket => $sum) {
+                            if (!$sum->isEqualTo($report['totals'][$bucket])) {
+                                throw new ApiProblem('REPORT_TOTAL_MISMATCH', 'Las partidas no concilian con su saldo al corte. No se publicó la descarga.', 409);
+                            }
+                        }
                     }
                     $write(['type' => 'footer', 'rows' => $count, 'totals' => $report['totals']]);
                 } finally {
                     fclose($handle);
                 }
                 // ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
-                $storage->putFile($path,$written);
+                $storage->putFile($path, $written);
+                if (!PrivateStorage::usesRemoteStorage()) $published = $storage->resolve($path);
                 // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
                 $digest = hash_final($hash);
                 $meta = $header;
@@ -143,6 +155,9 @@ final class ReportExportService
                 app(AuditService::class)->record($user, 'report.captured', 'report_job', $id, ['kind' => $kind, 'filters' => $f, 'data_version' => $report['data_version'], 'snapshot_sha256' => $digest, 'rows' => $count, 'totals' => $report['totals']]);
                 return $this->resource($job);
             });
+        } catch (\Throwable $error) {
+            if ($published && is_file($published)) unlink($published);
+            throw $error;
         } finally {
             if ($written && is_file($written)) unlink($written);
         }
@@ -152,13 +167,14 @@ final class ReportExportService
     {
         // ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
         $relative = $this->directory($job->id).'/data.jsonl';
-        $path = $job->status === 'ready' && $job->schema_version === 2 && $job->path === $relative
-            ? app(PrivateStorage::class)->materialize($relative,self::MAX_BYTES)
+        $path = $job->status === 'ready' && $job->schema_version === 2
+            ? app(PrivateStorage::class)->materializeArchive($job, $relative, self::MAX_BYTES)
             : null;
         if (!$path) {
             throw new ApiProblem('REPORT_SNAPSHOT_MISSING', 'La copia conservada no está disponible. Revisa o restaura su respaldo antes de continuar.', 409);
         }
-        if (!hash_equals($job->sha256,hash_file('sha256',$path))) {
+        $digest = hash_file('sha256', $path);
+        if (!is_string($digest) || !hash_equals($job->sha256, $digest)) {
             unlink($path);
             throw new ApiProblem('REPORT_SNAPSHOT_CHANGED', 'La huella del informe conservado no coincide. No se genera otra descarga con datos alterados.', 409);
         }
@@ -218,13 +234,16 @@ final class ReportExportService
         $this->authorize($user);
         $job = ReportJob::findOrFail($id);
         // ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
-        $scope = 'accounting-report:'.app(TenantStorage::class)->uuid().':'.$id.':'.$format;
-        return app(StorageLock::class)->run($scope,function () use ($job,$id,$format,$user) {
+        $download = function () use ($job,$id,$format,$user) {
             $storage = app(PrivateStorage::class);
             $relative = $this->directory($id).'/'.$format.'.bin';
             $artifact = ReportArtifact::where('report_job_id',$id)->where('format',$format)->first();
             if (!$artifact) {
+                if ($storage->exists($relative)) {
+                    throw new ApiProblem('REPORT_ARTIFACT_CONFLICT', 'Existe un archivo sin su registro de integridad. Revisa el respaldo antes de reemplazarlo.', 409);
+                }
                 $temporary = $storage->workspace().'/'.Str::uuid().'.pending';
+                $published = null;
                 try {
                     $renderer = app(ReportRenderer::class);
                     $renderer->write($job,$format,$temporary);
@@ -233,13 +252,17 @@ final class ReportExportService
                         throw new ApiProblem('REPORT_ARTIFACT_SIZE', 'El archivo supera el tamaño permitido. Selecciona un intervalo menor; no se entrega una copia parcial.', 413);
                     }
                     $digest = hash_file('sha256',$temporary);
-                    $artifact = DB::transaction(function () use ($job,$format,$relative,$digest,$bytes,$renderer,$user,$storage,$temporary) {
+                    $artifact = DB::transaction(function () use ($job,$format,$relative,$digest,$bytes,$renderer,$user,$storage,$temporary,&$published) {
                         DB::table('accounting_companies')->where('id',app(CompanyContext::class)->id())->lockForUpdate()->first();
                         $this->authorize($user);
-                        $storage->putFile($relative,$temporary);
+                        $storage->putFile($relative, $temporary);
+                        if (!PrivateStorage::usesRemoteStorage()) $published = $storage->resolve($relative);
                         return ReportArtifact::create(['report_job_id'=>$job->id,'format'=>$format,'path'=>$relative,'sha256'=>$digest,
                             'bytes'=>$bytes,'renderer_revision'=>$renderer->revision(),'created_by'=>$user]);
                     });
+                } catch (\Throwable $error) {
+                    if ($published && is_file($published)) unlink($published);
+                    throw $error;
                 } finally {
                     if (is_file($temporary)) unlink($temporary);
                 }
@@ -247,7 +270,7 @@ final class ReportExportService
                 unlink($this->readable($job));
             }
 
-            $path = $artifact->path === $relative ? $storage->materialize($relative,self::MAX_BYTES) : null;
+            $path = $storage->materializeArchive($artifact, $relative, self::MAX_BYTES);
             if (!$path || filesize($path) !== $artifact->bytes || !hash_equals($artifact->sha256,hash_file('sha256',$path))) {
                 throw new ApiProblem('REPORT_ARTIFACT_CHANGED', 'La descarga conservada falta o no coincide con su huella. Restaura su respaldo; no se sustituye silenciosamente.', 409);
             }
@@ -260,7 +283,22 @@ final class ReportExportService
             });
             return ['path'=>$path,'sha256'=>$artifact->sha256,'snapshot_sha256'=>$job->sha256,
                 'filename'=>'contabilidad-'.$job->kind.'-'.$job->snapshot['to'].'-'.substr($job->id,0,8).'.'.$format];
-        });
+        };
+        if (PrivateStorage::usesRemoteStorage()) {
+            $scope = 'accounting-report:'.app(TenantStorage::class)->uuid().':'.$id.':'.$format;
+            return app(StorageLock::class)->run($scope, $download);
+        }
+        $storage = app(PrivateStorage::class);
+        $storage->directory($this->directory($id));
+        $lock = fopen($storage->resolve($this->directory($id).'/'.$format.'.lock'), 'c');
+        if (!$lock) throw new \RuntimeException('No se puede preparar la descarga.');
+        try {
+            if (!flock($lock, LOCK_EX)) throw new \RuntimeException('No se puede preparar la descarga.');
+            return $download();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
         // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
     }
 }

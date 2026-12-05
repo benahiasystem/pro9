@@ -116,6 +116,7 @@ class DocumentInput
             'exchange_rate_sale' => $inputs['exchange_rate_sale'],
             // ######## INICIO MONEDA DOCUMENTAL DE VENTAS ########
             'source_price_confirmation' => $inputs['source_price_confirmation'] ?? null,
+            'sale_note_igtf_confirmation' => $inputs['sale_note_igtf_confirmation'] ?? null,
             // ######## FIN MONEDA DOCUMENTAL DE VENTAS ########
             // ######## INICIO PERSISTENCIA FISCAL VENEZUELA ########
             'exchange_rate_source' => $inputs['exchange_rate_source'] ?? 'manual',

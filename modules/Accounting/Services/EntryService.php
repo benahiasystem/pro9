@@ -73,18 +73,19 @@ final class EntryService
     {
         return DB::transaction(function () use ($id, $version, $user, $action, $comment) {
             $this->lockBook();
-            $sourceId = JournalEntry::whereKey($id)->value('source_document_id');
-            if ($sourceId) {
-                SourceDocument::whereKey($sourceId)->lockForUpdate()->firstOrFail();
-            }
+            $hint = JournalEntry::findOrFail($id);
+            $mutex = app(PurchaseClaimMutex::class);
+            $review = in_array($action, ['submit', 'approve'], true);
+            if ($review) { $mutex->entry($hint); }
             $e = JournalEntry::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($review) { $mutex->checkEntry($hint, $e); }
             $this->editable($e);
             $this->version($e, $version);
             if ($action === 'submit') {
                 if (!in_array($e->status, ['draft', 'observed'], true)) {
                     throw new ApiProblem('INVALID_ENTRY_STATE', 'Solo un borrador o comprobante observado se envía a revisión.');
                 }
-                $this->validatePosting($e, false);
+                $this->validatePosting($e, $e->status === 'observed');
                 $e->status = 'review';
             } elseif ($action === 'observe') {
                 if (!in_array($e->status, ['review', 'approved'], true)) {
@@ -133,11 +134,11 @@ final class EntryService
             $company = DB::table('accounting_companies')->where('id', $context->id())->lockForUpdate()->first();
             $context->company()->setRawAttributes((array) $company, true);
             $hint = JournalEntry::findOrFail($id);
-            if ($hint->source_document_id) {
-                SourceDocument::whereKey($hint->source_document_id)->lockForUpdate()->firstOrFail();
-            }
+            $mutex = app(PurchaseClaimMutex::class);
+            $mutex->entry($hint);
             $period = Period::whereKey($hint->period_id)->lockForUpdate()->firstOrFail();
             $e = JournalEntry::whereKey($id)->lockForUpdate()->firstOrFail();
+            $mutex->checkEntry($hint, $e);
             if ($e->period_id !== $period->id) {
                 throw new ApiProblem('PERIOD_CHANGED', 'La fecha del comprobante cambió. Revisa la versión actual.', 409);
             }
@@ -166,6 +167,7 @@ final class EntryService
             $e->save();
             if ($e->reversal_of) {
                 $this->reverseEffects($e);
+                $this->reopenLinkedObligations($e, $user);
             } else {
                 $this->createOpenItem($e);
                 app(FinancialEffects::class)->apply($e);
@@ -180,9 +182,9 @@ final class EntryService
             return $this->resource($e);
         });
     }
-    public function prepareReversal(string $id, string $date, string $reason, int $user): JournalEntry
+    public function prepareReversal(string $id, string $date, string $reason, int $user, ?string $evidence = null): JournalEntry
     {
-        return DB::transaction(function () use ($id, $date, $reason, $user) {
+        return DB::transaction(function () use ($id, $date, $reason, $user, $evidence) {
             $this->lockBook();
             $e = JournalEntry::whereKey($id)->lockForUpdate()->firstOrFail();
             if ($e->reversal_of) {
@@ -204,9 +206,22 @@ final class EntryService
             if ($period->status === 'closed') {
                 throw new ApiProblem('PERIOD_CLOSED', 'Elige una fecha de un período abierto.');
             }
+            app(OpeningCorrection::class)->reversal($e, $date);
+            app(SettlementService::class)->validateReversalDate($e, $date);
+            app(NoteAccounting::class)->validateReversal($e, $date);
+            app(RetentionAccounting::class)->validateReversal($e, $date);
+            app(IgtfReceiptAccounting::class)->validateRefundReversal($e, $date);
+            app(CommercialAdvanceAccounting::class)->validateReversal($e, $date);
+            app(SaleNoteAdvanceApplication::class)->validateReversal($e, $date);
+            app(SaleNoteDirectReceipt::class)->validateReversal($e, $date);
+            app(SaleNoteReceiptTransfer::class)->validateReversal($e, $date);
+            if (($e->metadata['financial_effect']['kind'] ?? null) === 'opening' && mb_strlen(trim($evidence ?? '')) < 5) {
+                throw new ApiProblem('OPENING_REVERSAL_EVIDENCE', 'Indica la referencia del soporte antes de preparar el reverso de apertura.');
+            }
             $lines = $e->lines()->get()->map(fn($l) => ['account_id' => $l->account_id, 'third_party_id' => $l->third_party_id, 'cost_center_id' => $l->cost_center_id, 'debit' => $l->credit, 'credit' => $l->debit, 'description' => $l->description, 'document_reference' => $l->document_reference, 'original_currency' => $l->original_currency, 'original_amount' => $l->original_amount, 'exchange_rate' => $l->exchange_rate])->all();
-            $reverse = $this->create(['accounting_date' => $date, 'concept' => 'Reverso de ' . $e->reference . ' · ' . $reason, 'entry_type' => 'reversal', 'reason' => $reason, 'reversal_of' => $id, 'lines' => $lines], $user);
-            $this->audit->record($user, 'entry.reversal_prepared', 'journal_entry', $reverse->id, ['original' => $id, 'reason' => $reason]);
+            $metadata = $evidence === null ? [] : ['reversal_evidence_reference' => trim($evidence)];
+            $reverse = $this->create(['accounting_date' => $date, 'concept' => 'Reverso de ' . $e->reference . ' · ' . $reason, 'entry_type' => 'reversal', 'reason' => $reason, 'reversal_of' => $id, 'lines' => $lines, 'metadata' => $metadata], $user);
+            $this->audit->record($user, 'entry.reversal_prepared', 'journal_entry', $reverse->id, ['original' => $id, 'reason' => $reason, ...$metadata]);
             return $reverse;
         }, 5);
     }
@@ -250,13 +265,18 @@ final class EntryService
         app(EvidenceManifest::class)->posting($e);
         if ($e->source_document_id) {
             $source = SourceDocument::whereKey($e->source_document_id)->lockForUpdate()->firstOrFail();
-            app(SabSourceReader::class)->assertCurrent($source);
+            $reader = app(SabSourceReader::class);
+            $reader->assertCurrent($source);
+            $reader->assertNoPostedSaleNote($source, $e->accounting_date->toDateString());
             if (!in_array($source->status, ['validated', 'proposed'], true) || $source->source_revision !== $e->source_revision) {
                 throw new ApiProblem('SOURCE_REVALIDATION_REQUIRED', 'El documento de origen requiere validar su versión actual antes de contabilizar.');
             }
-            $validation = $source->metadata['validation'] ?? null;
+            $validation = $source->metadata[$source->kind === 'sale_note' ? 'sale_note_plan' : 'validation'] ?? null;
             if (!$validation || !$e->rule_snapshot || $validation != $e->rule_snapshot) {
                 throw new ApiProblem('SOURCE_SNAPSHOT_MISMATCH', 'El asiento debe conservar la validación fiscal de esta versión del documento. Prepara nuevamente su propuesta.');
+            }
+            if ($source->kind === 'sale_note') {
+                app(SaleNoteAccounting::class)->assertPosting($source, $e);
             }
         }
         $cutoff = app(CompanyContext::class)->company()->migration_date;
@@ -382,7 +402,31 @@ final class EntryService
                 $record->save();
             }
         }
+        if (($source->metadata['financial_effect']['kind'] ?? null) === 'retention') {
+            app(RetentionAccounting::class)->reverse($source, $reverse);
+        }
+        if (isset($source->metadata['financial_effect']['igtf'])) {
+            app(IgtfReceiptAccounting::class)->reverse($source, $reverse);
+        }
     }
+    private function reopenLinkedObligations(JournalEntry $reverse, int $user): void
+    {
+        \Modules\Accounting\Models\Obligation::where('journal_entry_id', $reverse->reversal_of)
+            ->where('status', 'reconciled')->lockForUpdate()->chunkById(100, function ($obligations) use ($reverse, $user) {
+                foreach ($obligations as $obligation) {
+                    $this->audit->record($user, 'obligation.reconciliation_invalidated', 'obligation', $obligation->id, [
+                        'reversal_entry_id' => $reverse->id,
+                        'previous_version' => $obligation->version,
+                        'previous_reconciled_by' => $obligation->reconciled_by,
+                        'previous_reconciled_at' => $obligation->reconciled_at,
+                        'previous_reason' => $obligation->reconciliation_reason,
+                    ]);
+                    $obligation->update(['status' => 'determined', 'version' => $obligation->version + 1,
+                        'reconciled_by' => null, 'reconciled_at' => null, 'reconciliation_reason' => null]);
+                }
+            });
+    }
+
     public function resource(JournalEntry $e): array
     {
         $lines = $e->lines()->get();

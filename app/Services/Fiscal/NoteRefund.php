@@ -36,10 +36,41 @@ final class NoteRefund
     private static function availableExact(Document $note): \Brick\Math\BigRational
     {
         $invoice = $note->note->affected_document;
+        $credits = FiscalNote::activeCredits($invoice)->withoutEagerLoads()->get();
+        $refunds = self::principalRefunds($invoice);
+        $remaining = self::refundablePrincipal($invoice, D::sum($credits->map(fn ($credit) => $credit->exactValue('total'))), $refunds);
+        $noteRefunds = D::sum(DocumentNoteRefund::where('document_id',$note->id)->where('component','principal')->whereNull('reversed_at')->get()->map(fn ($r) => $r->exactValue('amount')));
+        return D::min($remaining, D::max(0, $note->exactValue('total')->minus($noteRefunds)));
+    }
+
+    public static function invoiceSummary(Document $invoice, \Brick\Math\BigRational $signedBalance): ?array
+    {
+        if ($invoice->document_type_id !== '01' || $invoice->isVoidedOrRejected() || $signedBalance->isPositive()) return null;
+        $credits = $invoice->relationLoaded('affected_documents')
+            ? $invoice->affected_documents->pluck('document')->filter(fn ($note) => $note && $note->document_type_id === '07' && !$note->isVoidedOrRejected())
+            : FiscalNote::activeCredits($invoice)->withoutEagerLoads()->get();
+        if ($credits->isEmpty()) return null;
+        $credited = D::sum($credits->map(fn ($credit) => $credit->exactValue('total')));
+        $refunded = self::principalRefunds($invoice);
+        $pending = D::min(D::max(0, $credited->minus($refunded)), self::refundablePrincipal($invoice, $credited, $refunded));
+        return [
+            'receivable' => '0.00',
+            'customer_credit' => D::represent($pending, 2, true),
+            'refund_pending' => D::represent($pending, 2, true),
+            'refund_recorded' => D::represent($refunded, 2, true),
+        ];
+    }
+
+    private static function principalRefunds(Document $invoice): \Brick\Math\BigRational
+    {
+        return D::sum(DocumentNoteRefund::where('affected_document_id', $invoice->id)->where('component', 'principal')
+            ->whereNull('reversed_at')->get()->map(fn ($refund) => $refund->exactValue('amount')));
+    }
+
+    private static function refundablePrincipal(Document $invoice, \Brick\Math\BigRational $credits, \Brick\Math\BigRational $refunds): \Brick\Math\BigRational
+    {
         $cash = D::sum($invoice->payments()->whereNull('reversed_at')->whereNull('receipt_parent_id')->get()->map(fn ($r) => $r->exactValue('payment')));
-        $refunds = D::sum(DocumentNoteRefund::where('affected_document_id',$invoice->id)->where('component','principal')->whereNull('reversed_at')->get()->map(fn ($r) => $r->exactValue('amount')));
         $commercial = D::max(0, $invoice->exactValue('total')->minus(D::sum($invoice->taxes->where('tax_kind','IGTF')->map(fn ($r) => $r->exactValue('amount')))));
-        $credits = D::sum(FiscalNote::activeCredits($invoice)->get()->map(fn ($r) => $r->exactValue('total')));
         $remainingCommercial = D::max(0, $commercial->minus($credits));
         $corrected = DocumentNoteAdjustment::where('affected_document_id',$invoice->id)->whereIn('kind',['IVA','ISLR'])->get()->map(fn ($r) => $r->context['replacement_id'] ?? null)->filter()->all();
         $retentions = D::sum($invoice->received_retentions->map(function ($r) use ($invoice, $corrected) {
@@ -59,9 +90,7 @@ final class NoteRefund
         $fund = $invoice->exactGuaranteeAmount()->isZero() ? D::of(0) : D::min($invoice->exactGuaranteeAmount(), $commercial->isGreaterThan(0) && $invoice->guarantee_fund
             ? $invoice->guarantee_fund->exactValue('amount')->multipliedBy($remainingCommercial)->dividedBy($commercial) : 0);
         $receivable = D::max(0, $remainingCommercial->minus($retentions)->minus($fund));
-        $remaining = D::max(0, $cash->minus($refunds)->minus($receivable));
-        $noteRefunds = D::sum(DocumentNoteRefund::where('document_id',$note->id)->where('component','principal')->whereNull('reversed_at')->get()->map(fn ($r) => $r->exactValue('amount')));
-        return D::min($remaining, D::max(0, $note->exactValue('total')->minus($noteRefunds)));
+        return D::max(0, $cash->minus($refunds)->minus($receivable));
     }
     // ######## FIN CALCULOS EXACTOS SAB ########
 

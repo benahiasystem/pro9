@@ -18,7 +18,11 @@ final class AttachmentStorage
         $sha = $preview ? $file->preview_sha256 : $file->sha256;
         if (!$relative || $relative !== $expected || !$sha) { return ['state' => 'unavailable']; }
         // ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
-        $path = app(PrivateStorage::class)->materialize($relative,20 * 1024 * 1024);
+        try {
+            $path = app(PrivateStorage::class)->materialize($relative, 20 * 1024 * 1024);
+        } catch (\UnexpectedValueException) {
+            return ['state' => 'changed'];
+        }
         if ($path === null) { return ['state' => 'missing']; }
         // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
         $digest = @hash_file('sha256', $path);

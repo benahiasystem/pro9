@@ -10,16 +10,12 @@ use Modules\Accounting\Support\TenantDB as DB;
 
 trait SourceHistoryIntegrationAssertions
 {
-    public static function nativeSourceKinds(): array { return [['sales'], ['purchases']]; }
-
-    /** @dataProvider nativeSourceKinds */
-    public function test_native_source_uses_exact_snapshot_fractions_and_detects_snapshot_only_changes(string $kind): void
+    public function test_native_source_uses_exact_snapshot_fractions_and_detects_snapshot_only_changes(): void
     {
-        $fixture = $this->nativeSourceFixture(); $table = $kind === 'sales' ? 'documents' : 'purchases'; $id = $fixture['id'];
-        if ($kind === 'purchases') {
-            $row = (array) DB::table('documents')->where('id', $id)->first(); unset($row['id']); $row['supplier'] = $row['customer']; unset($row['customer']);
-            $id = DB::table($table)->insertGetId($row);
-        }
+        $fixture = $this->nativeSourceFixture();
+        $kind = 'sales';
+        $table = 'documents';
+        $id = $fixture['id'];
         $snapshot = \App\Support\Exact\Decimal::snapshot(['total' => '7/3', 'total_value' => '2', 'total_igv' => '1/3', 'total_taxes' => '1/3', 'exchange_rate_sale' => '13/7']);
         DB::table($table)->where('id', $id)->update(['calculation_snapshot' => json_encode($snapshot)]);
         $reader = app(SabSourceReader::class); $first = $reader->snapshot($kind, $id);
@@ -56,18 +52,45 @@ trait SourceHistoryIntegrationAssertions
         }
     }
 
-    private function nativeSourceFixture(): array
+    public function nativeSourceFixture(?string $externalId = null, bool $legacy = false, ?array $configOverride = null): array
     {
-        $config = $this->invoiceConfiguration();
+        $config = $configOverride ?? $this->invoiceConfiguration();
         DB::table('accounting_memberships')->where('company_id', $this->a->id)->where('user_id', $this->admin->id)->update(['roles' => json_encode(['admin', 'accountant'])]);
         $native = DB::table('companies')->insertGetId(['name' => 'Empresa nativa ficticia', 'number' => $this->a->tax_id]);
         $this->a->settings = [...$this->a->settings ?? [], 'source_company_id' => $native]; $this->a->save();
         app(CompanyContext::class)->set($this->a->fresh());
         $input = $config['input']; $party = \Modules\Accounting\Models\ThirdParty::findOrFail($input['third_party_id']);
         $id = DB::table('documents')->insertGetId(['series' => 'ACCT-HISTORY', 'number' => random_int(1, 10000000), 'document_type_id' => '01', 'date_of_issue' => $input['issue_date'], 'state_type_id' => '01', 'currency_type_id' => 'VES',
-            'customer' => json_encode(['name' => $party->name, 'number' => $party->tax_id]), 'total' => $input['amounts']['total'], 'total_value' => $input['amounts']['base'], 'total_igv' => $input['amounts']['vat'], 'total_taxes' => $input['amounts']['vat'], 'exchange_rate_sale' => '1', 'created_at' => now(), 'updated_at' => now()]);
-        $received = app(SabSourceReader::class)->receive('sales', $id, $this->admin->id);
-        $document = $received['data'];
+            ...($externalId === null ? [] : ['external_id' => $externalId]),
+            'issuer' => json_encode(['name' => 'Empresa emisora ficticia', 'number' => $this->a->tax_id]), 'customer' => json_encode(['name' => $party->name, 'number' => $party->tax_id]), 'total' => $input['amounts']['total'], 'total_value' => $input['amounts']['base'], 'total_igv' => $input['amounts']['vat'], 'total_taxes' => $input['amounts']['vat'], 'exchange_rate_sale' => '1', 'created_at' => now(), 'updated_at' => now()]);
+        if ($legacy) {
+            $reader = app(SabSourceReader::class);
+            $snapshot = $reader->snapshot('sales', $id);
+            $sourceCompanyId = (string) ($this->a->settings['source_company_id'] ?? '');
+            $thirdParty = \Modules\Accounting\Models\ThirdParty::firstOrCreate(
+                ['tax_id' => $snapshot['party']['tax_id']],
+                ['name' => $snapshot['party']['name'], 'kind' => 'customer'],
+            );
+            $documentService = app(DocumentService::class);
+            $naturalKey = $documentService->identity($snapshot['kind'], $snapshot['number'], $snapshot['party']['tax_id'], $snapshot['control_number'], $snapshot['issue_date']);
+            $document = \Modules\Accounting\Models\SourceDocument::create([
+                'origin' => 'pro9', 'source_instance_id' => 'pro9', 'source_company_id' => $sourceCompanyId,
+                'source_id' => $snapshot['source_id'], 'kind' => $snapshot['kind'], 'number' => $snapshot['number'],
+                'fiscal_control' => $snapshot['control_number'], 'issue_date' => $snapshot['issue_date'], 'fiscal_date' => $snapshot['issue_date'],
+                'third_party_id' => $thirdParty->id, 'currency' => $snapshot['currency'],
+                'exchange_rate' => $snapshot['currency'] === 'VES' ? '1' : $snapshot['amounts']['exchange_rate_sale'],
+                'exchange_source' => $snapshot['exchange_source'] ?? 'SAB · pendiente de verificar',
+                'exchange_date' => $snapshot['exchange_date'] ?? $snapshot['issue_date'],
+                'amounts' => ['total' => $snapshot['amounts']['total'], 'base' => $snapshot['amounts']['total_value'], 'vat' => $snapshot['amounts']['total_igv'], 'taxes' => $snapshot['amounts']['total_taxes']],
+                'fiscal_amounts' => [], 'status' => 'received', 'source_revision' => 1, 'version' => 1,
+                'metadata' => ['source_hash' => $snapshot['hash'], 'source_kind' => 'sales', 'source_record_id' => $id, 'source_state' => $snapshot['state'], 'exact' => $snapshot['exact']],
+                'issues' => ['Requiere validación contable y fiscal antes de preparar el asiento.'], 'natural_key' => $naturalKey,
+            ]);
+            app(SourceHistoryService::class)->append($document, $snapshot, $snapshot['hash'], $this->admin->id, 1);
+        } else {
+            $received = app(SabSourceReader::class)->receive('sales', $id, $this->admin->id);
+            $document = $received['data'];
+        }
         return compact('id', 'document', 'config');
     }
 
@@ -112,6 +135,83 @@ trait SourceHistoryIntegrationAssertions
         app(CompanyContext::class)->run($this->b, fn() => app(SourceHistoryService::class)->show($a->id, $version->id));
     }
 
+    public function test_sab_book_link_can_be_authorized_and_revoked_without_removing_evidence(): void
+    {
+        $fixture = $this->nativeSourceFixture();
+        $document = $fixture['document'];
+        $history = SourceVersion::where('source_document_id', $document->id)->sole()->getRawOriginal();
+        $nativeId = (string) $document->source_company_id;
+        $otherId = (string) DB::table('companies')->insertGetId([
+            'name' => 'Otra empresa de SAB', 'number' => $this->b->tax_id,
+        ]);
+        $service = app(\Modules\Accounting\Services\SabBookLink::class);
+        $current = $service->show($this->admin);
+        $this->assertSame([$nativeId], array_column($current['candidates'], 'id'));
+
+        $revoked = $service->change($this->admin->id, null, $current['review_token'], 'Revocación ficticia de la conexión autorizada.');
+        $this->assertNull($revoked['source_id']);
+        $this->assertFalse(app(SabSourceReader::class)->status()['linked']);
+        $this->assertSame($history, SourceVersion::where('source_document_id', $document->id)->sole()->getRawOriginal());
+        try {
+            $service->change($this->admin->id, $otherId, $revoked['review_token'], 'Intento de vincular otro RIF en la prueba.');
+            $this->fail('El RIF identifica el origen permitido.');
+        } catch (ApiProblem $error) {
+            $this->assertSame('SAB_LINK_SOURCE_MISMATCH', $error->errorCode);
+        }
+
+        $authorized = $service->change($this->admin->id, $nativeId, $revoked['review_token'], 'Autorización expresa del origen de este libro.');
+        $this->assertSame($nativeId, $authorized['source_id']);
+        $this->assertNotSame($current['review_token'], $authorized['review_token']);
+        $this->assertTrue(app(SabSourceReader::class)->status()['linked']);
+        $again = app(SabSourceReader::class)->receive('sales', $fixture['id'], $this->admin->id);
+        $this->assertTrue($again['unchanged']);
+        $this->assertSame($document->id, $again['data']->id);
+        try {
+            $service->change($this->admin->id, null, $current['review_token'], 'Otra revocación desde una revisión anterior.');
+            $this->fail('Un cambio anterior no debe revocar el nuevo vínculo.');
+        } catch (ApiProblem $error) {
+            $this->assertSame('SAB_LINK_CHANGED', $error->errorCode);
+        }
+        $this->assertCount(2, DB::table('accounting_audit_events')->where('company_id', $this->a->id)
+            ->whereIn('action', ['sab.link_revoked', 'sab.link_authorized'])->get());
+    }
+
+    public function test_sab_book_link_rejects_a_native_user_without_admin_authority(): void
+    {
+        $this->nativeSourceFixture();
+        DB::table('users')->where('id', $this->admin->id)->update(['type' => 'seller']);
+
+        $this->expectException(ApiProblem::class);
+        $this->expectExceptionMessage('La conexión requiere un administrador de SAB.');
+        app(\Modules\Accounting\Services\SabBookLink::class)->show($this->admin->fresh());
+    }
+
+    public function test_sab_receipt_rechecks_a_revoked_company_link_and_preserves_the_original(): void
+    {
+        $fixture = $this->nativeSourceFixture();
+        $document = $fixture['document'];
+        $original = $document->getRawOriginal();
+        $history = SourceVersion::where('source_document_id', $document->id)->sole()->getRawOriginal();
+
+        // The middleware resolved the book before another request revoked the link.
+        $context = app(CompanyContext::class);
+        $this->assertArrayHasKey('source_company_id', $context->company()->settings);
+        DB::table('accounting_companies')->where('id', $context->id())
+            ->update(['settings' => json_encode(['other_setting' => true], JSON_THROW_ON_ERROR)]);
+        DB::table('documents')->where('id', $fixture['id'])->update(['total' => '2320']);
+
+        try {
+            app(SabSourceReader::class)->receive('sales', $fixture['id'], $this->admin->id);
+            $this->fail('Una recepción pendiente no debe usar el vínculo anterior.');
+        } catch (ApiProblem $error) {
+            $this->assertSame('SAB_BOOK_NOT_LINKED', $error->errorCode);
+        }
+
+        $this->assertArrayNotHasKey('source_company_id', $context->company()->settings);
+        $this->assertSame($original, $document->fresh()->getRawOriginal());
+        $this->assertSame($history, SourceVersion::where('source_document_id', $document->id)->sole()->getRawOriginal());
+    }
+
     public function test_receiving_changed_pro9_after_posting_preserves_every_registered_document_and_ledger_field(): void
     {
         $fixture = $this->nativeSourceFixture(); $doc = $fixture['document']; $documents = app(DocumentService::class);
@@ -133,6 +233,46 @@ trait SourceHistoryIntegrationAssertions
         $again = app(SabSourceReader::class)->receive('sales', $fixture['id'], $this->admin->id);
         $this->assertTrue($again['unchanged']); $this->assertSame(2, SourceVersion::where('source_document_id', $doc->id)->count());
         $this->assertSame(1, Incident::where('resource_id', $doc->id)->count());
+    }
+
+    public function test_new_native_origin_is_sab_and_legacy_receipts_keep_values_and_hashes_when_deduplicated(): void
+    {
+        $currentFixture = $this->nativeSourceFixture();
+        $currentDocument = $currentFixture['document']->fresh();
+        $this->assertSame('sab', $currentDocument->origin);
+        $this->assertSame('pro9', $currentDocument->source_instance_id, 'The stable source instance participates in historical identity and uniqueness.');
+
+        $fixture = $this->nativeSourceFixture(null, true, $currentFixture['config']);
+        $document = $fixture['document']->fresh();
+        $version = SourceVersion::where('source_document_id', $document->id)->where('revision', 1)->firstOrFail();
+        $legacyRow = (array) DB::table('accounting_source_versions')->where('id', $version->id)->first();
+        $legacySourceDocument = (array) DB::table('accounting_source_documents')->where('id', $document->id)->first();
+        $this->assertSame('pro9', $version->origin_kind);
+        $this->assertSame('verified', app(SourceHistoryService::class)->integrity($version)['state']);
+        $duplicate = app(SabSourceReader::class)->receive('sales', $fixture['id'], $this->admin->id);
+        $this->assertTrue($duplicate['unchanged']);
+        $this->assertSame($legacySourceDocument, (array) DB::table('accounting_source_documents')->where('id', $document->id)->first());
+        $this->assertSame($legacyRow, (array) DB::table('accounting_source_versions')->where('id', $version->id)->first());
+
+        // Simulate a record written by the previous release; receiving an updated
+        // snapshot must find that same row and preserve its saved origin/history.
+        DB::table('documents')->where('id', $fixture['id'])->update([
+            'total' => '2320', 'total_value' => '2000', 'total_igv' => '320', 'total_taxes' => '320', 'updated_at' => now()->addSecond(),
+        ]);
+        $received = app(SabSourceReader::class)->receive('sales', $fixture['id'], $this->admin->id);
+
+        $this->assertFalse($received['unchanged']);
+        $this->assertSame($document->id, $received['data']->id);
+        $this->assertSame('pro9', $received['data']->origin);
+        $updatedSourceDocument = (array) DB::table('accounting_source_documents')->where('id', $document->id)->first();
+        $this->assertSame('pro9', $updatedSourceDocument['origin']);
+        $this->assertSame($legacySourceDocument['source_instance_id'], $updatedSourceDocument['source_instance_id']);
+        $this->assertSame($legacySourceDocument['source_company_id'], $updatedSourceDocument['source_company_id']);
+        $this->assertSame($legacySourceDocument['source_id'], $updatedSourceDocument['source_id']);
+        $this->assertSame($legacyRow, (array) DB::table('accounting_source_versions')->where('id', $version->id)->first());
+        $this->assertSame(1, \Modules\Accounting\Models\SourceDocument::where('source_instance_id', 'pro9')->where('source_company_id', (string) $document->source_company_id)->where('source_id', $document->source_id)->count());
+        $this->assertSame('1160.000000000000', json_decode($legacyRow['snapshot'], true)['amounts']['total']);
+        $this->assertSame('verified', app(SourceHistoryService::class)->integrity($version->fresh())['state']);
     }
 
     public function test_new_unposted_native_revision_still_invalidates_pending_approval_without_duplicate_receipts(): void

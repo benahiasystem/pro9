@@ -2,7 +2,7 @@
 
 namespace Modules\Accounting\Services;
 
-use Modules\Accounting\Domain\{ApiProblem, CompanyContext};
+use Modules\Accounting\Domain\{ApiProblem, CompanyContext, OpenItemNature};
 use Modules\Accounting\Models\{Account, JournalEntry, OpenItem, Incident, Period, Company};
 use Modules\Accounting\Support\{ReportInput, ReportSchema, TenantDB as DB};
 use Brick\Math\BigDecimal;
@@ -138,8 +138,9 @@ final class ReportService
     private function dashboard(string $from, string $to): array
     {
         $counts = JournalEntry::select('status')->selectRaw('COUNT(*) as count')->groupBy('status')->pluck('count', 'status');
-        $ar = OpenItem::where('side', 'receivable')->where('status', 'open')->sum('remaining_book');
-        $ap = OpenItem::where('side', 'payable')->where('status', 'open')->sum('remaining_book');
+        $debts = OpenItem::where('nature', OpenItemNature::DEBT)->where('status', 'open');
+        $ar = (clone $debts)->where('side', 'receivable')->sum('remaining_book');
+        $ap = $debts->where('side', 'payable')->sum('remaining_book');
         $income = $this->income($from, $to);
         $latest = JournalEntry::orderByDesc('created_at')->limit(5)->get(['id', 'concept', 'reference', 'status', 'accounting_date', 'total_debit', 'version']);
         return ['counts' => $counts, 'receivable' => $this->money($ar), 'payable' => $this->money($ap), 'result' => $income['totals']['result'], 'incidents' => Incident::where('status', 'open')->count(), 'recent' => $latest, 'periods' => Period::whereBetween('year', [(int) substr($from, 0, 4), (int) substr($to, 0, 4)])->get()];

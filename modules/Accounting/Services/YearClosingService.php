@@ -224,6 +224,7 @@ final class YearClosingService
                 throw new ApiProblem('YEAR_CLOSING_BLOCKED', 'Resuelve los bloqueos antes de preparar el cierre anual.', 409, ['blockers' => $basis['review']['blockers']]);
             }
             $this->checkNotes($basis['review'], $input);
+            app(EvidenceManifest::class)->snapshot([['type' => 'period', 'id' => $basis['review']['period']['id']]]);
             if (!$basis['opening_period']) {
                 app(CompanyService::class)->createYear($number + 1);
                 $basis = $this->basis($year, $this->resultAccount($input['result_account_id']));

@@ -102,6 +102,15 @@ class SellnowSalePersistenceTest extends TestCase
             $replay=$operations->submit($envelope);
             self::assertSame($sale->result['data']['id'],$replay->result['data']['id']);
             self::assertSame($after,$this->snapshot());
+            if ($kind === 'document') {
+                $summary = $operations->view($replay)['result']['data']['receipt_summary'];
+                self::assertSame('232.00', $summary['principal_due']);
+                self::assertSame('232.00', $summary['total_with_tax']);
+                self::assertSame('0.00', $summary['balance']);
+                self::assertSame('232.00', $summary['payments'][0]['tendered_amount']);
+                self::assertSame('VES', $summary['payments'][0]['currency_type_id']);
+                self::assertSame($after, $this->snapshot());
+            }
             $envelope['payload']['additional_information']='Contenido distinto';
             try { $operations->submit($envelope); self::fail('La clave con otro contenido debe rechazarse.'); }
             catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $error) { self::assertSame(409,$error->getStatusCode()); }

@@ -639,6 +639,8 @@ trait NotePersistenceCases
         self::assertSame('free_form',$note->fiscal_emission_mode);
         self::assertSame('-23.2',\App\Support\Exact\Decimal::represent($invoice->exactBalance()));
         self::assertSame('23.2',\App\Support\Exact\Decimal::represent(NoteRefund::available($note)));
+        self::assertSame(['receivable'=>'0.00','customer_credit'=>'23.20','refund_pending'=>'23.20','refund_recorded'=>'0.00'],
+            NoteRefund::invoiceSummary($invoice, $invoice->exactBalance()));
         $batch=\App\Support\Exact\Receivables::balancesForDocuments([$invoice]);
         self::assertTrue($batch[$invoice->id]->isEqualTo($invoice->exactBalance()));
         $sql=\App\Services\Fiscal\FiscalNoteBalance::sql();
@@ -1394,6 +1396,43 @@ trait NotePersistenceCases
         return $input;
     }
 
+    public function test_total_credit_note_separates_receivables_from_manual_principal_refunds(): void
+    {
+        [$db, $app, $input] = $this->bootHkaFixture();
+        $db->table('configurations')->update(['auto_send_hka' => false]);
+        $company = \App\Models\Tenant\Company::firstOrFail();
+        $company->forceFill(['fiscal_emission_mode' => 'free_form', 'igtf_enabled' => true, 'igtf_rate' => 3])->save();
+        \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
+        $input['exchange_rate_sale'] = '935.4819';
+        $input['items'][0]['unit_price'] = '935.48';
+        foreach (['0.00', '935.48', '1870.96'] as $principal) {
+            $data = $input;
+            $data['external_id'] = (string) Str::uuid();
+            $data['payment_condition_id'] = $principal === '1870.96' ? '01' : '02';
+            $data['payments'] = $principal === '0.00' ? [] : [[
+                'operation_key' => (string) Str::uuid(), 'payment_method_type_id' => '10',
+                'date_of_payment' => '2026-09-10', 'currency_type_id' => 'USD', 'exchange_rate' => '935.4819',
+                'tendered_amount' => $principal === '1870.96' ? '2.06' : '1.03',
+                'payment_destination_id' => 'cash', 'original_amount' => $principal === '1870.96' ? '2' : '1',
+                'payment' => $principal,
+            ]];
+            $invoice = (new Facturalo)->forWebDocuments()->save($data)->getDocument()->fresh();
+            if ($principal === '1870.96') {
+                self::assertSame('1927.09', \App\Support\Exact\Decimal::represent($invoice->exactValue('total_payable'), 2, true));
+            }
+            $before = $invoice->payments()->orderBy('id')->get()->toArray();
+            $movements = $db->table('global_payments')->count();
+            $credit = $this->noteInput($data, $invoice, '07', '01', []);
+            $note = (new Facturalo)->forWebDocuments()->save($credit)->getDocument();
+            self::assertSame($note->id, (new Facturalo)->forWebDocuments()->save($credit)->getDocument()->id);
+            $invoice = $invoice->fresh();
+            self::assertSame(['receivable' => '0.00', 'customer_credit' => $principal, 'refund_pending' => $principal, 'refund_recorded' => '0.00'],
+                NoteRefund::invoiceSummary($invoice, $invoice->exactBalance()));
+            self::assertSame($before, $invoice->payments()->orderBy('id')->get()->toArray());
+            self::assertSame($movements, $db->table('global_payments')->count());
+        }
+    }
+
     public function test_note_credit_limits_inventory_idempotency_and_hka_mapping(): void
     {
         [$db,$app,$input,$invoice]=$this->noteFixture();$line=$invoice->items->first();
@@ -1610,6 +1649,9 @@ trait NotePersistenceCases
         self::assertSame(0, $db->table('payment_commissions')->count());
         self::assertSame($record->id,(new NoteRefund)->register($note,$refund)->id);
         self::assertEquals(-13.20,$invoice->fresh()->balance);self::assertEquals(13.20,NoteRefund::available($note));
+        $currentInvoice = $invoice->fresh();
+        self::assertSame(['receivable'=>'0.00','customer_credit'=>'13.20','refund_pending'=>'13.20','refund_recorded'=>'10.00'],
+            NoteRefund::invoiceSummary($currentInvoice, $currentInvoice->exactBalance()));
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         $balanceBatch=\App\Support\Exact\Receivables::balancesForDocuments(collect([$invoice->fresh()]));
         self::assertTrue($balanceBatch[$invoice->id]->isEqualTo($invoice->fresh()->exactBalance()));

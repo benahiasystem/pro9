@@ -30,7 +30,7 @@ preg_match_all("/'driver'\\s*=>\\s*'([^']+)'/", $database, $drivers);
 foreach (array_diff($drivers[1], ['pgsql', 'sqlite']) as $driver) {
     $errors[] = 'Motor incompatible en la configuración: '.$driver.'.';
 }
-if (count(glob($root.'/database/migrations/tenant/*.php'))!==350
+if (count(glob($root.'/database/migrations/tenant/*.php'))!==352
     || !is_file($root.'/database/migrations/tenant/2026_11_19_120000_remove_legacy_nrus.php')) {
     $errors[]='Se esperan 348 migraciones de creación, la de claves foráneas y la de retirada de NRUS.';
 }

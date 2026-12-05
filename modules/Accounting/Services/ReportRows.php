@@ -62,7 +62,7 @@ final class ReportRows
         if (($f['status'] ?? 'open') !== 'all') {
             $q->whereRaw($remainingOriginal . (($f['status'] ?? 'open') === 'settled' ? '=0' : '>0'));
         }
-        return $q->select('i.id', 'i.account_id', 'i.third_party_id', 'i.side', 'i.reference', 'i.issue_date', 'i.due_date', 'i.currency', 'i.original_amount', 'i.book_amount', 'i.is_opening', 'i.source_document_id', 'e.id as entry_id', 'e.reference as entry_reference', 'a.code as account_code', 'a.name as account_name', 'p.name as party_name', 'p.tax_id as party_tax_id')
+        return $q->select('i.id', 'i.account_id', 'i.third_party_id', 'i.side', 'i.nature', 'i.reference', 'i.issue_date', 'i.due_date', 'i.currency', 'i.original_amount', 'i.book_amount', 'i.is_opening', 'i.source_document_id', 'e.id as entry_id', 'e.reference as entry_reference', 'a.code as account_code', 'a.name as account_name', 'p.name as party_name', 'p.tax_id as party_tax_id')
             ->selectRaw($remainingOriginal . ' as remaining_original, ' . $remainingBook . ' as remaining_book')
             ->selectRaw("CASE WHEN " . $remainingOriginal . "=0 THEN 'settled' ELSE 'open' END as status_at_cutoff")
             ->orderBy('i.id');
@@ -73,7 +73,11 @@ final class ReportRows
         $c = app(CompanyContext::class);
         $entries = DB::table('accounting_journal_entries as de')->where('de.company_id', $c->id())->where('de.organization_id', $c->organizationId())->whereNotNull('de.posted_at')->where('de.accounting_date', '<=', $f['to'])->whereNotNull('de.source_document_id')->select('de.source_document_id')->selectRaw('MIN(de.id::text COLLATE "C") as entry_id, MAX(de.source_revision) as posted_source_revision, COUNT(DISTINCT de.source_revision) as posted_source_versions')->groupBy('de.source_document_id');
         $openingEntries = DB::table('accounting_open_items as oi')->join('accounting_journal_entries as oe', fn($j) => $j->on('oe.id', '=', 'oi.origin_entry_id')->on('oe.company_id', '=', 'oi.company_id')->on('oe.organization_id', '=', 'oi.organization_id'))
+            ->leftJoin('accounting_journal_entries as opening_reverse', fn($j) => $j->on('opening_reverse.reversal_of', '=', 'oe.id')
+                ->on('opening_reverse.company_id', '=', 'oe.company_id')->on('opening_reverse.organization_id', '=', 'oe.organization_id')
+                ->whereNotNull('opening_reverse.posted_at')->where('opening_reverse.accounting_date', '<=', $f['to']))
             ->where('oi.company_id', $c->id())->where('oi.organization_id', $c->organizationId())->where('oi.is_opening', true)->whereNotNull('oi.source_document_id')->whereNotNull('oe.posted_at')->where('oe.accounting_date', '<=', $f['to'])
+            ->whereNull('opening_reverse.id')
             ->select('oi.source_document_id')->selectRaw('MIN(oe.id::text COLLATE "C") as entry_id')->groupBy('oi.source_document_id');
         $q = DB::table('accounting_source_documents as d')
             ->leftJoinSub($entries, 'posted', fn($j) => $j->on('posted.source_document_id', '=', 'd.id'))
@@ -153,8 +157,13 @@ final class ReportRows
             return $out;
         }
         if ($kind === 'open-items') {
-            $r = (clone $data)->selectRaw("SUM(remaining_book) as book, SUM(CASE WHEN side='receivable' THEN remaining_book ELSE 0 END) as receivable, SUM(CASE WHEN side='payable' THEN remaining_book ELSE 0 END) as payable")->first();
-            return ['book' => $this->money($r->book), 'receivable' => $this->money($r->receivable), 'payable' => $this->money($r->payable)];
+            $r = (clone $data)->selectRaw("SUM(remaining_book) AS book,
+                SUM(CASE WHEN nature='debt' AND side='receivable' THEN remaining_book ELSE 0 END) AS receivable,
+                SUM(CASE WHEN nature='debt' AND side='payable' THEN remaining_book ELSE 0 END) AS payable,
+                SUM(CASE WHEN nature='credit' THEN remaining_book ELSE 0 END) AS credits,
+                SUM(CASE WHEN nature='advance' THEN remaining_book ELSE 0 END) AS advances")->first();
+            return ['book' => $this->money($r->book), 'receivable' => $this->money($r->receivable), 'payable' => $this->money($r->payable),
+                'credits' => $this->money($r->credits), 'advances' => $this->money($r->advances)];
         }
         if ($kind === 'incidents') {
             return ['incidents' => (string) (clone $data)->count(), 'open' => (string) (clone $data)->where('status', 'open')->count(), 'resolved' => (string) (clone $data)->where('status', 'resolved')->count()];
@@ -199,7 +208,7 @@ final class ReportRows
             $data = DB::query()->fromSub((clone $query)->reorder(), 'amounts');
             $out['currency_totals'] = $kind === 'documents'
                 ? $data->select('currency', 'kind', 'status')->selectRaw('COUNT(*) as documents, SUM(CAST(total AS DECIMAL(32,12))) as amount')->groupBy('currency', 'kind', 'status')->get()->map(fn($row) => (array) $row)->all()
-                : $data->select('currency', 'side')->selectRaw('SUM(remaining_original) as amount')->groupBy('currency', 'side')->get()->map(fn($row) => (array) $row)->all();
+                : $data->select('currency', 'side', 'nature')->selectRaw('SUM(remaining_original) as amount')->groupBy('currency', 'side', 'nature')->get()->map(fn($row) => (array) $row)->all();
         }
         return $out;
     }

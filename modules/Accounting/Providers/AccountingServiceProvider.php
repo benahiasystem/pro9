@@ -18,6 +18,8 @@ final class AccountingServiceProvider extends ServiceProvider
         $this->app->terminating(fn()=>app(\Modules\Accounting\Support\PrivateStorage::class)->cleanup());
         // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
         $this->app->singleton('accounting.errors', \Modules\Accounting\Http\Middleware\ApiErrors::class);
+        $this->app->singleton(\Modules\Accounting\Services\ReconciliationScheduleRegistration::class);
+        $this->app->singleton(\Modules\Accounting\Services\NativeChangeScheduleRegistration::class);
     }
     public function boot(): void
     {
@@ -25,12 +27,22 @@ final class AccountingServiceProvider extends ServiceProvider
         $kernel->prependToMiddlewarePriority(\Modules\Accounting\Http\Middleware\TenantRequired::class);
         $kernel->prependToMiddlewarePriority(\Modules\Accounting\Http\Middleware\ApiErrors::class);
         $this->app->booted(function () {
-            Route::prefix('api/accounting/v1')->middleware(['api', \Modules\Accounting\Http\Middleware\ApiErrors::class, \Modules\Accounting\Http\Middleware\TenantRequired::class, 'auth:api', 'locked.tenant', \Modules\Accounting\Http\Middleware\ActiveUser::class])->group(__DIR__ . '/../Routes/api.php');
+            Route::prefix('api/accounting/v1')->middleware(['api', \Modules\Accounting\Http\Middleware\ApiErrors::class, \Modules\Accounting\Http\Middleware\TenantRequired::class, \Modules\Accounting\Http\Middleware\AccountingAuthenticate::class, 'locked.tenant', \Modules\Accounting\Http\Middleware\ActiveUser::class])->group(__DIR__ . '/../Routes/api.php');
             Route::get('contabilidad/{path?}', \Modules\Accounting\Http\Controllers\FrontendController::class)->where('path', '.*')->middleware(\Modules\Accounting\Http\Middleware\TenantRequired::class);
         });
         RateLimiter::for('accounting-mfa', fn(Request $r) => Limit::perMinute(5)->by((string) $r->user()?->id . '|' . $r->ip()));
         if ($this->app->runningInConsole()) {
-            $this->commands([\Modules\Accounting\Console\InstallAccounting::class]);
+            $this->commands([
+                \Modules\Accounting\Console\InstallAccounting::class,
+                \Modules\Accounting\Console\InitializeWorkspaceSigning::class,
+                \Modules\Accounting\Console\VerifyPwaBuild::class,
+                \Modules\Accounting\Console\RunReconciliationSchedules::class,
+                \Modules\Accounting\Console\NativeChangeStreamCommand::class,
+                \Modules\Accounting\Console\RestoreArchive::class,
+                \Modules\Accounting\Console\VerifyRecovery::class,
+            ]);
+            $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, fn($schedule) => $this->app->make(\Modules\Accounting\Services\ReconciliationScheduleRegistration::class)->register($schedule));
+            $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, fn($schedule) => $this->app->make(\Modules\Accounting\Services\NativeChangeScheduleRegistration::class)->register($schedule));
         }
     }
 }

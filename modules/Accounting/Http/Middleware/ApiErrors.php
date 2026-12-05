@@ -47,6 +47,9 @@ final class ApiErrors
         } elseif ($e instanceof AuthenticationException) {
             $status = 401;
             $body = ['code' => 'UNAUTHENTICATED', 'message' => 'Inicia sesión con tu cuenta de SAB.'];
+        } elseif ($e instanceof \Illuminate\Session\TokenMismatchException) {
+            $status = 419;
+            $body = ['code' => 'SAB_SESSION_EXPIRED', 'message' => 'Actualiza tu sesión en SAB.'];
         } elseif ($e instanceof AuthorizationException) {
             $status = 403;
             $body = ['code' => 'FORBIDDEN_ACTION', 'message' => 'Tu cuenta no tiene permiso para esta operación.'];
@@ -78,7 +81,7 @@ final class ApiErrors
     }
     public function report(Throwable $e): void
     {
-        if ($e instanceof ApiProblem || $e instanceof ValidationException || $e instanceof AuthenticationException || $e instanceof AuthorizationException || $e instanceof ModelNotFoundException || $e instanceof HttpExceptionInterface) {
+        if ($e instanceof \Illuminate\Session\TokenMismatchException || $e instanceof ApiProblem || $e instanceof ValidationException || $e instanceof AuthenticationException || $e instanceof AuthorizationException || $e instanceof ModelNotFoundException || $e instanceof HttpExceptionInterface) {
             return;
         }
         // Do not log bindings, payloads, passwords or raw SQL from accounting requests.

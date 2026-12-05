@@ -720,7 +720,10 @@ export default {
                 element.setChecked(treeList.id, isSelected)
                 if (treeList.childrens !== undefined) {
                     for (let i = 0; i < treeList.childrens.length; i++) {
-                        this.FixSameValueToChild(treeList.childrens[i], isSelected, element)
+                        const child = treeList.childrens[i]
+                        if (child.id !== 'benahiacontable' || !isSelected) {
+                            this.FixSameValueToChild(child, isSelected, element)
+                        }
                     }
                 }
             }
@@ -827,6 +830,10 @@ export default {
                 })
             });
 
+            if (this.$refs.tree?.getCheckedKeys().includes('benahiacontable')) {
+                const parent = this.modules.find(module => module.childrens.some(child => child.id === 'benahiacontable'));
+                preSelecteds.push(parent.id, 'benahiacontable');
+            }
             this.applyingBusinessModules = true;
             if (this.$refs.tree) this.$refs.tree.setCheckedKeys(preSelecteds);
             if (this.$refs.Apptree) this.$refs.Apptree.setCheckedKeys(preAppSelecteds);
@@ -849,7 +856,7 @@ export default {
                 this.modules.map(m => {
                     preSelecteds.push(m.id);
                     m.childrens.map(c => {
-                        preSelecteds.push(c.id);
+                        if (c.id !== 'benahiacontable') preSelecteds.push(c.id);
                     });
                 });
 
@@ -887,6 +894,10 @@ export default {
                                 preSelecteds.push(m.id);
                             }
                             m.childrens.map(c => {
+                                if (c.id === 'benahiacontable') {
+                                    if (this.form.benahiacontable_enabled) preSelecteds.push(c.id);
+                                    return;
+                                }
                                 const idArray = c.id.split('-');
                                 if (preSelectedsLevels.includes(parseInt(idArray[1]))) {
                                     preSelecteds.push(c.id);
@@ -931,8 +942,11 @@ export default {
                 }
             });
             const levels = [];
+            if (this.modules.some(module => module.childrens.some(child => child.id === 'benahiacontable'))) {
+                this.form.benahiacontable_enabled = modulesAndLevelsSelecteds.some(node => node.id === 'benahiacontable');
+            }
             modulesAndLevelsSelecteds.filter(l => {
-                if (!l.is_parent) {
+                if (!l.is_parent && l.id !== 'benahiacontable') {
                     const idArray = l.id.split('-');
                     levels.push(idArray[1]);
                 }
@@ -1017,6 +1031,10 @@ export default {
                 }
             }
 
+            if (this.$refs.tree?.getCheckedKeys().includes('benahiacontable')) {
+                const parent = this.modules.find(module => module.childrens.some(child => child.id === 'benahiacontable'));
+                group.modules.push(parent.id, 'benahiacontable');
+            }
             this.$nextTick(() => {
                 this.$refs.tree.setCheckedKeys([
                     ...group.modules,
@@ -1031,7 +1049,7 @@ export default {
             modules.map(m => {
                 preSelecteds.push(m.id);
                 m.childrens.map(c => {
-                    preSelecteds.push(c.id);
+                    if (c.id !== 'benahiacontable') preSelecteds.push(c.id);
                 });
             });
             return preSelecteds

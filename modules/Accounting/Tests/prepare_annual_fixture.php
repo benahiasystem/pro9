@@ -43,8 +43,13 @@ try {
     $monthly = app(Modules\Accounting\Services\ClosingService::class);
     for ($month = 1; $month < 12; $month++) {
         $period = Modules\Accounting\Models\Period::where('year', $year)->where('month', $month)->firstOrFail();
+        Modules\Accounting\Tests\PeriodWorkpaperFixture::seed($period, 3);
         $review = $monthly->preview($period->id);
         $monthly->close($period->id, $period->version, ['review_token' => $review['review_token'], 'reason' => 'Cierre mensual ficticio que prepara la revisión anual.', 'attestations' => array_fill_keys(Modules\Accounting\Services\ClosingService::ATTESTATIONS, 'Papel de trabajo ficticio conciliado para la fixture anual.'), 'exceptions' => array_fill_keys(array_keys($review['pending']), 'Operaciones ficticias con sus soportes identificados y revisados.')], 3, 'annual-fixture-month:' . $period->id);
+    }
+    if ($argv[1] === 'http') {
+        $december = Modules\Accounting\Models\Period::where('year', $year)->where('month', 12)->firstOrFail();
+        Modules\Accounting\Tests\PeriodWorkpaperFixture::seed($december, 3);
     }
     $result = ['company_id' => $company->id, 'company_name' => $company->name, 'year' => $year, 'result' => '750.00', 'result_account_id' => $accounts['3.3']->id];
     $path = dirname(__DIR__, 3) . '/.accounting-isolated/annual-' . $argv[1] . '-fixture.json';

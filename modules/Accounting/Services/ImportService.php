@@ -5,7 +5,7 @@ namespace Modules\Accounting\Services;
 use Illuminate\Support\Str;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
 use Modules\Accounting\Models\{ImportJob, ImportUnit, ImportReceipt};
-use Modules\Accounting\Support\{ImportSchema, TenantDB as DB};
+use Modules\Accounting\Support\{ImportSchema, PrivateStorage, TenantDB as DB};
 
 final class ImportService
 {
@@ -38,7 +38,7 @@ final class ImportService
     private function dataset(ImportJob $job): array
     {
         $path = $this->filePath($job->id);
-        $local = $job->path === $path ? app(\Modules\Accounting\Support\PrivateStorage::class)->materialize($path,16777216) : null;
+        $local = app(PrivateStorage::class)->materializeArchive($job, $path, 16777216);
         if (!$local) {
             throw new ApiProblem('IMPORT_EVIDENCE_MISSING', 'No se encuentra la copia privada de este archivo. Recupera el respaldo antes de continuar.', 409);
         }
@@ -61,7 +61,9 @@ final class ImportService
             throw new \InvalidArgumentException('Dataset de importación inválido.');
         }
         $parameters = $this->hash(['schema' => ImportSchema::VERSION, 'kind' => $kind, 'file_hash' => $fileHash, 'options' => $options]);
-        return DB::transaction(function () use ($kind, $rows, $fileHash, $filename, $options, $user, $parameters) {
+        $written = null;
+        try {
+            return DB::transaction(function () use ($kind, $rows, $fileHash, $filename, $options, $user, $parameters, &$written) {
                 $this->lockBook();
                 $this->authorize($kind, $user);
                 if ($existing = ImportJob::where('parameters_hash', $parameters)->first()) {
@@ -80,7 +82,9 @@ final class ImportService
                 $path = $this->filePath($id);
                 // ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
                 $bytes = json_encode($groups,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
-                app(\Modules\Accounting\Support\PrivateStorage::class)->put($path,$bytes);
+                $storage = app(PrivateStorage::class);
+                $storage->put($path, $bytes);
+                if (!PrivateStorage::usesRemoteStorage()) $written = $storage->resolve($path);
                 // ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE
                 $job = ImportJob::create(['id' => $id, 'user_id' => $user, 'kind' => $kind, 'file_hash' => $fileHash, 'filename' => mb_substr(basename(str_replace('\\', '/', $filename)), 0, 180), 'path' => $path, 'parameters_hash' => $parameters, 'data_hash' => hash('sha256', $bytes), 'options' => $options, 'status' => 'validating']);
                 $position = 0;
@@ -100,7 +104,11 @@ final class ImportService
                 $this->validateUnits($job, $groups, $user);
                 app(AuditService::class)->record($user, 'import.previewed', 'import_job', $job->id, ['kind' => $kind, 'file_hash' => $fileHash, 'summary' => $job->result]);
                 return $this->resource($job);
-        });
+            });
+        } catch (\Throwable $error) {
+            if ($written && is_file($written)) unlink($written);
+            throw $error;
+        }
     }
 
     private function domainErrors(\Throwable $error, array $rows): array

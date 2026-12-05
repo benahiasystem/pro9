@@ -27,14 +27,29 @@ async function approveAll(page){for(let i=0;i<3;i++){await phases(page).nth(i).g
  const first=await browser.newContext({viewport:{width:1600,height:1050},serviceWorkers:'block',acceptDownloads:true}),second=await browser.newContext({viewport:{width:1600,height:1050},serviceWorkers:'block'});
  const probe=await first.request.get('http://127.0.0.1:9080/api/accounting/v1/health',{headers:{Host:'contabilidad.localhost:9080',Accept:'application/json'}});assert.equal(probe.headers()['x-accounting-isolated-test'],'1');
  primary=await login(first,actors.revisor);
- await primary.getByRole('button',{name:'Preparar conjunto anual',exact:true}).waitFor();assert.equal(await primary.getByRole('button',{name:'Preparar conjunto anual',exact:true}).isEnabled(),true);
+ const start = primary.getByRole('button',{name:'Preparar conjunto anual',exact:true});
+ await start.waitFor();
+ assert.equal(await start.isDisabled(),true);
+ await primary.getByRole('button',{name:'Adjuntar soporte',exact:true}).click();
+ await primary.getByLabel('Archivo del soporte',{exact:true}).setInputFiles({
+   name:'diciembre.txt', mimeType:'text/plain', buffer:Buffer.from('Papel ficticio de diciembre. Saldo conciliado: 750,00 VES.'),
+ });
+ await primary.getByLabel('Descripción del soporte',{exact:true}).fill('Papel de diciembre');
+ await primary.getByLabel('Motivo y relación con el registro',{exact:true}).fill('Conciliación ficticia del extracto de diciembre.');
+ const upload = primary.waitForResponse(r=>r.url().includes('/evidence/period/')&&r.url().endsWith('/attachments')&&r.request().method()==='POST');
+ await primary.getByRole('button',{name:'Conservar soporte en SAB',exact:true}).click();
+ const savedPaper = await upload;
+ assert.equal(savedPaper.status(),200);
+ const paper = (await savedPaper.json()).data.attachment;
+ await primary.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Preparar conjunto anual' && !b.disabled));
+ checks.push('Diciembre bloquea el cierre anual hasta adjuntar su papel de trabajo');
  assert.equal(await phases(primary).count(),3);await primary.locator('.annual-summary').getByText('750,00',{exact:true}).first().waitFor();
  await primary.screenshot({path:root+'/annual-desktop.png',fullPage:true});checks.push('propuesta anual en PWA con resultado independiente de 750 VES y tres comprobantes controlados');
  await primary.getByRole('button',{name:'Preparar conjunto anual',exact:true}).click();const modal=primary.getByRole('dialog',{name:'Preparar conjunto anual',exact:true});assert.equal(await modal.getByRole('button',{name:'Preparar conjunto anual',exact:true}).isDisabled(),true);
  for(const label of ['Conciliación anual con SAB y otros orígenes','Conciliación de cajas y bancos al cierre','Revisión fiscal y soportes del ejercicio'])await modal.getByLabel(label,{exact:true}).fill('Papel anual ficticio revisado, conciliado y con sus soportes identificados.');
  await modal.getByLabel(/Comprobantes manuales para revisar su soporte fiscal/).fill('Las operaciones ficticias cuentan con sus soportes y clasificación revisados.');
  const preparedResponse=primary.waitForResponse(r=>r.url().endsWith('/closing/prepare')&&r.request().method()==='POST');await prepareModal(primary,'Motivo del cierre anual','Cierre anual ficticio preparado desde la interfaz con revisión documentada.','Preparar conjunto anual');
- const prepared=(await(await preparedResponse).json()).data;assert.equal(prepared.status,'prepared');assert.equal(prepared.prepared_by,actors.revisor.id);
+ const prepared=(await(await preparedResponse).json()).data;assert.equal(prepared.status,'prepared');assert.equal(prepared.basis.review.cash_bank_workpaper.items[0].sha256,paper.sha256);assert.equal(prepared.prepared_by,actors.revisor.id);
  checks.push('la preparación exige documentación y crea borradores sin mover los saldos');
  await submitAll(primary);assert.equal(await primary.getByRole('button',{name:'Aprobar versión',exact:true}).count(),0);assert.equal(await primary.getByText('Otro contador autorizado debe aprobar este comprobante.',{exact:true}).count(),3);
  checks.push('el preparador envía las fases a revisión y no puede aprobarlas con política separada');

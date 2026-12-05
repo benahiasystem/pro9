@@ -26,6 +26,18 @@ final class PostgresIntegrityTest extends TestCase
         return DB::connection('tenant');
     }
 
+    public function test_native_capture_identity_is_distinct_between_databases_in_the_same_cluster(): void
+    {
+        $tenant = $this->start();
+        $control = DB::connection('control');
+        $identity = \Modules\Accounting\Support\NativeChangeContract::POSTGRES_SERVER_IDENTITY;
+        $sql = 'SELECT '.$identity.' AS identity';
+        $original = $tenant->selectOne($sql)->identity;
+        self::assertTrue(\Illuminate\Support\Str::isUuid($original));
+        self::assertSame($original, $tenant->selectOne($sql)->identity);
+        self::assertNotSame($original, $control->selectOne($sql)->identity);
+    }
+
     public function test_guard_installation_is_atomic_and_drop_is_reversible_without_orphan_functions(): void
     {
         $db = $this->start();
@@ -58,10 +70,13 @@ final class PostgresIntegrityTest extends TestCase
         $db = $this->start(true);
         $before = \App\Database\SchemaInspector::snapshot($db);
         $migrations = [];
-        foreach (['2026_11_12_001200_preserve_accounting_supports.php','2026_11_12_001400_preserve_source_resolutions.php'] as $file) {
+        foreach (['2026_11_12_001200_preserve_accounting_supports.php', '2026_11_12_001400_preserve_source_resolutions.php',
+            '2026_12_01_003100_capture_native_treasury_context.php'] as $file) {
             $migrations[] = require dirname(__DIR__).'/Database/Migrations/'.$file;
         }
-        $functions = fn() => $db->select("SELECT p.proname, pg_get_functiondef(p.oid) AS definition FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname LIKE 'accounting_%_fn' ORDER BY p.proname");
+        $functions = fn() => $db->select("SELECT p.proname, pg_get_functiondef(p.oid) AS definition FROM pg_proc p
+            WHERE p.pronamespace='public'::regnamespace AND (p.proname LIKE 'accounting_%_fn' OR p.proname LIKE 'acct_capture_%_fn')
+            ORDER BY p.proname");
         $expectedFunctions = $functions();
         for ($cycle=0; $cycle<2; ++$cycle) {
             foreach (array_reverse($migrations) as $migration) $db->transaction(fn() => $migration->down());

@@ -4,7 +4,7 @@ namespace Modules\Accounting\Http\Controllers;
 
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext, Permissions};
 use Modules\Accounting\Models\Company;
-use Modules\Accounting\Services\{CompanyService, AuditService};
+use Modules\Accounting\Services\{CompanyService, AuditService, SabBookLink};
 use Illuminate\Http\Request;
 use Modules\Accounting\Support\TenantDB as DB;
 final class CompanyController extends \App\Http\Controllers\Controller
@@ -59,6 +59,21 @@ final class CompanyController extends \App\Http\Controllers\Controller
             DB::table('accounting_companies')->where('organization_id', $context->organizationId())->where('id', $context->id())->lockForUpdate()->first();
             app(Permissions::class)->require($r->user(), 'company');
             $c = Company::whereKey($context->id())->where('organization_id', $context->organizationId())->firstOrFail();
+            if (array_key_exists('settings', $v)) {
+                $settings = $c->settings ?? [];
+                foreach (SabBookLink::SETTINGS as $key) {
+                    if (array_key_exists($key, $v['settings'])) {
+                        $value = $v['settings'][$key];
+                        if ((!is_scalar($value) && $value !== null) || (string) $value !== (string) ($settings[$key] ?? '')) {
+                            throw new ApiProblem('SAB_LINK_ROUTE_REQUIRED', 'Administra el vínculo desde la conexión de SAB.', 422);
+                        }
+                    }
+                    unset($v['settings'][$key]);
+                    if (array_key_exists($key, $settings)) {
+                        $v['settings'][$key] = $settings[$key];
+                    }
+                }
+            }
             $before = $c->only(array_keys($v));
             $c->fill($v);
             $c->save();

@@ -16,21 +16,26 @@ final class PostgresIntegrity
         return PostgresBootstrap::identifier(PostgresBootstrap::name($name));
     }
 
-    public static function install(string $table, string $name, string $event, string $body, string $declarations = ''): void
+    public static function install(string $table, string $name, string $event, string $body, string $declarations = '', string $timing = 'BEFORE'): void
     {
         $connection = DB::connection('tenant');
-        if ($connection->getDriverName() !== 'pgsql' || !in_array($event, ['INSERT', 'UPDATE', 'DELETE'], true)) {
+        if ($connection->getDriverName() !== 'pgsql' || !in_array($event, ['INSERT', 'UPDATE', 'DELETE'], true) || !in_array($timing, ['BEFORE', 'AFTER'], true)) {
             throw new \LogicException('La integridad contable requiere PostgreSQL y un evento explícito.');
         }
         $function = 'public.'.self::identifier($name.'_fn');
-        $declare = $declarations === '' ? '' : 'DECLARE '.$declarations."\n";
-        $connection->transaction(function () use ($connection, $function, $declare, $body, $name, $event, $table): void {
+        $source = self::source($body, $declarations);
+        $connection->transaction(function () use ($connection, $function, $source, $name, $event, $table, $timing): void {
             $connection->unprepared('CREATE FUNCTION '.$function.'() RETURNS trigger LANGUAGE plpgsql '
-                .'SET search_path = pg_catalog, public, pg_temp AS $accounting_guard$' ."\n".$declare."BEGIN\n".$body
-                ."\nIF TG_OP = 'DELETE' THEN RETURN OLD; END IF;\nRETURN NEW;\nEND;\n\$accounting_guard$;");
-            $connection->statement('CREATE TRIGGER '.self::identifier($name).' BEFORE '.$event.' ON public.'.self::identifier($table)
+                .'SET search_path = pg_catalog, public, pg_temp AS $accounting_guard$'.$source.'$accounting_guard$;');
+            $connection->statement('CREATE TRIGGER '.self::identifier($name).' '.$timing.' '.$event.' ON public.'.self::identifier($table)
                 .' FOR EACH ROW EXECUTE FUNCTION '.$function.'()');
         });
+    }
+
+    public static function source(string $body, string $declarations): string
+    {
+        $declare = $declarations === '' ? '' : 'DECLARE '.$declarations."\n";
+        return "\n".$declare."BEGIN\n".$body."\nIF TG_OP = 'DELETE' THEN RETURN OLD; END IF;\nRETURN NEW;\nEND;\n";
     }
 
     public static function reject(string $table, string $name, string $event, string $message, ?string $condition = null): void

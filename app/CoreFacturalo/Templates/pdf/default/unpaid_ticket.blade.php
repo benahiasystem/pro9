@@ -9,6 +9,8 @@
     $configuration_decimal_quantity = App\CoreFacturalo\Helpers\Template\TemplateHelper::getConfigurationDecimalQuantity();
     $total_payment = $isUnpaidInvoice ? \App\Support\Exact\Decimal::sum($payments->map(fn($row)=>\App\Support\Exact\Decimal::readRequired($row,'payment'))) : $document->payments->sum('payment');
     $balance = $isUnpaidInvoice ? $document->exactBalance() : (($document->total - $total_payment) - $document->payments->sum('change'));
+    $creditSettlement = $isUnpaidInvoice && $document instanceof \App\Models\Tenant\Document && $document->exists
+        ? \App\Services\Fiscal\NoteRefund::invoiceSummary($document, $balance) : null;
     //dd($tittle_unpaid);
 @endphp
 <html>
@@ -295,7 +297,7 @@
 
 
 
-        @if($isUnpaidInvoice ? $balance->isNegative() : $balance < 0)
+        @if($isUnpaidInvoice ? (!$creditSettlement && $balance->isNegative()) : $balance < 0)
 
             <tr>
                 <td colspan="4" class="text-right font-bold desc">VUELTO: {{ $document->currency_type->symbol }}</td>
@@ -335,7 +337,7 @@
                 $payment = $isUnpaidInvoice ? $payment->plus(\App\Support\Exact\Decimal::readRequired($row,'payment')) : $payment + (float)$row->payment;
             @endphp
         @endforeach
-        <tr><td class="pb-10"><strong>SALDO:</strong> {{ $document->currency_type->symbol }} {{ $isUnpaidInvoice ? \App\Support\Exact\Decimal::format($balance, 2) : number_format($document->total - $payment, 2) }}</td>
+        <tr><td class="pb-10"><strong>SALDO:</strong> {{ $document->currency_type->symbol }} {{ $isUnpaidInvoice ? \App\Support\Exact\Decimal::format($creditSettlement['receivable'] ?? $balance, 2) : number_format($document->total - $payment, 2) }}</td>
     </tr>
 
 </table>

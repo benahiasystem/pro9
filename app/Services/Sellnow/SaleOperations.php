@@ -3,7 +3,8 @@
 namespace App\Services\Sellnow;
 
 use App\Models\Tenant\{Cash, Document, SaleNote, SellnowSale};
-use App\Services\Payments\CashLedger;
+use App\Services\Payments\{CashLedger, ReceiptPresentation};
+use App\Support\Exact\Decimal as D;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -74,6 +75,9 @@ final class SaleOperations
                     // Existing observers and receipt destinations also use CashContext;
                     // this final upsert covers documents without an initial receipt.
                     app(CashDocumentLinks::class)->attach($document);
+                    if ($document instanceof Document) {
+                        $result['data']['receipt_summary'] = self::receiptSummary($document);
+                    }
                     return $result;
                 });
                 $actions = self::actions($payload);
@@ -141,6 +145,7 @@ final class SaleOperations
         if ($result && $sale->document_id) {
             $document = Document::find($sale->document_id);
             if ($document) {
+                $result['data']['receipt_summary'] ??= self::receiptSummary($document);
                 $result['data']['fiscal_emission'] = \App\Services\Fiscal\DocumentEmissionView::forDocument($document);
                 $result['data']['pdf_downloads'] = \App\Services\Fiscal\HkaPdf::view($document, true);
                 $result['data']['email_delivery'] = \App\Services\Fiscal\HkaMail::view($document);
@@ -151,6 +156,38 @@ final class SaleOperations
             'original_cash_id'=>$sale->original_cash_id, 'cash_id'=>$sale->cash_id,
             'recorded_at'=>$sale->envelope['recorded_at'], 'result'=>$result,
             'error'=>$sale->error, 'effects'=>$sale->effects,
+        ];
+    }
+
+    private static function receiptSummary(Document $document): array
+    {
+        $taxes = $document->taxes()->where('tax_kind', 'IGTF')->get();
+        $payments = $document->payments()->whereNull('receipt_parent_id')->whereNull('reversed_at')
+            ->orderBy('id')->get()->map(function ($payment) {
+                $tender = ReceiptPresentation::tender($payment);
+                $principal = D::readRequired($payment, 'original_amount');
+                $tax = D::readRequired($payment, 'tax_amount');
+                $change = D::of($tender['received_change'] ?? 0);
+                $tendered = $payment->calculation_snapshot['values']['total_tendered']
+                    ?? $principal->plus($tax)->plus($change);
+                return [
+                    'method' => ReceiptPresentation::method($payment),
+                    'currency_type_id' => $payment->currency_type_id,
+                    'original_amount' => D::represent($principal, 2, true),
+                    'tax_amount' => D::represent($tax, 2, true),
+                    'change' => D::represent($change, 2, true),
+                    'tendered_amount' => D::represent($tendered, 2, true),
+                ];
+            })->all();
+
+        return [
+            'currency_type_id' => $document->currency_type_id,
+            'principal_due' => D::represent($document->exactValue('subtotal'), 2, true),
+            'igtf_rate' => $taxes->isEmpty() ? null : D::represent($taxes->first()->percentage),
+            'tax_in_document_currency' => D::represent(D::sum($taxes->map(fn ($tax) => D::readRequired($tax, 'amount'))), 2, true),
+            'total_with_tax' => D::represent($document->total_payable === null ? $document->exactValue('total') : $document->exactValue('total_payable'), 2, true),
+            'balance' => D::represent(D::max(0, $document->exactBalance()), 2, true),
+            'payments' => $payments,
         ];
     }
 

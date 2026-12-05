@@ -4,7 +4,7 @@ namespace Modules\Accounting\Services;
 
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
-use Modules\Accounting\Domain\{ApiProblem, CompanyContext, YearClosingPermit};
+use Modules\Accounting\Domain\{ApiProblem, CompanyContext, OpenItemNature, YearClosingPermit};
 use Modules\Accounting\Models\{Period, PeriodReview, FiscalYear, JournalEntry, SourceDocument, FiscalRecord, Incident, YearClosing};
 use Modules\Accounting\Support\TenantDB as DB;
 
@@ -94,7 +94,7 @@ final class ClosingService
             ->join('accounting_journal_entries as e', fn($j) => $j->on('e.id', '=', 'i.origin_entry_id')->on('e.company_id', '=', 'i.company_id')->on('e.organization_id', '=', 'i.organization_id'))
             ->leftJoin('accounting_journal_entries as r', fn($j) => $j->on('r.reversal_of', '=', 'e.id')->on('r.company_id', '=', 'e.company_id')->on('r.organization_id', '=', 'e.organization_id')->whereNotNull('r.posted_at')->where('r.accounting_date', '<=', $to))
             ->where('i.company_id', $c->id())->where('i.organization_id', $c->organizationId())->whereNotNull('e.posted_at')->where('e.accounting_date', '<=', $to)->whereNull('r.id')
-            ->select('i.id', 'i.account_id', 'i.side', 'i.book_amount')->orderBy('i.id')->limit(50001)->get();
+            ->select('i.id', 'i.account_id', 'i.side', 'i.nature', 'i.book_amount')->orderBy('i.id')->limit(50001)->get();
         $applications = DB::table('accounting_settlement_allocations as s')
             ->join('accounting_journal_entries as e', fn($j) => $j->on('e.id', '=', 's.journal_entry_id')->on('e.company_id', '=', 's.company_id')->on('e.organization_id', '=', 's.organization_id'))
             ->leftJoin('accounting_journal_entries as r', fn($j) => $j->on('r.id', '=', 's.reversal_entry_id')->on('r.company_id', '=', 's.company_id')->on('r.organization_id', '=', 's.organization_id')->whereNotNull('r.posted_at')->where('r.accounting_date', '<=', $to))
@@ -106,7 +106,7 @@ final class ClosingService
         $balances = [];
         foreach ($items as $item) {
             $value = BigDecimal::of($item->book_amount)->minus($applications->get($item->id)->amount ?? '0');
-            if ($item->side === 'payable') {
+            if (!OpenItemNature::debit($item->side, $item->nature)) {
                 $value = $value->negated();
             }
             $balances[$item->account_id] = ($balances[$item->account_id] ?? BigDecimal::zero())->plus($value);
@@ -179,6 +179,18 @@ final class ClosingService
             unset($reports[$kind]['generated_at']);
         }
         $review = ['schema' => 1, 'period' => $period->toArray(), 'from' => $from, 'to' => $to, 'trial' => $trial, 'auxiliaries' => $auxiliaries, 'pending' => $pending, 'blockers' => $blockers, 'reports' => $reports, 'required_attestations' => self::ATTESTATIONS];
+        $review['cash_bank_workpaper'] = app(EvidenceManifest::class)->snapshot(
+            [['type' => 'period', 'id' => $period->id]],
+            false
+        );
+        if ($annual && !$review['cash_bank_workpaper']['items']) {
+            $review['blockers'][] = ['code' => 'CLOSE_WORKPAPER_REQUIRED',
+                'message' => 'Adjunta el papel de trabajo de caja y bancos de diciembre antes del cierre anual.'];
+        }
+        $sourceId = (string) ($company->settings['source_company_id'] ?? '');
+        if ($sourceId !== '') {
+            $review['source_reconciliation'] = app(ReconciliationService::class)->closingEvidence($sourceId, $from, $to);
+        }
         return [...$review, 'review_token' => $this->token($review), 'generated_at' => now()->toIso8601String()];
     }
 
@@ -216,6 +228,10 @@ final class ClosingService
                     throw new ApiProblem('CLOSE_EXCEPTION_REQUIRED', 'Explica el tratamiento de cada grupo de pendientes antes de cerrar.', 422, ['exception' => $name]);
                 }
             }
+            if (!$review['cash_bank_workpaper']['items']) {
+                throw new ApiProblem('CLOSE_WORKPAPER_REQUIRED', 'Adjunta el papel de trabajo de la conciliación de caja y bancos antes de cerrar.', 422);
+            }
+            app(EvidenceManifest::class)->snapshot([['type' => 'period', 'id' => $id]]);
             $snapshot = [...$review, 'reason' => $input['reason'], 'attestations' => $input['attestations'], 'exceptions' => $input['exceptions'] ?? [], 'closed_period_version' => $period->version + 1];
             $sha = $this->token($snapshot);
             $record = PeriodReview::create(['period_id' => $id, 'user_id' => $user, 'action' => 'close', 'reason' => $input['reason'], 'snapshot' => $snapshot]);
@@ -303,6 +319,7 @@ final class ClosingService
         if ($period->month !== 12 || $period->fiscal_year_id !== $closing->fiscal_year_id || $period->status !== 'open' || $review['blockers']) {
             throw new ApiProblem('YEAR_CLOSING_BLOCKED', 'Los controles del ejercicio no permiten cerrar diciembre.', 409);
         }
+        app(EvidenceManifest::class)->snapshot([['type' => 'period', 'id' => $period->id]]);
         $snapshot = [...$review, 'scope' => 'annual_before_transfer', 'annual_closing_id' => $closing->id, 'annual_entries' => $closing->entries,
             'reason' => $closing->reason, 'attestations' => $closing->attestations, 'exceptions' => $closing->exceptions, 'closed_period_version' => $period->version + 1];
         $sha = $this->token($snapshot);

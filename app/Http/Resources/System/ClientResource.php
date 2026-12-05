@@ -46,6 +46,7 @@
                 'locked_emission' => (bool)$this->locked_emission,
                 'whatsapp_messages_limit_override' => $this->whatsapp_messages_limit_override,
                 'modules' => $this->modules,
+                'benahiacontable_enabled' => $this->when(isset($this->benahiacontable_enabled), fn () => $this->benahiacontable_enabled),
                 'apps' => $this->apps,
                 'levels' => $this->levels,
                 'business' => $this->business,

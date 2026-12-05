@@ -3,12 +3,37 @@
 namespace Modules\Accounting\Support;
 
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 final class DocumentInput
 {
     public static function fromArray(array $input): array
     {
-        return Validator::make($input, self::rules())->validate();
+        $validated = Validator::make($input, [...self::rules(), ...self::captureChoiceRules()])->validate();
+        foreach ($validated['capture_choices'] ?? [] as $choice) {
+            $ids = array_map('strtolower', array_column($choice['alternatives'], 'id'));
+            if (in_array(strtolower($choice['selected']['id']), $ids, true) || count(array_unique($ids)) !== count($ids)) {
+                throw ValidationException::withMessages(['capture_choices' => 'Las alternativas de cada elección deben tener identidades distintas.']);
+            }
+        }
+        return $validated;
+    }
+
+    private static function captureChoiceRules(): array
+    {
+        return [
+            'capture_choices' => 'sometimes|array|min:1|max:100',
+            'capture_choices.*' => 'required|array:selected,alternatives,reason,chosenAt',
+            'capture_choices.*.selected' => 'required|array:id,revision',
+            'capture_choices.*.selected.id' => 'required|uuid',
+            'capture_choices.*.selected.revision' => 'required|integer|min:1|max:2147483647',
+            'capture_choices.*.alternatives' => 'required|array|min:1|max:100',
+            'capture_choices.*.alternatives.*' => 'required|array:id,revision',
+            'capture_choices.*.alternatives.*.id' => 'required|uuid',
+            'capture_choices.*.alternatives.*.revision' => 'required|integer|min:1|max:2147483647',
+            'capture_choices.*.reason' => 'required|string|min:10|max:500',
+            'capture_choices.*.chosenAt' => 'required|date_format:Y-m-d\TH:i:s.v\Z',
+        ];
     }
 
     public static function rules(): array

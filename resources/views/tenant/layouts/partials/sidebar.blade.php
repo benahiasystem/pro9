@@ -992,7 +992,8 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
                         </li>
                     @endif
 
-                    @if(in_array('accounting', $vc_modules))
+                    @php($canOpenBenahiaContable = app(\Modules\Accounting\Services\TenantAccountingAccess::class)->canOpen(auth()->user()))
+                    @if(in_array('accounting', $vc_modules) || $canOpenBenahiaContable)
                         <li
                             class="nav-parent {{ ($firstLevel === 'account' || $firstLevel === 'accounting_ledger') ? 'nav-active nav-expanded' : '' }}">
                             <a class="nav-link" href="#">
@@ -1011,32 +1012,39 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
                                 <span>Contabilidad</span>
                             </a>
                             <ul class="nav nav-children" style="">
-                                @if(in_array('account_report', $vc_module_levels))
-                                    <li
-                                        class="{{(($firstLevel === 'account') && ($secondLevel === 'format')) ? 'nav-active' : ''}}">
-                                        <a class="nav-link" href="{{ route('tenant.account_format.index') }}">Exportar
-                                            reporte</a>
+                                @if($canOpenBenahiaContable)
+                                    <li>
+                                        <a class="nav-link" href="/contabilidad/?desde=sab" target="_blank" rel="noopener">BenahiaContable</a>
                                     </li>
                                 @endif
-                                @if(in_array('account_formats', $vc_module_levels))
-                                    <li class="{{(($firstLevel === 'account') && ($secondLevel == '')) ? 'nav-active' : ''}}">
-                                        <a class="nav-link" href="{{ route('tenant.account.index') }}">Exportar formatos - Sis.
-                                            Contable</a>
+                                @if(in_array('accounting', $vc_modules))
+                                    @if(in_array('account_report', $vc_module_levels))
+                                        <li
+                                            class="{{(($firstLevel === 'account') && ($secondLevel === 'format')) ? 'nav-active' : ''}}">
+                                            <a class="nav-link" href="{{ route('tenant.account_format.index') }}">Exportar
+                                                reporte</a>
+                                        </li>
+                                    @endif
+                                    @if(in_array('account_formats', $vc_module_levels))
+                                        <li class="{{(($firstLevel === 'account') && ($secondLevel == '')) ? 'nav-active' : ''}}">
+                                            <a class="nav-link" href="{{ route('tenant.account.index') }}">Exportar formatos - Sis.
+                                                Contable</a>
+                                        </li>
+                                    @endif
+                                    @if(in_array('account_summary', $vc_module_levels))
+                                        <li
+                                            class="{{(($firstLevel === 'account') && ($secondLevel == 'summary-report')) ? 'nav-active' : ''}}">
+                                            <a class="nav-link" href="{{ route('tenant.account_summary_report.index') }}">Reporte
+                                                resumido -
+                                                Ventas</a>
+                                        </li>
+                                    @endif
+                                    <li class="{{(($firstLevel === 'accounting_ledger')) ? 'nav-active' : ''}}">
+                                        <a class="nav-link" href="{{ route('tenant.accounting_ledger.create') }}">
+                                            Libro Mayor
+                                        </a>
                                     </li>
                                 @endif
-                                @if(in_array('account_summary', $vc_module_levels))
-                                    <li
-                                        class="{{(($firstLevel === 'account') && ($secondLevel == 'summary-report')) ? 'nav-active' : ''}}">
-                                        <a class="nav-link" href="{{ route('tenant.account_summary_report.index') }}">Reporte
-                                            resumido -
-                                            Ventas</a>
-                                    </li>
-                                @endif
-                                <li class="{{(($firstLevel === 'accounting_ledger')) ? 'nav-active' : ''}}">
-                                    <a class="nav-link" href="{{ route('tenant.accounting_ledger.create') }}">
-                                        Libro Mayor
-                                    </a>
-                                </li>
                             </ul>
                         </li>
                     @endif

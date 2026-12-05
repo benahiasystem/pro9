@@ -91,6 +91,7 @@ final class ImportFileReader
                     $issues[] = ImportSchema::issue($row, $name, 'REQUIRED', 'Este campo es obligatorio.');
                 }
             }
+            if ($kind === 'opening' && $data['naturaleza_partida'] === '') { unset($data['naturaleza_partida']); }
             $result[] = ['row' => $row, 'data' => $data, 'errors' => $issues];
             if (count($result) > ImportSchema::MAX_ROWS) {
                 throw new ApiProblem('IMPORT_ROW_LIMIT', 'Cada archivo admite hasta 2.000 filas de datos. Divide el archivo por comprobantes completos.');

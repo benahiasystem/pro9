@@ -800,7 +800,7 @@ class DocumentController extends Controller
 
             return $res;
         }
-        catch(\Illuminate\Validation\ValidationException | \Symfony\Component\HttpKernel\Exception\HttpException $e) { throw $e; }
+        catch(\Illuminate\Validation\ValidationException | \Illuminate\Http\Exceptions\HttpResponseException | \Symfony\Component\HttpKernel\Exception\HttpException $e) { throw $e; }
         catch(Exception $e)
         {
             $this->generalWriteErrorLog($e);

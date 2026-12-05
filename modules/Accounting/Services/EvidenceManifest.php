@@ -18,6 +18,15 @@ final class EvidenceManifest
             if ($record->source_document_id) { $references['source_document:' . $record->source_document_id] = ['type' => 'source_document', 'id' => $record->source_document_id]; }
             if ($record->reversal_of && !isset($seen[$record->reversal_of])) { $queue[] = JournalEntry::findOrFail($record->reversal_of); }
             $effect = $record->metadata['financial_effect'] ?? [];
+            if (in_array($effect['kind'] ?? null, ['note', 'retention'], true)) {
+                $invoice = $effect['invoice_id'];
+                $references['source_document:' . $invoice] = ['type' => 'source_document', 'id' => $invoice];
+            }
+            if ($refund = $effect['native_refund']['source'] ?? null) {
+                foreach ([$refund['note_id'], $refund['invoice_id']] as $id) {
+                    $references['source_document:' . $id] = ['type' => 'source_document', 'id' => $id];
+                }
+            }
             foreach ($effect['open_items'] ?? [] as $item) {
                 if (!empty($item['source_document_id'])) { $references['source_document:' . $item['source_document_id']] = ['type' => 'source_document', 'id' => $item['source_document_id']]; }
             }

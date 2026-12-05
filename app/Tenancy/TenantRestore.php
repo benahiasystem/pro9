@@ -8,6 +8,7 @@ use App\Database\PostgresBootstrap;
 use App\Database\SchemaInspector;
 use App\Database\SequenceSynchronizer;
 use Illuminate\Support\Facades\DB;
+use Modules\Accounting\Support\PrivateStorage;
 
 // ########## INICIO CAMBIO POSTGRESQL 17
 final class TenantRestore
@@ -52,12 +53,23 @@ final class TenantRestore
             if (!$hadOriginal && $control->selectOne('SELECT oid FROM pg_roles WHERE rolname=?',[$database])) throw new \LogicException('Existe un rol de destino sin base; revise su propiedad antes de recuperar.');
             $oldFiles=storage_path('app/tenancy/tenants/'.$database);
             $preserved=storage_path('app/tenancy/tenants/'.$previous);
+            $accountingFiles=PrivateStorage::tenantRoot($database);
+            $oldAccounting=PrivateStorage::tenantRoot($previous);
+            $stagedAccounting=$files.'/accounting';
+            $oldAccountingMoved=false; $newAccountingMoved=false;
             $oldMoved=false; $newMoved=false; $dbMoved=false; $stageMoved=false; $uploads=[];
             try {
                 if ($hadOriginal) { $service->rename($database,$oldConfig,$original['password'],false); $dbMoved=true; }
                 $service->rename($stage,$original,$config['password'],false); $stageMoved=true;
                 if (is_dir($oldFiles)) { self::move($oldFiles,$preserved); $oldMoved=true; }
                 if (is_dir($files.'/tenant')) { self::move($files.'/tenant',$oldFiles); $newMoved=true;self::permissions($oldFiles,true); }
+                if (is_dir($stagedAccounting) || in_array($source,$manifest['accounting_tenant_storage'] ?? [],true)) {
+                    if (is_dir($accountingFiles)) { self::move($accountingFiles,$oldAccounting); $oldAccountingMoved=true; }
+                    if (is_dir($stagedAccounting)) {
+                        self::move($stagedAccounting,$accountingFiles); $newAccountingMoved=true;
+                        self::permissions($accountingFiles,true,dirname($accountingFiles,2));
+                    }
+                }
                 // Merge the declared shared uploads; preserve every overwritten file for rollback.
                 if (is_dir($files.'/uploads')) foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($files.'/uploads',\FilesystemIterator::SKIP_DOTS)) as $file) {
                     if (!$file->isFile()) continue;
@@ -74,6 +86,8 @@ final class TenantRestore
                     if (is_file($target) && (!$hadFile || is_file($saved))) self::move($target,$staged);
                     if (is_file($saved)) self::move($saved,$target);
                 }
+                if ($newAccountingMoved) self::move($accountingFiles,$stagedAccounting);
+                if ($oldAccountingMoved) self::move($oldAccounting,$accountingFiles);
                 if ($newMoved) self::move($oldFiles,$files.'/tenant');
                 if ($oldMoved) self::move($preserved,$oldFiles);
                 if ($stageMoved) $service->rename($database,$config,$original['password'],false);
@@ -82,7 +96,7 @@ final class TenantRestore
             }
             foreach (\App\Tenancy\Models\Hostname::whereHas('website', static fn ($q) => $q->where('uuid',$database))->pluck('fqdn') as $fqdn) app('cache')->forget('tenancy.hostname.'.$fqdn);
             app('cache')->forget('tenancy.website.'.$database);
-            return ['database'=>$database,'activated'=>true,'previous_database'=>$hadOriginal ? $previous : null,'previous_files'=>$preserved,'shared_files_recovery'=>$files.'/previous-uploads'];
+            return ['database'=>$database,'activated'=>true,'previous_database'=>$hadOriginal ? $previous : null,'previous_files'=>$preserved,'shared_files_recovery'=>$files.'/previous-uploads','previous_accounting_files'=>$oldAccountingMoved ? $oldAccounting : null];
         } catch (\Throwable $error) {
             if ($created && !$activated) $service->delete($stage);
             if (!$activated) self::remove($files);
@@ -96,9 +110,9 @@ final class TenantRestore
         if (!is_dir(dirname($target)) && !mkdir(dirname($target),0700,true)) throw new \RuntimeException('No se pudo preparar el directorio de recuperación.');
         if (!rename($source,$target)) throw new \RuntimeException('No se pudo activar o preservar un archivo.');
     }
-    private static function permissions(string $path,bool $private): void
+    private static function permissions(string $path,bool $private,?string $root=null): void
     {
-        $root=$private ? storage_path('app/tenancy') : storage_path('app/public/uploads');
+        $root ??= $private ? storage_path('app/tenancy') : storage_path('app/public/uploads');
         $directory=is_dir($path) ? $path : dirname($path);
         for ($parent=$directory;str_starts_with($parent,$root);$parent=dirname($parent)) {
             chmod($parent,$private ? 0750 : 0755);

@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Modules\Accounting\Http\Controllers\{SessionController, CompanyController, CatalogController, EntryController, ReportController, OfflineController, SabController, MembershipController};
+use Modules\Accounting\Http\Controllers\{SessionController, CompanyController, CatalogController, EntryController, ReportController, OfflineController, SabController, MembershipController, ObligationController};
 use Modules\Accounting\Http\Middleware\{CompanyAccess, RequirePermission, SessionVerification};
 Route::get('auth/me', [SessionController::class, 'me']);
 Route::post('auth/logout', [SessionController::class, 'logout']);
@@ -14,7 +14,13 @@ Route::post('companies', [CompanyController::class, 'store'])->middleware(Sessio
 Route::get('organizations', [CompanyController::class, 'organizations'])->middleware(SessionVerification::class);
 Route::prefix('companies/{company}')->whereUuid('company')->middleware([SessionVerification::class, CompanyAccess::class])->group(function () {
     Route::get('operations/{action}/{key}', [\Modules\Accounting\Http\Controllers\OperationController::class, 'show'])->middleware(RequirePermission::class . ':read');
+    Route::get('operations/{action}/{key}/summary', [\Modules\Accounting\Http\Controllers\OperationController::class, 'summary'])->middleware(RequirePermission::class . ':read');
     Route::post('operations/{action}/{key}/cancel', [\Modules\Accounting\Http\Controllers\OperationController::class, 'cancel'])->middleware(RequirePermission::class . ':read');
+    Route::get('obligations', [ObligationController::class, 'index'])->middleware(RequirePermission::class . ':read');
+    Route::get('obligations/{id}', [ObligationController::class, 'show'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
+    Route::post('obligations', [ObligationController::class, 'store'])->middleware(RequirePermission::class . ':draft');
+    Route::put('obligations/{id}', [ObligationController::class, 'update'])->middleware(RequirePermission::class . ':draft')->whereUuid('id');
+    Route::post('obligations/{id}/reconcile', [ObligationController::class, 'reconcile'])->middleware(RequirePermission::class . ':approve')->whereUuid('id');
     Route::get('entries/{id}/comparison', [\Modules\Accounting\Http\Controllers\ConflictController::class, 'showEntry'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
     Route::post('entries/{id}/resolve', [\Modules\Accounting\Http\Controllers\ConflictController::class, 'entry'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
     Route::get('documents/{id}/comparison', [\Modules\Accounting\Http\Controllers\ConflictController::class, 'showDocument'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
@@ -62,6 +68,16 @@ Route::prefix('companies/{company}')->whereUuid('company')->middleware([SessionV
     Route::post('opening/propose', [\Modules\Accounting\Http\Controllers\AuxiliaryController::class, 'proposeOpening'])->middleware(RequirePermission::class . ':opening');
     Route::get('settlements', [\Modules\Accounting\Http\Controllers\AuxiliaryController::class, 'settlements'])->middleware(RequirePermission::class . ':read');
     Route::post('settlements/propose', [\Modules\Accounting\Http\Controllers\AuxiliaryController::class, 'proposeSettlement'])->middleware(RequirePermission::class . ':settlements');
+    Route::get('documents/{document}/igtf-receipts', [\Modules\Accounting\Http\Controllers\IgtfReceiptController::class, 'candidates'])->middleware(RequirePermission::class . ':read')->whereUuid('document');
+    Route::get('igtf-receipts/{payment}', [\Modules\Accounting\Http\Controllers\IgtfReceiptController::class, 'show'])->middleware(RequirePermission::class . ':read')->where('payment', '[1-9][0-9]{0,9}');
+    Route::post('igtf-receipts/{payment}/propose', [\Modules\Accounting\Http\Controllers\IgtfReceiptController::class, 'propose'])->middleware(RequirePermission::class . ':settlements')->where('payment', '[1-9][0-9]{0,9}');
+    Route::get('documents/{document}/receipt-refunds', [\Modules\Accounting\Http\Controllers\ReceiptRefundController::class, 'candidates'])->middleware(RequirePermission::class . ':read')->whereUuid('document');
+    Route::get('receipt-refunds/{refund}', [\Modules\Accounting\Http\Controllers\ReceiptRefundController::class, 'show'])->middleware(RequirePermission::class . ':read')->where('refund', '[1-9][0-9]{0,9}');
+    Route::post('receipt-refunds/{refund}/propose', [\Modules\Accounting\Http\Controllers\ReceiptRefundController::class, 'propose'])->middleware(RequirePermission::class . ':settlements')->where('refund', '[1-9][0-9]{0,9}');
+    Route::get('retentions', [\Modules\Accounting\Http\Controllers\RetentionController::class, 'index'])->middleware(RequirePermission::class . ':read');
+    Route::get('retentions/native/{invoice}', [\Modules\Accounting\Http\Controllers\RetentionController::class, 'native'])->middleware(RequirePermission::class . ':read')->whereUuid('invoice');
+    Route::get('retentions/{id}', [\Modules\Accounting\Http\Controllers\RetentionController::class, 'show'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
+    Route::post('retentions/prepare', [\Modules\Accounting\Http\Controllers\RetentionController::class, 'prepare'])->middleware(RequirePermission::class . ':settlements');
     Route::get('entries', [EntryController::class, 'index'])->middleware(RequirePermission::class . ':read');
     Route::post('entries', [EntryController::class, 'store'])->middleware(RequirePermission::class . ':draft');
     Route::get('entries/{id}', [EntryController::class, 'show'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
@@ -74,8 +90,9 @@ Route::prefix('companies/{company}')->whereUuid('company')->middleware([SessionV
     Route::get('audit/options', [\Modules\Accounting\Http\Controllers\AuditController::class, 'options'])->middleware(RequirePermission::class . ':audit');
     Route::get('audit/integrity', [\Modules\Accounting\Http\Controllers\AuditController::class, 'integrity'])->middleware(RequirePermission::class . ':audit');
     Route::get('audit/{id}', [\Modules\Accounting\Http\Controllers\AuditController::class, 'show'])->middleware(RequirePermission::class . ':audit')->whereUuid('id');
-    Route::get('evidence/{type}/{id}', [\Modules\Accounting\Http\Controllers\AttachmentController::class, 'index'])->middleware(RequirePermission::class . ':read')->where('type', 'journal_entry|source_document')->whereUuid('id');
-    Route::post('evidence/{type}/{id}/attachments', [\Modules\Accounting\Http\Controllers\AttachmentController::class, 'store'])->middleware(RequirePermission::class . ':attachments')->where('type', 'journal_entry|source_document')->whereUuid('id');
+    Route::post('company-exit', [\Modules\Accounting\Http\Controllers\CompanyExitController::class, 'download'])->middleware(RequirePermission::class . ':backup');
+    Route::get('evidence/{type}/{id}', [\Modules\Accounting\Http\Controllers\AttachmentController::class, 'index'])->middleware(RequirePermission::class . ':read')->where('type', 'journal_entry|source_document|purchase_claim_case|obligation|period')->whereUuid('id');
+    Route::post('evidence/{type}/{id}/attachments', [\Modules\Accounting\Http\Controllers\AttachmentController::class, 'store'])->middleware(RequirePermission::class . ':attachments')->where('type', 'journal_entry|source_document|purchase_claim_case|obligation|period')->whereUuid('id');
     Route::get('attachments/{id}/download', [\Modules\Accounting\Http\Controllers\AttachmentController::class, 'download'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
     Route::get('attachments/{id}/preview', [\Modules\Accounting\Http\Controllers\AttachmentController::class, 'preview'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
     Route::get('report-exports', [\Modules\Accounting\Http\Controllers\ReportExportController::class, 'index'])->middleware(RequirePermission::class . ':reports');
@@ -85,8 +102,12 @@ Route::prefix('companies/{company}')->whereUuid('company')->middleware([SessionV
     Route::get('report-exports/{id}/download/{format}', [\Modules\Accounting\Http\Controllers\ReportExportController::class, 'download'])->middleware(RequirePermission::class . ':reports')->whereUuid('id')->where('format', 'pdf|xlsx|csv');
     Route::get('reports/{kind}', [ReportController::class, 'show'])->middleware(RequirePermission::class . ':reports');
     Route::get('documents/{id}/versions', [\Modules\Accounting\Http\Controllers\SourceHistoryController::class, 'index'])->middleware(RequirePermission::class . ':audit');
+    Route::get('documents/{id}/sab-sales-history', [\Modules\Accounting\Http\Controllers\SourceHistoryController::class, 'nativeSales'])->whereUuid('id')->middleware(RequirePermission::class . ':audit');
+    Route::get('documents/{id}/sab-purchase-history', [\Modules\Accounting\Http\Controllers\SourceHistoryController::class, 'nativePurchases'])->whereUuid('id')->middleware(RequirePermission::class . ':audit');
     Route::get('documents/{id}/revisions/{revision}', [\Modules\Accounting\Http\Controllers\SourceHistoryController::class, 'revision'])->middleware(RequirePermission::class . ':audit')->whereNumber('revision');
     Route::get('documents/{id}/versions/{version}', [\Modules\Accounting\Http\Controllers\SourceHistoryController::class, 'show'])->middleware(RequirePermission::class . ':audit');
+    Route::get('sab/connection', [SabController::class, 'connection'])->middleware(RequirePermission::class . ':company');
+    Route::put('sab/connection', [SabController::class, 'changeConnection'])->middleware(RequirePermission::class . ':company');
     Route::get('sab/status', [SabController::class, 'status'])->middleware(RequirePermission::class . ':integration');
     Route::get('sab/incidents', [\Modules\Accounting\Http\Controllers\SourceIncidentController::class, 'index'])->middleware(RequirePermission::class . ':audit');
     Route::get('sab/incidents/{id}', [\Modules\Accounting\Http\Controllers\SourceIncidentController::class, 'show'])->middleware(RequirePermission::class . ':audit');
@@ -94,6 +115,46 @@ Route::prefix('companies/{company}')->whereUuid('company')->middleware([SessionV
     Route::get('sab/sources/{kind}', [SabController::class, 'index'])->middleware(RequirePermission::class . ':integration');
     Route::get('sab/sources/{kind}/{id}', [SabController::class, 'show'])->middleware(RequirePermission::class . ':integration')->whereNumber('id');
     Route::post('sab/sources/{kind}/{id}/receive', [SabController::class, 'receive'])->middleware(RequirePermission::class . ':integration')->whereNumber('id');
+    Route::get('sab/reconciliation-schedule', [\Modules\Accounting\Http\Controllers\ReconciliationScheduleController::class, 'show'])->middleware(RequirePermission::class . ':audit');
+    Route::get('sab/reconciliation-schedule/days', [\Modules\Accounting\Http\Controllers\ReconciliationScheduleJournalController::class, 'index'])->middleware(RequirePermission::class . ':audit');
+    Route::get('sab/reconciliation-schedule/days/{id}', [\Modules\Accounting\Http\Controllers\ReconciliationScheduleJournalController::class, 'show'])->whereUuid('id')->middleware(RequirePermission::class . ':audit');
+    Route::post('sab/reconciliation-schedule/{action}', [\Modules\Accounting\Http\Controllers\ReconciliationScheduleController::class, 'decide'])->where('action', 'configure|revoke')->middleware(RequirePermission::class . ':audit');
+    Route::get('sab/reconciliations', [\Modules\Accounting\Http\Controllers\ReconciliationController::class, 'index'])->middleware(RequirePermission::class . ':audit');
+    Route::post('sab/reconciliations', [\Modules\Accounting\Http\Controllers\ReconciliationController::class, 'capture'])->middleware([RequirePermission::class . ':reconcile', RequirePermission::class . ':audit']);
+    Route::post('tax/registers/export', [\Modules\Accounting\Http\Controllers\FiscalRegisterController::class, 'export'])->middleware(RequirePermission::class . ':reports');
+    Route::post('igtf-refunds/{refund}/preview-entry', [\Modules\Accounting\Http\Controllers\ReceiptRefundController::class, 'previewIgtfDraft'])->middleware(RequirePermission::class . ':settlements')->where('refund', '[1-9][0-9]{0,9}');
+    Route::post('igtf-refunds/{refund}/prepare-entry', [\Modules\Accounting\Http\Controllers\ReceiptRefundController::class, 'prepareIgtfDraft'])->middleware(RequirePermission::class . ':settlements')->where('refund', '[1-9][0-9]{0,9}');
+    Route::get('sab/ordinary-receipts-with-change/{payment}', [\Modules\Accounting\Http\Controllers\OrdinaryReceiptWithChangeController::class, 'show'])
+        ->middleware(RequirePermission::class . ':read')->where('payment', '[1-9][0-9]{0,9}');
+    Route::post('sab/ordinary-receipts-with-change/{payment}/propose', [\Modules\Accounting\Http\Controllers\OrdinaryReceiptWithChangeController::class, 'propose'])
+        ->middleware(RequirePermission::class . ':settlements')->where('payment', '[1-9][0-9]{0,9}');
+    Route::get('sab/commercial-advances/{origin}/{payment}', [\Modules\Accounting\Http\Controllers\CommercialAdvanceController::class, 'show'])
+        ->middleware(RequirePermission::class . ':settlements')->where(['origin' => 'quotation|technical-service', 'payment' => '[1-9][0-9]{0,18}']);
+    Route::post('sab/commercial-advances/{origin}/{payment}/propose', [\Modules\Accounting\Http\Controllers\CommercialAdvanceController::class, 'propose'])
+        ->middleware(RequirePermission::class . ':settlements')->where(['origin' => 'quotation|technical-service', 'payment' => '[1-9][0-9]{0,18}']);
+    Route::post('sab/sale-notes/{note}/advance-applications/{payment}/propose', [\Modules\Accounting\Http\Controllers\CommercialAdvanceController::class, 'proposeNoteApplication'])
+        ->middleware(RequirePermission::class . ':settlements')->whereUuid('note')->where('payment', '[1-9][0-9]{0,18}');
+    Route::post('sab/sale-notes/{note}/direct-receipts/{payment}/propose', [\Modules\Accounting\Http\Controllers\CommercialAdvanceController::class, 'proposeDirectNoteReceipt'])
+        ->middleware(RequirePermission::class . ':settlements')->whereUuid('note')->where('payment', '[1-9][0-9]{0,18}');
+    Route::post('sab/sale-note-receipt-transfers/{receipt}/propose', [\Modules\Accounting\Http\Controllers\CommercialAdvanceController::class, 'proposeNoteReceiptTransfer'])
+        ->middleware(RequirePermission::class . ':settlements')->whereUuid('receipt');
+    Route::get('sab/reconciliations/{id}/retention-annex.csv', [\Modules\Accounting\Http\Controllers\ReconciliationController::class, 'retentionAnnex'])
+        ->middleware(RequirePermission::class . ':audit')->whereUuid('id');
+    Route::get('sab/reconciliations/{id}/vat-annex.csv', [\Modules\Accounting\Http\Controllers\ReconciliationController::class, 'vatAnnex'])
+        ->middleware(RequirePermission::class . ':audit')->whereUuid('id');
+    Route::get('sab/reconciliations/{id}/vat-comparison.csv', [\Modules\Accounting\Http\Controllers\ReconciliationController::class, 'vatComparison'])
+        ->middleware(RequirePermission::class . ':audit')->whereUuid('id');
+    Route::get('sab/reconciliations/{id}', [\Modules\Accounting\Http\Controllers\ReconciliationController::class, 'show'])->middleware(RequirePermission::class . ':audit')->whereUuid('id');
+    Route::get('sab/reconciliation-tasks/{id}', [\Modules\Accounting\Http\Controllers\ReconciliationTaskController::class, 'show'])->middleware(RequirePermission::class . ':audit')->whereUuid('id');
+    Route::post('sab/reconciliation-tasks/{id}/review', [\Modules\Accounting\Http\Controllers\ReconciliationTaskController::class, 'review'])->middleware([RequirePermission::class . ':review', RequirePermission::class . ':audit'])->whereUuid('id');
+    Route::post('sab/reconciliation-tasks/{id}/confirm', [\Modules\Accounting\Http\Controllers\ReconciliationTaskController::class, 'confirm'])->middleware([RequirePermission::class . ':review', RequirePermission::class . ':audit'])->whereUuid('id');
+    Route::get('sab/payment-matches/{kind}/{id}/{purpose}', [\Modules\Accounting\Http\Controllers\PaymentMatchController::class, 'show'])->middleware(RequirePermission::class . ':audit')->whereIn('kind', ['sales', 'purchases'])->whereNumber('id')->whereIn('purpose', ['application', 'cash']);
+    Route::post('sab/payment-matches/{kind}/{id}/{purpose}/{action}', [\Modules\Accounting\Http\Controllers\PaymentMatchController::class, 'decide'])->middleware([RequirePermission::class . ':review', RequirePermission::class . ':audit'])->whereIn('kind', ['sales', 'purchases'])->whereNumber('id')->whereIn('purpose', ['application', 'cash'])->whereIn('action', ['link', 'unlink']);
+    Route::get('sab/purchase-reviews/native/{native}', [\Modules\Accounting\Http\Controllers\PurchaseClaimReviewController::class, 'preview'])->middleware([RequirePermission::class . ':integration', RequirePermission::class . ':review'])->whereNumber('native');
+    Route::post('sab/purchase-reviews/native/{native}', [\Modules\Accounting\Http\Controllers\PurchaseClaimReviewController::class, 'store'])->middleware([RequirePermission::class . ':integration', RequirePermission::class . ':review'])->whereNumber('native');
+    Route::get('sab/purchase-reviews/native/{native}/decisions', [\Modules\Accounting\Http\Controllers\PurchaseClaimReviewController::class, 'decisions'])->middleware([RequirePermission::class . ':integration', RequirePermission::class . ':review'])->whereNumber('native');
+    Route::post('sab/purchase-reviews/native/{native}/decisions/{action}', [\Modules\Accounting\Http\Controllers\PurchaseClaimReviewController::class, 'decide'])->middleware([RequirePermission::class . ':integration', RequirePermission::class . ':review'])->whereNumber('native')->whereIn('action', ['accredit', 'revoke']);
+    Route::get('sab/purchase-reviews/{id}', [\Modules\Accounting\Http\Controllers\PurchaseClaimReviewController::class, 'show'])->middleware([RequirePermission::class . ':integration', RequirePermission::class . ':review'])->whereUuid('id');
     Route::get('documents', [\Modules\Accounting\Http\Controllers\DocumentController::class, 'index'])->middleware(RequirePermission::class . ':read');
     Route::post('documents', [\Modules\Accounting\Http\Controllers\DocumentController::class, 'store'])->middleware(RequirePermission::class . ':documents');
     Route::get('documents/{id}', [\Modules\Accounting\Http\Controllers\DocumentController::class, 'show'])->middleware(RequirePermission::class . ':read')->whereUuid('id');
@@ -101,6 +162,7 @@ Route::prefix('companies/{company}')->whereUuid('company')->middleware([SessionV
     Route::post('documents/{id}/validate', [\Modules\Accounting\Http\Controllers\DocumentController::class, 'validateDocument'])->middleware(RequirePermission::class . ':review')->whereUuid('id');
     Route::post('documents/{id}/propose', [\Modules\Accounting\Http\Controllers\DocumentController::class, 'propose'])->middleware(RequirePermission::class . ':draft')->whereUuid('id');
     Route::post('offline/prepare', [OfflineController::class, 'prepare'])->middleware(RequirePermission::class . ':local');
+    Route::get('offline/authorization/{device}', [OfflineController::class, 'authorization'])->middleware(RequirePermission::class . ':local')->whereUuid('device');
     Route::post('offline/sync', [OfflineController::class, 'sync'])->middleware(RequirePermission::class . ':local');
     Route::get('offline/devices', [OfflineController::class, 'devices'])->middleware(RequirePermission::class . ':local');
     Route::post('offline/devices/{id}/revoke', [OfflineController::class, 'revoke'])->middleware(RequirePermission::class . ':local')->whereUuid('id');

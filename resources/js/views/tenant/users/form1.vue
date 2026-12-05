@@ -640,7 +640,34 @@
                 </el-tab-pane>
 
             </el-tabs>
+            <fieldset v-if="accountingOptions" class="mt-3">
+                <legend class="h6">Contabilidad</legend>
+                <el-checkbox v-model="accounting.active">Habilitar BenahiaContable</el-checkbox>
+                <p class="small text-muted mb-2">{{ accountingOptions.book }}</p>
+                <div v-if="accounting.active" class="form-group">
+                    <span class="control-label d-block">Roles contables</span>
+                    <el-checkbox-group v-model="accounting.roles" aria-label="Roles contables">
+                        <el-checkbox v-for="role in accountingOptions.roles" :key="role" :label="role">
+                            {{ accountingRoleLabels[role] }}
+                        </el-checkbox>
+                    </el-checkbox-group>
+                </div>
+                <div v-if="accountingChanged" class="row">
+                    <div class="form-group col-md-8">
+                        <label class="control-label" for="accounting-access-reason">Motivo del cambio</label>
+                        <el-input id="accounting-access-reason" v-model="accounting.reason" maxlength="1000"></el-input>
+                    </div>
+                    <div v-if="accountingOptions.mfa_required !== false" class="form-group col-md-4">
+                        <label class="control-label" for="accounting-access-code">Código de verificación</label>
+                        <el-input id="accounting-access-code" v-model="accounting.code"
+                                  maxlength="16" autocomplete="one-time-code"></el-input>
+                        <small class="form-text text-muted">Usa el código de 6 dígitos de tu autenticador o un código de recuperación de BenahiaContable.</small>
+                    </div>
+                </div>
+            </fieldset>
         </div>
+        <el-alert v-if="saveError" class="mt-3" type="error" :closable="false" show-icon
+                  :title="saveError" role="alert"></el-alert>
         <div class="form-actions text-end mt-4">
             <el-button class="second-buton me-2" @click.prevent="close()">Cancelar</el-button>
             <el-button :loading="loading_submit" native-type="submit" type="primary"
@@ -666,6 +693,14 @@ export default {
             loading_submit: false,
             titleDialog: null,
             resource: "users",
+            accountingOptions: null,
+            saveError: '',
+            accounting: { active: false, roles: ['viewer'], version: null, reason: '', code: '' },
+            savedAccounting: { active: false, roles: ['viewer'] },
+            accountingRoleLabels: {
+                viewer: 'Consulta', auxiliary: 'Auxiliar', accountant: 'Contador',
+                auditor: 'Auditor', admin: 'Administrador contable',
+            },
             errors: {},
             zones:[],
             form: {
@@ -713,6 +748,13 @@ export default {
             // no-op kept intentionally
         },
         computed: {
+            accountingChanged() {
+                if (!this.accountingOptions) return false
+                if (this.accounting.active !== this.savedAccounting.active) return true
+                return this.accounting.active &&
+                    [...this.accounting.roles].sort().join(',') !== [...this.savedAccounting.roles].sort().join(',')
+            },
+
             splitModules() {
                 const half = Math.ceil(this.modules.length / 2);
                 return {
@@ -724,6 +766,7 @@ export default {
     async created() {
         await this.$http.get(`/${this.resource}/tables`).then((response) => {
             this.modules = response.data.modules;
+            this.accountingOptions = response.data.benahiacontable;
             this.establishments = response.data.establishments;
             this.zones = response.data.zones;
             this.types = response.data.types;
@@ -776,11 +819,7 @@ export default {
                     }
                 })
                 .catch((error) => {
-                    if (error.response.status === 422) {
-                        this.errors = error.response.data;
-                    } else {
-                        this.$message.error(error.response.data.message);
-                    }
+                    this.$message.error(error.response?.data?.message || 'No se pudo actualizar el token.');
                     this.loading_submit = false;
 
                 })
@@ -874,6 +913,8 @@ export default {
 
 
         initForm() {
+            this.saveError = '';
+            this.loadAccounting();
             this.errors = {};
             this.form = {
                 id: null,
@@ -1004,6 +1045,11 @@ export default {
         {
             return _.filter(this.series, { document_type_id : document_type_id })
         },
+        loadAccounting(value = {}) {
+            const { active = false, roles = ['viewer'], version = null } = value
+            this.accounting = { active, roles: [...roles], version, reason: '', code: '' }
+            this.savedAccounting = { active, roles: [...roles] }
+        },
         async create() {
             this.titleDialog = this.recordId ? "Editar Usuario" : "Nuevo Usuario"
 
@@ -1015,6 +1061,7 @@ export default {
                     .get(`/${this.resource}/record/${this.recordId}`)
                     .then((response) => {
                         this.form = response.data.data;
+                        this.loadAccounting(response.data.benahiacontable)
                         // Normalizar bot_enabled (puede venir 1/0/null del backend
                         // y el-switch necesita boolean estricto para reflejar bien).
                         this.form.bot_enabled = !!response.data.data.bot_enabled;
@@ -1071,6 +1118,8 @@ export default {
             })
         },
         submit() {
+            this.saveError = '';
+            this.errors = {};
             const leftNodes = this.$refs.treeLeft ? this.$refs.treeLeft.getCheckedNodes() : [];
             const rightNodes = this.$refs.treeRight ? this.$refs.treeRight.getCheckedNodes() : [];
             const modulesAndLevelsSelecteds = leftNodes.concat(rightNodes);
@@ -1099,9 +1148,30 @@ export default {
 
             if (this.form.multiple_default_document_types && this.form.default_document_types.length == 0) return this.$message.error('Debe agregar al menos un tipo de documento por defecto')
 
+            const payload = { ...this.form }
+            delete payload.api_token
+            if (this.accountingChanged) {
+                const requiresCode = this.accountingOptions?.mfa_required !== false
+                const code = this.accounting.code.trim().toLowerCase()
+                if (requiresCode && !/^(?:[0-9]{6}|[a-f0-9]{16})$/.test(code)) {
+                    this.saveError = 'Introduce un código de 6 dígitos del autenticador o un código de recuperación de 16 caracteres.'
+                    return
+                }
+                if (this.accounting.active && !this.accounting.roles.length)
+                    return this.$message.error('Selecciona al menos un rol contable.')
+                if (this.accounting.reason.trim().length < 10)
+                    return this.$message.error('Indica el motivo del cambio (al menos 10 caracteres).')
+                payload.benahiacontable = {
+                    active: this.accounting.active,
+                    version: this.accounting.version,
+                    roles: this.accounting.active ? this.accounting.roles : this.savedAccounting.roles,
+                    reason: this.accounting.reason.trim(),
+                    ...(requiresCode ? { code } : {}),
+                }
+            }
             this.loading_submit = true;
             this.$http
-                .post(`/${this.resource}`, this.form)
+                .post(`/${this.resource}`, payload)
                 .then((response) => {
                     if (response.data.success) {
                         this.form.password = null;
@@ -1110,15 +1180,15 @@ export default {
                         this.$eventHub.$emit("reloadData");
                         this.close();
                     } else {
-                        this.$message.error(response.data.message);
+                        this.saveError = response.data.message || 'No se pudo guardar el usuario.';
                     }
                 })
                 .catch((error) => {
-                    if (error.response.status === 422) {
-                        this.errors = error.response.data;
-                    } else {
-                        this.$message.error(error.response.data.message);
-                    }
+                    const body = error.response?.data;
+                    this.errors = body?.errors || {};
+                    this.saveError = Object.values(this.errors).flat()[0] ||
+                        body?.message || 'No se pudo guardar el usuario.';
+                    if (body?.code === 'INVALID_MFA') this.accounting.code = '';
                 })
                 .then(() => {
                     this.loading_submit = false;

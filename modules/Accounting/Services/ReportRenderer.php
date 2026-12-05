@@ -5,13 +5,13 @@ namespace Modules\Accounting\Services;
 use Brick\Math\BigDecimal;
 use Modules\Accounting\Domain\ApiProblem;
 use Modules\Accounting\Models\ReportJob;
-use Modules\Accounting\Support\{ReportSchema, TextWorkbook};
+use Modules\Accounting\Support\{ReportSchema, SpreadsheetText, TextWorkbook};
 
 final class ReportRenderer
 {
     public function revision(): string
     {
-        return hash('sha256', file_get_contents(__FILE__) . file_get_contents(dirname(__DIR__) . '/Support/TextWorkbook.php') . file_get_contents(dirname(__DIR__) . '/Support/ReportSchema.php'));
+        return hash('sha256', file_get_contents(__FILE__) . file_get_contents(dirname(__DIR__) . '/Support/TextWorkbook.php') . file_get_contents(dirname(__DIR__) . '/Support/ReportSchema.php') . file_get_contents(dirname(__DIR__) . '/Support/SpreadsheetText.php'));
     }
 
     public function write(ReportJob $job, string $format, string $target): void
@@ -29,7 +29,8 @@ final class ReportRenderer
         if ($value === null || $value === '') { return ''; }
         $text = TextWorkbook::text($value);
         if ($column['type'] === 'money') { return (string) BigDecimal::of($text)->toScale(2); }
-        $labels = ['asset' => 'Activo', 'liability' => 'Pasivo', 'equity' => 'Patrimonio', 'income' => 'Ingresos', 'cost' => 'Costos', 'expense' => 'Gastos', 'receivable' => 'Por cobrar', 'payable' => 'Por pagar', 'open' => 'Abierta', 'settled' => 'Liquidada', 'resolved' => 'Resuelta', 'draft' => 'Borrador', 'received' => 'Recibido', 'validated' => 'Validado', 'source_changed' => 'Origen modificado', 'changed' => 'Origen modificado', 'proposed' => 'Propuesto', 'posted' => 'Contabilizado', 'excluded' => 'Excluido', 'opening_antecedent' => 'Antecedente de apertura', 'sale_invoice' => 'Factura de venta', 'purchase_invoice' => 'Factura de compra', 'sale_credit_note' => 'Nota de crédito de venta', 'sale_debit_note' => 'Nota de débito de venta', 'purchase_credit_note' => 'Nota de crédito de compra', 'purchase_debit_note' => 'Nota de débito de compra', 'manual' => 'Manual', 'pro9' => 'SAB'];
+        $labels = ['asset' => 'Activo', 'liability' => 'Pasivo', 'equity' => 'Patrimonio', 'income' => 'Ingresos', 'cost' => 'Costos', 'expense' => 'Gastos', 'receivable' => 'Por cobrar', 'payable' => 'Por pagar', 'open' => 'Abierta', 'settled' => 'Liquidada', 'resolved' => 'Resuelta', 'draft' => 'Borrador', 'received' => 'Recibido', 'validated' => 'Validado', 'source_changed' => 'Origen modificado', 'changed' => 'Origen modificado', 'proposed' => 'Propuesto', 'posted' => 'Contabilizado', 'excluded' => 'Excluido', 'opening_antecedent' => 'Antecedente de apertura', 'sale_invoice' => 'Factura de venta', 'purchase_invoice' => 'Factura de compra', 'sale_credit_note' => 'Nota de crédito de venta', 'sale_debit_note' => 'Nota de débito de venta', 'purchase_credit_note' => 'Nota de crédito de compra', 'purchase_debit_note' => 'Nota de débito de compra', 'manual' => 'Manual', 'pro9' => 'SAB', 'sab' => 'SAB'];
+        if ($column['key'] === 'nature') { return \Modules\Accounting\Domain\OpenItemNature::label($text); }
         return in_array($column['key'], ['kind', 'report_group', 'side', 'status', 'status_at_cutoff', 'origin'], true) ? ($labels[$text] ?? $text) : $text;
     }
 
@@ -48,10 +49,10 @@ final class ReportRenderer
         return $out;
     }
 
-    private function csvSafe(string $value, bool $decimal = false): string
+    private function currencyGroupDetail(array $group): string
     {
-        if ($decimal && preg_match('/^-?[0-9]+(?:\.[0-9]+)?$/D', $value)) { return $value; }
-        return preg_match('/^(?:[\s\p{Z}]*[=+@\-\x{FF1D}\x{FF0B}\x{FF0D}\x{FF20}]|[\t\r\n])/u', $value) ? "'" . $value : $value;
+        $key = array_key_exists('nature', $group) ? 'nature' : 'status';
+        return $this->display(['key' => $key, 'type' => 'text'], $group[$key] ?? '');
     }
 
     private function csv(ReportJob $job, string $target): void
@@ -66,19 +67,19 @@ final class ReportRenderer
             foreach (app(ReportExportService::class)->read($job) as $record) {
                 if ($record['type'] === 'header') {
                     $header = $record['report']; $columns = $header['columns'];
-                    $prefix = array_map(fn($v) => $this->csvSafe((string) $v), [$header['company']['name'], $header['company']['tax_id'], $header['generated_at'], $header['format_version'], $header['data_version'], $header['title'], $job->id, $job->sha256, json_encode($header['filter_labels'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+                    $prefix = array_map(fn($v) => SpreadsheetText::csv((string) $v), [$header['company']['name'], $header['company']['tax_id'], $header['generated_at'], $header['format_version'], $header['data_version'], $header['title'], $job->id, $job->sha256, json_encode($header['filter_labels'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
                     fputcsv($file, ['Tipo de registro', 'Empresa', 'RIF', 'Generado', 'Versión formato', 'Versión datos', 'Informe', 'ID versión conservada', 'Huella datos', 'Filtros', ...array_column($columns, 'label'), 'Control', 'Valor de control / nota'], ';', '"', '');
-                    foreach ($this->metadata($job, $header) as $key => $value) { fputcsv($file, ['identificacion', ...$prefix, ...array_fill(0, count($columns), ''), $key, $this->csvSafe($value)], ';', '"', ''); }
+                    foreach ($this->metadata($job, $header) as $key => $value) { fputcsv($file, ['identificacion', ...$prefix, ...array_fill(0, count($columns), ''), $key, SpreadsheetText::csv($value)], ';', '"', ''); }
                     foreach ($header['opening_groups'] ?? [] as $group) {
                         $data = [...$group, 'balance' => $group['opening']];
-                        fputcsv($file, ['saldo_inicial', ...$prefix, ...array_map(fn($c) => $this->csvSafe($this->display($c, $data[$c['key']] ?? ''), in_array($c['type'], ['money', 'decimal'], true)), $columns), 'Saldo inicial del grupo VES', $group['opening']], ';', '"', '');
+                        fputcsv($file, ['saldo_inicial', ...$prefix, ...array_map(fn($c) => SpreadsheetText::csv($this->display($c, $data[$c['key']] ?? ''), in_array($c['type'], ['money', 'decimal'], true)), $columns), 'Saldo inicial del grupo VES', $group['opening']], ';', '"', '');
                     }
                 } elseif ($record['type'] === 'row') {
-                    fputcsv($file, ['detalle', ...$prefix, ...array_map(fn($c) => $this->csvSafe($this->display($c, $record['row'][$c['key']] ?? ''), in_array($c['type'], ['money', 'decimal'], true)), $columns), '', ''], ';', '"', '');
+                    fputcsv($file, ['detalle', ...$prefix, ...array_map(fn($c) => SpreadsheetText::csv($this->display($c, $record['row'][$c['key']] ?? ''), in_array($c['type'], ['money', 'decimal'], true)), $columns), '', ''], ';', '"', '');
                 } elseif ($record['type'] === 'footer') {
-                    foreach ($this->controls($header) as $key => $value) { fputcsv($file, ['control', ...$prefix, ...array_fill(0, count($columns), ''), $key, $this->csvSafe($value, true)], ';', '"', ''); }
+                    foreach ($this->controls($header) as $key => $value) { fputcsv($file, ['control', ...$prefix, ...array_fill(0, count($columns), ''), $key, SpreadsheetText::csv($value, true)], ';', '"', ''); }
                     foreach ($header['currency_totals'] ?? [] as $group) {
-                        fputcsv($file, ['control_moneda', ...$prefix, ...array_fill(0, count($columns), ''), $this->csvSafe(json_encode(array_diff_key($group, ['amount' => true]), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)), $this->csvSafe((string) $group['amount'], true)], ';', '"', '');
+                        fputcsv($file, ['control_moneda', ...$prefix, ...array_fill(0, count($columns), ''), SpreadsheetText::csv(json_encode(array_diff_key($group, ['amount' => true]), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)), SpreadsheetText::csv((string) $group['amount'], true)], ';', '"', '');
                     }
                     fputcsv($file, ['nota', ...$prefix, ...array_fill(0, count($columns), ''), 'Lectura CSV', 'Filtra Tipo de registro = detalle para los movimientos. Los controles y saldos iniciales se identifican por separado. Importa RIF, referencias e importes como texto para que la hoja de cálculo conserve todos los dígitos; los textos con prefijo de fórmula se protegen con apóstrofo.'], ';', '"', '');
                 }
@@ -120,8 +121,12 @@ final class ReportRenderer
                         foreach ($header['opening_groups'] as $group) { $book->row([$group['account_code'], $group['account_name'], $group['party_tax_id'] ?? '', $group['party_name'] ?? '', $group['opening']]); }
                     }
                     if (!empty($header['currency_totals'])) {
-                        $book->sheet('Controles por moneda', [26, 34, 30, 40]); $book->row(['Moneda', 'Tipo / auxiliar', 'Estado', 'Importe original'], true);
-                        foreach ($header['currency_totals'] as $group) { $book->row([$group['currency'], $group['kind'] ?? $group['side'] ?? '', $group['status'] ?? '', $group['amount']]); }
+                        $heading = isset($header['currency_totals'][0]['nature']) ? 'Naturaleza' : 'Estado';
+                        $book->sheet('Controles por moneda', [26, 34, 30, 40]); $book->row(['Moneda', 'Tipo / auxiliar', $heading, 'Importe original'], true);
+                        foreach ($header['currency_totals'] as $group) {
+                            $detail = isset($group['nature']) ? $this->currencyGroupDetail($group) : ($group['status'] ?? '');
+                            $book->row([$group['currency'], $group['kind'] ?? $group['side'] ?? '', $detail, $group['amount']]);
+                        }
                     }
                     $book->sheet('Versiones de períodos', [20, 20, 20, 25, 48]); $book->row(['Ejercicio', 'Mes', 'Versión', 'Estado', 'Huella del cierre'], true);
                     foreach ($header['period_versions'] as $period) { $book->row([(string) $period['year'], (string) $period['month'], (string) $period['version'], $period['status'], $period['close_snapshot']['sha256'] ?? '']); }
@@ -170,7 +175,7 @@ final class ReportRenderer
                         'ledger' => ['accounting_date', 'reference', 'concept', 'debit', 'credit', 'balance'],
                         'auxiliary' => ['accounting_date', 'account_code', 'party_name', 'reference', 'debit', 'credit', 'balance'],
                         'trial-balance' => ['code', 'name', 'opening', 'debit', 'credit', 'balance'],
-                        'open-items' => ['account_code', 'party_name', 'reference', 'currency', 'remaining_original', 'remaining_book'],
+                        'open-items' => ['account_code', 'party_name', 'reference', 'nature', 'currency', 'remaining_original', 'remaining_book'],
                         'documents' => ['issue_date', 'number', 'party_name', 'status', 'currency', 'total'],
                         default => array_column($columns, 'key'),
                     };
@@ -214,8 +219,9 @@ final class ReportRenderer
                         $pdf->WriteHTML($html . '</tbody></table>');
                     }
                     if (!empty($header['currency_totals'])) {
-                        $html = '<h2>Controles por moneda y tipo</h2><table><thead><tr><th>Moneda</th><th>Tipo / auxiliar</th><th>Estado</th><th>Importe original</th></tr></thead><tbody>';
-                        foreach ($header['currency_totals'] as $group) { $html .= '<tr><td>' . $this->html($group['currency']) . '</td><td>' . $this->html($this->display(['key' => 'kind', 'type' => 'text'], $group['kind'] ?? $group['side'] ?? '')) . '</td><td>' . $this->html($this->display(['key' => 'status', 'type' => 'text'], $group['status'] ?? '')) . '</td><td class="amount">' . $this->html($this->pdfNumber($group['amount'], 'decimal')) . '</td></tr>'; }
+                        $heading = isset($header['currency_totals'][0]['nature']) ? 'Naturaleza' : 'Estado';
+                        $html = '<h2>Controles por moneda y tipo</h2><table><thead><tr><th>Moneda</th><th>Tipo / auxiliar</th><th>' . $heading . '</th><th>Importe original</th></tr></thead><tbody>';
+                        foreach ($header['currency_totals'] as $group) { $html .= '<tr><td>' . $this->html($group['currency']) . '</td><td>' . $this->html($this->display(['key' => 'kind', 'type' => 'text'], $group['kind'] ?? $group['side'] ?? '')) . '</td><td>' . $this->html($this->currencyGroupDetail($group)) . '</td><td class="amount">' . $this->html($this->pdfNumber($group['amount'], 'decimal')) . '</td></tr>'; }
                         $pdf->WriteHTML($html . '</tbody></table>');
                     }
                     $pdf->WriteHTML('<div class="meta">ID de versión: ' . $this->html($job->id) . '<br>Huella SHA-256 de datos: ' . $this->html($job->sha256) . '<br>Huella de clasificación: ' . $this->html($header['presentation_hash']) . '<br>' . $this->html($header['opening_note'] ?? '') . '<br>' . $this->html($header['basis_note'] ?? '') . '</div>');
