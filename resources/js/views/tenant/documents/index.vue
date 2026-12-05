@@ -316,7 +316,12 @@
                         <!-- ########## INICIO CAMBIO IGV A IVA -->
                         <td v-if="col.visible && col.key === 'total'" :key="col.key" class="text-end">{{ row.currency_type_symbol }} {{ formatDecimal(row.total) }} <template v-if="columns.total_igv && columns.total_igv.visible"><br> <small class="text-muted">IVA {{ row.currency_type_symbol }} {{ displayUnitPrice(row, 'total_igv', { group: ',' }) }}</small></template></td>
                         <!-- ######### FIN CAMBIO IGV A IVA -->
-                        <td v-if="col.visible && col.key === 'balance'" :key="col.key" class="text-end" :class="{ 'text-warning': hasOpenBalance(row), 'text-success': !hasOpenBalance(row) && row.balance == 0 }">{{ row.currency_type_symbol }} {{ formatDecimal(row.balance) }}</td>
+                        <td v-if="col.visible && col.key === 'balance'" :key="col.key" class="text-end" :class="{ 'text-warning': hasOpenBalance(row), 'text-success': !hasOpenBalance(row) && row.balance == 0 }">{{ row.currency_type_symbol }} {{ formatDecimal(row.balance) }}
+                            <template v-if="row.credit_settlement">
+                                <small v-if="row.credit_settlement.refund_pending !== '0.00'" class="d-block">A favor · devolución pendiente {{ row.currency_type_symbol }} {{ formatDecimal(row.credit_settlement.refund_pending) }}</small>
+                                <small v-if="row.credit_settlement.refund_recorded !== '0.00'" class="d-block">Devolución registrada {{ row.currency_type_symbol }} {{ formatDecimal(row.credit_settlement.refund_recorded) }}</small>
+                            </template>
+                        </td>
                         <td v-if="col.visible && col.key === 'purchase_order'" :key="col.key">{{ row.purchase_order }}</td>
                         <td v-if="col.visible && col.key === 'actions' && typeUser != 'integrator'" :key="col.key" class="text-end" @click.stop>
                         <el-dropdown trigger="click" size="small">

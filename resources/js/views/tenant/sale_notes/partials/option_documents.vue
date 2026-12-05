@@ -281,6 +281,7 @@
 </template>
 
 <script>
+import { postInvoiceWithSaleNoteIgtf } from '@helpers/collect-sale-note-igtf';
 import { hasNamedSeries } from '@helpers/document-series';
 
     import DocumentOptions from '../../documents/partials/options.vue'
@@ -640,9 +641,10 @@ import { hasNamedSeries } from '@helpers/document-series';
                 if (!this.ensureItemsLotsForSubmit()) return;
                 this.loading_submit = true;
 
-                await this.$http.post(`/${this.resource_documents}`, {
+                await postInvoiceWithSaleNoteIgtf(this, `/${this.resource_documents}`, {
                     ...this.document, fee: this.document.payment_condition_id === '02' ? this.document.fee : [],
                 }).then( async (response) => {
+                        if (!response) return;
                         if (response.data.success) {
                             this.documentNewId = response.data.data.id;
                             let response_sent = response

@@ -89,7 +89,11 @@ final class PdfAmounts
             || (!$advance->isZero() && !$advance->isEqualTo(Decimal::read($record,'total_prepayment')))) return $original;
         $payable=Decimal::of(Decimal::represent($total,2));
         $grossDisplay=$payable->plus(Decimal::of(Decimal::represent($advance,2)));
-        [$net,$tax,$additional]=array_map([Decimal::class,'of'],Decimal::allocate($grossDisplay,[$value,$iva,$other],2));
+        $components = [$value, $iva, $other];
+        $rounded = array_map(static fn ($amount) => Decimal::of(Decimal::represent($amount, 2)), $components);
+        [$net, $tax, $additional] = Decimal::sum($rounded)->isEqualTo($grossDisplay)
+            ? $rounded
+            : array_map([Decimal::class, 'of'], Decimal::allocate($grossDisplay, $components, 2));
         $values=['total'=>$payable,'total_value'=>$net,'total_igv'=>$tax,'total_other_taxes'=>$additional,'total_taxes'=>$tax->plus($additional)];
         // Reconcile the displayed bases with the net value and its non-base adjustments.
         $bases=[];

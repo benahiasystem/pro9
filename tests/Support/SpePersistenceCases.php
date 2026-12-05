@@ -699,7 +699,7 @@ trait SpePersistenceCases
         ];
     }
 
-    public function test_spe_invoice_reuses_a_sale_note_receipt_without_new_igtf(): void
+    public function test_spe_credit_invoice_collects_only_igtf_on_the_paid_portion_when_converting_a_sale_note(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
         $db->table('configurations')->update(['auto_send_hka'=>false]);
@@ -717,14 +717,152 @@ trait SpePersistenceCases
         $input['sale_note_id']=$note->id;$input['payment_condition_id']='02';
         $input['fee']=[['date'=>'2026-10-10','currency_type_id'=>'VES','amount'=>'182']];
         $input['payments']=[\App\Http\Resources\Tenant\SaleNoteResource::getTransformPayments(collect([$source]))->first()];
+        $input['sale_note_igtf_confirmation'] = $this->saleNoteIgtfQuote(fn () => (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input), '0.15');
         $document=(new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
         $receipt=$document->payments()->whereNull('receipt_parent_id')->firstOrFail();
         self::assertSame('not_applicable',$receipt->igtf_status);
         self::assertTrue($receipt->exactValue('tax_amount')->isZero());
         self::assertSame((string)$source->id,$receipt->payment_method_snapshot['receipt_origin']['id']);
-        self::assertSame(0,$document->taxes()->where('tax_kind','IGTF')->count());
-        self::assertSame(1,$db->table('global_payments')->count());
+        self::assertSame(1,$document->taxes()->where('tax_kind','IGTF')->count());
+        self::assertSame(2,$db->table('global_payments')->count());
         self::assertEquals('182',$document->balance);
+    }
+
+    public function test_spe_mixed_cash_at_fixed_rate_keeps_recorded_receipt_and_pdf_totals(): void
+    {
+        [$db, $app, $input] = $this->bootHkaFixture();
+        $db->table('configurations')->update(['auto_send_hka' => false]);
+        $company = Company::firstOrFail();
+        $company->forceFill(['fiscal_emission_mode' => 'free_form', 'igtf_enabled' => true, 'igtf_rate' => 3])->save();
+        FiscalProfileService::store($company, SpeProfiles::profile());
+        $input['exchange_rate_sale'] = '935.4819';
+        $input['items'][0]['unit_price'] = '935.48';
+        $input['items'][0]['quantity'] = '1';
+        $input['items'][] = $input['items'][0];
+        $input['customer']['identity_document_type'] = ['description' => 'Venezolano'];
+        $input['payments'] = [];
+        foreach ([['01', 'VES', '935.48', '935.48', '0.00'], ['10', 'USD', '1.00', '1.03', '0.03']] as [$method, $currency, $principal, $tender, $tax]) {
+            $input['payments'][] = ['date_of_payment' => '2026-09-10', 'payment_method_type_id' => $method,
+                'currency_type_id' => $currency, 'exchange_rate' => '935.4819', 'original_amount' => $principal,
+                'payment' => '935.48', 'tendered_amount' => $tender, 'quoted_tax_amount' => $tax,
+                'payment_destination_id' => 'cash', 'operation_key' => (string) Str::uuid()];
+        }
+        $invoice = (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
+        $sale = new \App\Models\Tenant\SellnowSale();
+        $sale->forceFill(['document_id' => $invoice->id, 'result' => ['data' => ['id' => $invoice->id]],
+            'envelope' => ['recorded_at' => '2026-09-10T12:00:00-04:00']]);
+        $operation = new \App\Services\Sellnow\SaleOperations();
+        $summary = $operation->view($sale)['result']['data']['receipt_summary'];
+        self::assertSame('1870.96', $summary['principal_due']);
+        self::assertSame('28.06', $summary['tax_in_document_currency']);
+        self::assertSame('1899.02', $summary['total_with_tax']);
+        self::assertSame('0.00', $summary['balance']);
+        self::assertSame(['VES', 'USD'], array_column($summary['payments'], 'currency_type_id'));
+        self::assertSame(['935.48', '1.03'], array_column($summary['payments'], 'tendered_amount'));
+        self::assertSame(['935.48', '1.00'], array_column($summary['payments'], 'original_amount'));
+        self::assertSame(['0.00', '0.03'], array_column($summary['payments'], 'tax_amount'));
+        self::assertSame($summary, $operation->view($sale)['result']['data']['receipt_summary']);
+        self::assertSame(2, $db->table('global_payments')->count());
+
+        $app->instance('url', new \Illuminate\Routing\UrlGenerator($app['router']->getRoutes(), $app['request'], public_path()));
+        \Illuminate\Support\Facades\Facade::clearResolvedInstance('url');
+        $views = sys_get_temp_dir().'/'.$db->getDatabaseName().'/mixed-invoice-views';
+        mkdir($views, 0700, true);
+        config(['view.compiled' => $views, 'view.paths' => [resource_path('views')],
+            'filesystems.disks.public' => ['driver' => 'local', 'root' => sys_get_temp_dir()]]);
+        $app->register(\Illuminate\View\ViewServiceProvider::class);
+        foreach (['a4', 'ticket'] as $format) {
+            $bytes = (new \App\CoreFacturalo\Facturalo())->createPdf($invoice, 'invoice', $format, 'string');
+            $process = new \Symfony\Component\Process\Process(['pdftotext', '-layout', '-', '-']);
+            $text = $process->setInput($bytes)->mustRun()->getOutput();
+            foreach (['1,612.90', '258.06', '1,870.96', '28.06', '1,899.02'] as $expected) {
+                self::assertStringContainsString($expected, $text, $format);
+            }
+        }
+    }
+
+    public function test_spe_paid_cash_usd_sale_note_requires_collection_and_keeps_one_principal_movement(): void
+    {
+        [$db, $app, $input] = $this->bootHkaFixture();
+        $db->table('configurations')->update(['auto_send_hka' => false]);
+        $company = Company::firstOrFail();
+        $company->forceFill(['igtf_enabled' => true, 'igtf_rate' => 3])->save();
+        FiscalProfileService::store($company, SpeProfiles::profile());
+        $controller = new \App\Http\Controllers\Tenant\SaleNoteController();
+        $input['exchange_rate_sale'] = '935.4819';
+        $input['items'][0]['unit_price'] = '935.48';
+        $input['total'] = '1870.96';
+        $saleInput = array_replace($input, ['id' => null, 'series' => 'NV01', 'document_type_id' => '80', 'prefix' => 'NV', 'payments' => []]);
+        $note = \App\Models\Tenant\SaleNote::create($controller->mergeData($saleInput));
+        foreach ($input['items'] as $line) $note->items()->create($line);
+        $controller->savePayments($note, [['date_of_payment' => '2026-09-10', 'payment_method_type_id' => '10',
+            'payment_destination_id' => 'cash', 'currency_type_id' => 'USD', 'original_amount' => '2',
+            'exchange_rate' => '935.4819', 'payment' => '1870.96']]);
+
+        $source = $note->payments()->firstOrFail();
+        self::assertTrue($source->exactValue('original_amount')->isEqualTo('2'));
+        self::assertTrue($source->exactValue('payment')->isEqualTo('1870.96'));
+        self::assertNull($source->igtf_status);
+        self::assertTrue(\App\Support\Exact\SaleNoteBalance::values($note->fresh())['total_difference']->isZero());
+        self::assertSame(0, $db->table('documents')->count());
+        self::assertSame(1, $db->table('global_payments')->count());
+
+        $request = new \Illuminate\Http\Request([
+            'codigo_tipo_documento' => '01', 'serie_documento' => 'FF01', 'numero_documento' => '#',
+            'fecha_de_emision' => '2026-09-10', 'hora_de_emision' => '12:00:00',
+            'fecha_de_vencimiento' => '2026-09-10', 'codigo_condicion_de_pago' => '01',
+        ]);
+        $this->saleNoteIgtfQuote(fn () => (new \App\Http\Controllers\Tenant\Api\SaleNoteController())->generateCPE($request, $note->id), '0.06');
+        self::assertSame(0, $db->table('documents')->count());
+        self::assertSame(1, $db->table('global_payments')->count());
+        self::assertNull($note->fresh()->document_id);
+
+        $input['sale_note_id'] = $note->id;
+        $input['payments'] = [\App\Http\Resources\Tenant\SaleNoteResource::getTransformPayments(collect([$source]))->first()];
+        $input['sale_note_igtf_confirmation'] = 'invalid-approval';
+        $save = fn (array $data) => (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($data)->getDocument()->fresh();
+        $input['sale_note_igtf_confirmation'] = $this->saleNoteIgtfQuote(fn () => $save($input), '0.06');
+        self::assertSame(0, $db->table('documents')->count());
+        self::assertSame(1, $db->table('global_payments')->count());
+
+        $invoice = $save($input);
+        self::assertTrue($invoice->exactBalance()->isZero());
+        self::assertSame('1927.09', \App\Support\Exact\Decimal::represent($invoice->exactValue('total_payable'), 2, true));
+        self::assertSame(1, $invoice->taxes()->where('tax_kind', 'IGTF')->count());
+        self::assertSame((string) $source->id, $invoice->payments->first()->payment_method_snapshot['receipt_origin']['id']);
+        self::assertSame($source->getRawOriginal(), $source->fresh()->getRawOriginal());
+
+        $taxReceipt = $invoice->payments()->whereNull('receipt_parent_id')->where('igtf_status', 'subject')->firstOrFail();
+        self::assertTrue($taxReceipt->exactValue('original_amount')->isZero());
+        self::assertTrue($taxReceipt->exactValue('tax_amount')->isEqualTo('0.06'));
+        self::assertTrue($taxReceipt->exactValue('payment')->isZero());
+        self::assertSame('USD', $taxReceipt->global_payment->payment->currency_type_id);
+        self::assertSame('0.06', \App\Services\Payments\Movement::row($taxReceipt->global_payment)['amount']);
+        self::assertSame(2, $db->table('global_payments')->count());
+
+        try {
+            $save($input);
+            self::fail('No se puede facturar ni cobrar otra vez la misma nota.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            self::assertArrayHasKey('sale_notes_relateds', $exception->errors());
+        }
+        self::assertSame(1, $db->table('documents')->count());
+        self::assertSame(2, $db->table('global_payments')->count());
+    }
+
+    private function saleNoteIgtfQuote(callable $convert, string $amount): string
+    {
+        try {
+            $convert();
+            self::fail('La factura no se puede emitir hasta confirmar el cobro de IGTF.');
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $exception) {
+            $quote = $exception->getResponse()->getData(true);
+            self::assertSame(409, $exception->getResponse()->getStatusCode());
+            self::assertSame('SALE_NOTE_IGTF_REQUIRED', $quote['code']);
+            self::assertSame($amount, $quote['collection']['amount']);
+            self::assertSame('USD', $quote['collection']['currency']);
+            return $quote['collection']['confirmation'];
+        }
     }
 
     private function fakeSpeHka($db, $app, &$sent, &$mode): void

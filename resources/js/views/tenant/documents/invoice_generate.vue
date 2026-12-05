@@ -2742,6 +2742,7 @@
 </style>
     <!-- ######## FIN CAMBIO GEOPOLITICO VENEZUELA -->
 <script>
+import { postInvoiceWithSaleNoteIgtf } from '@helpers/collect-sale-note-igtf';
 import { confirmInvoiceSourcePrice } from '@helpers/confirm-invoice-source-price';
 import {selectPrepayment, updatePrepaymentInput, applyPrepaymentDiscount} from '../../../helpers/exact-prepayments'
 import invoicePrepayments from '../../../mixins/invoice-prepayments'
@@ -6412,9 +6413,9 @@ export default {
             if (this.isUpdate) {
                 path = `/${this.resource}/${this.form.id}/update`;
             }
-            this.$http
-                .post(path, payload)
+            postInvoiceWithSaleNoteIgtf(this, path, payload)
                 .then(async (response) => {
+                    if (!response) return;
                     if (response.data.success) {
                         saleCreated = true;
                         this.documentNewId = response.data.data.id;

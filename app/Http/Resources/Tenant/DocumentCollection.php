@@ -102,6 +102,7 @@ class DocumentCollection extends ResourceCollection
             $total_payment = \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::sum($row->payments->map(fn ($payment) => $payment->exactValue('payment'))));
 
             $balance = $row->exactBalance();
+            $creditSettlement = \App\Services\Fiscal\NoteRefund::invoiceSummary($row, $balance);
 
             $linkedNotes = $saleNotesByDocument->get($row->id, collect());
             $sourceNote = $saleNotesById->get($row->sale_note_id);
@@ -217,7 +218,8 @@ class DocumentCollection extends ResourceCollection
                 }) : null,
                 'sales_note' => $nvs,
                 'order_note' => $order_note,
-                'balance' => \App\Support\Exact\Decimal::represent($balance),
+                'balance' => $creditSettlement['receivable'] ?? \App\Support\Exact\Decimal::represent($balance),
+                'credit_settlement' => $creditSettlement,
                 'has_open_balance' => $balance->isPositive(),
                 'guides' => !empty($row->guides) ? (array) $row->guides : null,
                 'purchase_order' => $row->purchase_order,

@@ -43,6 +43,29 @@ class PdfPricePrecisionTest extends TestCase
         $object->calculation_snapshot=Decimal::snapshot(['total'=>'232','total_value'=>'200','total_taxed'=>'200','total_igv'=>'32']);
         self::assertSame('200.00',Decimal::format(PdfAmounts::read($object,'total_taxed')));
     }
+    public function test_igtf_does_not_shift_a_reconciled_invoice_cent(): void
+    {
+        $subtotal = Decimal::of('1870.96');
+        $base = $subtotal->dividedBy('1.16');
+        $igtf = Decimal::of('0.03')->multipliedBy('935.4819');
+        $values = ['subtotal' => $subtotal, 'total' => $subtotal->plus($igtf),
+            'total_value' => $base, 'total_taxed' => $base, 'total_base_igv' => $base,
+            'total_igv' => $subtotal->minus($base), 'total_other_taxes' => $igtf];
+        $record = Decimal::values($values) + ['calculation_snapshot' => Decimal::snapshot($values),
+            'taxes' => [['tax_kind' => 'IGTF', 'amount' => Decimal::represent($igtf)]]];
+        foreach (['total_taxed' => '1,612.90', 'total_igv' => '258.06', 'subtotal' => '1,870.96',
+            'total_other_taxes' => '28.06', 'total' => '1,899.02'] as $field => $expected) {
+            self::assertSame($expected, Decimal::format(PdfAmounts::read($record, $field)), $field);
+        }
+    }
+
+    public function test_rounding_residual_still_uses_the_existing_allocation(): void
+    {
+        $record = ['total' => '0.008', 'total_value' => '0.004', 'total_igv' => '0.004'];
+        self::assertSame('0.01', Decimal::format(PdfAmounts::read($record, 'total_value')));
+        self::assertSame('0.00', Decimal::format(PdfAmounts::read($record, 'total_igv')));
+    }
+
     public function test_default_and_disabled_pdf_price_have_two_decimal_places(): void
     {
         self::assertSame('500.00', PdfPrice::format('500', []));

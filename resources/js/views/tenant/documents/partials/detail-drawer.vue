@@ -176,6 +176,16 @@
                                     <div class="detail-drawer__totals-row"><span class="detail-drawer__totals-row-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-receipt"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2z"/><path d="M9 7l6 0"/><path d="M9 11l6 0"/></svg></span><span class="detail-drawer__totals-row-label">Base imponible</span><strong>{{ currencySymbol }} {{ displayUnitPrice(record, 'total_taxed', { group: '.', separator: ',' }) }}</strong></div>
                                     <div class="detail-drawer__totals-row"><span class="detail-drawer__totals-row-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-percentage"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M17 17m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M7 7m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M6 18l12 -12"/></svg></span><span class="detail-drawer__totals-row-label">IVA</span><strong>{{ currencySymbol }} {{ displayUnitPrice(record, 'total_igv', { group: '.', separator: ',' }) }}</strong></div>
                                     <div class="detail-drawer__totals-row detail-drawer__totals-row--balance"><span class="detail-drawer__totals-row-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-wallet"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M17 8v-3a1 1 0 0 0 -1 -1h-10a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1 -1 1h-12a2 2 0 0 1 -2 -2v-12"/><path d="M20 12v4h-4a2 2 0 0 1 0 -4z"/></svg></span><span class="detail-drawer__totals-row-label">Saldo pendiente</span><span class="detail-drawer__totals-status" :class="balanceIsPaid ? 'detail-drawer__totals-status--paid' : 'detail-drawer__totals-status--pending'"><svg v-if="balanceIsPaid" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-check" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 12l5 5l10 -10"/></svg>{{ balanceStatusLabel }}</span></div>
+                                    <template v-if="record.credit_settlement">
+                                        <div v-if="record.credit_settlement.refund_pending !== '0.00'" class="detail-drawer__totals-row">
+                                            <span>Saldo a favor · devolución pendiente</span>
+                                            <strong>{{ formatMoney(record.credit_settlement.refund_pending) }}</strong>
+                                        </div>
+                                        <div v-if="record.credit_settlement.refund_recorded !== '0.00'" class="detail-drawer__totals-row">
+                                            <span>Devolución registrada</span>
+                                            <strong>{{ formatMoney(record.credit_settlement.refund_recorded) }}</strong>
+                                        </div>
+                                    </template>
                                     <div v-if="settlementAdjustmentText" class="detail-drawer__totals-row"><span>Ajuste de liquidación</span><strong>{{ settlementAdjustmentText }}</strong></div>
                                     <div v-if="settlementAdjustmentText" class="detail-drawer__totals-row"><span>Importe cobrable</span><strong>{{ formatMoney(record.total_payable) }}</strong></div>
                                     <div class="detail-drawer__totals-total"><span>Total</span><strong><small>{{ currencySymbol }}</small> {{ formatMoney(record.total, false) }}</strong></div>
@@ -513,7 +523,8 @@ export default {
             return !(this.record?.has_open_balance ?? (exactAmount(this.balanceAmount).compare(0) > 0));
         },
         balanceStatusLabel() {
-            const status = this.balanceIsPaid ? 'Pagado' : 'Pendiente';
+            const status = this.record?.credit_settlement ? 'Conciliado por nota de crédito'
+                : this.balanceIsPaid ? 'Pagado' : 'Pendiente';
             return `${this.formatMoney(this.balanceAmount)} · ${status}`;
         },
         paymentRows() {
@@ -647,6 +658,7 @@ export default {
                         total_igv: data.total_igv ?? snapshot.total_igv,
                         total: data.total ?? snapshot.total,
                         balance: data.balance ?? snapshot.balance,
+                        credit_settlement: data.credit_settlement ?? null,
                         has_open_balance: data.has_open_balance ?? (data.balance == null ? snapshot.has_open_balance : null),
                         items,
                         payments: Array.isArray(data.payments) ? data.payments : [],

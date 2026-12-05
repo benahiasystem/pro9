@@ -45,6 +45,7 @@ class DocumentResource extends JsonResource
             $payments->map(fn ($payment) => $payment->exactValue('payment'))
         ));
         $balance = $document->exactBalance();
+        $creditSettlement = \App\Services\Fiscal\NoteRefund::invoiceSummary($document, $balance);
 
         $identityDocumentType = optional($person)->identity_document_type;
 
@@ -112,7 +113,8 @@ class DocumentResource extends JsonResource
                 'settlement_adjustment' => $document->settlement_adjustment,
                 'calculation_snapshot' => $document->calculation_snapshot,
             'total_paid' => $total_payment,
-            'balance' => \App\Support\Exact\Decimal::represent($balance),
+            'balance' => $creditSettlement['receivable'] ?? \App\Support\Exact\Decimal::represent($balance),
+            'credit_settlement' => $creditSettlement,
             'has_open_balance' => $balance->isPositive(),
             'has_pdf' => true,
             'btn_voided' => false,
