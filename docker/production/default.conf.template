@@ -45,6 +45,11 @@ server {
     location = /js/sign-message.js { return 404; }
     location ~ /\. { return 404; }
     location ~* \.php(?:/|$) { return 404; }
+    location = /contabilidad/sw.js {
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri =404;
+    }
     location / { try_files $uri @sab; }
 
     location @sab {

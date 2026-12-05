@@ -1014,7 +1014,7 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
                             <ul class="nav nav-children" style="">
                                 @if($canOpenBenahiaContable)
                                     <li>
-                                        <a class="nav-link" href="/contabilidad/?desde=sab" target="_blank" rel="noopener">BenahiaContable</a>
+                                        <a class="nav-link" href="/contabilidad?desde=sab" target="_blank" rel="noopener">BenahiaContable</a>
                                     </li>
                                 @endif
                                 @if(in_array('accounting', $vc_modules))
