@@ -11,7 +11,7 @@ final class SecurityService
 {
     public static function mfaRequired(): bool
     {
-        return !app()->environment('local') || (bool) config('accounting.mfa_required', true);
+        return (bool) config('accounting.mfa_required', true);
     }
 
     private function identityHash(Request $request): string
