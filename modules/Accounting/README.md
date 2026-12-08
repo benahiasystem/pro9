@@ -9,8 +9,8 @@ Este módulo contiene la API y el dominio contable de Contabilidad Benahia. Se
 ejecuta dentro de SAB: Laravel 10, PHP 8.2, PostgreSQL 17 y conexión Hyn `tenant`.
 No incorpora otro servidor Laravel, otra tabla de usuarios ni otro login.
 
-La PWA TypeScript se desarrolla y compila en AWS, en
-`/home/ubuntu/contabilidad/application/web`. Su compilado se instala en
+La PWA TypeScript se desarrolla y compila en esta PC, en
+`/home/benahia/benahia/pro/contable`. El compilado local para pruebas se instala en
 `public/contabilidad`, con historial de navegación servido por este módulo y
 service worker limitado a `/contabilidad/`. Los archivos compilados no se
 versionan en este repositorio.

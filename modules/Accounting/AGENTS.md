@@ -14,14 +14,16 @@ Laravel, servidor de API, tabla de usuarios ni autenticación paralela.
   de contabilidad, creado desde `develop`. Mantener `develop` libre y no cambiar,
   limpiar ni guardar los cambios ajenos del original.
 - Todas las pruebas deben usar bases, red, caché y almacenamiento aislados.
-  Los datos reales de SAB se prueban solo en una copia privada en esta PC.
-  No subir datos reales, claves ni credenciales a AWS.
+  Los datos reales de SAB se prueban solo en una copia privada y aislada en
+  esta PC. Mantener datos privados, claves y credenciales en ese entorno.
 - Frontend: TypeScript, Vue, Router, Pinia, Axios, Bulma/SCSS, Workbox,
-  versiones estables actuales. Editarlo y compilarlo en AWS, proyecto
-  `/home/ubuntu/contabilidad/application/web`; descargar el compilado a esta PC.
+  versiones estables actuales. Consultar, editar, compilar y verificar Contable
+  en esta PC, en `/home/benahia/benahia/pro/contable`. Seguir el `AGENTS.md` de
+  ese repositorio.
 - La PWA ocupa `/contabilidad/`; su service worker no debe controlar SAB.
-- Estilo aprobado: Índigo preciso. Datos ficticios en AWS. Sin conexión solo
-  consultas autorizadas y borradores; operaciones definitivas requieren servidor.
+- Estilo aprobado: Índigo preciso. Usar datos ficticios en pruebas habituales.
+  El modo sin conexión admite consultas autorizadas y borradores. Las
+  operaciones definitivas requieren el servidor de SAB.
 
 El prototipo independiente `application/api` de AWS quedó sustituido por esta
 decisión explícita del usuario. Sus pruebas no validan este módulo.
