@@ -574,6 +574,7 @@ class Purchase extends ModelTenant
             'customer_number'                             => $customer_number,
             'customer_name'                             => $customer_name,
             'series'                             => $this->series,
+            'document_type_id'               => $this->document_type_id,
             'document_type_description'      => $this->document_type->description,
             'group_id'                       => $this->group_id,
             'guides'                       => $guides,

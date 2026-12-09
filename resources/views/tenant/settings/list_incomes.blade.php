@@ -9,10 +9,10 @@
 </div>
 <div class="row tab-content-default row-new bg-transparent" style="background: transparent !important;">
     <div class="col-12 ui-sortable">
-        <tenant-expense-reasons-index :type-user="{{json_encode(Auth::user()->type)}}" ></tenant-expense-reasons-index>
+        <tenant-expense-reasons-index class="tenant-table-card table-icon--cash-banknote-minus" :type-user="{{json_encode(Auth::user()->type)}}" ></tenant-expense-reasons-index>
     </div>
     <div class="col-12 ui-sortable">
-        <tenant-income-reasons-index :type-user="{{json_encode(Auth::user()->type)}}" ></tenant-income-reasons-index>
+        <tenant-income-reasons-index class="tenant-table-card table-icon--cash-banknote-plus" :type-user="{{json_encode(Auth::user()->type)}}" ></tenant-income-reasons-index>
     </div>
 </div>
 @endsection

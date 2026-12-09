@@ -8,9 +8,9 @@ class StorefrontAvailability
 {
     public function isEnabled(): bool
     {
-        // Ecommerce availability is assigned through the tenant's first user.
-        $firstUser = User::query()->withoutEagerLoads()->first();
+        // El superadmin guarda la habilitación de la tienda en el usuario 1 del tenant.
+        $owner = User::query()->withoutEagerLoads()->find(1);
 
-        return $firstUser !== null && $firstUser->searchModule('ecommerce');
+        return $owner !== null && $owner->searchModule('ecommerce');
     }
 }

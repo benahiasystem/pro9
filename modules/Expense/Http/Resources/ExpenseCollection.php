@@ -28,6 +28,7 @@ class ExpenseCollection extends ResourceCollection
                 'state_type_description' => $row->state_type->description,
                 'total' => $row->total,
                 'external_id' => $row->external_id,
+                'expense_type_id' => $row->expense_type_id,
                 'expense_type_description' => $row->expense_type->description,
                 'expense_reason_description' => $row->expense_reason->description,
 

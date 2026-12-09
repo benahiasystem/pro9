@@ -144,10 +144,10 @@
                                 </template>
                             </td>
                             <td v-if="col.visible && col.key === 'identifier'" :key="col.key">
-                                <span class="quotation-customer-link" @click="clickDetail(row)">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-list-details" style="margin-top: -2px;"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M13 5h8" /><path d="M13 9h5" /><path d="M13 15h8" /><path d="M13 19h5" /><path d="M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /><path d="M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /></svg>
+                                <document-number data-document-type="quotation"
+                                    :aria-label="'Ver detalle de la cotización ' + row.identifier" @click="clickDetail(row)">
                                     {{ row.identifier }}
-                                </span>
+                                </document-number>
                             </td>
                             <td v-if="col.visible && col.key === 'source'" :key="col.key">
                                 <el-tag
@@ -441,6 +441,7 @@
 }
 </style>
 <script>
+import DocumentNumber from "@components/DocumentNumber.vue";
 import QuotationOptions from "./partials/options.vue";
 import QuotationOptionsPdf from "./partials/options_pdf.vue";
 import QuotationDefinePrices from "./partials/define_prices.vue";
@@ -455,6 +456,7 @@ export default {
     props: ["typeUser", "companyEnvironment", "generateOrderNoteFromQuotation"],
     mixins: [deletable],
     components: {
+        DocumentNumber,
         DataTable,
         QuotationOptions,
         QuotationOptionsPdf,
@@ -757,17 +759,6 @@ export default {
 </script>
 
 <style scoped>
-.quotation-customer-link {
-    color: inherit;
-    cursor: pointer;
-    text-decoration: none;
-}
-.quotation-customer-link:hover,
-.quotation-customer-link:focus {
-    color: inherit;
-    text-decoration: underline;
-    outline: none;
-}
 .quotation-total-cell {
     display: inline-flex;
     align-items: center;

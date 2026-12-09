@@ -343,6 +343,16 @@ final class PostgresImplementationTest extends \Tests\TestCase
         self::assertSame('free_form',$tenant->table('companies')->value('fiscal_emission_mode'));
         self::assertSame('J123456789',$tenant->table('companies')->value('number'));
         self::assertGreaterThan(0,$tenant->table('users')->count());
+        $visual = $tenant->table('configurations')
+            ->join('skins', 'skins.id', '=', 'configurations.skin_id')
+            ->first(['visual', 'sidebar_mode', 'compact_sidebar', 'skins.filename']);
+        $palette = json_decode($visual->visual, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('default.css', $visual->filename);
+        self::assertSame('corporate', $palette['sidebar_theme']);
+        self::assertSame('white', $palette['bg']);
+        self::assertTrue($palette['sidebar_margin']);
+        self::assertSame('light', $visual->sidebar_mode);
+        self::assertTrue((bool) $visual->compact_sidebar);
 
         $apiRequest=\Illuminate\Http\Request::create('/api/tenant','POST',['ruc'=>'12345678901','subdomain'=>'api','email'=>'postgres-api@example.test','plan_id'=>$planId,'fiscal_environment'=>'demo','fiscal_emission_mode'=>'free_form','fiscal_configuration'=>[]]);
         $api=app(\App\Http\Controllers\System\Api\TenantController::class)->store($apiRequest);self::assertSame(200,$api->getStatusCode());

@@ -2,6 +2,6 @@
 
 @section('content')
 
-    <tenant-contracts-index :type-user="{{json_encode(Auth::user()->type)}}"></tenant-contracts-index>
+    <tenant-contracts-index class="tenant-document-list" :type-user="{{json_encode(Auth::user()->type)}}"></tenant-contracts-index>
 
 @endsection

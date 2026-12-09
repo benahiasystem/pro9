@@ -180,7 +180,7 @@ use Illuminate\Support\Facades\Mail;
             return $admin instanceof SystemUser && $admin->reseller_id === null;
         }
 
-        private function requestedAccounting(Request $request): ?bool
+        private function requestedAccounting(Request $request, ?int $ownerId = null): ?bool
         {
             if (!$request->has('benahiacontable_enabled')) {
                 return null;
@@ -189,7 +189,18 @@ use Illuminate\Support\Facades\Mail;
             $request->validate(['benahiacontable_enabled' => 'required|boolean']);
             $enabled = $request->boolean('benahiacontable_enabled');
             if ($enabled && !Module::query()->where('value', 'accounting')->whereIn('id', $request->input('modules', []))->exists()) {
-                throw ValidationException::withMessages(['benahiacontable_enabled' => 'Habilita Contabilidad para agregar BenahiaContable.']);
+                // Un cliente existente puede tener BenahiaContable activo sin el módulo Contabilidad.
+                $keepsExistingAccess = $ownerId !== null
+                    && app(TenantAccountingAccess::class)->enabled()
+                    && !DB::connection('tenant')->table('module_user')
+                        ->join('modules', 'modules.id', '=', 'module_user.module_id')
+                        ->where('module_user.user_id', $ownerId)
+                        ->where('modules.value', 'accounting')
+                        ->exists();
+
+                if (!$keepsExistingAccess) {
+                    throw ValidationException::withMessages(['benahiacontable_enabled' => 'Habilita Contabilidad para agregar BenahiaContable.']);
+                }
             }
             return $enabled;
         }
@@ -483,7 +494,6 @@ use Illuminate\Support\Facades\Mail;
              * @var Collection $valueModules
              * @var Collection $valueLevels
              */
-            $accountingEnabled = $this->requestedAccounting($request);
             $user_id = 1;
             $array_modules = [];
             $array_levels = [];
@@ -508,12 +518,14 @@ use Illuminate\Support\Facades\Mail;
                 }
 
                 return DB::connection('system')->transaction(fn () => DB::connection('tenant')->transaction(
-                    function () use ($request, $client, $accountingEnabled, $user_id, &$array_modules, &$array_levels, $smtp_host, $smtp_port, $smtp_user, $smtp_password, $smtp_encryption) {
+                    function () use ($request, $client, $user_id, &$array_modules, &$array_levels, $smtp_host, $smtp_port, $smtp_user, $smtp_password, $smtp_encryption) {
                         $plan = Plan::find($request->plan_id);
                         $selected_business = $request->input('business', data_get($plan->module_permissions ?? [], 'business'));
                         $selected_business = is_null($selected_business) ? null : (int) $selected_business;
 
-                        FiscalEmissionSettings::update(TenantCompany::firstOrFail(), $request->all(), 'system', (int) auth('admin')->id());
+                        $company = TenantCompany::query()->lockForUpdate()->firstOrFail();
+                        $accountingEnabled = $this->requestedAccounting($request, $user_id);
+                        FiscalEmissionSettings::update($company, $request->all(), 'system', (int) auth('admin')->id());
 
                         $client
                             ->setSmtpHost($smtp_host)
@@ -850,7 +862,7 @@ use Illuminate\Support\Facades\Mail;
             }
 
             $tenantDefaultSkin = SystemSkin::where('is_tenant_default', true)->first();
-            $tenantSkinId = 3;
+            $tenantSkinId = 1;
             if ($tenantDefaultSkin) {
                 if ($tenantDefaultSkin->is_default) {
                     // Los skins predeterminados tienen IDs consistentes entre system y tenant (seeded)
@@ -860,7 +872,7 @@ use Illuminate\Support\Facades\Mail;
                     $tenantSkin = DB::connection('tenant')->table('skins')
                         ->where('filename', $tenantDefaultSkin->filename)
                         ->first();
-                    $tenantSkinId = $tenantSkin ? $tenantSkin->id : 3;
+                    $tenantSkinId = $tenantSkin->id ?? $tenantSkinId;
                 }
             }
             \Log::info('Temas sembrados', ['tenant_skin_id' => $tenantSkinId]);
@@ -895,10 +907,14 @@ use Illuminate\Support\Facades\Mail;
                     'header' => 'light',
                     'navbar' => 'fixed',
                     'sidebars' => 'light',
-                    'sidebar_theme' => 'white',
+                    'sidebar_theme' => 'corporate',
+                    'black_theme' => 'default',
+                    'sidebar_margin' => true,
                     'show_welcome_panel' => false
                 ]),
                 'skin_id' => $tenantSkinId,
+                'sidebar_mode' => 'light',
+                'compact_sidebar' => true,
                 'top_menu_a_id' => 1,
                 'top_menu_b_id' => 15,
                 'top_menu_c_id' => 76,

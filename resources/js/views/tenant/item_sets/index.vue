@@ -45,9 +45,9 @@
             </div>
         </div>
         <div class="card tab-content-default row-new mb-0">
-            <!-- <div class="card-header bg-info">
-                <h3 class="my-0">Productos compuestos</h3>
-            </div> -->
+            <div v-if="$slots['table-heading']" class="card-header bg-info">
+                <h3 class="my-0"><slot name="table-heading"></slot></h3>
+            </div>
             <div class="data-table-visible-columns">
                 <el-dropdown :hide-on-click="false">
                     <el-button type="secondary">

@@ -623,6 +623,18 @@
         z-index: 3;
     }
 
+    .tenant-app-layout.dark .table-responsive .table > :is(thead, tbody) > tr > :is(th, td):first-child,
+    .tenant-app-layout.dark :is(.m-menu-acciones__btn, .m-menu-acciones__panel) {
+        background: var(--tenant-panel-surface);
+        color: var(--tenant-panel-text);
+        border-color: var(--tenant-panel-border);
+    }
+
+    .tenant-app-layout.dark .table-responsive .table .badge-secondary {
+        background-color: var(--tenant-panel-control);
+        color: var(--tenant-panel-text);
+    }
+
     /* Cabecera de los formularios: hasta tres fechas (emisión, vencimiento,
        entrega) en columnas de ~117px, donde la fecha se veía cortada
        ("16-08" en vez de 16-08-2026) y las etiquetas largas partían la
@@ -1655,5 +1667,45 @@
 
     .tenant-app-layout :is(.pos, .garage) .hyo .pos-m-search {
         top: calc(var(--tenant-mobile-header) - 8px);
+    }
+}
+
+
+/* Contraste de superficies y controles en móvil y tablet. */
+@media (max-width: 1199.98px) {
+    .tenant-app-layout:not(.dark) :is(.content-body .text-muted, .content-body .card-config .control-label, .content-body .card-config small:not([class]), .header .userbox .profile-info .role) {
+        color: #54647c !important;
+    }
+
+    .tenant-app-layout:not(.dark) .content-body .text-danger {
+        color: #bd124b !important;
+    }
+
+    .tenant-app-layout:not(.dark) .content-body :is(.btn-danger, .el-button--danger) {
+        background-color: #bd124b !important;
+        border-color: #bd124b !important;
+        color: #fff !important;
+    }
+
+    .tenant-app-layout:not(.dark) .table-responsive .table .badge-secondary {
+        background-color: #e7edf6;
+        color: #344259;
+    }
+
+    .tenant-app-layout:not(.dark) .content-body :is(.btn-info, .btn-success, .btn-warning, .badge-info, .badge-success, .badge-warning) {
+        color: #102034 !important;
+    }
+
+    .tenant-app-layout:not(.dark) .status-container:has(.status-price) {
+        --payment-status-shade: rgba(12, 21, 54, 0.62);
+        background-image: linear-gradient(var(--payment-status-shade), var(--payment-status-shade));
+    }
+
+    .tenant-app-layout .company-settings-form .img-fluid-light.img-thumbnail {
+        background-color: #fff !important;
+    }
+
+    .tenant-app-layout .company-settings-form .img-fluid-dark.img-thumbnail {
+        background-color: var(--tenant-panel-surface, #0c1536) !important;
     }
 }

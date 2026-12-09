@@ -157,7 +157,8 @@ evento histórico artificial sirve para probar integridad, pero no sustituye
 la aceptación funcional del circuito.
 
 Las pruebas y los archivos de evidencia se ejecutan únicamente en entornos
-aislados. El frontend se implementa y compila en AWS con datos ficticios; los
-datos privados locales no se transfieren a ese servidor. Esta base no acredita
+aislados. El frontend se implementa y compila en esta PC. Usar datos ficticios
+para las pruebas habituales y mantener los datos privados en el entorno local
+aislado. Esta base no acredita
 la aceptación completa de la V1 ni los requisitos todavía pendientes de
 integración nativa, respaldo o cumplimiento fiscal.

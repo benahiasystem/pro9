@@ -14,10 +14,10 @@
         </div>
 
         <div class="col-md-6 ui-sortable">
-            <tenant-suscription-grades-index></tenant-suscription-grades-index>
+            <tenant-suscription-grades-index class="tenant-table-card table-icon--school"></tenant-suscription-grades-index>
         </div>
         <div class="col-md-6 ui-sortable">
-            <tenant-suscription-sections-index></tenant-suscription-sections-index>
+            <tenant-suscription-sections-index class="tenant-table-card table-icon--layout-grid"></tenant-suscription-sections-index>
         </div>
 
     </div>

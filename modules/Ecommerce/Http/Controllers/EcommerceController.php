@@ -3019,6 +3019,8 @@ class EcommerceController extends Controller
         $currentShippingId = $order->shipping_status_order_id
             ? (int) $order->shipping_status_order_id
             : null;
+        $initialShipping = $allShippingStatuses->firstWhere('is_initial', true) ?: $allShippingStatuses->first();
+        $hasShippingProgress = $currentShipping && $currentShippingId !== (int) $initialShipping?->id;
 
         // Fin del flujo normal (p. ej. "Entregado"). Estados con sort_order mayor
         // son excepciones (p. ej. "Entrega pendiente") y no van en el timeline
@@ -3169,7 +3171,7 @@ class EcommerceController extends Controller
             }))
             ->values();
 
-        if (! $isPaymentCompleted && $pendingPaymentStatus) {
+        if (! $isPaymentCompleted && $pendingPaymentStatus && ! $hasShippingProgress) {
             $timelineStatusId = (int) $pendingPaymentStatus->id;
             $badgeDescription = 'Pendiente';
             $badgeColor = $pendingPaymentStatus->color ?: '#f59e0b';
