@@ -70,26 +70,43 @@ de las revisiones candidatas pendientes y de la última revisión sana anterior.
    En GitHub Free usa el runner estándar y un presupuesto que detenga el uso facturable.
    Habilita el workflow en producción tras ensayar el flujo con una instancia y Supabase de pruebas.
 
-### Ventanas de mantenimiento y recuperación
+### Migraciones automáticas y recuperación
 
-Si cambia la huella de migraciones, la ejecución muestra la clave de entrega y conserva la
-revisión activa. En EC2, ejecuta `sab-deploy prepare <clave>` para descargar el candidato.
-Bloquea las escrituras en el proxy o mediante otro control persistente, detén el scheduler,
-drena y detén ambos workers, y respalda antes de migrar. Usa el Compose y los digests
-del candidato con los mismos argumentos de producción y ejecuta desde `maintenance`
-`php artisan migrate --database=central_migrator --force` y
-`php artisan tenancy:migrate --force`. Mantén bloqueado el tráfico de escritura
-si falla cualquiera de los comandos. Mantén el bloqueo de exclusión de EC2
-(`/var/lib/sab-deploy/deploy.lock` con `flock`) durante respaldo, migración y
-registro de la nueva huella. Reemplaza `schema` con la huella del candidato solo
-después de que terminen ambas migraciones y libera el bloqueo antes de reintentar
-la ejecución original en GitHub. Verifica que el SHA sigue siendo la punta de
-`prod` antes de comenzar la ventana y coordina que no se actualice durante la ventana.
-Reabre las escrituras tras comprobar el candidato.
+Instala el script actualizado en `/usr/local/sbin/sab-deploy` antes de enviar la primera
+entrega que contenga la plantilla Nginx con el bloqueo de mantenimiento. Ensaya la
+actualización y la recuperación en la instancia de pruebas. Reserva espacio privado en
+EC2 para los ZIP de `/var/lib/sab-deploy/backups` y aplica la política de conservación
+de respaldos. La ventana completa debe caber en el tiempo de ejecución del documento SSM.
 
-Si un comando SSM se interrumpe durante la activación, comprueba primero que ya terminó.
-`sab-deploy recover <clave-activa>` repone la entrega anterior cuando su esquema
-coincide con la huella registrada. `sab-deploy resume <clave-interrumpida>`
-reintenta el candidato ya descargado tras corregir el fallo. Si ninguna versión
-validada es compatible con el esquema, mantén el bloqueo de escrituras y sigue el
-procedimiento de recuperación de datos.
+Una entrega con huella nueva y archivos de migración centrales o de empresas recién
+añadidos entra en mantenimiento bajo el bloqueo de EC2. El script detiene el acceso web
+y el scheduler, vacía las dos colas, detiene sus workers y verifica el respaldo PostgreSQL
+antes de migrar. Usa la imagen PHP candidata para ejecutar
+`php artisan migrate --database=central_migrator --force` y `php artisan tenancy:migrate --force`.
+Registra la huella solo cuando ambos terminan. Nginx bloquea las rutas de aplicación
+mientras se comprueba el candidato por `/healthz`. Tras validar los servicios, el script
+levanta el bloqueo. Las migraciones modificadas, eliminadas o de módulos requieren revisión
+y siguen el procedimiento manual específico para esas migraciones.
+
+Para esa revisión, prepara el candidato con `sab-deploy prepare <clave>` y abre una
+ventana de mantenimiento bajo el bloqueo indicado más abajo. Detén las escrituras,
+verifica el respaldo y aplica la migración con el alcance que corresponda al módulo.
+Registra la huella candidata cuando esté validada y vuelve a ejecutar el despliegue
+con esa revisión todavía en la punta de `prod`.
+
+Si SSM se interrumpe, confirma que terminó el comando y que no quedan contenedores
+temporales de mantenimiento en ejecución antes de intervenir.
+
+- Si falló el respaldo o el drenaje, `sab-deploy recover <clave-activa>` puede reponer
+  la entrega anterior mientras la huella coincida y no hayan comenzado las migraciones.
+- Si ambas migraciones terminaron y su huella está registrada, usa
+  `sab-deploy resume <clave-interrumpida>` para reintentar la activación.
+- Si el estado `migration-started` existe y la huella del candidato aún no está registrada,
+  conserva el bloqueo de escrituras y el respaldo original. Bajo `flock` en
+  `/var/lib/sab-deploy/deploy.lock`, comprueba las migraciones aplicadas en la central
+  y cada empresa. Corrige el fallo y completa los dos comandos con el Compose y los
+  digests del candidato preparado, o restaura las bases con el procedimiento de recuperación.
+  Tras completar ambos comandos, registra la huella del manifiesto candidato con un
+  renombre atómico de `schema`. Libera el bloqueo y ejecuta `sab-deploy resume` con
+  la clave interrumpida. Si restauraste las bases, verifica la huella previa antes de
+  retirar `migration-started` bajo el bloqueo y ejecutar `sab-deploy recover`.

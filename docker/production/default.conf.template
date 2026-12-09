@@ -3,6 +3,11 @@ map $http_upgrade $websocket_connection {
     '' close;
 }
 
+map $uri $sab_maintenance_file {
+    /healthz "";
+    default /run/sab-maintenance/active;
+}
+
 ssl_certificate /run/sab-tls/origin.crt;
 ssl_certificate_key /run/sab-tls/origin.key;
 ssl_protocols TLSv1.2 TLSv1.3;
@@ -19,6 +24,8 @@ server {
 server {
     listen 443 ssl;
     server_name ws.${SAB_DOMAIN};
+
+    if (-f /run/sab-maintenance/active) { return 503; }
 
     location = /connection/websocket {
         resolver 127.0.0.11 valid=10s;
@@ -41,6 +48,8 @@ server {
     root /var/www/sab/public;
     client_max_body_size 12m;
     add_header X-Content-Type-Options nosniff always;
+
+    if (-f $sab_maintenance_file) { return 503; }
 
     location = /js/sign-message.js { return 404; }
     location ~ /\. { return 404; }
