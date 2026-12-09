@@ -2,6 +2,6 @@
 
 @section('content')
 
-    <tenant-restaurant-cash-filter-pos :type-user="{{json_encode(Auth::user()->type)}}"  ></tenant-restaurant-cash-filter-pos>
+    <tenant-restaurant-cash-filter-pos class="tenant-table-card table-icon--cash-register" :type-user="{{json_encode(Auth::user()->type)}}"  ></tenant-restaurant-cash-filter-pos>
 
 @endsection

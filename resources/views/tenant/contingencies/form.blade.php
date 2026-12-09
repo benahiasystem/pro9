@@ -19,6 +19,7 @@
 @section('content')
 
     <tenant-documents-invoice
+        class="contingency-invoice"
         :configuration="{{\App\Models\Tenant\Configuration::getPublicConfig()}}"
     ></tenant-documents-invoice>
 

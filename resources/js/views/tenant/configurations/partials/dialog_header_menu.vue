@@ -1,146 +1,72 @@
 <template>
-    <div class="d-none ms-1 d-lg-block topbar-links-container" style="height: inherit;">
-        <a
-            v-if="
-                menu.menu_a != '' &&
-                    menu.menu_a !== undefined &&
-                    menu.menu_a.route_path !== undefined
-            "
-            :href="menu.menu_a.route_path"
-            :title="menu.menu_a.description"
-            class="topbar-links"
-            data-placement="bottom"
-            data-toggle="tooltip"
-        >
-            <span v-html="getIcon(menu.menu_a.icon_id)"></span>
-            <span>{{ menu.menu_a.label_menu }}</span>
-        </a>
-        <a
-            v-if="
-                menu.menu_b != '' &&
-                    menu.menu_b !== undefined &&
-                    menu.menu_b.route_path !== undefined
-            "
-            :href="menu.menu_b.route_path"
-            :title="menu.menu_b.description"
-            class="topbar-links"
-            data-placement="bottom"
-            data-toggle="tooltip"
-        >
-            <span v-html="getIcon(menu.menu_b.icon_id)"></span>
-            <span>{{ menu.menu_b.label_menu }}</span>
-        </a>
-        <a
-            v-if="
-                menu.menu_c != '' &&
-                    menu.menu_c !== undefined &&
-                    menu.menu_c.route_path !== undefined
-            "
-            :href="menu.menu_c.route_path"
-            :title="menu.menu_c.description"
-            class="topbar-links"
-            data-placement="bottom"
-            data-toggle="tooltip"
-        >
-            <span v-html="getIcon(menu.menu_c.icon_id)"></span>
-            <span>{{ menu.menu_c.label_menu }}</span>
-        </a>
-        <a
-            v-if="
-                menu.menu_d != '' &&
-                    menu.menu_d !== undefined &&
-                    menu.menu_d.route_path !== undefined
-            "
-            :href="menu.menu_d.route_path"
-            :title="menu.menu_d.description"
-            class="topbar-links"
-            data-placement="bottom"
-            data-toggle="tooltip"
-        >
-            <span v-html="getIcon(menu.menu_d.icon_id)"></span>
-            <span>{{ menu.menu_d.label_menu }}</span>
-        </a>
-
-        <a
-          v-if="menu.menu_extra_1 && menu.menu_extra_1.link && menu.menu_extra_1.link !== ''"
-          :href="menu.menu_extra_1.link"
-          :title="getDomain(menu.menu_extra_1.link)"
-          class="topbar-links"
-          data-placement="bottom"
-          data-toggle="tooltip"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <span class="favicon-wrap">
-            <img
-              v-if="faviconOk.extra1 && currentFavicon('extra1')"
-              :src="currentFavicon('extra1')"
-              width="18" height="18" alt="favicon" referrerpolicy="no-referrer"
-              @load="onFaviconLoad('extra1')"
-              @error="onFaviconError('extra1')"
-              class="mb-1"
-            />
-            <span v-else v-html="defaultLinkSvg"></span>
-          </span>
-          <span>{{ menu.menu_extra_1.initials || 'LK1' }}</span>
-        </a>
-
-        <a
-          v-if="menu.menu_extra_2 && menu.menu_extra_2.link && menu.menu_extra_2.link !== ''"
-          :href="menu.menu_extra_2.link"
-          :title="getDomain(menu.menu_extra_2.link)"
-          class="topbar-links"
-          data-placement="bottom"
-          data-toggle="tooltip"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <span class="favicon-wrap">
-            <img
-              v-if="faviconOk.extra2 && currentFavicon('extra2')"
-              :src="currentFavicon('extra2')"
-              width="18" height="18" alt="favicon" referrerpolicy="no-referrer"
-              @load="onFaviconLoad('extra2')"
-              @error="onFaviconError('extra2')"
-              class="mb-1"
-            />
-            <span v-else v-html="defaultLinkSvg"></span>
-          </span>
-          <span>{{ menu.menu_extra_2.initials || 'LK2' }}</span>
-        </a>
-        <a
-            class="topbar-links"
-            data-placement="bottom"
-            data-toggle="tooltip"
-            href="#"
-            title="editar accesos directos"
-            @click="showDialog = true"
-        >
-            <span>
-                <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    class="icon icon-tabler icons-tabler-outline icon-tabler-edit mb-1"
-                >
-                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                    <path
-                        d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1"
-                    />
-                    <path
-                        d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z"
-                    />
-                    <path d="M16 5l3 3" />
+    <div class="d-none ms-1 d-lg-block">
+        <nav class="header-shortcuts" aria-label="Accesos directos">
+            <a v-for="shortcut in shortcuts" :key="shortcut.slot"
+                class="header-shortcut" :href="shortcut.route_path"
+                :title="shortcut.description" :aria-label="shortcut.description"
+                data-placement="bottom" data-toggle="tooltip">
+                <svg v-if="shortcut.iconPath" aria-hidden="true" width="18" height="18"
+                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path :d="shortcut.iconPath" />
                 </svg>
-            </span>
-            <span><i class="fas fa-ellipsis-h"></i></span>
-        </a>
+                <span v-else class="shortcut-icon" aria-hidden="true" v-html="getIcon(shortcut.icon_id)"></span>
+                <span>{{ shortcut.label }}</span>
+            </a>
+            <a
+              v-if="menu.menu_extra_1 && menu.menu_extra_1.link && menu.menu_extra_1.link !== ''"
+              :href="menu.menu_extra_1.link"
+              :title="getDomain(menu.menu_extra_1.link)"
+              class="header-shortcut"
+              data-placement="bottom"
+              data-toggle="tooltip"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="favicon-wrap">
+                <img
+                  v-if="faviconOk.extra1 && currentFavicon('extra1')"
+                  :src="currentFavicon('extra1')"
+                  width="18" height="18" alt="favicon" referrerpolicy="no-referrer"
+                  @load="onFaviconLoad('extra1')"
+                  @error="onFaviconError('extra1')"
+                />
+                <span v-else v-html="defaultLinkSvg"></span>
+              </span>
+              <span>{{ menu.menu_extra_1.initials || 'LK1' }}</span>
+            </a>
+
+            <a
+              v-if="menu.menu_extra_2 && menu.menu_extra_2.link && menu.menu_extra_2.link !== ''"
+              :href="menu.menu_extra_2.link"
+              :title="getDomain(menu.menu_extra_2.link)"
+              class="header-shortcut"
+              data-placement="bottom"
+              data-toggle="tooltip"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="favicon-wrap">
+                <img
+                  v-if="faviconOk.extra2 && currentFavicon('extra2')"
+                  :src="currentFavicon('extra2')"
+                  width="18" height="18" alt="favicon" referrerpolicy="no-referrer"
+                  @load="onFaviconLoad('extra2')"
+                  @error="onFaviconError('extra2')"
+                />
+                <span v-else v-html="defaultLinkSvg"></span>
+              </span>
+              <span>{{ menu.menu_extra_2.initials || 'LK2' }}</span>
+            </a>
+            <button type="button" class="header-shortcut" title="Editar accesos directos"
+                aria-label="Editar accesos directos" data-placement="bottom" data-toggle="tooltip"
+                @click="showDialog = true">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m4 16-.8 4.8L8 20 20 8a2.8 2.8 0 0 0-4-4L4 16Zm10.5-10.5 4 4" />
+                </svg>
+            </button>
+        </nav>
         <el-dialog
             :visible="showDialog"
             title="Accesos Directos"
@@ -271,6 +197,13 @@
 </template>
 
 <script>
+// Se identifican por destino para que conserven el icono al reordenar los accesos.
+const shortcutIcons = {
+    "/documents/create": "M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M13 3v6h6l-6-6Zm6 6v3m-2 5h6m-3-3v6",
+    "/pos": "M5 3h11a2 2 0 0 1 2 2v15a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm13 0h2a2 2 0 0 1 2 2v7h-4M7 7h7m-7 4h3m2 0h2m-7 4h7m-4 3h4",
+    "/companies/create": "M2 21h20M5 21V6l10-3v18m0-13 5 2v11M8 9v1m3-2v1m-3 4v1m3-2v1m6 0v1m0 3v1m-9 3v-4h3v4",
+};
+
 export default {
     data() {
         return {
@@ -290,6 +223,7 @@ export default {
             },
             formLabelWidth: "120px",
             modules: [],
+            icons: {},
             showDialog: false,
             menu: {
                 menu_extra_1: {
@@ -321,6 +255,21 @@ export default {
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-external-link mb-1"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6" /><path d="M11 13l9 -9" /><path d="M15 4h5v5" /></svg>
             `
         };
+    },
+    computed: {
+        shortcuts() {
+            return ['menu_a', 'menu_b', 'menu_c', 'menu_d']
+                .filter(slot => this.menu[slot] && this.menu[slot].route_path)
+                .map(slot => {
+                    const item = this.menu[slot];
+                    return {
+                        ...item,
+                        slot,
+                        iconPath: shortcutIcons[item.route_path],
+                        label: item.route_path === '/companies/create' ? 'EMP' : item.label_menu,
+                    };
+                });
+        },
     },
     created() {
         this.getRecords();
@@ -569,5 +518,69 @@ export default {
 .information-text-access{
     line-height: 1.4;
     word-break: keep-all;
+}
+</style>
+
+<style scoped>
+.header-shortcuts {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--border-color, #d5dbe8);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--dark-color, #31435c);
+}
+.header-shortcut {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+}
+.header-shortcut + .header-shortcut::before {
+    position: absolute;
+    inset-inline-start: -2px;
+    height: 18px;
+    width: 1px;
+    background: var(--border-color, #d5dbe8);
+    content: "";
+}
+.header-shortcut:hover,
+.header-shortcut:focus-visible {
+    background: var(--accent-color, #e4ebf6);
+    color: var(--primary-color, #2d5bb9);
+    text-decoration: none;
+}
+.header-shortcut:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+html.dark .header-shortcuts {
+    background: var(--contents-dark, #16223a);
+    color: #e4ebf6;
+    border-color: var(--borders-dark, #2d394c);
+}
+.shortcut-icon, .favicon-wrap {
+    display: inline-flex;
+    align-items: center;
+}
+.shortcut-icon ::v-deep svg, .favicon-wrap ::v-deep svg {
+    width: 18px;
+    height: 18px;
+    margin: 0 !important;
 }
 </style>

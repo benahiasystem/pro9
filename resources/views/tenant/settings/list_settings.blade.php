@@ -31,7 +31,7 @@
 </div>
 
 <div class="row tab-content-default row-new bg-transparent border-0" style="background: transparent !important;">
-    <div class="col-6 col-md-4 mb-4">
+    <div class="col-6 col-lg-4 mb-4">
         <div class="card card-dashboard card-reports">
             <div class="card-body">
                 <h6 class="card-title">General</h6>
@@ -60,7 +60,7 @@
         </div>
     </div>
     @if(!empty($companyMenu))
-    <div class="col-6 col-md-4 mb-4">
+    <div class="col-6 col-lg-4 mb-4">
         <div class="card card-dashboard card-reports">
             <div class="card-body">
                 <h6 class="card-title">Empresa</h6>
@@ -96,7 +96,7 @@
         </div>
     </div>
     @endif
-    <div class="col-6 col-md-4 mb-4">
+    <div class="col-6 col-lg-4 mb-4">
         <div class="card card-dashboard card-reports">
             <div class="card-body">
                 {{-- ########## INICIO CAMBIO NELSON: RETIRO PALABRA SUNAT --}}
@@ -115,12 +115,10 @@
                     </li>
                     <li>
                         <a href="{{url('list-item-affectations')}}"><i class="ti ti-percentage"></i>Listado de afectación por producto
-                            <sup style="background: #ffc300;padding: 3px 3px;border-radius: 4px;">Nuevo</sup>
                         </a>
                     </li>
                     <li>
                         <a href="{{url('list-operation-types')}}"><i class="ti ti-list-check"></i>Listado de tipos de operacion
-                            <sup style="background: #ffc300;padding: 3px 3px;border-radius: 4px;">Nuevo</sup>
                         </a>
                     </li>
                     <li>
@@ -131,7 +129,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-4 mb-4">
+    <div class="col-6 col-lg-4 mb-4">
         <div class="card card-dashboard card-reports">
             <div class="card-body">
                 <h6 class="card-title">Ingresos/Egresos</h6>
@@ -153,7 +151,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-4 mb-4">
+    <div class="col-6 col-lg-4 mb-4">
         <div class="card card-dashboard card-reports">
             <div class="card-body">
                 <h6 class="card-title">Plantillas PDF</h6>
@@ -172,7 +170,7 @@
         </div>
     </div>
     @if(!empty($advanceMenu))
-    <div class="col-6 col-md-4 mb-4">
+    <div class="col-6 col-lg-4 mb-4">
         <div class="card card-dashboard card-reports">
             <div class="card-body">
                 <h6 class="card-title">Avanzado</h6>
@@ -219,14 +217,12 @@
                     @endif
                     <li>
                         <a href="{{route('tenant.item-editor-tag.index')}}" target="_blank"><i class="ti ti-tags"></i>Editor de etiqueta
-                            <sup style="background: #ffc300;padding: 3px 3px;border-radius: 4px;">Nuevo</sup>
                         </a>
                     </li>
                     @if (Route::has('tenant.custom-fields.index'))
                     <li>
                         <a href="{{route('tenant.custom-fields.index')}}">
                             <i class="ti ti-forms"></i>Campos personalizados
-                            <sup style="background: #ffc300;padding: 3px 3px;border-radius: 4px;">Nuevo</sup>
                         </a>
                     </li>
                     @endif
@@ -234,7 +230,6 @@
                     <li>
                         <a href="{{route('tenant.webhooks.index')}}">
                             <i class="ti ti-share"></i>Webhooks
-                            <sup style="background: #ffc300;padding: 3px 3px;border-radius: 4px;">Nuevo</sup>
                         </a>
                     </li>
                     @endif
@@ -242,7 +237,6 @@
                     <li>
                         <a href="{{route('tenant.product-variables.index')}}">
                             <i class="ti ti-versions"></i>Atributos de productos
-                            <sup style="background: #ffc300;padding: 3px 3px;border-radius: 4px;">Nuevo</sup>
                         </a>
                     </li>
                     @endif
@@ -253,7 +247,7 @@
     @endif
     @if (! $useLoginGlobal)
     @if(!empty($visualMenu))
-    <div class="col-6 col-md-4 mb-4">
+    <div class="col-6 col-lg-4 mb-4">
         <div class="card card-dashboard card-reports">
             <div class="card-body">
                 <h6 class="card-title">Visual</h6>
@@ -272,7 +266,7 @@
     </div>
     @endif
     @endif
-    <div class="col-6 col-md-4 mb-4">
+    <div class="col-6 col-lg-4 mb-4">
         <div class="card card-dashboard card-reports">
             <div class="card-body">
                 <h6 class="card-title">Comisiones</h6>

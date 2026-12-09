@@ -3,7 +3,7 @@
 
 @section('content')
 
-    <tenant-sale-notes-index
+    <tenant-sale-notes-index class="tenant-document-list"
         :company-environment="{{ json_encode($company_environment) }}"
         :type-user="{{ json_encode(auth()->user()->type) }}"
         :configuration="{{\App\Models\Tenant\Configuration::getPublicConfig()}}"

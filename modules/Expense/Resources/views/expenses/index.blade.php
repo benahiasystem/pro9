@@ -2,6 +2,6 @@
 
 @section('content')
 
-    <tenant-expenses-index></tenant-expenses-index>
+    <tenant-expenses-index class="tenant-document-list"></tenant-expenses-index>
 
 @endsection

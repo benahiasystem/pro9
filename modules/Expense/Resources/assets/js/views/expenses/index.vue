@@ -42,10 +42,10 @@
                             <br/><small v-text="row.supplier_number"></small>
                         </td>
                         <td>
-                            <span class="customer-link" @click="clickDetail(row)">
-                                <svg data-v-e4dd5c75="" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-list-details" style="margin-top: -2px;"><path data-v-e4dd5c75="" stroke="none" d="M0 0h24v24H0z" fill="none"></path><path data-v-e4dd5c75="" d="M13 5h8"></path><path data-v-e4dd5c75="" d="M13 9h5"></path><path data-v-e4dd5c75="" d="M13 15h8"></path><path data-v-e4dd5c75="" d="M13 19h5"></path><path data-v-e4dd5c75="" d="M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"></path><path data-v-e4dd5c75="" d="M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"></path></svg>
+                            <document-number data-document-type="expense" :data-expense-type="row.expense_type_id"
+                                :aria-label="'Ver detalle: gasto ' + row.number" @click="clickDetail(row)">
                                 {{ row.number }}
-                            </span>
+                            </document-number>
                             <br/>
                             <small v-text="row.expense_type_description"></small><br/>
                         </td>
@@ -129,6 +129,8 @@
 
 <script>
 
+    import DocumentNumber from "@components/DocumentNumber.vue";
+
     import DataTable from '../../components/DataTableExpenses.vue'
     import DocumentPayments from './partials/payments.vue'
     import ExpenseVoided from './partials/voided.vue'
@@ -137,7 +139,7 @@
     import queryString from 'query-string'
 
     export default {
-        components: {DataTable, DocumentPayments, ExpenseVoided, ExpensePayments, ExpenseDetailDrawer},
+        components: { DocumentNumber, DataTable, DocumentPayments, ExpenseVoided, ExpensePayments, ExpenseDetailDrawer},
         data() {
             return {
                 showDialogVoided: false,

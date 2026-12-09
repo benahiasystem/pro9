@@ -2,6 +2,6 @@
 
 @section('content')
 
-    <tenant-zone-index></tenant-zone-index>
+    <tenant-zone-index class="tenant-table-card table-icon--map-pin"></tenant-zone-index>
 
 @endsection

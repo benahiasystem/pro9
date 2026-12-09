@@ -967,6 +967,7 @@ export default {
             }
 
             this.button_text = (this.form.is_update) ? 'Actualizando cliente...' : 'Creando base de datos...'
+            this.errors = {}
             this.loading_submit = true
             console.log('modules', this.form.modules)
             console.log('levels', this.form.levels)
@@ -982,9 +983,11 @@ export default {
                 })
                 .catch(error => {
                     if (error.response.status === 422) {
-                        console.log('422 data:', error.response.data)
-                        console.log('422 errors:', error.response.data.errors)
-                        this.errors = error.response.data
+                        const data = error.response.data
+                        this.errors = data.errors || (typeof data.message === 'object' && data.message) || data
+                        const firstError = Object.values(this.errors).find(messages => Array.isArray(messages) && messages.length > 0)
+                        const message = typeof data.message === 'string' ? data.message : 'Revisa los datos del cliente antes de guardar.'
+                        this.$message.error(firstError ? firstError[0] : message)
                     } else if (error.response.status === 500) {
                         this.$message.error(error.response.data.message);
                     } else {

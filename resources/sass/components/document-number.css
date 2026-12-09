@@ -1,0 +1,62 @@
+.document-number {
+    padding: 2px 4px 2px 8px;
+    border: 0;
+    border-inline-start: 3px solid var(--document-number-accent, currentColor);
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.document-number:hover,
+.document-number:focus-visible {
+    text-decoration: underline;
+}
+.document-number:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+.document-number[data-document-type="01"] {
+    --document-number-accent: var(--warning);
+}
+.document-number[data-document-type="07"] {
+    --document-number-accent: var(--info);
+}
+.document-number[data-document-type="08"] {
+    --document-number-accent: var(--primary);
+}
+.document-number[data-document-type="quotation"] {
+    --document-number-accent: var(--primary-color, #2d5bb9);
+}
+.document-number[data-document-type="sale-note"] {
+    --document-number-accent: var(--success, #27956d);
+}
+.document-number[data-document-type="order"],
+.document-number[data-document-type="NE76"] {
+    --document-number-accent: var(--teal, #168c89);
+}
+.document-number[data-document-type="purchase-order"] {
+    --document-number-accent: var(--indigo, #5958ad);
+}
+.document-number[data-document-type="expense"] {
+    --document-number-accent: var(--pink, #b34a79);
+}
+.document-number[data-document-type="contract"] {
+    --document-number-accent: var(--purple, #7954ab);
+}
+.document-number[data-document-type="technical-service"] {
+    --document-number-accent: var(--cyan, #178ba3);
+}
+.document-number[data-expense-type="1"] {
+    --document-number-accent: var(--success, #27956d);
+}
+.document-number[data-expense-type="2"] {
+    --document-number-accent: var(--purple, #7954ab);
+}
+.document-number[data-expense-type="3"] {
+    --document-number-accent: var(--cyan, #178ba3);
+}

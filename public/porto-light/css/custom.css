@@ -1026,6 +1026,36 @@ display: none;
 .sidebar-header-mobile{
 display: none !important;
 }
+.notifications > li > a.header-demo-status {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 2px 8px;
+  border-inline-start: 3px solid var(--primary-color, #2d5bb9);
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  text-decoration: none;
+  vertical-align: middle;
+}
+.header-demo-status__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.header-demo-status__title::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f5a000;
+}
+.header-demo-status:is(:hover, :focus-visible) .header-demo-status__title {
+  text-decoration: underline;
+}
 ul.notifications li .btn-sunat{
 height: auto !important;
 max-height: 50px;
@@ -1329,4 +1359,544 @@ ul.nav-main li.nav-active:not(.nav-parent) > a.dashboard-link {
   align-items: end;
   justify-content: end;
 }
+}
+/* Alineación de escritorio de los accesos directos y los listados de documentos. */
+@media (min-width: 992px) {
+    html.tenant-app-layout {
+        --tenant-list-gutter: 10px;
+    }
+
+    .tenant-app-layout .header .logo-container > div:has(> .header-shortcuts) {
+        margin-inline-start: var(--tenant-list-gutter) !important;
+    }
+
+    /* Porto sitúa la cabecera contraída 1 px después del área de contenido. */
+    .tenant-app-layout.sidebar-left-collapsed .header .logo-container > div:has(> .header-shortcuts) {
+        margin-inline-start: calc(var(--tenant-list-gutter) - 1px) !important;
+    }
+
+    .tenant-app-layout .header-shortcuts .header-shortcut {
+        min-height: 38px;
+    }
+
+    .tenant-app-layout .tenant-document-list > .page-header {
+        margin-inline-start: var(--tenant-list-gutter) !important;
+    }
+
+    /* La tarjeta está dentro de los 40 px de padding de .content-body. */
+    .tenant-app-layout .tenant-document-list > .card.row-new {
+        margin-inline-start: calc(var(--tenant-list-gutter) - 40px);
+    }
+}
+
+/* El color de cada tipo debe ocupar toda la muestra de la leyenda. */
+.documents .documents-legend .legend-cube {
+    background-color: currentColor !important;
+}
+
+/* Iconos Tabler de las cabeceras del tenant. */
+.table-icon--adjustments-horizontal { --table-icon: "\ec38"; }
+.table-icon--arrows-exchange { --table-icon: "\f1f4"; }
+.table-icon--box-multiple { --table-icon: "\ee17"; }
+.table-icon--box-padding { --table-icon: "\ee18"; }
+.table-icon--brand-whatsapp { --table-icon: "\ec74"; }
+.table-icon--building { --table-icon: "\ea4f"; }
+.table-icon--building-warehouse { --table-icon: "\ebe3"; }
+.table-icon--cash-banknote-minus { --table-icon: "\10147"; }
+.table-icon--cash-banknote-plus { --table-icon: "\10144"; }
+.table-icon--cash-register { --table-icon: "\fee6"; }
+.table-icon--certificate { --table-icon: "\ed76"; }
+.table-icon--checklist { --table-icon: "\f074"; }
+.table-icon--credit-card { --table-icon: "\ea84"; }
+.table-icon--file-invoice { --table-icon: "\eb67"; }
+.table-icon--file-minus { --table-icon: "\ea9e"; }
+.table-icon--file-plus { --table-icon: "\eaa0"; }
+.table-icon--files { --table-icon: "\edef"; }
+.table-icon--folder { --table-icon: "\eaad"; }
+.table-icon--grid-dots { --table-icon: "\eaba"; }
+.table-icon--hierarchy { --table-icon: "\ee9e"; }
+.table-icon--layout-grid { --table-icon: "\edba"; }
+.table-icon--list-check { --table-icon: "\eb6a"; }
+.table-icon--map-pin { --table-icon: "\eae8"; }
+.table-icon--packages { --table-icon: "\f2c9"; }
+.table-icon--palette { --table-icon: "\eb01"; }
+.table-icon--printer { --table-icon: "\eb0e"; }
+.table-icon--report-money { --table-icon: "\eecd"; }
+.table-icon--route { --table-icon: "\eb17"; }
+.table-icon--ruler { --table-icon: "\eb1a"; }
+.table-icon--school { --table-icon: "\ecf7"; }
+.table-icon--tag { --table-icon: "\10096"; }
+.table-icon--wallet { --table-icon: "\eb75"; }
+
+/* En WhatsApp, la tarjeta de envío se monta dentro de la pestaña QR Api. */
+html.tenant-app-layout :is(.tenant-table-card, .tenant-table-card > .card, .table-icon--brand-whatsapp :where(#pane-qr_api) .card-config) > .card-header.bg-info {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 10px 18px;
+    background: linear-gradient(to right, #d5e2f4, #eaf0fa) !important;
+}
+html.tenant-app-layout :is(.tenant-table-card, .tenant-table-card > .card, .table-icon--brand-whatsapp :where(#pane-qr_api) .card-config) > .card-header.bg-info > h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    padding-inline-start: 16px;
+    min-width: 0;
+    max-width: 100%;
+    color: #444444;
+    font-size: 18px !important;
+    font-weight: 600;
+    line-height: 1.25;
+}
+:is(.tenant-table-card, .tenant-table-card > .card, .table-icon--brand-whatsapp :where(#pane-qr_api) .card-config) > .card-header.bg-info > h3::before {
+    content: var(--table-icon);
+    content: var(--table-icon) / "";
+    display: grid;
+    place-items: center;
+    flex: 0 0 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #fff;
+    color: #305cb8;
+    font: 20px/1 tabler-icons;
+}
+:is(.tenant-table-card, .tenant-table-card > .card, .table-icon--brand-whatsapp :where(#pane-qr_api) .card-config) > .card-header.bg-info > h3::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 32px;
+    background: #508779;
+}
+:is(.tenant-table-card, .tenant-table-card > .card, .table-icon--brand-whatsapp :where(#pane-qr_api) .card-config) > .card-header.bg-info .fa-info-circle {
+    color: #305cb8;
+    font-size: 14px;
+}
+
+/* Tarjetas secundarias de Empresa: perfil fiscal y consulta de identidad. */
+.company-settings-form > .card-config:not(:has(> .card-header > h4)) {
+    --table-icon: "\eb22"; /* shield-check */
+}
+.company-settings-form > .card:not(.card-config) {
+    --table-icon: "\eac3"; /* id */
+}
+html.tenant-app-layout .company-settings-form > .card > .card-header > h4 {
+    color: #444444;
+}
+html.tenant-app-layout .tenant-table-card.table-icon--credit-card > .card-header .card-action-toggle {
+    color: #305cb8 !important;
+}
+
+/* Popper monta el menú en body y calcula su alineación horizontal con la campana. */
+.tenant-app-layout .header {
+    anchor-name: --tenant-app-header;
+}
+.tenant-app-layout .ag-notification-menu {
+    width: min(420px, calc(100vw - 24px));
+    min-width: 0 !important;
+    top: anchor(--tenant-app-header bottom) !important;
+    margin-top: 8px !important;
+}
+.tenant-app-layout .ag-notification-panel {
+    width: 100%;
+}
+.tenant-app-layout .ag-notification-header {
+    background: linear-gradient(to right, #d5e2f4, #eaf0fa);
+    border-radius: 12px 12px 0 0;
+}
+.tenant-app-layout .ag-notification-header__top {
+    flex-wrap: wrap;
+}
+.tenant-app-layout .ag-notification-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline-start: 12px;
+    border-inline-start: 4px solid #508779;
+    color: #444;
+    font-size: 18px;
+    font-weight: 600;
+}
+.tenant-app-layout .ag-notification-title::before {
+    content: "\ea35";
+    content: "\ea35" / "";
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #fff;
+    color: #305cb8;
+    font: 20px/1 tabler-icons;
+}
+.tenant-app-layout .ag-mark-all-read,
+.tenant-app-layout .ag-mark-read-btn {
+    color: #465773;
+}
+.tenant-app-layout .ag-mark-all-read:hover,
+.tenant-app-layout .ag-mark-read-btn:hover {
+    color: #305cb8;
+    text-decoration: underline;
+}
+.tenant-app-layout .ag-read-tab {
+    background: #f7f9fc;
+    color: #45536a;
+}
+.tenant-app-layout .ag-filter-chip {
+    background: #eaf0f8;
+    color: #45536a;
+}
+.tenant-app-layout .ag-read-tab:hover,
+.tenant-app-layout .ag-filter-chip:hover {
+    background: #d5e2f4;
+}
+.tenant-app-layout .ag-read-tab.is-active,
+.tenant-app-layout .ag-filter-chip.is-active {
+    background: #305cb8;
+    color: #fff;
+}
+.tenant-app-layout .ag-notification-card__icon.is-green {
+    background: #e3f1eb;
+    color: #326e5c;
+}
+.tenant-app-layout .ag-notification-card__icon.is-red {
+    background: #fff3d9;
+    color: #9a5a09;
+}
+.tenant-app-layout .ag-unread-dot {
+    background: #305cb8;
+}
+
+/* El 100% termina en el borde interior del header; se suma su borde de 1 px. */
+.tenant-app-layout .header > .tenant-account-menu {
+    top: calc(100% + 1px + 8px) !important;
+    margin-top: 0;
+}
+@media (max-width: 767.98px) {
+    .tenant-app-layout .header > .tenant-account-menu {
+        display: none;
+    }
+}
+.tenant-app-layout .tenant-account-menu {
+    padding-top: 0;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(5, 12, 38, .12);
+}
+.tenant-app-layout .account-menu-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    padding: 14px 18px;
+    border-radius: 12px 12px 0 0;
+    background: #fff;
+    border-bottom: 1px solid #e2e8f0;
+}
+.tenant-app-layout .account-menu-actions {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 6px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    margin: 0;
+}
+.tenant-app-layout .account-menu-actions > li {
+    height: auto;
+    min-width: 0;
+}
+.tenant-app-layout .account-menu-actions > li > a.dropdown-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    min-height: 76px;
+    padding: 8px 4px;
+    border-radius: 8px;
+    background: #eef3fa;
+    color: #344259;
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+}
+.tenant-app-layout .account-menu-actions .ti,
+.tenant-app-layout .account-menu-actions .dropdown-item > svg {
+    width: 22px;
+    height: 22px;
+    margin: 0 !important;
+    color: #305cb8;
+    font-size: 22px;
+}
+.tenant-app-layout .account-menu-actions > li > a.header-close-cash,
+.tenant-app-layout .account-menu-actions .header-close-cash > svg {
+    color: #985500 !important;
+}
+.tenant-app-layout .account-menu-actions > li > a:is(:focus-visible, :hover) {
+    background: #dbe7f7;
+    text-decoration: none;
+}
+.tenant-app-layout .account-menu-details {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+}
+.tenant-app-layout .account-menu-details strong {
+    display: block;
+    font-size: 18px;
+    font-weight: 600;
+    color: #444;
+}
+.tenant-app-layout .account-menu-details span {
+    display: block;
+    font-size: 13px;
+    color: #465773;
+}
+.tenant-app-layout :is(.tenant-account-menu .dropdown-item, #tenant-mobile-account .navigation-options) svg {
+    color: #305cb8;
+}
+.tenant-app-layout .tenant-account-menu ul li .dropdown-item:is(:hover, :focus-visible),
+.tenant-app-layout #tenant-mobile-account .navigation-options:is(:hover, :focus-visible) {
+    background-color: #eaf0fa !important;
+    color: #305cb8 !important;
+}
+
+/* Superficies del tema activo para los paneles y las tarjetas del tenant. */
+html.tenant-app-layout.dark {
+    --tenant-panel-surface: var(--black-content-dark, var(--contents-dark, #0c1536));
+    --tenant-panel-control: var(--black-input-dark, var(--inputs-dark, #212c56));
+    --tenant-panel-border: var(--black-border-dark, var(--borders-dark, #273158));
+    --tenant-panel-hover: color-mix(in srgb, var(--tenant-panel-control), var(--tenant-panel-accent) 16%);
+    --tenant-panel-text: var(--black-light, var(--light-color, #f5f8ff));
+    --tenant-panel-muted: color-mix(in srgb, var(--tenant-panel-text) 78%, var(--tenant-panel-surface));
+    --tenant-panel-accent: var(--black-highlight, var(--highlight-color, #a5b9ff));
+}
+
+.tenant-app-layout.dark :is(.ag-notification-menu, .tenant-account-menu) {
+    background-color: var(--tenant-panel-surface) !important;
+    border-color: var(--tenant-panel-border);
+}
+.tenant-app-layout.dark .ag-notification-menu .popper__arrow {
+    display: none;
+}
+.tenant-app-layout.dark :is(.ag-notification-header, .account-menu-heading),
+html.tenant-app-layout.dark :is(.tenant-table-card, .tenant-table-card > .card, .table-icon--brand-whatsapp :where(#pane-qr_api) .card-config) > .card-header.bg-info {
+    background: linear-gradient(to right, var(--tenant-panel-control), var(--tenant-panel-surface)) !important;
+    border-color: var(--tenant-panel-border);
+}
+.tenant-app-layout.dark :is(.ag-notification-header, .ag-notification-filters, .ag-notification-card) {
+    border-color: var(--tenant-panel-border);
+}
+.tenant-app-layout.dark :is(.ag-notification-title, .ag-notification-card__title, .ag-notification-card__description strong, .account-menu-details strong),
+html.tenant-app-layout.dark :is(.tenant-table-card, .tenant-table-card > .card, .table-icon--brand-whatsapp :where(#pane-qr_api) .card-config) > .card-header.bg-info > h3,
+html.tenant-app-layout.dark .company-settings-form > .card > .card-header > h4 {
+    color: var(--tenant-panel-text);
+}
+.tenant-app-layout.dark :is(.ag-notification-card__description, .ag-notification-card__time, .ag-notification-empty, .ag-notification-empty p, .account-menu-details span) {
+    color: var(--tenant-panel-muted);
+}
+.tenant-app-layout.dark :is(.ag-notification-title, .tenant-table-card > .card-header > h3, .tenant-table-card > .card > .card-header > h3, .table-icon--brand-whatsapp :where(#pane-qr_api) .card-header > h3)::before,
+.tenant-app-layout.dark :is(.ag-read-tab, .ag-filter-chip, .account-menu-actions > li > a.dropdown-item) {
+    background: var(--tenant-panel-control);
+    color: var(--tenant-panel-text);
+}
+.tenant-app-layout.dark :is(.ag-notification-card, .ag-read-tab, .ag-filter-chip):is(:hover, :focus-visible),
+.tenant-app-layout.dark .tenant-account-menu ul li .dropdown-item:is(:hover, :focus-visible),
+.tenant-app-layout.dark #tenant-mobile-account :is(.navigation-options, .account-menu-actions .dropdown-item):is(:hover, :focus-visible) {
+    background: var(--tenant-panel-hover) !important;
+    color: var(--tenant-panel-text) !important;
+}
+.tenant-app-layout.dark :is(.ag-read-tab, .ag-filter-chip).is-active {
+    background: var(--tenant-panel-accent) !important;
+    color: var(--tenant-panel-surface) !important;
+}
+.tenant-app-layout.dark :is(.ag-mark-all-read, .ag-mark-read-btn, .account-menu-actions .ti, .tenant-account-menu .dropdown-item svg, #tenant-mobile-account .navigation-options svg, .tenant-table-card .fa-info-circle) {
+    color: var(--tenant-panel-accent);
+}
+.tenant-app-layout.dark .ag-unread-dot {
+    background: var(--tenant-panel-accent);
+}
+.tenant-app-layout.dark .ag-notification-card__icon.is-green {
+    color: #91d6b9;
+    background: color-mix(in srgb, #91d6b9 17%, var(--tenant-panel-surface));
+}
+.tenant-app-layout.dark .ag-notification-card__icon.is-blue {
+    color: var(--tenant-panel-accent);
+    background: var(--tenant-panel-control);
+}
+.tenant-app-layout.dark :is(.ag-notification-card__icon.is-red, .ag-notification-card__icon.is-yellow, .ag-notification-tag) {
+    color: #ffd49a;
+    background: color-mix(in srgb, #ffd49a 17%, var(--tenant-panel-surface));
+}
+.tenant-app-layout.dark .account-menu-actions > li > a.header-close-cash,
+.tenant-app-layout.dark .account-menu-actions .header-close-cash > svg {
+    color: #ffd49a !important;
+}
+
+html.tenant-app-layout.dark .tenant-table-card.table-icon--credit-card > .card-header .card-action-toggle {
+    color: var(--tenant-panel-accent) !important;
+}
+
+/* Controles y paneles que definen sus propios colores fuera del skin. */
+html.tenant-app-layout.dark :is(
+    .help-drawer-content,
+    .help-header,
+    .person-detail-drawer .shad-kpi,
+    .plan-card,
+    .pdf-template-content .el-card-template,
+    .wg-edit-bar,
+    .wg-picker,
+    .el-select-items .variation-child-option
+) {
+    background-color: var(--tenant-panel-surface);
+    border-color: var(--tenant-panel-border);
+    color: var(--tenant-panel-text);
+}
+
+html.tenant-app-layout.dark :is(
+    .help-drawer-content .manual-item,
+    .help-drawer-content .markdown-body :is(code, .admonition),
+    .person-detail-drawer__map-wrap,
+    .plan-card--current,
+    .plan-card__btn,
+    .price-labels-manager :is(.price-label-card, .border-dashed),
+    .tracking-code-trigger,
+    .so-group-count,
+    .series-filters .chip:not(.active),
+    .input-with-select,
+    .el-select-items :is(.variation-group-header, .variation-badge),
+    .pv-chip:not(.active),
+    .variation-gallery :is(.variation-gallery__image, .attr-chip),
+    .variation-row.disabled:hover,
+    .wg-action-btn,
+    .wg-resize,
+    .wg-type-item,
+    .db-count,
+    .tp-bar,
+    .nd-chart-arrow
+) {
+    background-color: var(--tenant-panel-control);
+    border-color: var(--tenant-panel-border);
+    color: var(--tenant-panel-text);
+}
+
+html.tenant-app-layout.dark .pdf-template-content .radio-button:not(.active-button, .el-radio--checked) {
+    background-color: var(--tenant-panel-control) !important;
+    border-color: var(--tenant-panel-border) !important;
+    color: var(--tenant-panel-text) !important;
+}
+
+html.tenant-app-layout.dark :is(
+    .help-drawer-content .manual-item,
+    .tracking-code-trigger:not(.is-disabled),
+    .series-filters .chip:not(.active),
+    .price-labels-manager .border-dashed,
+    .pv-chip:not(.active),
+    .wg-action-btn,
+    .wg-picker-item,
+    .nd-chart-arrow
+):is(:hover, :focus-visible),
+html.tenant-app-layout.dark .el-select-items .variation-child-option:is(.hover, :hover, .selected) {
+    background-color: var(--tenant-panel-hover) !important;
+    color: var(--tenant-panel-text) !important;
+}
+
+html.tenant-app-layout.dark :is(
+    .help-header h3,
+    .help-drawer-content .markdown-body,
+    .help-drawer-content .markdown-body .admonition-title,
+    .person-detail-drawer :is(.shad-kpi-value, .person-detail-drawer__history-label),
+    .plan-card__features li,
+    .wg-picker-item
+) {
+    color: var(--tenant-panel-text);
+}
+html.tenant-app-layout.dark :is(
+    .help-drawer-content .markdown-body blockquote,
+    .person-detail-drawer :is(.shad-kpi-label, .shad-kpi-desc, .shad-kpi-icon, .person-detail-drawer__history-date),
+    .plan-card :is(.plan-card__name, .plan-card__period),
+    .so-group-empty,
+    .so-field > label,
+    .variation-gallery__group label,
+    .wg-head-legend-item
+) {
+    color: var(--tenant-panel-muted);
+}
+html.tenant-app-layout.dark :is(
+    .help-drawer-content .markdown-body a,
+    .person-detail-drawer__metric-action,
+    .plan-card__price,
+    .variation-gallery__price,
+    .wg-edit-btn,
+    .wg-type-item.is-active,
+    .wg-picker-item.is-active
+) {
+    color: var(--tenant-panel-accent);
+}
+html.tenant-app-layout.dark :is(.variation-gallery .attr-chip.active, .wg-type-item.is-active, .price-labels-manager .price-label-card.border-primary) {
+    border-color: var(--tenant-panel-accent) !important;
+}
+
+/* La cabecera del formulario de contingencia declara su fondo blanco en línea. */
+html.tenant-app-layout.dark .contingency-invoice .card-header.no-gutters.align-items-start {
+    background-image: linear-gradient(var(--tenant-panel-surface), var(--tenant-panel-surface));
+}
+
+/* Contraste de los controles verificados en el tenant con sesión iniciada. */
+html.tenant-app-layout.dark .pos .pos-cart__body,
+html.tenant-app-layout.dark .minitour-tooltip {
+    background: var(--tenant-panel-surface) !important;
+    color: var(--tenant-panel-text);
+}
+html.tenant-app-layout.dark .pos-cart-item__unit {
+    color: var(--tenant-panel-accent);
+}
+html.tenant-app-layout.dark :is(.empty-state-message, .minitour-btn.ghost) {
+    color: var(--tenant-panel-muted);
+}
+html.tenant-app-layout.dark :is(.btn-info, .badge-info, .el-button--info) {
+    --tenant-status-color: var(--info, #1dadff);
+}
+html.tenant-app-layout.dark :is(.btn-success, .badge-success, .el-button--success) {
+    --tenant-status-color: var(--success, #00c666);
+}
+html.tenant-app-layout.dark :is(.btn-warning, .badge-warning, .el-button--warning) {
+    --tenant-status-color: var(--warning, #ff8400);
+}
+html.tenant-app-layout.dark :is(.btn-danger, .badge-danger, .el-button--danger) {
+    --tenant-status-color: var(--danger, #ff0066);
+}
+html.tenant-app-layout.dark :is(
+    .btn-info, .badge-info, .el-button--info,
+    .btn-success, .badge-success, .el-button--success,
+    .btn-warning, .badge-warning, .el-button--warning,
+    .btn-danger, .badge-danger, .el-button--danger
+) {
+    background-color: color-mix(in srgb, var(--tenant-status-color) 38%, var(--tenant-panel-surface)) !important;
+    border-color: color-mix(in srgb, var(--tenant-status-color) 55%, var(--tenant-panel-surface)) !important;
+    color: var(--tenant-panel-text) !important;
+}
+html.tenant-app-layout.dark :is(
+    .btn-info, .el-button--info,
+    .btn-success, .el-button--success,
+    .btn-warning, .el-button--warning,
+    .btn-danger, .el-button--danger
+):is(:hover, :focus-visible) {
+    background-color: color-mix(in srgb, var(--tenant-status-color) 46%, var(--tenant-panel-surface)) !important;
+    opacity: 1;
+}
+html.tenant-app-layout.dark .text-danger {
+    color: color-mix(in srgb, var(--danger, #ff0066) 48%, var(--tenant-panel-text)) !important;
+}
+
+/* Mis Pagos asigna el color del estado en línea. La capa oscura conserva ese matiz. */
+html.tenant-app-layout.dark .status-container:has(.status-price) {
+    --payment-status-shade: color-mix(in srgb, var(--tenant-panel-surface) 62%, transparent);
+    background-image: linear-gradient(var(--payment-status-shade), var(--payment-status-shade));
 }

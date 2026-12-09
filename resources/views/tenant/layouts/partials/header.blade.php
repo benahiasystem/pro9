@@ -39,75 +39,13 @@
     </div>
     <div class="header-right">
         <div id="tenant-mobile-account" class="dropdown-menu-mobile" style="display: none;">
-            <div class="user-content">
+            <div class="user-content account-menu-heading">
+                @include('tenant.layouts.partials.account-menu-identity')
                 <button type="button" class="close-container-user" data-mobile-close aria-label="Cerrar cuenta">
                     <i class="fas fa-times" aria-hidden="true"></i>
                 </button>
-                <div>
-
-                </div>
-                <a href="#" class="user-profile-content">
-                    <div class="profile-info" data-lock-name="{{ $vc_user->email }}"
-                        data-lock-email="{{ $vc_user->email }}">
-                        <span class="name">{{ $vc_user->name }}</span>
-                        <span class="role">{{ $vc_user->email }}</span>
-                    </div>
-                    <figure class="profile-picture">
-                        {{-- <img src="{{asset('img/%21logged-user.jpg')}}" alt="Profile" class="rounded-circle"
-                            data-lock-picture="img/%21logged-user.jpg" /> --}}
-                        <div class="border rounded-circle text-center">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="icon icon-tabler icons-tabler-outline icon-tabler-user-square-rounded">
-                                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                <path d="M12 13a3 3 0 1 0 0 -6a3 3 0 0 0 0 6z" />
-                                <path d="M12 3c7.2 0 9 1.8 9 9s-1.8 9 -9 9s-9 -1.8 -9 -9s1.8 -9 9 -9z" />
-                                <path d="M6 20.05v-.05a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v.05" />
-                            </svg>
-                        </div>
-                    </figure>
-                    {{-- <i class="fa custom-caret"></i> --}}
-                </a>
             </div>
-            <ul class="pendingWork-container">
-                <li class="li-title-mobile">
-                    <h4>Pendientes</h4>
-                </li>
-                {{-- ########## INICIO CAMBIO SIN XML CDR SUNAT --}}
-                {{-- La operación local no muestra pendientes de transmisión fiscal. --}}
-                {{-- ######### FIN CAMBIO SIN XML CDR SUNAT --}}
-                @if(in_array('cuenta', $vc_modules))
-                    @if(in_array('account_users_list', $vc_module_levels))
-                        <li>
-                            <a role="menuitem" href="{{route('tenant.payment.index')}}"
-                                class="notification-icon text-secondary navigation-options">
-                                <span>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        class="icon icon-tabler icons-tabler-outline icon-tabler-receipt-dollar me-2">
-                                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                        <path
-                                            d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2" />
-                                        <path
-                                            d="M14.8 8a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1" />
-                                        <path d="M12 6v10" />
-                                    </svg>
-                                    <span>Mis Pagos</span>
-                                </span>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                    class="icon icon-tabler icons-tabler-outline icon-tabler-chevron-right">
-                                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                    <path d="M9 6l6 6l-6 6" />
-                                </svg>
-                            </a>
-                        </li>
-                    @endif
-                @endif
-            </ul>
-
+            @include('tenant.layouts.partials.account-menu-actions')
             <ul class="pendingWork-container">
                 <li class="li-title-mobile">
                     <h4>Sistema</h4>
@@ -182,33 +120,6 @@
                         </a>
                     </li>
                 @endif
-                <li>
-                    <a class="style-switcher-open notification-icon text-secondary navigation-options" href="#">
-                        <span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="icon icon-tabler icons-tabler-outline icon-tabler-paint me-2">
-                                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                <path
-                                    d="M5 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
-                                <path d="M19 6h1a2 2 0 0 1 2 2a5 5 0 0 1 -5 5l-5 0v2" />
-                                <path
-                                    d="M10 15m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
-                            </svg>
-                            Estilos y temas
-                        </span>
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                            class="icon icon-tabler icons-tabler-outline icon-tabler-chevron-right">
-                            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                            <path d="M9 6l6 6l-6 6" />
-                        </svg>
-                    </a>
-                </li>
-                @if(in_array('cash', $vc_module_levels))
-                    <tenant-header-close-cash variant="mobile"></tenant-header-close-cash>
-                @endif
             </ul>
 
             <ul class="log-out-container">
@@ -238,10 +149,10 @@
             @if($vc_company->fiscal_environment == 'demo')
                 <li>
                     <a href="@if(in_array('configuration', $vc_modules)){{route('tenant.companies.create')}}@else # @endif"
-                        class="btn-sunat btn-danger" data-toggle="tooltip" data-placement="bottom"
+                        class="header-demo-status" data-toggle="tooltip" data-placement="bottom"
                         title="Clic para ver o cambiar la configuración del entorno y el tipo de conexión">
-                        <span class="btn-title">Modo: DEMO</span>
-                        <span style="font-size: 12px;">Conectado a {{ $environment }}</span>
+                        <span class="header-demo-status__title">MODO DEMO</span>
+                        <span>Conectado a {{ $environment }}</span>
                     </a>
                 </li>
             @elseif($vc_company->fiscal_environment == 'production')
@@ -310,8 +221,6 @@
             </li>
         </ul>
         <span class="separator"></span>
-<ul class="notifications">
-<div id="userbox" class="userbox">
         <div id="userbox" class="userbox">
             <a href="#" class="user-profile-content check-double" style="cursor: pointer;">
                 <div class="profile-info profile-info-pc" data-lock-name="{{ $vc_user->email }}"
@@ -347,156 +256,111 @@
                 </figure>
                 {{-- <i class="fa custom-caret"></i> --}}
              </a>
-            <div class="dropdown-menu-desktop">
-                <ul class="list-unstyled mb-0">
-                    <li class="user-profile-li" style="display: none">
-                        <a class="" href="#" style="text-decoration: none;">
-                            <div class="profile-info " data-lock-name="{{ $vc_user->email }}"
-                                data-lock-email="{{ $vc_user->email }}">
-                                <span class="name text-start">{{ $vc_user->name }}</span>
-                                <span class="role text-start">{{ $vc_user->email }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="divider divider-theme-black" style="display: none"></li>
-                    @if(in_array('cuenta', $vc_modules))
-                        @if(in_array('account_users_list', $vc_module_levels))
-                            <li>
-                                <a class="dropdown-item d-flex align-items-center" role="menuitem" href="{{route('tenant.payment.index')}}">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        class="icon icon-tabler icons-tabler-outline icon-tabler-receipt-dollar me-2">
-                                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                        <path
-                                            d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2" />
-                                        <path
-                                            d="M14.8 8a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1" />
-                                        <path d="M12 6v10" />
-                                    </svg>
-                                    <span>Mis Pagos</span>
-                                </a>
-                            </li>
-                        @endif
-                    @endif
-                    <li>
-                        <a class="dropdown-item d-flex align-items-center style-switcher-open" href="#">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="icon icon-tabler icons-tabler-outline icon-tabler-paint me-2">
-                                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                <path
-                                    d="M5 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
-                                <path d="M19 6h1a2 2 0 0 1 2 2a5 5 0 0 1 -5 5l-5 0v2" />
-                                <path
-                                    d="M10 15m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
-                            </svg>
-                            Estilos y temas</a>
-                    </li>
-                    @if(in_array('cash', $vc_module_levels))
-                        <tenant-header-close-cash variant="desktop"></tenant-header-close-cash>
-                    @endif
+        </div>
+    </div>
+    <div class="dropdown-menu-desktop tenant-account-menu">
+        <div class="account-menu-heading">
+            @include('tenant.layouts.partials.account-menu-identity')
+        </div>
+        @include('tenant.layouts.partials.account-menu-actions')
+        <ul class="list-unstyled mb-0">
+            @php
+                $establishments = App\Models\Tenant\Establishment::select('id', 'description')->get();
+                $current =  auth()->user()->establishment_id;
 
-                    @php
-                        $establishments = App\Models\Tenant\Establishment::select('id', 'description')->get();
-                        $current =  auth()->user()->establishment_id;
+                $headerVisual = optional(App\Models\Tenant\Configuration::first())->visual;
 
-                        $headerVisual = optional(App\Models\Tenant\Configuration::first())->visual;
-
-                        $headerMultiUserCount = 0;
-                        if (config('configuration.multi_user_enabled')) {
-                            try {
-                                $headerWebsite = app(\App\Tenancy\Environment::class)->tenant();
-                                $headerCurrentClient = \App\Models\System\Client::currentClientByWebsite($headerWebsite)->first();
-                                if ($headerCurrentClient && auth()->check()) {
-                                    $headerCurrentUser = auth()->user();
-                                    if (!empty($headerCurrentUser->is_multi_user) && $headerCurrentUser->is_multi_user) {
-                                        $headerOriginMulti = \Modules\MultiUser\Models\System\MultiUser::find($headerCurrentUser->multi_user_id);
-                                        if ($headerOriginMulti) {
-                                            $headerMultiUserCount = \Modules\MultiUser\Models\System\MultiUser::where('origin_client_id', $headerOriginMulti->origin_client_id)
-                                                ->where('origin_user_id', $headerOriginMulti->origin_user_id)
-                                                ->count() + 1;
-                                        }
-                                    } else {
-                                        $headerMultiUserCount = \Modules\MultiUser\Models\System\MultiUser::where('origin_client_id', $headerCurrentClient->id)
-                                            ->where('origin_user_id', $headerCurrentUser->id)
-                                            ->count() + 1;
-                                    }
+                $headerMultiUserCount = 0;
+                if (config('configuration.multi_user_enabled')) {
+                    try {
+                        $headerWebsite = app(\App\Tenancy\Environment::class)->tenant();
+                        $headerCurrentClient = \App\Models\System\Client::currentClientByWebsite($headerWebsite)->first();
+                        if ($headerCurrentClient && auth()->check()) {
+                            $headerCurrentUser = auth()->user();
+                            if (!empty($headerCurrentUser->is_multi_user) && $headerCurrentUser->is_multi_user) {
+                                $headerOriginMulti = \Modules\MultiUser\Models\System\MultiUser::find($headerCurrentUser->multi_user_id);
+                                if ($headerOriginMulti) {
+                                    $headerMultiUserCount = \Modules\MultiUser\Models\System\MultiUser::where('origin_client_id', $headerOriginMulti->origin_client_id)
+                                        ->where('origin_user_id', $headerOriginMulti->origin_user_id)
+                                        ->count() + 1;
                                 }
-                            } catch (\Exception $e) {
-                                $headerMultiUserCount = 0;
+                            } else {
+                                $headerMultiUserCount = \Modules\MultiUser\Models\System\MultiUser::where('origin_client_id', $headerCurrentClient->id)
+                                    ->where('origin_user_id', $headerCurrentUser->id)
+                                    ->count() + 1;
                             }
                         }
-                        $headerShowMultiUser = $headerMultiUserCount > 1 && config('configuration.multi_user_enabled');
-                        $headerDefaultSidebarVisibility = (count($establishments) > 1) || $headerShowMultiUser;
+                    } catch (\Exception $e) {
+                        $headerMultiUserCount = 0;
+                    }
+                }
+                $headerShowMultiUser = $headerMultiUserCount > 1 && config('configuration.multi_user_enabled');
+                $headerDefaultSidebarVisibility = (count($establishments) > 1) || $headerShowMultiUser;
 
-                        if (is_object($headerVisual) && property_exists($headerVisual, 'branch_selector_in_sidebar')) {
-                            $branchSelectorInSidebar = (bool) $headerVisual->branch_selector_in_sidebar;
-                        } elseif (is_array($headerVisual) && array_key_exists('branch_selector_in_sidebar', $headerVisual)) {
-                            $branchSelectorInSidebar = (bool) $headerVisual['branch_selector_in_sidebar'];
-                        } else {
-                            $branchSelectorInSidebar = $headerDefaultSidebarVisibility;
-                        }
+                if (is_object($headerVisual) && property_exists($headerVisual, 'branch_selector_in_sidebar')) {
+                    $branchSelectorInSidebar = (bool) $headerVisual->branch_selector_in_sidebar;
+                } elseif (is_array($headerVisual) && array_key_exists('branch_selector_in_sidebar', $headerVisual)) {
+                    $branchSelectorInSidebar = (bool) $headerVisual['branch_selector_in_sidebar'];
+                } else {
+                    $branchSelectorInSidebar = $headerDefaultSidebarVisibility;
+                }
 
-                        $headerMultiUserPresent = config('configuration.multi_user_enabled') && $headerShowMultiUser;
-                        $headerMultiUserVisible = $headerMultiUserPresent && !$branchSelectorInSidebar;
-                        $headerBranchVisible = (auth()->user()->type == 'admin') && !$branchSelectorInSidebar;
-                        $headerSectionVisible = $headerMultiUserVisible || $headerBranchVisible;
-                    @endphp
+                $headerMultiUserPresent = config('configuration.multi_user_enabled') && $headerShowMultiUser;
+                $headerMultiUserVisible = $headerMultiUserPresent && !$branchSelectorInSidebar;
+                $headerBranchVisible = (auth()->user()->type == 'admin') && !$branchSelectorInSidebar;
+                $headerSectionVisible = $headerMultiUserVisible || $headerBranchVisible;
+            @endphp
 
-                    <li id="multi-user-content-divider" class="divider my-2" @if(!$headerSectionVisible) style="display: none;" @endif></li>
+            <li id="multi-user-content-divider" class="divider my-2" @if(!$headerSectionVisible) style="display: none;" @endif></li>
 
-                    <li id="multi-user-content-li" class="multi-user-content px-4 pb-1" data-branch-in-sidebar="{{ $branchSelectorInSidebar ? '1' : '0' }}" @if(!$headerSectionVisible) style="display: none;" @endif>
-                        @if(config('configuration.multi_user_enabled'))
-                            <div id="header-multi-user-selector-container" style="display: {{ $branchSelectorInSidebar ? 'none' : 'block' }};">
-                                <tenant-multi-users-change-client></tenant-multi-users-change-client>
-                            </div>
-                        @endif
-                        {{-- <div id="reception-component-container" style="width: 100%;">
-                            <reception-component
-                                :user-type="'admin'"
-                                :establishment-id="{{ auth()->user()->establishment_id }}"
-                                :establishments="{{ isset($establishments) ? json_encode($establishments) : json_encode([]) }}"
-                            ></reception-component>
-                        </div> --}}
-                        @if (auth()->user()->type == 'admin')
-                           <div id="header-establishment-selector-container" style="display: {{ $branchSelectorInSidebar ? 'none' : 'block' }};">
-                               <tenant-hotel-sucursale
-                                :establishments='@json($establishments)'
-                                :current_establishment={{ $current }}
-                               ></tenant-hotel-sucursale>
-                           </div>
-                        @endif
-                    </li>
-                    <li class="px-4 pb-1" style="height: auto; display: block;">
-                        <tenant-dedicated-group-selector></tenant-dedicated-group-selector>
-                    </li>
+            <li id="multi-user-content-li" class="multi-user-content px-4 pb-1" data-branch-in-sidebar="{{ $branchSelectorInSidebar ? '1' : '0' }}" @if(!$headerSectionVisible) style="display: none;" @endif>
+                @if(config('configuration.multi_user_enabled'))
+                    <div id="header-multi-user-selector-container" style="display: {{ $branchSelectorInSidebar ? 'none' : 'block' }};">
+                        <tenant-multi-users-change-client></tenant-multi-users-change-client>
+                    </div>
+                @endif
+                {{-- <div id="reception-component-container" style="width: 100%;">
+                    <reception-component
+                        :user-type="'admin'"
+                        :establishment-id="{{ auth()->user()->establishment_id }}"
+                        :establishments="{{ isset($establishments) ? json_encode($establishments) : json_encode([]) }}"
+                    ></reception-component>
+                </div> --}}
+                @if (auth()->user()->type == 'admin')
+                   <div id="header-establishment-selector-container" style="display: {{ $branchSelectorInSidebar ? 'none' : 'block' }};">
+                       <tenant-hotel-sucursale
+                        :establishments='@json($establishments)'
+                        :current_establishment={{ $current }}
+                       ></tenant-hotel-sucursale>
+                   </div>
+                @endif
+            </li>
+            <li class="px-4 pb-1" style="height: auto; display: block;">
+                <tenant-dedicated-group-selector></tenant-dedicated-group-selector>
+            </li>
 
-                    <li class="divider my-2"></li>
+            <li class="divider my-2"></li>
 
-                    <li>
-                        <a class="dropdown-item d-flex align-items-center" role="menuitem" href="{{ route('logout') }}"
-                            onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="icon icon-tabler icons-tabler-outline icon-tabler-door-exit me-2">
-                                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                <path d="M13 12v.01" />
-                                <path d="M3 21h18" />
-                                <path d="M5 21v-16a2 2 0 0 1 2 -2h7.5m2.5 10.5v7.5" />
-                                <path d="M14 7h7m-3 -3l3 3l-3 3" />
-                            </svg>
-                            Cerrar Sesión
-                        </a>
-                        <form id="logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">
-                            @csrf
-                        </form>
-                    </li>
-                </ul>
-            </div>
-        </div>
+            <li>
+                <a class="dropdown-item d-flex align-items-center" role="menuitem" href="{{ route('logout') }}"
+                    onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="icon icon-tabler icons-tabler-outline icon-tabler-door-exit me-2">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                        <path d="M13 12v.01" />
+                        <path d="M3 21h18" />
+                        <path d="M5 21v-16a2 2 0 0 1 2 -2h7.5m2.5 10.5v7.5" />
+                        <path d="M14 7h7m-3 -3l3 3l-3 3" />
+                    </svg>
+                    Cerrar Sesión
+                </a>
+                <form id="logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">
+                    @csrf
+                </form>
+            </li>
+        </ul>
     </div>
 </header>
 

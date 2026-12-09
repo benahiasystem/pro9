@@ -2,6 +2,6 @@
 
 @section('content')
 
-    <moves-index></moves-index>
+    <moves-index class="tenant-table-card table-icon--arrows-exchange"></moves-index>
 
 @endsection

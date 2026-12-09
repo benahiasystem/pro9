@@ -4,11 +4,11 @@
 
     <div class="row row-mx-0">
         <div class="col-lg-6 col-md-12 pt-2 pt-md-0">
-            <tenant-companies-form></tenant-companies-form>
+            <tenant-companies-form class="tenant-table-card company-settings-form table-icon--building"></tenant-companies-form>
         </div>
         <div class="col-lg-6 col-md-12">
-            <tenant-system-environment></tenant-system-environment>
-            <tenant-certificates-qztray></tenant-certificates-qztray>
+            <tenant-system-environment class="tenant-table-card table-icon--file-invoice"></tenant-system-environment>
+            <tenant-certificates-qztray class="tenant-table-card table-icon--certificate"></tenant-certificates-qztray>
             {{-- ########## INICIO CAMBIO CATÁLOGOS DE NOMBRES --}}
             {{-- La configuración PSE no se presenta en la operación local venezolana. --}}
             {{-- ######### FIN CAMBIO CATÁLOGOS DE NOMBRES --}}
@@ -16,7 +16,7 @@
 
 
         <div class="col-lg-6 col-md-12 pt-2 pt-md-0 ui-sortable">
-            <tenant-payment-configurations-index></tenant-payment-configurations-index>
+            <tenant-payment-configurations-index class="tenant-table-card table-icon--credit-card"></tenant-payment-configurations-index>
         </div>
 
         {{-- <div class="col-lg-6 col-md-12 pt-2 pt-md-0 ui-sortable">

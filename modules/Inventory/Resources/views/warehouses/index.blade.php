@@ -2,6 +2,6 @@
 
 @section('content')
 
-    <warehouses-index></warehouses-index>
+    <warehouses-index class="tenant-table-card table-icon--building-warehouse"></warehouses-index>
 
 @endsection

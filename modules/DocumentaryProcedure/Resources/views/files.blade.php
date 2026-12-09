@@ -1,7 +1,7 @@
 @extends('tenant.layouts.app')
 
 @section('content')
-    <tenant-documentary-files
+    <tenant-documentary-files class="tenant-table-card table-icon--folder"
         :local_files='@json($files)'
         :local_offices='@json($offices)'
         :local_processes='@json($processes)'

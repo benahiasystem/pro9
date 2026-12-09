@@ -465,7 +465,7 @@
         searchBtn.textContent = busy ? "Buscando\u2026" : 'Buscar';
     }
 
-    function renderTimeline(statuses, currentId) {
+    function renderTimeline(statuses, currentId, paymentCompleted) {
         timeline.innerHTML = '';
         if (!statuses || !statuses.length) {
             timelineEmpty.style.display = 'block';
@@ -479,12 +479,15 @@
 
         statuses.forEach(function (status, index) {
             const li = document.createElement('li');
+            const isPaymentStep = status.kind === 'payment'
+                || status.kind === 'payment_pending'
+                || status.kind === 'payment_completed';
             let state = 'is-pending';
             let meta = 'Pendiente';
             if (currentIndex === -1) {
                 state = index === 0 ? 'is-current' : 'is-pending';
                 meta = index === 0 ? 'Actual' : 'Pendiente';
-            } else if (index < currentIndex) {
+            } else if (index < currentIndex && (!isPaymentStep || paymentCompleted)) {
                 state = 'is-done';
                 meta = 'Completado';
             } else if (index === currentIndex) {
@@ -493,9 +496,6 @@
             }
 
             li.className = 'ot-step ' + state;
-            var isPaymentStep = status.kind === 'payment'
-                || status.kind === 'payment_pending'
-                || status.kind === 'payment_completed';
             var dotContent = state === 'is-done'
                 ? "\u2713"
                 : (isPaymentStep && state === 'is-current'
@@ -549,7 +549,8 @@
 
         renderTimeline(
             statuses,
-            order.timeline_status_order_id || order.shipping_status_order_id
+            order.timeline_status_order_id || order.shipping_status_order_id,
+            order.payment_completed
         );
         updateWhatsappLink(order.number);
 
@@ -632,10 +633,10 @@
             hideFeedback();
             renderOrder(data);
 
-            const padded = String(data.order.id).padStart(6, '0');
-            input.value = padded;
+            const orderNumber = data.order.number.replace(/^#/, '');
+            input.value = orderNumber;
             const nextUrl = new URL(window.location.href);
-            nextUrl.searchParams.set('pedido', padded);
+            nextUrl.searchParams.set('pedido', orderNumber);
             nextUrl.searchParams.delete('token');
             window.history.replaceState({}, '', nextUrl.toString());
         } catch (err) {
