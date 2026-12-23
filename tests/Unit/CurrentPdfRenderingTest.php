@@ -10,10 +10,18 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Fluent;
 use Mpdf\HTMLParserMode;
 use Mpdf\Mpdf;
+use Tests\Support\SpeProfiles;
 use Tests\TestCase;
 
 class CurrentPdfRenderingTest extends TestCase
 {
+    public function test_invoice_issue_time_handles_midnight_noon_and_missing_values(): void
+    {
+        foreach (['00:00:00'=>'12:00 AM', '12:00'=>'12:00 PM', '17:37:52'=>'05:37 PM', ''=>''] as $time=>$expected) {
+            self::assertSame($expected, \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueTime($time));
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -207,7 +215,8 @@ class CurrentPdfRenderingTest extends TestCase
                 if (in_array($key,['person','invoice','note','currency_type','document_type','state_type','items','payments','fee','reference_guides','dispatch','transport','quotation','seller','payment_condition'],true)) $document->setRelation($key,$value);
                 else $document->forceFill([$key=>$key==='additional_information' ? '' : $value]);
             }
-            $document->forceFill(['id'=>1,'customer_id'=>1,'establishment_id'=>1,'issuer'=>['name'=>'Empresa conservada, C.A.','trade_name'=>'bbc','number'=>'J087897598','logo'=>null],
+            $document->forceFill(['id'=>1,'customer_id'=>1,'establishment_id'=>1,'issuer'=>['fiscal_profile'=>SpeProfiles::profile(['rif'=>'J-08789759-8']),
+                'name'=>'Empresa conservada, C.A.','trade_name'=>'bbc','number'=>'J087897598','logo'=>null],
                 'control_number'=>'00-00000034','fiscal_environment'=>'demo','fiscal_emission_mode'=>'free_form',
                 'total'=>'118.40','subtotal'=>'116','total_value'=>'100','total_taxed'=>'100','total_igv'=>'16',
                 'total_other_taxes'=>'2.40','total_payable'=>'118.40','payment_condition_id'=>'02',
@@ -256,7 +265,8 @@ class CurrentPdfRenderingTest extends TestCase
         self::assertSame(1,substr_count($html,'Tasa de Cambio: Bs. 40.12345678'));
         if ($format === 'a5') self::assertStringContainsString('Administrador',$html);
         self::assertStringNotContainsString('DEMO — SIN VALIDEZ FISCAL',$html);
-        self::assertStringNotContainsString('Rif fiscal',$html);
+        self::assertStringNotContainsStringIgnoringCase('RIF fiscal', $html);
+        self::assertStringNotContainsString('Emisor: Sujeto Pasivo Especial', $html);
         self::assertDoesNotMatchRegularExpression('/<td[^>]*>\s*(?:<strong>)?MONEDA/i',$html);
         self::assertStringContainsString('N° de documento: <strong>'.($format === 'a4' ? '00000034' : 'FF01-00000034').'</strong>',$html);
         self::assertStringContainsString('N° de control: <strong>'.($fiscal ? '00-00000034' : 'No asignado').'</strong>',$html);
@@ -571,6 +581,15 @@ class CurrentPdfRenderingTest extends TestCase
         self::assertStringNotContainsString('data-invoice-a5-',$ticket);
     }
 
+    private static function assertNoInvoiceReceiptSummary(string $html, string $context): void
+    {
+        self::assertDoesNotMatchRegularExpression(
+            '~<td>\s*(?:Cobro (?:previo )?recibido \(|Tasa del cobro VES/USD|Principal aplicado \()~iu',
+            $html,
+            $context
+        );
+    }
+
     public function test_issuer_igtf_retentions_and_ves_totals_use_persisted_snapshots(): void
     {
         $fixture=$this->documentFixture();
@@ -614,19 +633,17 @@ class CurrentPdfRenderingTest extends TestCase
         self::assertStringNotContainsString('USD 100.00',$html);
         $document->items->first()->additional_information = [];
         $ticket = (new Template())->pdf('default', 'invoice', $company, $document, 'ticket', ['is_preview'=>false]);
-        self::assertStringContainsString('Recibido VES 100.00',$ticket);
-        self::assertStringContainsString('Aplicado USD 9.88',$ticket);
+        self::assertStringNotContainsString('Recibido VES 100.00',$ticket);
+        self::assertStringNotContainsString('Aplicado USD 9.88',$ticket);
         // ######## INICIO TASA Y REPRESENTACIÓN FINAL EN TICKETS ########
         $document->fiscal_emission_mode = 'free_form';
         foreach (self::invoice58Designs() as [$design]) {
             foreach (['ticket', 'ticket_58'] as $format) {
                 $rendered = (new Template())->pdf($design, 'invoice', $company, $document, $format, ['is_preview'=>false]);
                 self::assertSame(0, substr_count($rendered, 'Tasa del cobro (VES/USD)'), $design.' '.$format);
-                self::assertSame(1, substr_count($rendered, 'Tasa del cobro VES/USD'), $design.' '.$format);
-                self::assertLessThan(strpos($rendered, 'Tasa del cobro VES/USD'), strpos($rendered, 'Cobro recibido (VES)'), $design.' '.$format);
-                self::assertSame(1, substr_count($rendered, 'Representacion impresa de la Factura'), $design.' '.$format);
-                $plainText = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($rendered), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
-                self::assertStringEndsWith('Representacion impresa de la Factura', $plainText, $design.' '.$format);
+                self::assertNoInvoiceReceiptSummary($rendered, $design.' '.$format);
+                self::assertDoesNotMatchRegularExpression('/Pagos:|Recibido VES|Aplicado USD/i', $rendered);
+                self::assertStringNotContainsString('Representacion impresa de la Factura', $rendered, $design.' '.$format);
             }
         }
         $originalDocumentCurrency = $document->currency_type_id;
@@ -639,9 +656,9 @@ class CurrentPdfRenderingTest extends TestCase
             foreach (['ticket', 'ticket_58'] as $format) {
                 $rendered = (new Template())->pdf($design, 'invoice', $company, $document, $format, ['is_preview'=>false]);
                 self::assertSame(0, substr_count($rendered, 'Tasa del cobro (VES/USD)'), $design.' '.$format);
-                self::assertSame(1, substr_count($rendered, 'Tasa del cobro VES/USD'), $design.' '.$format);
-                self::assertStringContainsString('922,56370000', $rendered, $design.' '.$format);
-                self::assertLessThan(strpos($rendered, 'Tasa del cobro VES/USD'), strpos($rendered, 'Cobro recibido (USD)'), $design.' '.$format);
+                self::assertNoInvoiceReceiptSummary($rendered, $design.' '.$format);
+                self::assertDoesNotMatchRegularExpression('/Pagos:|Recibido USD|Aplicado VES/i', $rendered);
+                self::assertStringNotContainsString('922,56370000', $rendered, $design.' '.$format);
             }
         }
         $document->currency_type_id = $originalDocumentCurrency;
@@ -654,17 +671,17 @@ class CurrentPdfRenderingTest extends TestCase
         foreach (self::invoice58Designs() as [$design]) {
             foreach (['ticket', 'ticket_58'] as $format) {
                 $rendered = (new Template())->pdf($design, 'invoice', $company, $document, $format, ['is_preview'=>false]);
-                self::assertSame(2, substr_count($rendered, 'Tasa del cobro VES/USD'), $design.' '.$format);
+                self::assertNoInvoiceReceiptSummary($rendered, $design.' '.$format);
                 self::assertSame(0, substr_count($rendered, 'Tasa del cobro (VES/USD)'), $design.' '.$format);
-                self::assertStringContainsString('20,12345678', $rendered, $design.' '.$format);
+                self::assertStringNotContainsString('20,12345678', $rendered, $design.' '.$format);
             }
         }
         $secondReceipt->receipt_parent_id = 1;
         foreach (self::invoice58Designs() as [$design]) {
             foreach (['ticket', 'ticket_58'] as $format) {
                 $rendered = (new Template())->pdf($design, 'invoice', $company, $document, $format, ['is_preview'=>false]);
-                self::assertSame(1, substr_count($rendered, 'Tasa del cobro VES/USD'), $design.' '.$format);
-                self::assertSame(1, substr_count($rendered, 'Tasa del cobro (VES/USD)'), $design.' '.$format);
+                self::assertNoInvoiceReceiptSummary($rendered, $design.' '.$format);
+                self::assertDoesNotMatchRegularExpression('/Pagos:|Aplicación de IGTF|Recibido VES|Tasa del cobro|Ajuste de liquidación VES/iu', $rendered);
             }
         }
         $document->setRelation('payments', new Collection([$receipt]));
@@ -675,22 +692,20 @@ class CurrentPdfRenderingTest extends TestCase
         foreach (self::invoice58Designs() as [$design]) {
             foreach (['ticket', 'ticket_58'] as $format) {
                 $rendered = (new Template())->pdf($design, 'invoice', $company, $preview, $format, ['is_preview'=>true]);
-                self::assertSame(1, substr_count($rendered, 'Tasa del cobro (VES/USD)'), $design.' '.$format.' sin resumen');
+                self::assertSame(0, substr_count($rendered, 'Tasa del cobro (VES/USD)'), $design.' '.$format.' sin resumen');
                 self::assertSame(0, substr_count($rendered, 'Tasa del cobro VES/USD'), $design.' '.$format.' sin resumen');
             }
         }
         // ######## FIN TASA Y REPRESENTACIÓN FINAL EN TICKETS ########
-        foreach (['ticket_58'] as $format) {
-            $otherFormat = (new Template())->pdf('default', 'invoice', $company, $document, $format, ['is_preview'=>false]);
-            self::assertStringContainsString('Medio conservado', $otherFormat);
-            self::assertStringContainsString('Recibido VES 100.00', $otherFormat);
-            self::assertStringContainsString('Aplicado USD 9.88', $otherFormat);
-        }
         foreach (['modern-2027'=>['a4','a5','ticket','ticket_58'],
                   'Plantilla_personalizable'=>['a4','a5','ticket','ticket_58'],
                   'marca_de_agua'=>['a4','a5','ticket','ticket_58','ticket_50'],] as $template => $formats) {
             foreach ($formats as $format) {
                 $rendered = (new Template())->pdf($template, 'invoice', $company, $document, $format, ['is_preview'=>false]);
+                if (in_array($format, ['ticket', 'ticket_58'], true)) {
+                    self::assertDoesNotMatchRegularExpression('/Pagos:|Medio conservado|Recibido VES|Aplicado USD/i', $rendered);
+                    continue;
+                }
                 if (!in_array($format, ['a4','a5'], true)) self::assertStringContainsString('Medio conservado', $rendered, "$template $format");
                 else self::assertStringNotContainsString('Medio conservado', $rendered, "$template $format");
                 self::assertStringContainsString('Recibido VES 100.00', $rendered, "$template $format");
@@ -705,7 +720,17 @@ class CurrentPdfRenderingTest extends TestCase
                   'marca_de_agua'=>['a4','a5','ticket','ticket_58','ticket_50'],] as $template=>$formats) {
             foreach ($formats as $format) {
                 $rendered=(new Template())->pdf($template,'invoice',$company,$document,$format,['is_preview'=>false]);
-                self::assertStringContainsString('Vuelto VES 3.00',$rendered,"$template $format cambio");
+                if ($format === 'ticket') {
+                    self::assertStringContainsString('F. Emisión:', $rendered);
+                    self::assertStringContainsString('10-09-2026 / 10:30 AM', $rendered);
+                    self::assertStringNotContainsString('H. Emisión:', $rendered);
+                }
+                self::assertStringContainsString('10:30 AM', $rendered, "$template $format");
+                self::assertDoesNotMatchRegularExpression('/(?:FECHA|F\.)\s*(?:DE\s+)?(?:VENC|VCTO)/iu', $rendered, "$template $format");
+                self::assertNoInvoiceReceiptSummary($rendered, "$template $format");
+                if (in_array($format, ['ticket', 'ticket_58'], true)) {
+                    self::assertDoesNotMatchRegularExpression('/Pagos:|Medio conservado|Recibido VES|Aplicado USD|Vuelto VES/i', $rendered);
+                } else self::assertStringContainsString('Vuelto VES 3.00',$rendered,"$template $format cambio");
                 self::assertStringNotContainsString('VUELTO:',$rendered,"$template $format no deriva vuelto del saldo");
             }
         }
@@ -1190,6 +1215,8 @@ class CurrentPdfRenderingTest extends TestCase
     public function test_invoice_ticket_visual_style_is_applied_only_to_invoice_tickets(string $design): void
     {
         $document = $this->documentFixture();
+        $document->date_of_issue = Carbon::parse('2026-12-14');
+        $document->time_of_issue = '18:29:00';
         $document->items->first()->additional_information = [];
         $company = new Fluent(['name'=>'Empresa', 'number'=>'J234534534', 'trade_name'=>'Prueba', 'logo'=>null]);
         $template = new Template();
@@ -1197,6 +1224,8 @@ class CurrentPdfRenderingTest extends TestCase
             $css = $template->pdfStylesheet($design, 'invoice', $document, $format);
             $html = $template->pdf($design, 'invoice', $company, $document, $format, ['is_preview'=>false]);
             self::assertStringContainsString('INICIO DISEÑO VISUAL DE FACTURA EN TICKET', $css, $design.' '.$format);
+            self::assertStringContainsString('line-height: 1.05;', $css, $design.' '.$format);
+            self::assertStringContainsString('14-12-2026 / 06:29 PM', $html, $design.' '.$format);
             self::assertStringContainsString('invoice-header-'.$width, $html, $design.' '.$format);
             self::assertStringContainsString('invoice-customer-'.$width, $html, $design.' '.$format);
             $pdf = new Mpdf(['tempDir'=>sys_get_temp_dir(), 'format'=>[$width === 80 ? 72 : 56, 400], 'margin_left'=>2,'margin_right'=>2,'margin_top'=>2,'margin_bottom'=>2]);
@@ -1264,7 +1293,8 @@ class CurrentPdfRenderingTest extends TestCase
         }
         $document->forceFill(['series'=>'FF01', 'number'=>12, 'control_number'=>'00-00000009',
             'fiscal_environment'=>'demo', 'fiscal_emission_mode'=>'free_form',
-            'issuer'=>['name'=>'Emisor conservado', 'trade_name'=>'Prueba', 'number'=>'J234534534', 'logo'=>null],
+            'issuer'=>['name'=>'Emisor conservado', 'trade_name'=>'Prueba', 'number'=>'J234534534', 'logo'=>null,
+                'fiscal_profile'=>SpeProfiles::profile(['rif'=>'J-23453453-4'])],
             'legends'=>[['code'=>'1000', 'value'=>'CIENTO DIECISÉIS']]]);
         $document->setRelation('taxes', new Collection());
         $document->setRelation('received_retentions', new Collection());
@@ -1279,11 +1309,23 @@ class CurrentPdfRenderingTest extends TestCase
                 self::assertSame(1, substr_count($html, 'DEMO — SIN VALIDEZ FISCAL'), $design);
                 self::assertSame(1, substr_count($html, 'N° :'), $design);
                 self::assertSame(1, substr_count($html, 'N° de control:'), $design);
+                self::assertStringNotContainsString('RIF fiscal Emisor', $html, $design.' '.$format);
+                self::assertStringNotContainsString('Emisor: Sujeto Pasivo Especial', $html, $design.' '.$format);
                 self::assertStringContainsString('R.I.F. J-23453453-4', $html, $design);
                 self::assertStringContainsString('N° : <strong>FF01-00000012</strong>', $html, $design);
                 self::assertStringContainsString('N° de control: <strong>00-00000009</strong>', $html, $design);
             }
         }
+        $withBuyer = clone $document;
+        $withBuyer->customer = array_merge((array) $document->customer, [
+            'fiscal_profile'=>SpeProfiles::profile(['rif'=>'J-87654321-0']),
+        ]);
+        $html = (new Template())->pdf('default', 'invoice', $company, $withBuyer, 'ticket_58');
+        self::assertStringContainsString('RIF fiscal Comprador', $html);
+        self::assertStringContainsString('Comprador: Sujeto Pasivo Especial', $html);
+        self::assertStringNotContainsString('RIF fiscal Emisor', $html);
+        self::assertStringNotContainsString('Emisor: Sujeto Pasivo Especial', $html);
+
         // ######## INICIO IGTF ÚNICO EN FACTURA PERSISTIDA ########
         $document->setRelation('fiscal_data', new Fluent(['transaction_type_id'=>'99', 'third_party'=>[
             'rif'=>'V234567891', 'name'=>'TITULAR CONSERVADO', 'address'=>'DOMICILIO CONSERVADO',
@@ -1331,6 +1373,7 @@ class CurrentPdfRenderingTest extends TestCase
 
     public function test_invoice_58mm_engine_preserves_width_and_content_for_all_designs(): void
     {
+        \Tests\Support\InvoiceA4Ledger::create();
         config(['tenant.enabled_template_ticket_80'=>true, 'tenant.enabled_template_ticket_70'=>true]);
         Schema::connection('tenant')->create('establishments', function ($table): void {
             $table->increments('id'); $table->string('template_pdf'); $table->string('template_ticket_pdf'); $table->string('logo')->nullable();
@@ -1349,6 +1392,12 @@ class CurrentPdfRenderingTest extends TestCase
             else $document->forceFill([$key=>$value]);
         }
         $document->forceFill(['fiscal_emission_mode'=>'free_form', 'legends'=>[['code'=>'1000', 'value'=>'CIENTO DIECISÉIS']]]);
+        $document->forceFill(['fiscal_environment'=>'demo', 'issuer'=>[
+            'name'=>'Empresa Venezolana de Prueba, C.A.', 'number'=>'J234534534', 'logo'=>null,
+            'fiscal_profile'=>SpeProfiles::profile(['rif'=>'J-23453453-4']),
+        ]]);
+        $document->setRelation('fiscal_data', null);
+        $document->setRelation('currency_totals', null);
         $document->setRelation('taxes', new Collection());
         $document->setRelation('received_retentions', new Collection());
         $document->setRelation('guarantee_fund', null);
@@ -1362,56 +1411,124 @@ class CurrentPdfRenderingTest extends TestCase
         };
         foreach (self::invoice58Designs() as [$design]) {
             DB::connection('tenant')->table('establishments')->where('id', 1)->update(['template_ticket_pdf'=>$design]);
-            foreach ([1,12] as $rows) {
-                $document->setRelation('items', new Collection(array_fill(0, $rows, $fixture->items->first())));
-                $bytes = $engine->createPdf($document, 'invoice', 'ticket_58', 'string');
-                $reader = new \setasign\Fpdi\Fpdi();
-                $pages = $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($bytes));
-                self::assertSame(1, $pages, $design.' '.$rows.' filas');
-                self::assertEqualsWithDelta(56, $reader->getTemplateSize($reader->importPage(1))['width'], .01, $design);
-                $path=tempnam(sys_get_temp_dir(), 'sab-58-'); file_put_contents($path, $bytes);
-                try {
-                    $process=proc_open(['pdftotext', '-layout', $path, '-'], [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']], $pipes);
-                    fclose($pipes[0]); $text=stream_get_contents($pipes[1]); $error=stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]);
-                    self::assertSame(0, proc_close($process), $error);
-                    self::assertStringContainsString('J-23453453-4', $text, $design);
-                    self::assertStringContainsString('N° de control:', $text, $design);
-                    self::assertStringContainsString('TOTAL A PAGAR:', $text, $design);
-                    self::assertStringContainsString('CONDICIÓN DE PAGO:', mb_strtoupper($text), $design);
-                    self::assertStringContainsString('CIENTO DIECISÉIS', $text, $design);
-                    // ######## INICIO REPRESENTACIÓN FINAL EN PDF 58 MM ########
-                    $plainText = trim(preg_replace('/\s+/u', ' ', $text));
-                    self::assertStringEndsWith('Representacion impresa de la Factura', $plainText, $design.' '.$rows.' filas');
-                    // ######## FIN REPRESENTACIÓN FINAL EN PDF 58 MM ########
-                    if ($design !== 'modern-2027') {
-                        self::assertLessThan(mb_stripos($text, 'VENDEDOR:'), mb_stripos($text, 'CONDICIÓN DE PAGO:'), $design);
-                    }
-                    if (($directory=getenv('SAB_58_TICKET_FIXTURE_DIR')) && $rows===1) {
-                        if (!is_dir($directory)) mkdir($directory, 0775, true);
-                        file_put_contents($directory.'/'.$design.'.pdf', $bytes);
-                    }
-                } finally { unlink($path); }
+            $document->exists = true;
+            foreach (['ticket_58' => 56, 'ticket' => 70] as $format => $width) {
+                $previousHeight = 0;
+                foreach ([1, 40] as $rows) {
+                    $document->setRelation('items', new Collection(array_fill(0, $rows, $fixture->items->first())));
+                    $bytes = $engine->createPdf($document, 'invoice', $format, 'string');
+                    $reader = new \setasign\Fpdi\Fpdi();
+                    $pages = $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($bytes));
+                    self::assertSame(1, $pages, $design.' '.$rows.' filas');
+                    $size = $reader->getTemplateSize($reader->importPage(1));
+                    self::assertEqualsWithDelta($width, $size['width'], .01, $design);
+                    self::assertGreaterThan($previousHeight, $size['height']);
+                    $previousHeight = $size['height'];
+                    $this->assertTicketBottomMargin($bytes);
+                    $path=tempnam(sys_get_temp_dir(), 'sab-ticket-'); file_put_contents($path, $bytes);
+                    try {
+                        $process=proc_open(['pdftotext', '-layout', $path, '-'], [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']], $pipes);
+                        fclose($pipes[0]); $text=stream_get_contents($pipes[1]); $error=stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]);
+                        self::assertSame(0, proc_close($process), $error);
+                        self::assertDoesNotMatchRegularExpression('/RIF\s+fiscal\s+Emisor|Emisor:\s+Sujeto\s+Pasivo\s+Especial/iu', $text, $design);
+                        self::assertStringContainsString('J-23453453-4', $text, $design);
+                        self::assertStringContainsString('N°decontrol:', preg_replace('/\s+/u', '', $text), $design);
+                        self::assertSame($rows, substr_count(mb_strtoupper($text), 'PRODUCTO GRAVADO'), $design);
+                        if ($format === 'ticket_58') {
+                            self::assertMatchesRegularExpression('/Base imponible:\h+Bs\.\h+100\.00/iu', $text, $design);
+                        }
+                        self::assertStringContainsString('TOTAL A PAGAR:', mb_strtoupper($text), $design);
+                        self::assertStringContainsString('CONDICIÓNDEPAGO:', preg_replace('/[\s-]+/u', '', mb_strtoupper($text)), $design);
+                        self::assertStringContainsString('CIENTO DIECISÉIS', $text, $design);
+                        // ######## INICIO REPRESENTACIÓN FINAL EN PDF 58 MM ########
+                        $plainText = trim(preg_replace('/\s+/u', ' ', $text));
+                        self::assertStringNotContainsString('Representacion impresa de la Factura', $plainText, $design.' '.$rows.' filas');
+                        // ######## FIN REPRESENTACIÓN FINAL EN PDF 58 MM ########
+                        if ($format === 'ticket_58' && $design !== 'modern-2027') {
+                            self::assertLessThan(mb_stripos($text, 'VENDEDOR:'), mb_stripos($text, 'CONDICIÓN DE PAGO:'), $design);
+                        }
+                        if ($format === 'ticket_58' && ($directory=getenv('SAB_58_TICKET_FIXTURE_DIR')) && $rows===1) {
+                            if (!is_dir($directory)) mkdir($directory, 0775, true);
+                            file_put_contents($directory.'/'.$design.'.pdf', $bytes);
+                        }
+                    } finally { unlink($path); }
+                }
             }
-            // ######## INICIO REPRESENTACIÓN FINAL EN PDF 80 MM ########
-            $document->setRelation('items', new Collection([$fixture->items->first()]));
-            $bytes = $engine->createPdf($document, 'invoice', 'ticket', 'string');
-            $reader = new \setasign\Fpdi\Fpdi();
-            self::assertSame(1, $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($bytes)), $design.' 80 mm');
-            self::assertEqualsWithDelta(70, $reader->getTemplateSize($reader->importPage(1))['width'], .01, $design.' 80 mm');
-            $path = tempnam(sys_get_temp_dir(), 'sab-80-');
-            file_put_contents($path, $bytes);
-            try {
-                $process = proc_open(['pdftotext', '-layout', $path, '-'], [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']], $pipes);
-                fclose($pipes[0]); $text = stream_get_contents($pipes[1]); $error = stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]);
-                self::assertSame(0, proc_close($process), $error);
-                self::assertStringEndsWith('Representacion impresa de la Factura', trim(preg_replace('/\s+/u', ' ', $text)), $design.' 80 mm');
-            } finally { unlink($path); }
-            // ######## FIN REPRESENTACIÓN FINAL EN PDF 80 MM ########
-            $preview = $engine->previewPdf($document, 'invoice', 'ticket_58');
-            $reader = new \setasign\Fpdi\Fpdi();
-            $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($preview->getContent()));
-            self::assertEqualsWithDelta(56, $reader->getTemplateSize($reader->importPage(1))['width'], .01, $design.' vista previa');
+            $document->exists = false;
+            foreach ([1, 40] as $rows) {
+                $document->setRelation('items', new Collection(array_fill(0, $rows, $fixture->items->first())));
+                foreach (['ticket_58' => 56, 'ticket' => 70] as $format => $width) {
+                    $preview = $engine->previewPdf($document, 'invoice', $format);
+                    $reader = new \setasign\Fpdi\Fpdi();
+                    self::assertSame(1, $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($preview->getContent())));
+                    self::assertEqualsWithDelta($width, $reader->getTemplateSize($reader->importPage(1))['width'], .01, $design.' vista previa');
+                    $this->assertTicketBottomMargin($preview->getContent());
+                }
+            }
         }
+    }
+
+    /** @dataProvider invoice58Designs */
+    public function test_sale_note_ticket_length_follows_items_in_web_and_api(string $design): void
+    {
+        config(['tenant.enabled_template_ticket_80' => true, 'tenant.pdf_template' => $design, 'tenant.pdf_template_footer' => false]);
+        Schema::connection('tenant')->create('establishments', function ($table): void {
+            $table->increments('id'); $table->string('template_pdf'); $table->string('template_ticket_pdf'); $table->string('logo')->nullable();
+        });
+        foreach (['countries', 'departments', 'provinces', 'districts'] as $table) {
+            Schema::connection('tenant')->create($table, function ($table): void { $table->string('id')->primary(); });
+        }
+        DB::connection('tenant')->table('establishments')->insert(['id'=>1, 'template_pdf'=>'default', 'template_ticket_pdf'=>$design]);
+        $document = $this->documentFixture();
+        $document->document_type_id = '80';
+        $document->document_type = new Fluent(['id' => '80', 'description' => 'NOTA DE VENTA']);
+        $item = $document->items->first();
+        $item->additional_information = [];
+        $company = new Fluent(['name'=>'Empresa', 'trade_name'=>'Prueba', 'number'=>'J234534534', 'logo'=>null]);
+        $web = new class($company) extends \App\Http\Controllers\Tenant\SaleNoteController {
+            public string $captured;
+            public function __construct($company) { $this->company = $company; }
+            public function uploadFile($filename, $file_content, $file_type) { $this->captured = $file_content; }
+        };
+        $api = new class($company) extends \App\Http\Controllers\Tenant\Api\SaleNoteController {
+            public string $captured;
+            public function __construct($company) { $this->company = $company; }
+            public function uploadFile($filename, $file_content, $file_type) { $this->captured = $file_content; }
+        };
+        foreach (['web' => $web, 'api' => $api] as $source => $controller) {
+            foreach (['ticket_58' => 56, 'ticket' => 76, 'ticket_80' => 76] as $format => $width) {
+                $previous = 0;
+                foreach ([1, 40] as $rows) {
+                    $document->items = new Collection(array_fill(0, $rows, $item));
+                    $controller->createPdf($document, $format);
+                    $bytes = $controller->captured;
+                    $reader = new \setasign\Fpdi\Fpdi();
+                    $case = "$design $source $format $rows";
+                    self::assertSame(1, $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($bytes)), $case);
+                    $size = $reader->getTemplateSize($reader->importPage(1));
+                    self::assertEqualsWithDelta($width, $size['width'], .01, $case);
+                    self::assertGreaterThan($previous, $size['height'], $case);
+                    $previous = $size['height'];
+                    $this->assertTicketBottomMargin($bytes);
+                    $process = new \Symfony\Component\Process\Process(['pdftotext', '-layout', '-', '-']);
+                    $text = $process->setInput($bytes)->mustRun()->getOutput();
+                    self::assertSame($rows, substr_count(mb_strtoupper($text), 'GRAVADO'), $case);
+                }
+            }
+        }
+    }
+
+    private function assertTicketBottomMargin(string $bytes): void
+    {
+        // Rasterize at 4 pixels/mm to include barcodes and borders below the last text.
+        $process = new \Symfony\Component\Process\Process(['pdftoppm', '-singlefile', '-gray', '-r', '101.6', '-']);
+        $process->setInput($bytes)->mustRun();
+        [$magic, $dimensions, $max, $pixels] = explode("\n", $process->getOutput(), 4);
+        self::assertSame('P5', $magic);
+        $width = (int) $dimensions;
+        $margin = floor((strlen($pixels) - strlen(rtrim($pixels, "\xff"))) / $width) / 4;
+        self::assertGreaterThanOrEqual(1, $margin);
+        self::assertLessThanOrEqual(4, $margin);
     }
 
     public function test_ticket_unit_prices_follow_the_configuration_without_using_catalog_prices(): void
@@ -1526,11 +1643,14 @@ class CurrentPdfRenderingTest extends TestCase
             $baselinePages = $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($baseline));
             $originalSize = $reader->getTemplateSize($reader->importPage(1));
             $pages = $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($download));
-            self::assertLessThanOrEqual($baselinePages, $pages);
+            self::assertSame(1, $baselinePages);
+            self::assertSame(1, $pages);
+            $this->assertTicketBottomMargin($baseline);
             for ($page = 1; $page <= $pages; $page++) {
                 $size = $reader->getTemplateSize($reader->importPage($page));
                 self::assertEqualsWithDelta($expectedWidth, $size['width'], .01);
-                self::assertEqualsWithDelta($originalSize['height'] + 42, $size['height'], .01);
+                self::assertGreaterThanOrEqual(30, $size['height'] - $originalSize['height']);
+                $this->assertTicketBottomMargin($download);
             }
             if ($directory = getenv('SAB_HKA_TICKET_FIXTURE_DIR')) {
                 if (!is_dir($directory)) mkdir($directory, 0775, true);
@@ -1614,7 +1734,7 @@ class CurrentPdfRenderingTest extends TestCase
 
     // ######## INICIO REPRESENTACIÓN FINAL DE FACTURA EN TICKET ########
     /** @dataProvider invoice58Designs */
-    public function test_invoice_ticket_representation_is_last_only_for_local_mode(string $design): void
+    public function test_invoice_tickets_omit_representation_footer(string $design): void
     {
         $document = $this->documentFixture();
         $document->items->first()->additional_information = [];
@@ -1623,19 +1743,16 @@ class CurrentPdfRenderingTest extends TestCase
         foreach (['ticket', 'ticket_58'] as $format) {
             foreach ([true, false] as $searchEnabled) {
                 config(['tenant.public_document_search_enabled'=>$searchEnabled]);
-                $document->fiscal_emission_mode = 'free_form';
-                $html = (new Template())->pdf($design, 'invoice', $company, $document, $format, ['is_preview'=>false]);
-                self::assertSame(1, substr_count($html, 'Representacion impresa de la Factura'), $design.' '.$format);
-                $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
-                self::assertStringEndsWith('Representacion impresa de la Factura', $text, $design.' '.$format);
-                if ($design === 'modern-2027') {
-                    self::assertLessThan(strpos($html, 'data-ticket-representation'), strpos($html, 'm27-thanks'), $design.' '.$format);
-                    self::assertLessThan(strpos($html, 'data-ticket-representation'), strpos($html, '<barcode'), $design.' '.$format);
+                foreach (['free_form', 'fiscal_machine', 'digital'] as $mode) {
+                    $document->fiscal_emission_mode = $mode;
+                    $html = (new Template())->pdf($design, 'invoice', $company, $document, $format, ['is_preview'=>false]);
+                    self::assertStringNotContainsString('Representacion impresa de la Factura', $html, $design.' '.$format);
+                    self::assertStringNotContainsString('data-ticket-representation', $html, $design.' '.$format);
+                    if ($design === 'modern-2027') {
+                        self::assertStringContainsString('m27-thanks', $html);
+                        self::assertStringContainsString('<barcode', $html);
+                    }
                 }
-                $document->fiscal_emission_mode = 'digital';
-                $html = (new Template())->pdf($design, 'invoice', $company, $document, $format, ['is_preview'=>false]);
-                self::assertStringNotContainsString('Representacion impresa de la Factura', $html, $design.' '.$format);
-                self::assertStringNotContainsString('data-ticket-representation', $html, $design.' '.$format);
             }
         }
     }

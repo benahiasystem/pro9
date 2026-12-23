@@ -21,7 +21,7 @@ function checkout(name) {
         const row = content.match(/<span class="pos-checkout__item-total">[\s\S]*?<\/span>/)[0]
         fragment = row + content.slice(start, end)
     } else {
-        const label = content.indexOf(name === 'fast_payment' ? 'SUBTOTAL' : 'Subtotal')
+        const label = content.indexOf(name === 'fast_payment' ? 'SUBTOTAL' : '>BI<')
         fragment = content.slice(content.lastIndexOf('<template>', label), content.indexOf('</template>', label) + '</template>'.length)
     }
     const {money} = methods('partials/' + name, ['money'])
@@ -29,13 +29,15 @@ function checkout(name) {
         ...compiler.compileToFunctions('<div>' + fragment + '</div>'),
         methods: {
             ...settlement.methods,
+            displayUnitPrice(value) { return this.money(value) },
             // Each loader evaluates imports in its own VM, so pass a portable fraction between them.
             money(value) { return money.call(this, value?.fraction ? value.fraction() : value) },
         },
         data: {
             currencyTypeActive: {symbol: 'Bs.'}, ivaPercentageLabel: '16',
+            checkoutIgtfRate: null, checkoutIgtfAmount: null, checkoutIvaRate: '16', isInvoiceDocument: true,
             item: {total: '0.005', calculation_snapshot: {version: 1, values: {total: belowHalfCent}}},
-            form: {document_type_id: '01', total_taxed: '0.005', total_igv: '0.005', total_discount: '0',
+            form: {document_type_id: '01', total: '10', total_taxed: '0.005', total_igv: '0.005', total_discount: '0',
                 calculation_snapshot: {version: 1, values: {
                     total_taxed: belowHalfCent, total_igv: belowHalfCent, total_discount: {n: '1', d: '30000000000000'},
                 }}},

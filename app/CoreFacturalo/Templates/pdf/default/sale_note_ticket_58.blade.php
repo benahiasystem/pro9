@@ -308,17 +308,7 @@
 
 @if($payments->count())
 <table class="full-width">
-    <tr><td><strong>PAGOS:</strong> </td></tr>
-    @php
-        $payment = 0;
-    @endphp
-    @foreach($payments as $row)
-        <tr><td>- {{ $row->date_of_payment->format('d/m/Y') }} - @include('pdf.partials.sale_note_receipt', ['row' => $row, 'document' => $document])</td></tr>
-        @php
-            $payment += (float) $row->payment;
-        @endphp
-    @endforeach
-    <tr><td><strong>SALDO:</strong> {{ $document->currency_type->symbol }} {{ number_format($document->total - $payment, 2) }}</td></tr>
+    @include('pdf.partials.sale_note_balance', ['payments' => $payments, 'document' => $document])
 </table>
 @endif
 @if ($document->terms_condition)
@@ -332,6 +322,5 @@
         </tr>
     </table>
 @endif
-<br>
 </body>
 </html>

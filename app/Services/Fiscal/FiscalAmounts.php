@@ -1,6 +1,8 @@
 <?php
 namespace App\Services\Fiscal;
 
+use App\Support\Exact\Decimal as D;
+use Brick\Math\BigRational;
 use Illuminate\Validation\ValidationException;
 
 // ######## INICIO PERSISTENCIA FISCAL VENEZUELA ########
@@ -16,6 +18,21 @@ final class FiscalAmounts
     public static function convert($amount, string $from, string $to, $rate): string
     {
         return \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::convert($amount, $from, $to, $rate));
+    }
+
+    /** Principal applied after change and settlement, in invoice currency. */
+    public static function invoiceIgtfBase(array $values, string $currency): BigRational
+    {
+        if ($currency === 'USD' && isset($values['calculation_snapshot']['values']['tax_base_exact'])) {
+            return D::readRequired($values, 'tax_base_exact');
+        }
+        return D::readRequired($values, 'payment');
+    }
+
+    public static function invoiceIgtf(array $values, $rate, string $currency): BigRational
+    {
+        if ($values['igtf_status'] !== 'subject') return D::of(0);
+        return self::invoiceIgtfBase($values, $currency)->multipliedBy(D::of($rate))->dividedBy(100);
     }
 
     /** Tax is based on the amount actually settled in cents. */

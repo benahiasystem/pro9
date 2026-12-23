@@ -371,3 +371,24 @@ test('remounting a fiscal draft keeps its manual rate and recalculates applied s
     assert.equal(payment.original_amount,'10.006')
     assert.equal(payment.payment,'4004.00')
 })
+
+// ######## INICIO CONSERVAR TOTAL ENTREGADO AL ABRIR PAGOS ########
+test('opening POS payment fields keeps the existing gross amount when IGTF loads', async () => {
+    const Vue = require('vue')
+    const {preserveDialogTender} = require('./helpers/load-module.cjs')('resources/js/helpers/pos-dialog-payment.js')
+    const row = {payment:'483.60', original_amount:'0.52', tendered_amount:'0.54', igtf_status:'subject',
+        currency_type_id:'USD', payment_method_type_id:'usd', exchange_rate:'930.0032'}
+    preserveDialogTender([row], '01')
+    const payment = Vue.observable(row)
+    const view = new Vue({...component, propsData:{payment, documentCurrency:'VES', totalTendered:true,
+        igtfEnabled:false, igtfRate:'0', paymentMethods:[{id:'usd', collection_kind:'cash', currency_type_id:'USD'}]}})
+    await Vue.nextTick()
+    assert.equal(payment.tendered_amount, '0.54')
+    view.igtfEnabled = true
+    view.igtfRate = '3'
+    await Vue.nextTick()
+    assert.equal(payment.tendered_amount, '0.54')
+    assert.equal(payment.payment, '483.60')
+    view.$destroy()
+})
+// ######## FIN CONSERVAR TOTAL ENTREGADO AL ABRIR PAGOS ########

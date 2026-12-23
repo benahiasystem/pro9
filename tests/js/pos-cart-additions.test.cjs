@@ -139,7 +139,8 @@ for (const view of ['index', 'garage']) {
             cart.form.items.push(centBoundary)
             cart.calculateTotal()
             const checkoutVue = compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/pos/partials/payment.vue', 'utf8'))
-            assert.match(compiler.compile(checkoutVue.template.content).render, /"input":selectDocumentType/)
+            const selector = checkoutVue.template.content.match(/<div class="pos-doctype"[^>]*>[\s\S]*?<\/div>/)
+            assert.ok(selector)
             const methods = componentMethods('partials/payment', [
                 'filterSeries', 'selectDocumentType', 'setDefaultDocumentType', 'handleFn113',
                 'reCalculateTotal', 'calculatePayments', 'refreshScaleTotals', 'clickPayment', 'getTotal', 'setDifference', 'inputAmount',
@@ -196,7 +197,16 @@ for (const view of ['index', 'garage']) {
             assert.equal(ctx.difference, '0')
             assert.equal(ctx.button_payment, false)
             await ctx.clickPayment()
-            ctx.selectDocumentType('01')
+            const picker = new Vue({
+                ...compiler.compileToFunctions(selector[0]),
+                data: {form: {document_type_id: ctx.form.document_type_id}},
+                methods: {selectDocumentType: id => ctx.selectDocumentType(id)},
+            })
+            const buttons = picker._render().children.filter(child => child.tag === 'button')
+            assert.deepEqual(buttons.map(button => button.children[0].text.trim()), ['FACTURA','N. VENTA'])
+            assert.deepEqual(buttons.map(button => button.data.attrs['aria-pressed']), ['false','true'])
+            buttons[0].data.on.click()
+            picker.$destroy()
             assert.equal(ctx.form.total, '1.005')
             assert.equal(drafts.at(-1).document_type_id, '01')
             assert.equal(drafts.at(-1).total, '1.005')

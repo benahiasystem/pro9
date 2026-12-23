@@ -1597,13 +1597,23 @@ trait NotePersistenceCases
         $initial=$input;$initial['external_id']=(string)Str::uuid();$initial['payments']=[['date_of_payment'=>'2026-09-10','payment_method_type_id'=>'10','currency_type_id'=>'USD',
             'original_amount'=>23.20,'exchange_rate'=>'10.00000000','financial_intermediation'=>'none']];
         $taxed=(new Facturalo)->forWebDocuments()->save($initial)->getDocument()->fresh();
-        self::assertEquals(239,$taxed->total);self::assertEquals(0,$taxed->balance);
+        self::assertTrue($taxed->exactValue('total')->isEqualTo('238.96'));
+        self::assertTrue($taxed->exactValue('total_other_taxes')->isEqualTo('6.96'));
+        self::assertTrue($taxed->payments->whereNull('receipt_parent_id')->first()->exactValue('tax_amount')->isEqualTo('0.70'));
+        self::assertTrue($taxed->exactBalance()->isZero());
         $creditInput=$this->noteInput($initial,$taxed,'07','09',[['affected_document_item_id'=>$taxed->items->first()->id,'adjustment_amount'=>46.40]]);
         $credit=(new Facturalo)->forWebDocuments()->save($creditInput)->getDocument()->fresh();
         self::assertEquals(46.40,NoteRefund::available($credit));
         $initialTax=$taxed->taxes->firstWhere('tax_kind','IGTF');
         NoteAdjustment::register($credit,['kind'=>'IGTF','source_id'=>$initialTax->id,'operation_key'=>(string)Str::uuid(),'amount'=>1.40,'reason'=>'IGTF proporcional pendiente']);
         self::assertEquals(46.40,NoteRefund::available($credit),'Pending IGTF blocks only its component, never the real principal refund');
+        $source = fn () => collect(NoteAdjustment::view($credit)['sources'])->where('kind','IGTF')->firstWhere('id',$initialTax->id);
+        self::assertSame('5.6', $source()['amount']);
+        $remaining=NoteAdjustment::register($credit,['kind'=>'IGTF','source_id'=>$initialTax->id,'operation_key'=>(string)Str::uuid(),'reason'=>'Resto del IGTF cobrado']);
+        self::assertTrue($remaining->exactValue('amount')->isEqualTo('5.60'));
+        self::assertSame('blocked',$remaining->status);
+        self::assertNull($source());
+        self::assertTrue($initialTax->fresh()->exactValue('amount')->isEqualTo('6.96'));
     }
 
     public function test_note_iva_replacement_preserves_real_vouchers_without_fake_cash(): void

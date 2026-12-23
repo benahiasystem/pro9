@@ -204,6 +204,30 @@ class PaymentClassificationTest extends TestCase
         self::assertSame('50',Movement::row($physical)['amount']);
     }
 
+    public function test_qa_cash_close_is_persisted_once_and_excludes_bank_receipt(): void
+    {
+        $cash = $this->cash();
+        $bank = BankAccount::create(['currency_type_id' => 'VES']);
+        $this->configureBank('11', $bank);
+        $db = DB::connection('tenant');
+        $db->transaction(fn () => CashLedger::open($cash, ['opening_balances' => ['VES' => '100', 'USD' => '5']]));
+        $this->receipt('01', '25', 'VES', $cash->id);
+        $this->receipt('10', '2.50', 'USD', $cash->id);
+        $this->receipt('11', '200', 'VES', $bank->id);
+
+        self::assertTrue(CashLedger::close($cash)['success']);
+        $closed = $cash->fresh();
+        self::assertFalse((bool) $closed->state);
+        self::assertNotEmpty($closed->date_closed);
+        self::assertNotEmpty($closed->time_closed);
+        $rows = $db->table('cash_currency_balances')->where('cash_id', $cash->id)->orderBy('currency_type_id')->get();
+        self::assertSame(['USD' => '7.5', 'VES' => '125'], $rows->pluck('final_balance', 'currency_type_id')->all());
+
+        self::assertSame(['success' => true, 'message' => 'Caja cerrada'], CashLedger::close($cash));
+        self::assertSame($closed->getRawOriginal(), $cash->fresh()->getRawOriginal());
+        self::assertSame(json_encode($rows), json_encode($db->table('cash_currency_balances')->where('cash_id', $cash->id)->orderBy('currency_type_id')->get()));
+    }
+
     public function test_account_currency_and_closed_cash_reject_the_entire_operation(): void
     {
         $cash=$this->cash();$account=BankAccount::create(['currency_type_id'=>'USD']);

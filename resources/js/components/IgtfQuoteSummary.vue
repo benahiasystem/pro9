@@ -15,6 +15,7 @@
             </template>
             <small class="d-block">Saldo comercial pendiente: {{ quote.balance }} {{ currency }}</small>
             <small v-for="(row, index) in quote.payments" :key="index" class="d-block">{{ row.reason }} IGTF: {{ row.tax_amount }} {{ row.currency_type_id }}<template v-if="row.change !== '0.00'">; vuelto: {{ row.change }} {{ row.currency_type_id }}</template></small>
+            <small v-if="quote.tax_adjustment && quote.tax_adjustment !== '0'" class="d-block">Ajuste de liquidación del IGTF: {{ quote.tax_adjustment }} {{ currency }}</small>
             <small v-for="(row, index) in quote.payments" v-if="row.settlement_adjustment !== null && row.settlement_adjustment !== undefined" :key="'adjustment-'+index" class="d-block">Ajuste por liquidación en centavos: {{ row.settlement_adjustment }} {{ currency }}<template v-if="adjustmentDetail(row)"> (detalle exacto: {{ adjustmentDetail(row) }} {{ currency }})</template>.</small>
         </template>
         <!-- ######## FIN ESTABILIDAD DE EVALUACION FISCAL ######## -->

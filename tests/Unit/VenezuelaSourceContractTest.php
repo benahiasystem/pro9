@@ -144,9 +144,9 @@ class VenezuelaSourceContractTest extends TestCase
         self::assertStringContainsString('class="pos-cart__footer"', $pos);
         self::assertStringContainsString('class="pos-cart__pay"', $pos);
         self::assertStringContainsString('<span class="pos-cart__pay-label">PAGAR</span>', $pos);
-        self::assertStringContainsString('label="01">FACTURA', $payment);
-        self::assertStringContainsString('label="80">N. VENTA', $payment);
-        self::assertStringNotContainsString('label="03">BOLETA', $payment);
+        self::assertStringContainsString("option in [{id: '01', label: 'FACTURA'}, {id: '80', label: 'N. VENTA'}]", $payment);
+        self::assertStringContainsString('@click="selectDocumentType(option.id)"', $payment);
+        self::assertStringNotContainsString('BOLETA', $payment);
         self::assertStringContainsString('this.form.document_type_id = documentTypeId', $payment);
         self::assertStringContainsString('return Boolean(this.businessTurns && this.businessTurns.active)', $payment);
         self::assertStringNotContainsString('qz.websocket.isActive()', $payment);

@@ -60,33 +60,43 @@
                 </div>
             </div>
             <div v-if="!['02','03'].includes(form.payment_condition_id)" class="flex-grow-1 fp-field-wrap">
-                <label class="fp-field-label mb-0">Ingrese monto</label>
+                <label class="fp-field-label mb-0">Total entregado por el cliente</label>
                 <div class="position-relative">
-                    <span class="fp-sym">{{ singleTenderedSymbol || currencyTypeActive.symbol }}</span>
+                    <span class="fp-sym">{{ singleAmountLocked ? currencyTypeActive.symbol : singleTenderedSymbol || currencyTypeActive.symbol }}</span>
                     <el-input
                         ref="enter_amount"
-                        v-model="enter_amount"
+                        :value="singleAmountLocked ? checkoutTenderedTotal : enter_amount"
                         :disabled="singleAmountLocked"
                         size="small"
                         @focus="$event.target.select()"
                         inputmode="decimal"
-                        @input="userTouchedAmount = true; enterAmount()"
+                        @input="enter_amount = $event; userTouchedAmount = true; enterAmount()"
                         @keyup.enter.native="keyupEnterAmount()"
                         class="fp-amount-inp"
                     />
-                    <small v-if="singleAmountLocked">Modifique los importes en Agregar pagos.</small>
+                    <small v-if="singleAmountLocked">Modifique los importes en Pagos.</small>
                     <small v-if="singleAmountInvalid" class="text-danger">Indique un monto válido.</small>
                 </div>
             </div>
-            <div v-if="!['02','03'].includes(form.payment_condition_id)" class="fp-change-wrap text-center">
-                <small class="fp-field-label d-block" :class="difference < 0 ? 'text-danger' : 'text-success'">
+            <div v-if="!['02','03'].includes(form.payment_condition_id)" class="fp-change-wrap garage-change"
+                 :class="{'garage-change--ready': settlementDifferenceLabel === 'Vuelto'}">
+                <small class="fp-field-label d-block" :class="{'text-danger': settlementDifferenceLabel === 'Faltante'}">
                     {{ settlementDifferenceLabel }}
                 </small>
-                <span class="fp-change-val" :class="difference < 0 ? 'text-danger' : 'text-success'">
+                <span class="fp-change-val" :class="{'text-danger': settlementDifferenceLabel === 'Faltante'}">
                     {{ settlementDifferenceDisplay }}
                 </span>
             </div>
         </div>
+
+        <ul v-if="checkoutReceipts.length > 1 && !['02','03'].includes(form.payment_condition_id)"
+            class="list-unstyled mb-1 px-3" aria-label="Importes entregados por forma de pago">
+            <li v-for="(receipt, index) in checkoutReceipts" :key="index"
+                class="fp-total-row d-flex justify-content-between py-1">
+                <span class="fp-total-label">{{ getDescriptionPaymentMethodType(form.payments[index].payment_method_type_id) }}</span>
+                <span class="fp-total-val">{{ receipt.currency === 'USD' ? '$' : 'Bs.' }} {{ receipt.tendered }}</span>
+            </li>
+        </ul>
 
         <!-- Totales -->
     <div v-if="form.document_type_id === '01'"><label>Condición de pago</label><el-select :value="form.payment_condition_id || '01'" @change="changeFiscalPaymentCondition"><el-option value="01" label="Contado"/><el-option value="02" label="Crédito"/></el-select></div>
@@ -94,24 +104,32 @@
 
             <template>
                 <div class="fp-total-row d-flex justify-content-between py-1">
-                    <span class="fp-total-label">Subtotal</span>
-                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_taxed').fraction()) }}</span>
+                    <span class="fp-total-label">BI</span>
+                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ checkoutSummaryAmount('total_taxed') }}</span>
                 </div>
                 <div class="fp-total-row d-flex justify-content-between py-1">
                     <!-- ########## INICIO CAMBIO AFECTACIÓN IVA -->
                     <span class="fp-total-label">IVA ({{ ivaPercentageLabel }}%)</span>
                     <!-- ######### FIN CAMBIO AFECTACIÓN IVA -->
                     <!-- ########### FIN CAMBIO IVA VENEZUELA -->
-                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_igv').fraction()) }}</span>
+                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ checkoutSummaryAmount('total_igv') }}</span>
+                </div>
+                <div class="fp-total-row d-flex justify-content-between py-1" v-if="checkoutHasDiscount()">
+                    <span class="fp-total-label">Descuento</span>
+                    <span class="fp-total-val text-danger">- {{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_discount')) }}</span>
                 </div>
                 <div class="fp-total-row d-flex justify-content-between py-1">
-                    <span class="fp-total-label">Descuento</span>
-                    <span class="fp-total-val text-danger">{{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_discount')) }}</span>
+                    <strong class="fp-total-label">{{ form.document_type_id === '80' ? 'Total Nota de venta' : 'Total Factura' }}</strong>
+                    <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total')) }}</span>
+                </div>
+                <div class="fp-total-row d-flex justify-content-between py-1">
+                    <span class="fp-total-label">IGTF<span v-if="checkoutIgtfRate !== null"> ({{ checkoutIgtfRate }}%)</span></span>
+                    <span class="fp-total-val">{{ checkoutIgtfAmount === null ? '—' : currencyTypeActive.symbol + ' ' + money(checkoutIgtfAmount) }}</span>
                 </div>
             </template>
             <!-- Gran total -->
             <div class="fp-grand d-flex justify-content-between align-items-center pt-2 pb-1">
-                <span class="fp-grand-label">{{ fiscalPaymentsApplicable ? 'Total a pagar' : 'Total' }}</span>
+                <span class="fp-grand-label">TOTAL A PAGAR</span>
                 <span class="fp-grand-amount">{{ currencyTypeActive.symbol }} {{ (localTotalPayable === null ? '—' : money(localTotalPayable)) }}</span>
             </div>
         </div>
@@ -121,16 +139,16 @@
             <igtf-settings-status v-if="!useLocalCalculations" />
                     <igtf-quote-summary v-if="fiscalPaymentsApplicable" :quote="igtfQuote" :loading="igtfQuoteLoading" :error="igtfQuoteError" :currency="fiscalQuoteCurrency" />
             <igtf-payment-fields :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
-                :payment="row" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision" :document-currency="form.currency_type_id"
+                @receipt-edited="userTouchedAmount = true" :payment="row" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision" :document-currency="form.currency_type_id"
                 :document-rate="form.exchange_rate_sale" :customer-id="form.customer_id" />
         </div>
-                    <receipt-currency-fields v-for="(row, currencyIndex) in form.payments" v-if="form.document_type_id === '80' && !['02','03'].includes(form.payment_condition_id) && !isRecordedReceipt(row)" :key="'currency-' + currencyIndex" :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
+                    <receipt-currency-fields @received-edited="userTouchedAmount = true" @receipt-edited="userTouchedAmount = true" v-for="(row, currencyIndex) in form.payments" v-if="form.document_type_id === '80' && !['02','03'].includes(form.payment_condition_id) && !isRecordedReceipt(row)" :key="'currency-' + currencyIndex" :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
         <!-- Botón Pagar -->
         <div class="px-1 pt-1 pb-1">
             <el-button
                 :disabled="stockBlocked || currencyBlocked || singleAmountInvalid || (settlementPaymentBlocked && form.payment_condition_id !== '02')"
                 :loading="loading_submit"
-                class="fp-pay-btn w-100"
+                class="fp-pay-btn garage-pay-btn w-100"
                 @click="clickPayment"
             >
                 Pagar
@@ -248,12 +266,63 @@
 }
 </style>
 
+<style scoped>
+/* ######## INICIO VUELTO Y PAGO INDIGO GARAGE ######## */
+.fp-payment-panel {
+    --garage-indigo: #4a3b86;
+    --garage-change-text: var(--garage-indigo);
+    --garage-change-bg: #f4f1fd;
+    --garage-change-border: #e1d9f6;
+}
+
+html.dark .fp-payment-panel {
+    --garage-change-text: #dcd0ff;
+    --garage-change-bg: #29223c;
+    --garage-change-border: #594a78;
+}
+
+.fp-payment-panel .garage-change--ready {
+    border: 1px solid var(--garage-change-border);
+    border-inline-start: 4px solid var(--garage-change-text);
+    border-radius: 8px;
+    background: var(--garage-change-bg);
+    padding: 7px 10px;
+    text-align: start;
+}
+
+.fp-payment-panel .garage-change--ready .fp-field-label,
+.fp-payment-panel .garage-change--ready .fp-change-val {
+    color: var(--garage-change-text);
+}
+
+.fp-payment-panel .garage-change--ready .fp-change-val {
+    font-size: 14px;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.fp-payment-panel .garage-pay-btn:not(:disabled) {
+    /* El skin de Garage fija estas dos propiedades con !important. */
+    background: var(--garage-indigo) !important;
+    border-color: var(--garage-indigo) !important;
+    color: #fff;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--garage-indigo) 25%, transparent);
+}
+
+.fp-payment-panel .garage-pay-btn:hover:not(:disabled) {
+    filter: brightness(1.06);
+}
+/* ######## FIN VUELTO Y PAGO INDIGO GARAGE ######## */
+</style>
+
 <script>
 import fiscalPaymentSettings from "@mixins/fiscal-payment-settings"
 // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
 import paymentSettlementSummary from "@mixins/payment-settlement-summary"
+import checkoutTenderSummary from "@mixins/checkout-tender-summary"
 // ######## FIN MONEDA DEL MEDIO DE COBRO ########
-import {withoutDraftRetentions} from "@helpers/document-creation"
+import {suggestRemainingPayment, withoutDraftRetentions} from "@helpers/document-creation"
 import {appliedReceiptAmount,exactAmount,exactSum} from '../../../../helpers/exchange-rate-math'
 import {sameInvoiceRecordId} from '../../../../helpers/invoice-lots'
 import {posInvoiceQuantityError, samePosId} from '../../../../helpers/pos-invoice-line'
@@ -274,8 +343,9 @@ import { benahiaPrinter } from '@mixins/benahiaPrinter'
 
 export default {
     localCalculations: true,
+    cashChangeOutflows: true,
     components: {IgtfPaymentFields,ReceiptCurrencyFields,OptionsForm, SaleNotesOptions, MultiplePaymentForm, Keypress, PersonForm},
-    mixins: [paymentSettlementSummary, fiscalPaymentSettings, documentCreationMixin,benahiaPrinter],
+    mixins: [paymentSettlementSummary, checkoutTenderSummary, fiscalPaymentSettings, documentCreationMixin,benahiaPrinter],
 
     props: [
         'stockBlocked',
@@ -607,7 +677,7 @@ export default {
         },
         async setInitialAmount() {
             const rows = this.form.payments || []
-            this.enter_amount = rows.length ? this.enteredReceiptAmount(rows) : (this.collectionTarget ?? this.form.total)
+            this.enter_amount = rows.length ? this.checkoutSingleTendered ?? this.enteredReceiptAmount(rows) : (this.collectionTarget ?? this.form.total)
             if (rows.length) { this.amount = this.appliedReceiptTotal(rows); this.userTouchedAmount = true }
             await this.$nextTick();
             if (this._paymentDisposed) return;
@@ -725,7 +795,9 @@ export default {
                     this.amount = this.localInvoiceSettlement
                         ? this.appliedReceiptTotal(this.form.payments || [])
                         : exactSum((this.form.payments || []).map(row=>row.payment || '0')).decimal()
-                    this.enter_amount = this.useLocalCalculations ? this.enteredReceiptAmount(this.form.payments || []) : this.amount
+                    this.enter_amount = this.useLocalCalculations
+                        ? this.checkoutSingleTendered ?? this.enteredReceiptAmount(this.form.payments || [])
+                        : this.amount
                     this.inputAmount()
                 }
             }
@@ -754,6 +826,7 @@ export default {
         },
 
         addRow(payments) {
+            this.userTouchedAmount = true
             this.form.payments=payments;
             this.setAmount(exactSum(payments.map(row=>row.payment || '0')).decimal());
         },
@@ -1120,7 +1193,9 @@ export default {
             const isCurrentSubmission = () => !this._paymentDisposed && this.form === submissionForm &&
                 (typeof this.paymentState !== 'function' || this.paymentState() === submissionForm) &&
                 JSON.stringify(withoutDraftRetentions(this.form)) === submittedSnapshot
-            await this.$http.post(`/${this.resource_documents}`, this.prepareCalculationSubmission(payload)).then(async (response) => {
+            const request = this.prepareCalculationSubmission(payload)
+            if (submittedType === '80') request.separate_cash_change = true
+            await this.$http.post(`/${this.resource_documents}`, request).then(async (response) => {
                 let response_sent = null
                 if (response.data.success) {
                     const cashDocument = submittedType === '80'
@@ -1285,34 +1360,38 @@ export default {
         // ########## INICIO CAMBIO SIN XML CDR SUNAT
         // No se expone un método de envío fiscal en el pago de garaje local.
         // ######### FIN CAMBIO SIN XML CDR SUNAT
-        checkPaymentGarage(total = null) {
-            let amount = this.collectionTarget
-
-            if (!this.form.items || this.form.items.length === 0) {
-                this.userTouchedAmount = false
-                this.enter_amount = 0
-            }
-
+        checkPaymentGarage() {
             this.inputDiscountAmount()
 
-            if (!this.form.items || this.form.items.length < 1) {
-                this.form.payments = [];
-                this.payments = [];
-                this.setAmount(0);
-                return;
+            if (!this.form.items?.length) {
+                this._garageSuggestion = null
+                this.userTouchedAmount = false
+                this.form.payments = []
+                this.payments = []
+                this.setAmount(0)
+                return
             }
 
-            if (this.form.payment_condition_id === '02') return;
-            if (this.form.payments.length == 0) {
-                this.$refs.componentMultiplePaymentGarage.clickAddPayment(amount)
-                this.setAmount(this.collectionTarget)
-            } else {
-                // Reopening payment or changing the forecast must preserve receipts already entered.
-                this.payments = this.form.payments
-                this.userTouchedAmount = true
-                this.setAmount(exactSum(this.form.payments.map(row=>row.payment || '0')).decimal())
+            if (['02', '03'].includes(this.form.payment_condition_id)) return
+            if (!this.form.payments.length) {
+                const row = this.$refs.componentMultiplePaymentGarage.buildPaymentRow(0)
+                this.form.payments = [row]
+                this._garageSuggestion = row
+                this.userTouchedAmount = false
             }
 
+            this.payments = this.form.payments
+            const row = this.payments[0]
+            // Solo la sugerencia de esta venta sigue al carrito. Los pagos restaurados
+            // o aceptados en el diálogo tienen identidad propia.
+            if (this.payments.length === 1 && row === this._garageSuggestion && !this.userTouchedAmount && !row._tendered_edited) {
+                const previous = row.payment
+                suggestRemainingPayment(this.form, this.payments, {refreshSuggested: true})
+                if (row.payment !== previous && row.tendered_amount != null && row.igtf_status !== 'subject') {
+                    row.tendered_amount = row.payment
+                }
+            }
+            this.setAmount(exactSum(this.payments.map(row => row.payment || '0')).decimal())
         },
         savePlates()
         {

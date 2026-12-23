@@ -30,3 +30,33 @@
 .invoice-customer-58 .desc, .invoice-customer-58 .m27-label,
 .invoice-customer-58 .m27-value { font-family: sans-serif; font-size: 11px !important; }
 /* ######## FIN DISEÑO VISUAL DE FACTURA EN TICKET ######## */
+/* Interlineado compacto del ticket de factura de 58 y 80 mm */
+body, table, td, th, p, h4, h5, h6 {
+    line-height: 1.05;
+}
+table, p, h4, h5, h6, .mt-3, .mt-10, .mb-10 {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}
+table {
+    border-spacing: 0;
+}
+td, th, .pt-1, .pt-2, .pt-3, .pt-5, .pb-2, .pb-3 {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+.m27-gap {
+    height: 0;
+    font-size: 0;
+}
+.border-top-bottom, .m27-th-line {
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
+}
+/* El alto del encabezado depende de la proporción del logo. */
+div.company_logo_box {
+    height: auto;
+}
+.company_logo_ticket, .m27-logo {
+    vertical-align: bottom;
+}

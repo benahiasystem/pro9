@@ -136,13 +136,15 @@ final class SpecialTaxpayerPolicy
     public static function forPrint($document): array
     {
         if (!$document instanceof \App\Models\Tenant\Document) return [];
-        $date = $document->date_of_issue->format('Y-m-d');
-        $rows = [];
-        foreach (['issuer'=>'Emisor','customer'=>'Comprador'] as $key=>$role) {
-            $snapshot = (array)$document->$key;
-            $profile = (array)($snapshot['fiscal_profile'] ?? []);
-            if (!empty($profile['rif'])) $rows[] = ['role'=>$role,'rif'=>$profile['rif'],'spe'=>self::spe($profile,$date)];
-        }
-        return $rows;
+        // El RIF del emisor ya figura con el logo. Esta lista también determina la altura del ticket.
+        $customer = (array) $document->customer;
+        $profile = (array) ($customer['fiscal_profile'] ?? []);
+        if (empty($profile['rif'])) return [];
+
+        return [[
+            'role' => 'Comprador',
+            'rif' => $profile['rif'],
+            'spe' => self::spe($profile, $document->date_of_issue->format('Y-m-d')),
+        ]];
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Tenant\{Company, Document, PaymentMethodType};
 use App\Services\Fiscal\{FiscalAmounts, FiscalDocumentPersistence, FiscalNote, FiscalProfileService, PaymentQuote};
 use App\Services\Payments\MethodCurrency;
 use App\Support\Exact\Decimal as D;
+use Brick\Math\BigRational;
 use Illuminate\Http\Request;
 
 final class DocumentPaymentQuoteController extends Controller
@@ -29,6 +30,8 @@ final class DocumentPaymentQuoteController extends Controller
             'currency_type_id'=>'required_without:document_id|in:VES,USD',
             'exchange_rate_sale'=>'required_without:document_id|numeric|gt:0',
             'principal_due'=>'required_without:document_id|numeric|min:0',
+            'commercial_total_exact'=>'required_with:settlements_exact|prohibits:document_id',
+            'settlements_exact'=>'sometimes|required|prohibits:document_id',
             'payments'=>'required|array|max:100', 'payments.*'=>'array',
             'payments.*.date_of_payment'=>'required|date_format:Y-m-d',
             'payments.*.payment_method_type_id'=>'required|string',
@@ -50,6 +53,8 @@ final class DocumentPaymentQuoteController extends Controller
             'payments.*.exception_basis'=>'prohibited',
             // ######## FIN RETIRADA DE EXCEPCION ADMINISTRATIVA IGTF ########
         ]);
+        $commercialTotal = self::draftAmount($data, 'commercial_total_exact');
+        $settlements = self::draftAmount($data, 'settlements_exact');
         $document = !empty($data['document_id']) ? Document::findOrFail($data['document_id']) : null;
         if ($document) {
             DocumentFiscalController::authorizeDocument($document);
@@ -77,10 +82,28 @@ final class DocumentPaymentQuoteController extends Controller
             MethodCurrency::resolve((string)$method->currency_type_id, $currency, $row);
         }
         $quote = PaymentQuote::calculate($data['payments'], $currency, $rate, $payable,
-            fn ($date)=>FiscalProfileService::at($company, $date), (bool)$company->igtf_enabled, $company->igtf_rate, (bool)$document);
+            fn ($date)=>FiscalProfileService::at($company, $date), (bool)$company->igtf_enabled, $company->igtf_rate, (bool)$document,
+            $commercialTotal, $settlements);
         if ($document && array_filter($quote['payments'], fn ($row)=>D::of($row['tax_amount'])->isPositive())) {
             FiscalDocumentPersistence::assertLaterIgtfAvailable($document);
         }
         return ['data'=>$quote + ['igtf_enabled'=>(bool)$company->igtf_enabled, 'igtf_rate'=>$company->igtf_rate]];
+    }
+
+    /** Only the preview accepts these inputs. Saving rebuilds the total from the invoice items. */
+    private static function draftAmount(array $data, string $field): ?BigRational
+    {
+        if (!array_key_exists($field, $data)) return null;
+        $value = $data[$field];
+        if (is_array($value)) {
+            validator([$field=>$value], [
+                $field=>['array:n,d'],
+                "$field.n"=>['required','string','max:100','regex:/^[0-9]+$/D'],
+                "$field.d"=>['required','string','max:100','regex:/^[0-9]*[1-9][0-9]*$/D'],
+            ])->validate();
+        } elseif ((!is_string($value) && !is_int($value)) || !preg_match('/^[0-9]+(?:\.[0-9]+)?$/D', (string)$value)) {
+            FiscalAmounts::error($field, 'Indique un importe exacto no negativo.');
+        }
+        return D::inputRational($value, $field);
     }
 }

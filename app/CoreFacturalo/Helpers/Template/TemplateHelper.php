@@ -21,6 +21,24 @@ use Illuminate\Support\Str;
     {
 
 
+        public static function invoiceIssueDateTime($document): string
+        {
+            $date = $document->date_of_issue->format('d-m-Y');
+            $time = self::invoiceIssueTime($document->time_of_issue);
+
+            return $time === '' ? $date : $date.' / '.$time;
+        }
+
+        public static function invoiceIssueTime($time): string
+        {
+            if ($time instanceof \DateTimeInterface) return $time->format('h:i A');
+
+            $value = trim((string) $time);
+            if (!preg_match('/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/', $value)) return $value;
+
+            return (new \DateTimeImmutable('2000-01-01 '.$value, new \DateTimeZone('UTC')))->format('h:i A');
+        }
+
         /**
          * Devuelve la condicion de pago para un Document.
          * Las condiciones son Credito o Contado.

@@ -44864,7 +44864,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -48139,7 +48139,7 @@
             "tests/Fixtures/ExactAudit/identifier-guard-20261128.xml#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458",
             "tests/Fixtures/ExactAudit/identifier-guard-20261128.xml": "1950d0096c997311d782d5ea5b7587d27e97613cb37a87ece304aa4a0d0834ae"
@@ -50797,7 +50797,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -78030,7 +78030,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -78335,14 +78335,14 @@
             "symbol": "updateLocalPosTotal",
             "operation_language": "javascript"
         },
-        "justification": "Proyecta la fracción obtenida por división para editar la cantidad. Para la factura envía los operandos originales de la división a updateLocalPosQuantity. Expresión: nextQuantity.decimal()",
+        "justification": "La cantidad auxiliar de la nota de venta muestra la proyección decimal del cociente. El cálculo recibe su numerador y denominador. La rama de factura conserva el total ingresado y la fracción del precio unitario.",
         "evidence": [
             "resources/js/mixins/pos-local-quantity.js",
             "tests/js/local-calculations.test.cjs"
         ],
         "evidence_sha256": {
             "resources/js/mixins/pos-local-quantity.js": "d3b69f8811eacaa7486d573cbeac2dc71f782b31fd5b15099730f1a4452226e2",
-            "tests/js/local-calculations.test.cjs": "b400dc6bbb8c3fd3ff632c077a38658c9323a66ffc99a2793617d8b912cebe09"
+            "tests/js/local-calculations.test.cjs": "d359abd82fe540e6709860324637a040467434cdafcd2ebc01f7b8b29295b153"
         }
     },
     "1bd7fbcd75a08c9246ae34cd": {
@@ -108114,7 +108114,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -144321,7 +144321,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -167796,7 +167796,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -185815,7 +185815,7 @@
             "tests/Unit/ExactArrayUnionProofTest.php#test_only_array_literal_unions_have_a_structural_proof"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactArrayUnionProofTest.php": "0425be414024106f490fd3297f7dbc0fa2ca5b3a08ae0a895d80989e37c78fa5"
         },
@@ -203663,7 +203663,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -205351,7 +205351,7 @@
             "tests/Unit/ExactArrayUnionProofTest.php#test_only_array_literal_unions_have_a_structural_proof"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactArrayUnionProofTest.php": "0425be414024106f490fd3297f7dbc0fa2ca5b3a08ae0a895d80989e37c78fa5"
         },
@@ -235555,7 +235555,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -239675,7 +239675,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -273588,7 +273588,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -278062,7 +278062,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -299584,7 +299584,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -300798,36 +300798,6 @@
             "symbol": "{template}",
             "operation": "native_==",
             "operation_language": "javascript"
-        }
-    },
-    "6cdb0af74474183ad364e7aa": {
-        "category": "exact_arithmetic",
-        "justification": "La llamada resuelve al método Decimal::sum, que suma racionales y devuelve un racional. Los operadores y la procedencia de los operandos conservan revisión independiente.",
-        "source": {
-            "file": "app/Services/Fiscal/NoteAdjustment.php",
-            "symbol": "NoteAdjustment::register",
-            "operation": "sum",
-            "operation_language": "php"
-        },
-        "evidence": [
-            "informes/evidencias/postgresql_17_implementacion/resultados/extensiones_exactas_sqlite_20261121.log",
-            "app/Services/Fiscal/NoteAdjustment.php",
-            "app/Support/Exact/Decimal.php",
-            "composer.lock",
-            "tests/Unit/ExactExtensionPersistenceTest.php#test_snapshot_cache_invalidates_and_sum_keeps_small_denominators",
-            "informes/evidencias/postgresql_17_implementacion/resultados/prueba_sumas_decimal_facturacion_20261118_01.json#6cdb0af74474183ad364e7aa",
-            "informes/evidencias/postgresql_17_implementacion/resultados/probar_sumas_decimal_facturacion_20261118.php",
-            "informes/evidencias/postgresql_17_implementacion/resultados/pro9-pgtest-be072fca3063-functional-general.xml#test_snapshot_cache_invalidates_and_sum_keeps_small_denominators"
-        ],
-        "evidence_sha256": {
-            "informes/evidencias/postgresql_17_implementacion/resultados/extensiones_exactas_sqlite_20261121.log": "185a9d98396ef7bb129c7e723c7860f7a5425cc7fdc824ba2f940740966121f0",
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
-            "app/Support/Exact/Decimal.php": "46aecb7c733de1374ce1a93e2633370cebef614a28622b02a125ef61c221b48d",
-            "composer.lock": "5caa70818a45175b237285227d651ec18ed8663a4f5892aef7f7a8bc2b27e9f2",
-            "tests/Unit/ExactExtensionPersistenceTest.php": "6366e1d1e5d54c499bc8c46f6c4ebde3e2e92755a3b2b2aa9b7b8f276c2f833c",
-            "informes/evidencias/postgresql_17_implementacion/resultados/prueba_sumas_decimal_facturacion_20261118_01.json": "6d733d9a8d6145dd1e0720c8e1fb9b5d58a1fa689a0decd7c6e6dc452eb14199",
-            "informes/evidencias/postgresql_17_implementacion/resultados/probar_sumas_decimal_facturacion_20261118.php": "fb324fb6d6940f1b6c14ab4fa99b22e5d5524ab040a300a138638b6683cd0de9",
-            "informes/evidencias/postgresql_17_implementacion/resultados/pro9-pgtest-be072fca3063-functional-general.xml": "d85562ef99c13e5d20c3c23cf11dbff2ff7d360d84618e83a581072065ba9231"
         }
     },
     "6cdc5c9cfef91f1fbc456925": {
@@ -311852,7 +311822,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -314669,7 +314639,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -385654,7 +385624,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -448999,7 +448969,7 @@
             "app/Services/Fiscal/NoteAdjustment.php"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe"
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac"
         }
     },
     "a267dae4ceac135207b13393": {
@@ -457284,7 +457254,7 @@
             "tests/Unit/ExactArrayUnionProofTest.php#test_only_array_literal_unions_have_a_structural_proof"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactArrayUnionProofTest.php": "0425be414024106f490fd3297f7dbc0fa2ca5b3a08ae0a895d80989e37c78fa5"
         },
@@ -465840,7 +465810,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -500681,7 +500651,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -510954,7 +510924,7 @@
             "tests/Fixtures/ExactAudit/identifier-guard-20261128.xml#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458",
             "tests/Fixtures/ExactAudit/identifier-guard-20261128.xml": "1950d0096c997311d782d5ea5b7587d27e97613cb37a87ece304aa4a0d0834ae"
@@ -512538,7 +512508,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -513483,7 +513453,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -520878,7 +520848,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -573325,7 +573295,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -598121,7 +598091,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -622994,7 +622964,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -624050,7 +624020,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -636536,39 +636506,6 @@
             "operation_language": "php"
         }
     },
-    "e66115f7c5a345de1791e675": {
-        "category": "presentation",
-        "justification": "Presenta el saldo calculado por diferencia y limitado a cero al responder la cotización. Expresión individual: D::represent(D::max(0, $payable->minus($applied)), 2, true)",
-        "evidence": [
-            "app/Services/Fiscal/PaymentQuote.php",
-            "app/Support/Exact/Decimal.php",
-            "tests/Unit/PaymentQuoteTest.php#test_bolivar_cash_returns_the_exact_excess_without_igtf",
-            "tests/Unit/PaymentQuoteTest.php#test_rounding_does_not_rewrite_a_prior_receipt_or_a_later_collection",
-            "informes/evidencias/postgresql_17_implementacion/resultados/igtf_tasa_exacta_20261117_02.xml#test_bolivar_cash_returns_the_exact_excess_without_igtf",
-            "informes/evidencias/postgresql_17_implementacion/resultados/igtf_tasa_exacta_20261117_02.xml#test_rounding_does_not_rewrite_a_prior_receipt_or_a_later_collection",
-            "informes/evidencias/postgresql_17_implementacion/resultados/redondeo_cotizacion_factura_20261117_03.xml#test_bolivar_cash_returns_the_exact_excess_without_igtf",
-            "informes/evidencias/postgresql_17_implementacion/resultados/redondeo_cotizacion_factura_20261117_03.xml#test_rounding_does_not_rewrite_a_prior_receipt_or_a_later_collection",
-            "informes/evidencias/postgresql_17_implementacion/resultados/presentacion_pdf_facturacion_20261117_02.xml#test_later_payment_quote_rounds_the_original_invoice_balance_once",
-            "informes/evidencias/postgresql_17_implementacion/resultados/cierre_abonos_facturacion_20261117_02.xml#test_bolivar_cash_returns_the_exact_excess_without_igtf",
-            "informes/evidencias/postgresql_17_implementacion/resultados/cierre_abonos_facturacion_20261117_02.xml#test_rounding_does_not_rewrite_a_prior_receipt_or_a_later_collection",
-            "informes/evidencias/postgresql_17_implementacion/resultados/cierre_abonos_facturacion_20261117_02.xml#test_later_payment_quote_adjusts_each_closing_receipt_like_persistence"
-        ],
-        "evidence_sha256": {
-            "app/Services/Fiscal/PaymentQuote.php": "82c6b7be2db57a4f0b4af7dd5242f826524f545781c77e7ff19105edeb14660b",
-            "app/Support/Exact/Decimal.php": "46aecb7c733de1374ce1a93e2633370cebef614a28622b02a125ef61c221b48d",
-            "tests/Unit/PaymentQuoteTest.php": "b0ea3e9920a9fdf4ae59ac59256109d0f508f7cb645b83d4fcb3a5127f452cb6",
-            "informes/evidencias/postgresql_17_implementacion/resultados/igtf_tasa_exacta_20261117_02.xml": "8a5b1ccc91bba25509e4c3505150c9bd4815b49bd79e9a71e11e4b6cf806f7fd",
-            "informes/evidencias/postgresql_17_implementacion/resultados/redondeo_cotizacion_factura_20261117_03.xml": "8f0930d98860279d7e2b00b7dd5d953186d6da1a743336c4433756cfc3ab113b",
-            "informes/evidencias/postgresql_17_implementacion/resultados/presentacion_pdf_facturacion_20261117_02.xml": "e684bc110a2b472cb8030228d05b093f5c9b4b511910fe17ab247590bc5aaa93",
-            "informes/evidencias/postgresql_17_implementacion/resultados/cierre_abonos_facturacion_20261117_02.xml": "6bbc12fbe4a2ed3d0b382c6dcbd4e90ccbc1559791d48d2d270eba9466a860f2"
-        },
-        "source": {
-            "file": "app/Services/Fiscal/PaymentQuote.php",
-            "symbol": "PaymentQuote::calculate",
-            "operation": "represent",
-            "operation_language": "php"
-        }
-    },
     "e6646cb4ae504dea12cd333d": {
         "category": "technical",
         "justification": "Operación del algoritmo SHA-256 o del índice acotado de su prueba de trabajo. Los operandos son bytes UTF-8, palabras sin signo de 32 bits, posiciones del bloque o el contador del desafío; el módulo no procesa valores monetarios. Se ejecutó el módulo actual y se contrastaron digests con node:crypto, rotaciones con BigInt, límites de bloque/lote y agotamiento del desafío, sin red ni base de datos. Expresión revisada individualmente: (h[6] + g) >>> 0",
@@ -644645,7 +644582,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -647756,32 +647693,6 @@
             "file": "app/Support/Exact/ReportDataset.php",
             "symbol": "ReportDataset::sum",
             "operation": "sum",
-            "operation_language": "php"
-        }
-    },
-    "ea5be36927788698b7d92275": {
-        "category": "presentation",
-        "justification": "Presenta la suma del saldo principal y el IGTF en la moneda documental al límite de la respuesta. Expresión individual: D::represent($payable->plus($taxDocument), 2, true)",
-        "evidence": [
-            "app/Services/Fiscal/PaymentQuote.php",
-            "app/Support/Exact/Decimal.php",
-            "tests/Unit/PaymentQuoteTest.php#test_mixed_currencies_apply_tax_only_to_the_subject_receipt",
-            "informes/evidencias/postgresql_17_implementacion/resultados/igtf_tasa_exacta_20261117_02.xml#test_mixed_currencies_apply_tax_only_to_the_subject_receipt",
-            "informes/evidencias/postgresql_17_implementacion/resultados/redondeo_cotizacion_factura_20261117_03.xml#test_mixed_currencies_apply_tax_only_to_the_subject_receipt",
-            "informes/evidencias/postgresql_17_implementacion/resultados/cierre_abonos_facturacion_20261117_02.xml#test_mixed_currencies_apply_tax_only_to_the_subject_receipt"
-        ],
-        "evidence_sha256": {
-            "app/Services/Fiscal/PaymentQuote.php": "82c6b7be2db57a4f0b4af7dd5242f826524f545781c77e7ff19105edeb14660b",
-            "app/Support/Exact/Decimal.php": "46aecb7c733de1374ce1a93e2633370cebef614a28622b02a125ef61c221b48d",
-            "tests/Unit/PaymentQuoteTest.php": "b0ea3e9920a9fdf4ae59ac59256109d0f508f7cb645b83d4fcb3a5127f452cb6",
-            "informes/evidencias/postgresql_17_implementacion/resultados/igtf_tasa_exacta_20261117_02.xml": "8a5b1ccc91bba25509e4c3505150c9bd4815b49bd79e9a71e11e4b6cf806f7fd",
-            "informes/evidencias/postgresql_17_implementacion/resultados/redondeo_cotizacion_factura_20261117_03.xml": "8f0930d98860279d7e2b00b7dd5d953186d6da1a743336c4433756cfc3ab113b",
-            "informes/evidencias/postgresql_17_implementacion/resultados/cierre_abonos_facturacion_20261117_02.xml": "6bbc12fbe4a2ed3d0b382c6dcbd4e90ccbc1559791d48d2d270eba9466a860f2"
-        },
-        "source": {
-            "file": "app/Services/Fiscal/PaymentQuote.php",
-            "symbol": "PaymentQuote::calculate",
-            "operation": "represent",
             "operation_language": "php"
         }
     },
@@ -671204,7 +671115,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -683099,7 +683010,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -698326,7 +698237,7 @@
             "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven"
         ],
         "evidence_sha256": {
-            "app/Services/Fiscal/NoteAdjustment.php": "e7b7577b30e79f46ba318a4b627b8dca046b1a85778843ff96a6da840825b3fe",
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
             "scripts/exact_guard_proof.php": "c34104221a48a905adcabe82a8096bb33dfecd755fffb80ce415e983512c346e",
             "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458"
         },
@@ -698375,7 +698286,7 @@
         ],
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada",
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74"
         }
     },
@@ -707156,7 +707067,7 @@
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada"
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1"
         }
     },
     "2613451d60f6260d7f69251d": {
@@ -707176,7 +707087,7 @@
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada"
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1"
         }
     },
     "06aa6269d049c5f065559558": {
@@ -707196,7 +707107,7 @@
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada"
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1"
         }
     },
     "c9969ba4df8feb46620098f3": {
@@ -707216,7 +707127,7 @@
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada"
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1"
         }
     },
     "966884a2982268e5247d42f9": {
@@ -707236,7 +707147,7 @@
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada"
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1"
         }
     },
     "df014428a4e98815a883dfa3": {
@@ -707256,7 +707167,7 @@
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada"
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1"
         }
     },
     "53ba077b0881f59f4b1ba3a1": {
@@ -707276,7 +707187,7 @@
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada"
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1"
         }
     },
     "80d5de2f3e1dc1b8d1c279b8": {
@@ -707296,7 +707207,7 @@
         "evidence_sha256": {
             "app/Services/Fiscal/InvoiceSourcePrices.php": "5c5e04707092c9320c15ce2255c459fdfa0710d2d3457b6c3c83a4a5ae2eee3f",
             "tests/Support/DispatchPersistenceCases.php": "06a4db24eb47b024e17082468b082fec2f64f4a709225646d09155101c920f74",
-            "tests/Unit/FiscalEmissionSchemaTest.php": "1f5cd9a2f1397f16858bd0c6f87be44803c821266f0e87637adc5a1973cabada"
+            "tests/Unit/FiscalEmissionSchemaTest.php": "c2f5e9a3b6215888da33a4aa0e4d15858a94406bd1031e99c11f4d4ed079c4e1"
         }
     },
     "7554e882b96170b779529aef": {
@@ -708957,6 +708868,366 @@
             "resources/js/views/tenant/pos/partials/payment.vue": "1eee096ef5b5c9129ef91835221d94f276a1275f53068fbc16c6cf2abc74e38c",
             "tests/js/pos-payment-concurrency.test.cjs": "e3d8b74fa883235391c1f60008eebefbe5c492e601aed44359e4fdd13ca80409",
             "tests/js/pos-quantity-currency.test.cjs": "6c15f95515b4fd575dd4f64258c41b25b5c4f86215f72f5a658f16fbdaa055e6"
+        }
+    },
+    "428a2d7855b6e65b15d7380b": {
+        "source": {
+            "file": "app/Services/Fiscal/PaymentQuote.php",
+            "symbol": "PaymentQuote::calculate",
+            "operation": "native_NotIdentical",
+            "operation_language": "php"
+        },
+        "category": "technical",
+        "justification": "La comparación estricta con null detecta si se declararon aplicaciones del borrador. Un importe cero sigue sujeto a las validaciones de rango.",
+        "evidence": [
+            "app/Services/Fiscal/PaymentQuote.php",
+            "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_cannot_change_the_principal_or_override_a_stored_balance"
+        ],
+        "proof": "strict_type_guard",
+        "evidence_sha256": {
+            "app/Services/Fiscal/PaymentQuote.php": "fb77bc59db13304f81d55b355663051e36eacbcb15db6ee4571985c214d101cc",
+            "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966"
+        }
+    },
+    "ae32fb57e147db7a47766f92": {
+        "source": {
+            "file": "app/Services/Fiscal/PaymentQuote.php",
+            "symbol": "PaymentQuote::calculate",
+            "operation": "native_NotIdentical",
+            "operation_language": "php"
+        },
+        "category": "technical",
+        "justification": "La comprobación de presencia del total comercial distingue un borrador con total exacto de una cotización sin ese dato. Se comprueba el tipo sin convertir el importe.",
+        "evidence": [
+            "app/Services/Fiscal/PaymentQuote.php",
+            "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_cannot_change_the_principal_or_override_a_stored_balance"
+        ],
+        "proof": "strict_type_guard",
+        "evidence_sha256": {
+            "app/Services/Fiscal/PaymentQuote.php": "fb77bc59db13304f81d55b355663051e36eacbcb15db6ee4571985c214d101cc",
+            "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966"
+        }
+    },
+    "f0070c23a99de29d5c14350c": {
+        "source": {
+            "file": "app/Services/Fiscal/PaymentQuote.php",
+            "symbol": "PaymentQuote::calculate",
+            "operation": "native_Identical",
+            "operation_language": "php"
+        },
+        "category": "technical",
+        "justification": "La ausencia del total comercial invalida las aplicaciones del borrador. La comparación estricta con null no confunde un total de cero con un valor ausente.",
+        "evidence": [
+            "app/Services/Fiscal/PaymentQuote.php",
+            "tests/Unit/ExactGuardProofTest.php#test_only_type_or_nonnumeric_string_guards_are_proven",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_cannot_change_the_principal_or_override_a_stored_balance"
+        ],
+        "proof": "strict_type_guard",
+        "evidence_sha256": {
+            "app/Services/Fiscal/PaymentQuote.php": "fb77bc59db13304f81d55b355663051e36eacbcb15db6ee4571985c214d101cc",
+            "tests/Unit/ExactGuardProofTest.php": "3142907eda757c2b1fdedcf7a1b1539c44d6fdd20d63d3efbaec9b4ee0b90458",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966"
+        }
+    },
+    "d0128b9a24a50fc6b2bafc87": {
+        "source": {
+            "file": "app/Services/Fiscal/PaymentQuote.php",
+            "symbol": "PaymentQuote::calculate",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "validation",
+        "justification": "El principal liquidable tiene que coincidir con la proyección a céntimos del total comercial. La validación mantiene la fracción original para conciliar el vuelto y calcular el total con IGTF.",
+        "evidence": [
+            "app/Services/Fiscal/PaymentQuote.php",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_cannot_change_the_principal_or_override_a_stored_balance",
+            "tests/Support/PaymentClassificationPersistenceCases.php#test_mixed_invoice_records_exact_bolivar_change_in_cash"
+        ],
+        "evidence_sha256": {
+            "app/Services/Fiscal/PaymentQuote.php": "fb77bc59db13304f81d55b355663051e36eacbcb15db6ee4571985c214d101cc",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966",
+            "tests/Support/PaymentClassificationPersistenceCases.php": "dde0208a5b547e722034f8a603bd3aaa0d1ddf57948751d9244926af1eae28df"
+        }
+    },
+    "ad286214332c5947201a1d23": {
+        "source": {
+            "file": "app/Services/Fiscal/PaymentQuote.php",
+            "symbol": "PaymentQuote::calculate",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "settlement",
+        "justification": "La respuesta de cotización expresa en céntimos la suma del total comercial y el IGTF documental exacto. Por ejemplo, 0,404 más 0,012 se liquida en 0,42.",
+        "evidence": [
+            "app/Services/Fiscal/PaymentQuote.php",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_preserves_the_exact_total_and_deducts_a_fund_once",
+            "tests/Support/PaymentClassificationPersistenceCases.php#test_mixed_invoice_records_exact_bolivar_change_in_cash"
+        ],
+        "evidence_sha256": {
+            "app/Services/Fiscal/PaymentQuote.php": "fb77bc59db13304f81d55b355663051e36eacbcb15db6ee4571985c214d101cc",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966",
+            "tests/Support/PaymentClassificationPersistenceCases.php": "dde0208a5b547e722034f8a603bd3aaa0d1ddf57948751d9244926af1eae28df"
+        }
+    },
+    "bf41876981cb9382b522316f": {
+        "source": {
+            "file": "app/Services/Fiscal/PaymentQuote.php",
+            "symbol": "PaymentQuote::calculate",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "settlement",
+        "justification": "El impuesto aplicado cubre el incremento liquidable por IGTF. Se restan del principal los abonos y el fondo una sola vez antes de limitar el saldo pendiente a cero y presentarlo en céntimos.",
+        "evidence": [
+            "app/Services/Fiscal/PaymentQuote.php",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_preserves_the_exact_total_and_deducts_a_fund_once",
+            "tests/Support/PaymentClassificationPersistenceCases.php#test_mixed_invoice_records_exact_bolivar_change_in_cash"
+        ],
+        "evidence_sha256": {
+            "app/Services/Fiscal/PaymentQuote.php": "fb77bc59db13304f81d55b355663051e36eacbcb15db6ee4571985c214d101cc",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966",
+            "tests/Support/PaymentClassificationPersistenceCases.php": "dde0208a5b547e722034f8a603bd3aaa0d1ddf57948751d9244926af1eae28df"
+        }
+    },
+    "d60f504c9a00f113e6d7a1fb": {
+        "source": {
+            "file": "app/Services/Fiscal/NoteAdjustment.php",
+            "symbol": "NoteAdjustment::view",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "presentation",
+        "justification": "Se presenta en la lista de orígenes el IGTF cobrado disponible después de ajustes. El registro vuelve a calcular el límite exacto bajo bloqueo y conserva el importe documental original.",
+        "evidence": [
+            "app/Services/Fiscal/NoteAdjustment.php",
+            "tests/Support/NotePersistenceCases.php#test_note_pending_igtf_and_fund_adjustments_have_no_cash_effect"
+        ],
+        "evidence_sha256": {
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
+            "tests/Support/NotePersistenceCases.php": "c1b879aeb40deb20b43cce25fef5ff882ee431105b5d1072e1ece24743f0f46b"
+        }
+    },
+    "db3877f0864cc51b79d2ffd5": {
+        "source": {
+            "file": "app/Services/Fiscal/NoteAdjustment.php",
+            "symbol": "NoteAdjustment::availableIgtf",
+            "operation": "sum",
+            "operation_language": "php"
+        },
+        "category": "exact_arithmetic",
+        "justification": "Decimal::sum recibe las fracciones de los ajustes vigentes por impuesto. Se descuentan del IGTF efectivamente cobrado en la moneda de la factura antes de representar el importe disponible.",
+        "evidence": [
+            "app/Services/Fiscal/NoteAdjustment.php",
+            "tests/Support/NotePersistenceCases.php#test_note_pending_igtf_and_fund_adjustments_have_no_cash_effect"
+        ],
+        "proof": "exact_decimal_sum",
+        "evidence_sha256": {
+            "app/Services/Fiscal/NoteAdjustment.php": "ef7eca7863f1912abba81b2079b354c555125f3b4874db5eeb2f640d3a5889ac",
+            "tests/Support/NotePersistenceCases.php": "c1b879aeb40deb20b43cce25fef5ff882ee431105b5d1072e1ece24743f0f46b"
+        }
+    },
+    "485ff99a8c0e2af0831e8014": {
+        "source": {
+            "file": "resources/js/mixins/fiscal-payment-settings.js",
+            "symbol": "fiscalQuoteRequest",
+            "operation": "native_!==",
+            "operation_language": "javascript"
+        },
+        "category": "technical",
+        "justification": "Se compara por identidad el arreglo de pagos del formulario para distinguir el origen de la factura convertida. El operador no recibe importes.",
+        "evidence": [
+            "resources/js/mixins/fiscal-payment-settings.js",
+            "tests/js/local-calculations.test.cjs#remote draft quotes preserve the commercial fraction and exclude it from later payments"
+        ],
+        "evidence_sha256": {
+            "resources/js/mixins/fiscal-payment-settings.js": "982175ca4e536720c368a14ae0d4de83a8aaf3e99b17ed3bfa813b2adc1b8d6a",
+            "tests/js/local-calculations.test.cjs": "d359abd82fe540e6709860324637a040467434cdafcd2ebc01f7b8b29295b153"
+        }
+    },
+    "5a56d43f92cf1ca8d0266a5f": {
+        "source": {
+            "file": "resources/js/mixins/fiscal-payment-settings.js",
+            "symbol": "fiscalQuoteRequest",
+            "operation": "native_===",
+            "operation_language": "javascript"
+        },
+        "category": "technical",
+        "justification": "La identidad del arreglo de cobros selecciona el borrador de destino al convertir un documento y evita tomar el importe de origen.",
+        "evidence": [
+            "resources/js/mixins/fiscal-payment-settings.js",
+            "tests/js/local-calculations.test.cjs#remote draft quotes preserve the commercial fraction and exclude it from later payments"
+        ],
+        "evidence_sha256": {
+            "resources/js/mixins/fiscal-payment-settings.js": "982175ca4e536720c368a14ae0d4de83a8aaf3e99b17ed3bfa813b2adc1b8d6a",
+            "tests/js/local-calculations.test.cjs": "d359abd82fe540e6709860324637a040467434cdafcd2ebc01f7b8b29295b153"
+        }
+    },
+    "2c6b7c77df980cfd47266974": {
+        "source": {
+            "file": "resources/js/mixins/fiscal-payment-settings.js",
+            "symbol": "fiscalQuoteRequest",
+            "operation": "final",
+            "operation_language": "javascript"
+        },
+        "category": "validation",
+        "justification": "Se comprueba la proyección a céntimos del total comercial para identificar el principal del borrador. La solicitud transmite adicionalmente la fracción original.",
+        "evidence": [
+            "resources/js/mixins/fiscal-payment-settings.js",
+            "tests/js/local-calculations.test.cjs#remote draft quotes preserve the commercial fraction and exclude it from later payments",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_cannot_change_the_principal_or_override_a_stored_balance"
+        ],
+        "evidence_sha256": {
+            "resources/js/mixins/fiscal-payment-settings.js": "982175ca4e536720c368a14ae0d4de83a8aaf3e99b17ed3bfa813b2adc1b8d6a",
+            "tests/js/local-calculations.test.cjs": "d359abd82fe540e6709860324637a040467434cdafcd2ebc01f7b8b29295b153",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966"
+        }
+    },
+    "4bdb892058a20ef68b0be74e": {
+        "source": {
+            "file": "resources/js/mixins/fiscal-payment-settings.js",
+            "symbol": "fiscalQuoteRequest",
+            "operation": "final",
+            "operation_language": "javascript"
+        },
+        "category": "validation",
+        "justification": "El saldo propuesto se representa con dos decimales para comprobar que pertenece al mismo principal liquidable antes de incluir el total comercial.",
+        "evidence": [
+            "resources/js/mixins/fiscal-payment-settings.js",
+            "tests/js/local-calculations.test.cjs#remote draft quotes preserve the commercial fraction and exclude it from later payments",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_cannot_change_the_principal_or_override_a_stored_balance"
+        ],
+        "evidence_sha256": {
+            "resources/js/mixins/fiscal-payment-settings.js": "982175ca4e536720c368a14ae0d4de83a8aaf3e99b17ed3bfa813b2adc1b8d6a",
+            "tests/js/local-calculations.test.cjs": "d359abd82fe540e6709860324637a040467434cdafcd2ebc01f7b8b29295b153",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966"
+        }
+    },
+    "e3634f182fcd8a28af2b15ea": {
+        "source": {
+            "file": "resources/js/mixins/fiscal-payment-settings.js",
+            "symbol": "fiscalQuoteRequest",
+            "operation": "native_===",
+            "operation_language": "javascript"
+        },
+        "category": "validation",
+        "justification": "La igualdad estricta de las cadenas monetarias normalizadas a céntimos decide si corresponde adjuntar la fracción del borrador. Una cotización de un documento guardado queda fuera de la rama.",
+        "evidence": [
+            "resources/js/mixins/fiscal-payment-settings.js",
+            "tests/js/local-calculations.test.cjs#remote draft quotes preserve the commercial fraction and exclude it from later payments",
+            "tests/Unit/PaymentQuoteTest.php#test_draft_quote_cannot_change_the_principal_or_override_a_stored_balance"
+        ],
+        "evidence_sha256": {
+            "resources/js/mixins/fiscal-payment-settings.js": "982175ca4e536720c368a14ae0d4de83a8aaf3e99b17ed3bfa813b2adc1b8d6a",
+            "tests/js/local-calculations.test.cjs": "d359abd82fe540e6709860324637a040467434cdafcd2ebc01f7b8b29295b153",
+            "tests/Unit/PaymentQuoteTest.php": "b21f58eff666048adaebe17929b4bfcc29e5cb1108fc1d327ee85a9279790966"
+        }
+    },
+    "5929fc3e7098590f910448c4": {
+        "source": {
+            "file": "resources/js/mixins/fiscal-payment-settings.js",
+            "symbol": "fiscalQuoteRequest",
+            "operation": "final",
+            "operation_language": "javascript"
+        },
+        "category": "settlement",
+        "justification": "El campo principal_due del borrador se entrega a céntimos. El campo commercial_total_exact conserva numerador y denominador para determinar el total con IGTF y el vuelto.",
+        "evidence": [
+            "resources/js/mixins/fiscal-payment-settings.js",
+            "tests/js/local-calculations.test.cjs#remote draft quotes preserve the commercial fraction and exclude it from later payments",
+            "tests/Support/PaymentClassificationPersistenceCases.php#test_mixed_invoice_records_exact_bolivar_change_in_cash"
+        ],
+        "evidence_sha256": {
+            "resources/js/mixins/fiscal-payment-settings.js": "982175ca4e536720c368a14ae0d4de83a8aaf3e99b17ed3bfa813b2adc1b8d6a",
+            "tests/js/local-calculations.test.cjs": "d359abd82fe540e6709860324637a040467434cdafcd2ebc01f7b8b29295b153",
+            "tests/Support/PaymentClassificationPersistenceCases.php": "dde0208a5b547e722034f8a603bd3aaa0d1ddf57948751d9244926af1eae28df"
+        }
+    },
+    "35b039672582aef55fac2d76": {
+        "source": {
+            "file": "resources/js/views/tenant/pos/partials/fast_payment.vue",
+            "symbol": "{template}",
+            "operation": "native_+",
+            "operation_language": "javascript"
+        },
+        "category": "technical",
+        "justification": "Vue concatena como texto el símbolo de moneda y la base imponible que ya formateó checkoutSummaryAmount. La operación de plantilla no suma importes.",
+        "evidence": [
+            "resources/js/views/tenant/pos/partials/fast_payment.vue",
+            "tests/js/pos-checkout-summary.test.cjs#rounds checkout amounts from invoice snapshots and retains the sales note projection",
+            "scripts/verify_invoice_decimal_bundle.py#compiled quick checkout renders the subtotal and IVA for document"
+        ],
+        "proof": "vue_text_concatenation",
+        "evidence_sha256": {
+            "resources/js/views/tenant/pos/partials/fast_payment.vue": "000da252de68acb07ab9d14a1ea644bcc211ed12d404e7dbe588fb5380680133",
+            "tests/js/pos-checkout-summary.test.cjs": "1a9bc797860a47751ffa73c7f016023851413d376dcb190dc0b90c4dae1d7689",
+            "scripts/verify_invoice_decimal_bundle.py": "e8165a4e87539866bb0de572385c89bb36c8818d9ff2fca2f6cde69de9e98075"
+        }
+    },
+    "bd0ed1c1f441d7a0f52b6cf1": {
+        "source": {
+            "file": "resources/js/views/tenant/pos/partials/fast_payment.vue",
+            "symbol": "{template}",
+            "operation": "native_+",
+            "operation_language": "javascript"
+        },
+        "category": "technical",
+        "justification": "La última concatenación de la base imponible agrega el espacio en blanco de la plantilla a un texto ya interpolado.",
+        "evidence": [
+            "resources/js/views/tenant/pos/partials/fast_payment.vue",
+            "tests/js/pos-checkout-summary.test.cjs#rounds checkout amounts from invoice snapshots and retains the sales note projection",
+            "scripts/verify_invoice_decimal_bundle.py#compiled quick checkout renders the subtotal and IVA for document"
+        ],
+        "proof": "vue_text_concatenation",
+        "evidence_sha256": {
+            "resources/js/views/tenant/pos/partials/fast_payment.vue": "000da252de68acb07ab9d14a1ea644bcc211ed12d404e7dbe588fb5380680133",
+            "tests/js/pos-checkout-summary.test.cjs": "1a9bc797860a47751ffa73c7f016023851413d376dcb190dc0b90c4dae1d7689",
+            "scripts/verify_invoice_decimal_bundle.py": "e8165a4e87539866bb0de572385c89bb36c8818d9ff2fca2f6cde69de9e98075"
+        }
+    },
+    "ba08965631b77d30b8b001a7": {
+        "source": {
+            "file": "resources/js/views/tenant/pos/partials/fast_payment.vue",
+            "symbol": "{template}",
+            "operation": "native_+",
+            "operation_language": "javascript"
+        },
+        "category": "technical",
+        "justification": "Vue interpola el símbolo de la moneda y el IVA que entrega checkoutSummaryAmount. Ambos operandos de esta concatenación son texto.",
+        "evidence": [
+            "resources/js/views/tenant/pos/partials/fast_payment.vue",
+            "tests/js/pos-checkout-summary.test.cjs#rounds checkout amounts from invoice snapshots and retains the sales note projection",
+            "scripts/verify_invoice_decimal_bundle.py#compiled quick checkout renders the subtotal and IVA for document"
+        ],
+        "proof": "vue_text_concatenation",
+        "evidence_sha256": {
+            "resources/js/views/tenant/pos/partials/fast_payment.vue": "000da252de68acb07ab9d14a1ea644bcc211ed12d404e7dbe588fb5380680133",
+            "tests/js/pos-checkout-summary.test.cjs": "1a9bc797860a47751ffa73c7f016023851413d376dcb190dc0b90c4dae1d7689",
+            "scripts/verify_invoice_decimal_bundle.py": "e8165a4e87539866bb0de572385c89bb36c8818d9ff2fca2f6cde69de9e98075"
+        }
+    },
+    "8016de648fb951d9928d216d": {
+        "source": {
+            "file": "resources/js/views/tenant/pos/partials/fast_payment.vue",
+            "symbol": "{template}",
+            "operation": "native_+",
+            "operation_language": "javascript"
+        },
+        "category": "technical",
+        "justification": "La concatenación exterior añade el salto de línea de la plantilla al texto del IVA ya formateado.",
+        "evidence": [
+            "resources/js/views/tenant/pos/partials/fast_payment.vue",
+            "tests/js/pos-checkout-summary.test.cjs#rounds checkout amounts from invoice snapshots and retains the sales note projection",
+            "scripts/verify_invoice_decimal_bundle.py#compiled quick checkout renders the subtotal and IVA for document"
+        ],
+        "proof": "vue_text_concatenation",
+        "evidence_sha256": {
+            "resources/js/views/tenant/pos/partials/fast_payment.vue": "000da252de68acb07ab9d14a1ea644bcc211ed12d404e7dbe588fb5380680133",
+            "tests/js/pos-checkout-summary.test.cjs": "1a9bc797860a47751ffa73c7f016023851413d376dcb190dc0b90c4dae1d7689",
+            "scripts/verify_invoice_decimal_bundle.py": "e8165a4e87539866bb0de572385c89bb36c8818d9ff2fca2f6cde69de9e98075"
         }
     }
 }

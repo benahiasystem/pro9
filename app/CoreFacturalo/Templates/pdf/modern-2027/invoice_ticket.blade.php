@@ -6,7 +6,6 @@
 
     $establishment = $document->establishment;
     $customer = $document->customer;
-    $invoice = $document->invoice;
     //$path_style = app_path('CoreFacturalo'.DIRECTORY_SEPARATOR.'Templates'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR.'style.css');
     /* ######## INICIO NUMERACIÓN FISCAL VENEZUELA ######## */
 $document_number = $document->number_full;
@@ -181,27 +180,15 @@ $affected_document_number = $document_base->affected_document ? $document_base->
         <td class="m27-value"><p class="m27-value">{{ format_identity_document($customer->identity_document_type_id ?? null, $customer->number) }}</p></td>
     </tr>
     <tr>
-        <td width="38%" class="m27-label"><p class="m27-label">Fecha:</p></td>
-        <td class="m27-value"><p class="m27-value">{{ $document->date_of_issue->format('d/m/Y') }} {{ $document->time_of_issue }}</p></td>
+        <td width="38%" class="m27-label"><p class="m27-label">F. Emisión:</p></td>
+        <td class="m27-value"><p class="m27-value">{{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueDateTime($document) }}</p></td>
     </tr>
-    @isset($invoice->date_of_due)
-        <tr>
-            <td class="m27-label"><p class="m27-label">F. Vencimiento:</p></td>
-            <td class="m27-value"><p class="m27-value">{{ $invoice->date_of_due->format('d/m/Y') }}</p></td>
-        </tr>
-    @endisset
 
     @else
     <tr>
-        <td width="38%" class="m27-label"><p class="m27-label">Fecha:</p></td>
-        <td class="m27-value"><p class="m27-value">{{ $document->date_of_issue->format('d/m/Y') }} {{ $document->time_of_issue }}</p></td>
+        <td width="38%" class="m27-label"><p class="m27-label">F. Emisión:</p></td>
+        <td class="m27-value"><p class="m27-value">{{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueDateTime($document) }}</p></td>
     </tr>
-    @isset($invoice->date_of_due)
-        <tr>
-            <td class="m27-label"><p class="m27-label">F. Vencimiento:</p></td>
-            <td class="m27-value"><p class="m27-value">{{ $invoice->date_of_due->format('d/m/Y') }}</p></td>
-        </tr>
-    @endisset
 
     <tr>
         <td class="align-top m27-label"><p class="m27-label">Cliente:</p></td>
@@ -828,21 +815,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     </tr>
 </table>
 
-@if (in_array((string) $document->payment_condition_id, ['01', '02', '03'], true))
-    @if($payments->count())
-        <table class="full-width">
-            <tr>
-                <td class="m27-label pt-2">Pagos:</td>
-            </tr>
-            @foreach($payments as $row)
-                <tr>
-                    <td class="m27-value">&#8226; {{-- ######## INICIO MONEDA DEL MEDIO DE COBRO ######## --}}@include('pdf.partials.invoice_receipt', ['row' => $row, 'document' => $document]){{-- ######## FIN MONEDA DEL MEDIO DE COBRO ######## --}}</td>
-                </tr>
-            @endforeach
-        </table>
-    @endif
-@endif
-                @if (in_array((string) $document->payment_condition_id, ['02', '03'], true))
+@if (in_array((string) $document->payment_condition_id, ['02', '03'], true))
     @if(count($document->fee) > 0)
         <table class="full-width">
             <tr>

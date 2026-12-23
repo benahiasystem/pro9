@@ -60,8 +60,22 @@ export function calculationExpectation(form, quote, revision, methods = [], dest
         settlement_adjustment_exact:quote?.settlement_adjustment_exact ?? D(form.total_payable ?? form.total).minus(exactValue(form,'total')).fraction(),
         balance, balance_exact:quote?.balance_exact ?? D(balance).fraction(), fee}
 }
-export function calculationPayload(form, quote, revision, approved = null, methods = [], destinations = []) {
+export function calculationPayload(form, quote, revision, approved = null, methods = [], destinations = [], cashChangeOutflows = false) {
     form = paymentConditionPayload({...form,payments:invoicePaymentsForCondition(form)})
+    // ######## INICIO EGRESO DE VUELTO EN POS ########
+    if (cashChangeOutflows && form.document_type_id === '01') {
+        let quoteIndex = 0
+        form.payments = form.payments.map(row => {
+            if (D(row.payment || '0').compare(0) <= 0) return row
+            const receipt = quote?.payments?.[quoteIndex++]
+            if (!receipt || receipt.reused || D(receipt.change || '0').compare(0) <= 0) return row
+            // The quote allocates change only to new cash receipts, in their received currency.
+            return {...row, change_disbursements: [{
+                payment_method_type_id: String(row.payment_method_type_id), amount: receipt.change, reference: '',
+            }]}
+        })
+    }
+    // ######## FIN EGRESO DE VUELTO EN POS ########
     const result = {...form, payments:(form.payments || []).map(row => {
         if (isRecordedReceipt(row)) return {...row}
         const copy = {...row}

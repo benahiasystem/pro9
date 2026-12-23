@@ -55,7 +55,13 @@ class InvoicePaymentPreviewCurrencyTest extends TestCase
             $payment = $document->payments->firstWhere('currency_type_id','USD');
             $html = view('pdf.partials.invoice_receipt',['row'=>$payment,'document'=>$document])->render();
             self::assertStringContainsString('Ajuste de liquidación VES', $html);
-            self::assertStringContainsString(count($rows) === 1 ? '0.711669' : '-3.020818', $html);
+            self::assertStringContainsString(count($rows) === 1 ? '0.711669' : '-0.000818', $html);
+            if (count($rows) > 1) {
+                $cash = $document->payments->firstWhere('currency_type_id', 'VES');
+                self::assertTrue($cash->exactValue('payment')->isEqualTo('996.98'));
+                self::assertStringContainsString('Vuelto VES 3.02',
+                    view('pdf.partials.invoice_receipt',['row'=>$cash,'document'=>$document])->render());
+            }
         }
     }
 

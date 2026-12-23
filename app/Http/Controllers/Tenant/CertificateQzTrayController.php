@@ -104,7 +104,14 @@ class CertificateQzTrayController extends Controller
         if (!is_array($printer) || array_keys($printer) !== ['name'] || !is_string($printer['name'])
             || !preg_match('/^[^\x00-\x1F\x7F]{1,128}$/u', $printer['name'])
             || !is_array($options)
-            || !is_array($data) || array_keys($data) !== [0] || !is_array($data[0])) {
+            || !is_array($data) || !is_array($data[0] ?? null)) {
+            return false;
+        }
+
+        // Only this fixed raster profile may append the 9 mm paper feed.
+        $roccia = $printer['name'] === 'Roccia58' && array_keys($data) === [0, 1]
+            && $data[1] === ['type' => 'raw', 'format' => 'command', 'flavor' => 'base64', 'data' => 'G0pI'];
+        if (!$roccia && array_keys($data) !== [0]) {
             return false;
         }
 
@@ -115,7 +122,13 @@ class CertificateQzTrayController extends Controller
         }
 
         $type = $item['type'] ?? null;
-        if ($type === 'pixel') {
+        if ($roccia) {
+            if ($type !== 'raw' || array_diff(array_keys($item), ['type', 'format', 'flavor', 'data', 'options'])
+                || !$this->validPrintOptions($options, 203)
+                || ($item['options'] ?? null) !== ['language' => 'ESCPOS', 'imageEncoding' => 'gs_v_0', 'pageWidth' => 384]) {
+                return false;
+            }
+        } elseif ($type === 'pixel') {
             if (array_diff(array_keys($item), ['type', 'format', 'flavor', 'data'])
                 || !$this->validPrintOptions($options, 0, $printer['name'])) {
                 return false;

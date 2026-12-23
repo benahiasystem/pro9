@@ -81,13 +81,18 @@ export default {
             let base = exactAmount(0), tax = exactAmount(0)
             if ((this.quote?.server_verified ? this.quote.igtf_enabled : this.settings.enabled) && this.quote) {
                 try {
-                    for (const row of this.quote.payments) {
+                    for (const [index, row] of this.quote.payments.entries()) {
                         if (row.reused || row.igtf_status !== 'subject' || row.currency_type_id !== 'USD') continue
                         const rate = normalizeExchangeRate(row.exchange_rate)
-                        // El principal recibido ya descuenta el vuelto. El impuesto es el cobrado,
-                        // liquidado por el servidor, no el resultado de aplicar otra vez el porcentaje.
-                        base = base.plus(exactValue(row, 'original_amount').times(rate))
-                        tax = tax.plus(exactValue(row, 'tax_amount').times(rate))
+                        if (row.payment_exact != null || row.payment != null) {
+                            const applied = exactAmount(this.quote.tax_bases_exact?.[index] ?? row.payment_exact ?? row.payment)
+                            const baseVes = this.document.currency_type_id === 'USD' ? applied.times(rate) : applied
+                            base = base.plus(baseVes)
+                            tax = tax.plus(baseVes.times(this.quote.igtf_rate ?? this.settings.rate).dividedBy(100))
+                        } else {
+                            base = base.plus(exactValue(row, 'original_amount').times(rate))
+                            tax = tax.plus(exactValue(row, 'tax_amount').times(rate))
+                        }
                     }
                 } catch (_) {
                     return {...empty, error: 'No se pudo mostrar el IGTF en bolívares. Revise los importes y la tasa del cobro.'}

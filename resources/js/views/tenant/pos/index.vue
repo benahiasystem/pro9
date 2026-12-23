@@ -152,27 +152,18 @@
                 </div>
             </div>
         </div>
-        <div v-if="draftRestored && posPaymentBlocked" class="alert alert-warning">Verifique la moneda y la tasa de cambio antes de cobrar. <button type="button" class="btn btn-sm btn-default" @click="$eventHub.$emit('cancelSale', form)">Cancelar venta</button></div>
-        <div class="pos-toolbar__currency" v-if="currency_types.length && (canChangeDocumentCurrency || posRateUnavailable)">
-            <div class="h-100 d-flex align-items-center">
-                <p class="exchange-currency m-0">
-                    T.C.
-                    <span>Bs. {{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }}</span> <button v-if="currency_types.length && posRateUnavailable" type="button" class="btn btn-sm btn-default" @click="changeExchangeRate">Actualizar tasa</button> <span v-if="canChangeDocumentCurrency">Cambiar Moneda</span>
-                    <a v-if="canChangeDocumentCurrency"
-                        class="btn btn-sm btn-default"
-                        @click="selectCurrencyType"
-                    >
-                        <template v-if="form.currency_type_id == 'VES'">
-                            <strong>Bs.</strong>
-                        </template>
-                        <template v-else>
-                            <strong>$</strong>
-                        </template>
-                        <!-- <i class="fa fa-usd" aria-hidden="true"></i> -->
-                    </a>
-                </p>
+        <!-- ######## INICIO TASA DOCUMENTAL EN BARRA POS ######## -->
+        <div class="pos-toolbar__currency">
+            <div class="exchange-currency">
+                <span>Tasa VES por USD <strong>{{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }}</strong></span>
+                <button v-if="currency_types.length && posRateUnavailable" type="button" class="btn btn-sm btn-default" @click="changeExchangeRate">Actualizar tasa</button>
+                <button v-if="canChangeDocumentCurrency" type="button" class="btn btn-sm btn-default" @click="selectCurrencyType">
+                    Cambiar moneda · {{ form.currency_type_id === 'VES' ? 'Bs.' : '$' }}
+                </button>
             </div>
         </div>
+        <!-- ######## FIN TASA DOCUMENTAL EN BARRA POS ######## -->
+        <div v-if="draftRestored && posPaymentBlocked" class="alert alert-warning pos-toolbar__warning">Verifique la moneda y la tasa de cambio antes de cobrar. <button type="button" class="btn btn-sm btn-default" @click="$eventHub.$emit('cancelSale', form)">Cancelar venta</button></div>
     </div>
 
     <div
@@ -1285,7 +1276,7 @@
 }
 .pos-toolbar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto max-content;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 33.333%);
     align-items: stretch;
 }
 
@@ -1323,8 +1314,7 @@
 .pos-toolbar__actions {
     display: flex;
     align-items: center;
-    padding: 0 18px;
-    border-left: 1px solid rgba(47, 112, 86, 0.14);
+    padding: 0 12px;
 }
 
 .pos-toolbar__actions-inner {
@@ -1345,14 +1335,27 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding: 0 16px 0 18px;
-    border-left: 1px solid rgba(47, 112, 86, 0.14);
+    padding: 0 20px 0 12px;
 }
 
 .pos-toolbar__currency .exchange-currency {
     display: flex;
     align-items: center;
-    gap: 5px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    white-space: normal;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.pos-toolbar__currency strong {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pos-toolbar__warning {
+    grid-column: 1 / -1;
+    order: 4;
 }
 
 @media only screen and (max-width: 1450px) and (min-width: 896px) {

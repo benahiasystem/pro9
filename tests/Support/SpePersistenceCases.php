@@ -181,11 +181,18 @@ trait SpePersistenceCases
             $before=$db->table('global_payments')->count();
             $document=(new \App\CoreFacturalo\Facturalo)->forWebDocuments()->save($input)->getDocument()->fresh();
             $receipt=$document->payments->whereNull('receipt_parent_id')->firstWhere('currency_type_id','USD');
-            $expected=$index===0 ? '5000' : '4000';
+            $expected=$index===0 ? '5000' : '4003.02';
             self::assertTrue($receipt->exactValue('payment')->isEqualTo($expected));
             self::assertTrue($document->exactBalance()->isZero());
             self::assertTrue((bool)$document->total_canceled);
-            self::assertSame($index===0 ? '0.711669' : '-3.020818',\App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::readRequired($receipt,'payment_adjustment')));
+            self::assertSame($index===0 ? '0.711669' : '-0.000818',D::represent(D::readRequired($receipt,'payment_adjustment')));
+            if ($index !== 0) {
+                $cash=$document->payments->whereNull('receipt_parent_id')->firstWhere('currency_type_id','VES');
+                self::assertSame('3.02',D::represent($cash->change));
+                self::assertSame('996.98',\App\Services\Payments\Movement::row($cash->global_payment)['amount']);
+                self::assertTrue($receipt->exactValue('tax_amount')->isEqualTo('0.13'));
+                self::assertTrue($document->exactValue('total_other_taxes')->isEqualTo('120.0906'));
+            }
             self::assertSame($index===0 ? '5.74' : '4.59',\App\Services\Payments\Movement::row($receipt->global_payment)['amount']);
             self::assertSame($before+count($rows),$db->table('global_payments')->count());
             self::assertSame('IGTF',$receipt->payment_method_snapshot['iva_rate_type_id']);
@@ -449,7 +456,9 @@ trait SpePersistenceCases
             self::assertTrue($D::readRequired($receipt,'principal_settlement_adjustment')->plus($D::readRequired($receipt,'tax_settlement_adjustment'))->isZero());
             $tax=$document->taxes()->where('document_payment_id',$receipt->id)->where('tax_kind','IGTF')->firstOrFail();
             self::assertTrue($D::readRequired($tax,'base')->isEqualTo($D::of('4000')->dividedBy('103')));
-            self::assertTrue($D::readRequired($tax,'amount')->isEqualTo('1.17'));
+            self::assertTrue($D::readRequired($tax,'amount')->isEqualTo($D::of('120')->dividedBy('103')));
+            self::assertTrue($document->exactValue('total_payable')->isEqualTo('61.17'));
+            self::assertTrue($document->payments->firstWhere('receipt_parent_id',$receipt->id)->exactValue('payment')->isEqualTo('1.17'));
             self::assertTrue($document->exactBalance()->isZero());
             self::assertTrue($D::of(\App\Services\Payments\Movement::row($receipt->global_payment)['amount'])->isEqualTo('40'));
             self::assertSame($before+2,$db->table('global_payments')->count());

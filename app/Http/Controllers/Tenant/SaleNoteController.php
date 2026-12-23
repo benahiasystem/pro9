@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tenant;
 
+use App\CoreFacturalo\TicketPdf;
 use App\CoreFacturalo\Helpers\Storage\StorageDocument;
 use App\CoreFacturalo\Requests\Inputs\Common\EstablishmentInput;
 use App\CoreFacturalo\Requests\Inputs\Common\PersonInput;
@@ -489,7 +490,8 @@ class SaleNoteController extends Controller
             $payments = $isUpdate
                 ? \App\Services\Payments\ExistingReceipts::synchronize($this->sale_note, $data['payments'], $previousCurrency, filter_var($inputs['preserve_existing_payments'] ?? false, FILTER_VALIDATE_BOOLEAN))
                 : $data['payments'];
-            $this->savePayments($this->sale_note, $payments, $isUpdate);
+            $this->savePayments($this->sale_note, $payments, $isUpdate,
+                filter_var($inputs['separate_cash_change'] ?? false, FILTER_VALIDATE_BOOLEAN));
             $this->saveFee($this->sale_note, $data['fee'] ?? []);
 
             \App\Services\Payments\CalculationExpectation::verify($this->sale_note,$inputs);
@@ -805,26 +807,7 @@ class SaleNoteController extends Controller
      */
     public function getWidthTicket($format_pdf)
     {
-        $width = 0;
-
-        if(config('tenant.enabled_template_ticket_80'))
-        {
-            $width = 76;
-        }
-        else
-        {
-            switch ($format_pdf)
-            {
-                case 'ticket_58':
-                    $width = 56;
-                    break;
-                default:
-                    $width = 78;
-                    break;
-            }
-        }
-
-        return $width;
+        return TicketPdf::saleNoteWidth($format_pdf);
     }
 
 
@@ -851,13 +834,8 @@ class SaleNoteController extends Controller
         $pdf_margin_bottom = 0;
         $pdf_margin_left = 5;
 
-        // if (($format_pdf === 'ticket') OR ($format_pdf === 'ticket_58'))
-        if(in_array($format_pdf, ['ticket', 'ticket_58']))
-        {
-            // $width = ($format_pdf === 'ticket_58') ? 56 : 78 ;
-            // if(config('tenant.enabled_template_ticket_80')) $width = 76;
+        if (in_array($format_pdf, ['ticket', 'ticket_58', 'ticket_80'], true)) {
             $width = $this->getWidthTicket($format_pdf);
-
             $company_logo      = ($this->company->logo) ? 40 : 0;
             $company_name      = (strlen($this->company->name) / 20) * 10;
             $company_address   = (strlen($this->document->establishment->address) / 30) * 10;
@@ -872,7 +850,6 @@ class SaleNoteController extends Controller
             $total_exonerated  = $this->document->total_exonerated != '' ? '10' : '0';
             $total_taxed       = $this->document->total_taxed != '' ? '10' : '0';
             $quantity_rows     = count($this->document->items);
-            $payments     = $this->document->payments()->count() * 2;
             $discount_global = 0;
             $extra_by_item_description = 0;
             foreach ($this->document->items as $it) {
@@ -905,7 +882,7 @@ class SaleNoteController extends Controller
             $bank_accounts = BankAccount::count() * 6;
             $base_height = 120;
 
-            $pdf = new Mpdf([
+            $ticketConfig = [
                 'mode' => 'utf-8',
                 'format' => [
                     $width,
@@ -916,7 +893,6 @@ class SaleNoteController extends Controller
                         ? \App\Support\Exact\PdfQuantities::extraHeight58($this->document->items) : 0) +
                     ($discount_global * 3) +
                     $company_logo +
-                    $payments +
                     $company_name +
                     $company_address +
                     $company_number +
@@ -936,7 +912,8 @@ class SaleNoteController extends Controller
                 'margin_bottom' => $pdf_margin_bottom,
                 'margin_left' => $pdf_margin_left,
                 'default_font' => 'monospace'
-            ]);
+            ];
+            $pdf = new Mpdf($ticketConfig);
         } else if($format_pdf === 'a5'){
 
             $company_name      = (strlen($this->company->name) / 20) * 10;
@@ -1039,28 +1016,16 @@ class SaleNoteController extends Controller
         // para impresion automatica
         if($output == 'html') return $this->getHtmlDirectPrint($pdf, $stylesheet, $html);
 
-        $pdf->WriteHTML($stylesheet, HTMLParserMode::HEADER_CSS);
-        $pdf->WriteHTML($html, HTMLParserMode::HTML_BODY);
-
-        if(config('tenant.pdf_template_footer')) {
-            /* if (($format_pdf != 'ticket') AND ($format_pdf != 'ticket_58')) */
-                if ($base_template != 'full_height') {
-                    $html_footer = $template->pdfFooter($base_template,$this->document);
-                } else {
-                    $html_footer = $template->pdfFooter('default',$this->document);
-                }
-                if (($format_pdf === 'ticket') || ($format_pdf === 'ticket_58')) {
-                    $pdf->WriteHTML($html_footer, HTMLParserMode::HTML_BODY);
-                }else{
-                    $pdf->SetHTMLFooter($html_footer);
-                }
-        }
-
-        if ($base_template === 'brand') {
-
-            if (($format_pdf === 'ticket') || ($format_pdf === 'ticket_58')) {
-                $pdf->SetHTMLHeader("");
-                $pdf->SetHTMLFooter("");
+        $footer = config('tenant.pdf_template_footer')
+            ? $template->pdfFooter($base_template === 'full_height' ? 'default' : $base_template, $this->document)
+            : null;
+        if (isset($ticketConfig)) {
+            $pdf = TicketPdf::saleNote($pdf, $ticketConfig, $stylesheet, $html, $footer);
+        } else {
+            $pdf->WriteHTML($stylesheet, HTMLParserMode::HEADER_CSS);
+            $pdf->WriteHTML($html, HTMLParserMode::HTML_BODY);
+            if ($footer !== null) {
+                $pdf->SetHTMLFooter($footer);
             }
         }
 
@@ -1612,10 +1577,10 @@ class SaleNoteController extends Controller
     }
 
 
-    public function savePayments($sale_note, $payments, $isUpdate = false){
+    public function savePayments($sale_note, $payments, $isUpdate = false, bool $separateCashChange = false){
 
         // ######## INICIO CALCULOS EXACTOS SAB ########
-        return \App\Support\Exact\Settlement::defer($sale_note, function () use ($sale_note, $payments, $isUpdate) {
+        return \App\Support\Exact\Settlement::defer($sale_note, function () use ($sale_note, $payments, $isUpdate, $separateCashChange) {
         $newPayments = [];
         foreach ($payments as $payment) {
             $quotationSource = !empty($payment['source_quotation_payment_id']) || (!empty($payment['quotation_id']) && !empty($payment['id']));
@@ -1638,7 +1603,7 @@ class SaleNoteController extends Controller
         // ########## INICIO CAMBIO CATÁLOGOS DE NOMBRES
         // ######## INICIO CALCULOS EXACTOS SAB ########
         $methods = array_values(array_unique(array_map(fn($row)=>(string)($row['payment_method_type_id'] ?? ''), $payments)));
-        return \App\Services\Payments\LockedPaymentMethods::run($sale_note->getConnection(), $methods, function ($lockedMethods) use ($sale_note, $payments, $isUpdate, $methods) {
+        return \App\Services\Payments\LockedPaymentMethods::run($sale_note->getConnection(), $methods, function ($lockedMethods) use ($sale_note, $payments, $isUpdate, $methods, $separateCashChange) {
         $activeMethods = $lockedMethods->all($sale_note->getConnection());
         $active = $activeMethods->keys()->map(fn($id)=>(string)$id)->all();
         if (array_diff($methods, $active)) {
@@ -1664,7 +1629,7 @@ class SaleNoteController extends Controller
                 $payments[$index]['payment'] = $row['original_amount'] ?? $row['payment'];
             }
         }
-        $payments = \App\Support\Exact\TenderAllocation::calculate($paid['total_difference'], array_values($payments), $cashMethods);
+        $payments = \App\Support\Exact\TenderAllocation::calculate($paid['total_difference'], array_values($payments), $cashMethods, $sale_note->currency_type_id);
         foreach ($payments as $index => &$row) {
             $gross = \App\Support\Exact\Decimal::of($prepared[$index]['original_amount']);
             $change = \App\Support\Exact\Decimal::of($row['change']);
@@ -1678,6 +1643,9 @@ class SaleNoteController extends Controller
             $row['calculation_snapshot']['values']['original_amount'] = \App\Support\Exact\Decimal::fraction($net);
             $row['calculation_snapshot']['values']['tendered_original_amount'] = \App\Support\Exact\Decimal::fraction($gross);
             $row['calculation_snapshot']['values']['received_change'] = \App\Support\Exact\Decimal::fraction($receivedChange);
+            if (!$isUpdate && ($sale_note->created_from_pos || $separateCashChange) && $receivedChange->isPositive()) {
+                $row['calculation_snapshot']['cash_change_disbursement'] = true;
+            }
         }
         unset($row);
         // ######## FIN MONEDA DEL MEDIO DE COBRO ########
@@ -1694,6 +1662,11 @@ class SaleNoteController extends Controller
             // ######## FIN CALCULOS EXACTOS SAB ########
 
             \App\Services\Payments\ReceiptDestination::attach($record_payment, $row, $lockedMethods);
+            if ($record_payment->calculation_snapshot['cash_change_disbursement'] ?? false) {
+                $outflow = (new \App\Models\Tenant\SaleNoteChangeDisbursement())->newFromBuilder($record_payment->getAttributes());
+                $outflow->setRelation('associated_record_payment', $sale_note);
+                \App\Services\Payments\ReceiptDestination::attach($outflow, ['payment_destination_id'=>'cash'], $lockedMethods);
+            }
             if($isUpdate){
                 $this->createCashDocumentPayment($record_payment,false);
             }

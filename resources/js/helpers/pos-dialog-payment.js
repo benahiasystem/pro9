@@ -5,6 +5,17 @@ import {localPaymentDecision, localPaymentQuote} from './local-payment-quote'
 import {isRecordedReceipt} from './payment-classification'
 import {totalTendered} from './tendered-receipt'
 
+// ######## INICIO CONSERVAR TOTAL ENTREGADO AL ABRIR PAGOS ########
+export function preserveDialogTender(rows, documentType) {
+    if (documentType !== '01') return
+    for (const row of rows) {
+        if (isRecordedReceipt(row) || row.tendered_amount == null || String(row.tendered_amount).trim() === '') continue
+        // An existing gross amount drives the calculation when the fiscal fields mount.
+        row._tendered_edited = true
+    }
+}
+// ######## FIN CONSERVAR TOTAL ENTREGADO AL ABRIR PAGOS ########
+
 export function paymentDialogBaseline(form, total) {
     if (!form || (form.payments != null && !Array.isArray(form.payments)) || typeof total !== 'function') return null
     return JSON.stringify([form.payments ?? [], form.payment_condition_id, form.currency_type_id,

@@ -142,13 +142,14 @@ test('Tensu renders positive exact totals when the decimal projections are zero'
     const Vue = require('vue')
     const {calculateRowItem} = loadModule(path.resolve('resources/js/helpers/functions.js'))
     const {exactValue} = loadModule(path.resolve('resources/js/helpers/exchange-rate-math.js'))
+    const {formatDisplayPrice} = loadModule(path.resolve('resources/js/helpers/price-display.js'))
     const template = compiler.parseComponent(fs.readFileSync(file, 'utf8')).template.content
     const rows = template.match(/<(?:p|h3) class="text-right" v-if="[^"]+">.*?<\/(?:p|h3)>/g)
     assert.equal(rows.length, 5)
     const view = new Vue({
         ...compiler.compileToFunctions(`<div>${rows.join('')}</div>`),
         data: {form: {items: [], discounts: [], charges: [], total_prepayment: '0'}, form_payment: {}, currency_type: {symbol: 'Bs.'}},
-        methods: c.methods,
+        methods: {...c.methods, displayUnitPrice: formatDisplayPrice},
     })
     const fields = {
         total_exportation: 'OP.EXPORTACIÓN',

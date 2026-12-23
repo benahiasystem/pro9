@@ -5,7 +5,6 @@
 
     $establishment = $document->establishment;
     $customer = $document->customer;
-    $invoice = $document->invoice;
     $document_base = ($document->note) ? $document->note : null;
 
     //$path_style = app_path('CoreFacturalo'.DIRECTORY_SEPARATOR.'Templates'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR.'style.css');
@@ -188,12 +187,8 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     <tr>
         <td>{{ $customer->identity_document_type->description }}:</td>
         <td>{{format_identity_document($customer->identity_document_type_id ?? null, $customer->number)}}</td>
-        <td>FECHA VENC.:</td>
-        <td>
-            @if($invoice)
-                {{$invoice->date_of_due->format('Y-m-d')}}
-            @endif
-        </td>
+        <td>H. EMISIÓN:</td>
+        <td>{{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueTime($document->time_of_issue) }}</td>
     </tr>
     @php
         $addressParts = [];

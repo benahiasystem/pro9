@@ -5,7 +5,6 @@
 
     $establishment = $document->establishment;
     $customer = $document->customer;
-    $invoice = $document->invoice;
     $document_base = ($document->note) ? $document->note : null;
 
     //$path_style = app_path('CoreFacturalo'.DIRECTORY_SEPARATOR.'Templates'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR.'style.css');
@@ -271,17 +270,15 @@ $affected_document_number = $document_base->affected_document ? $document_base->
                         {{$document->date_of_issue->format('d-m-Y')}}
                     </td>
                 </tr>
-                @if($invoice)
-                    <tr>
-                        <td class="font-sm" width="80px">
-                            <strong>FECHA DE VENCIMIENTO</strong>
-                        </td>
-                        <td class="font-sm" width="8px">:</td>
-                        <td class="font-sm">
-                            {{$invoice->date_of_due->format('d-m-Y')}}
-                        </td>
-                    </tr>
-                @endif
+                <tr>
+                    <td class="font-sm" width="80px">
+                        <strong>H. EMISIÓN</strong>
+                    </td>
+                    <td class="font-sm" width="8px">:</td>
+                    <td class="font-sm">
+                        {{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueTime($document->time_of_issue) }}
+                    </td>
+                </tr>
                 @if ($document->guides && count($document->guides) > 0)
                     @foreach($document->guides as $guide)
                         <tr>

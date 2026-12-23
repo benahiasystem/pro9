@@ -382,6 +382,20 @@ class Facturalo
         }
     }
 
+    private function renderPdfBody(Mpdf $pdf, string $stylesheet, string $html, ?array $ticketConfig): Mpdf
+    {
+        $render = function (Mpdf $page) use ($stylesheet, $html) {
+            $page->WriteHTML($stylesheet, HTMLParserMode::HEADER_CSS);
+            $this->renderMpdfSafely(fn () => $page->WriteHTML($html, HTMLParserMode::HTML_BODY));
+        };
+        $render($pdf);
+        if (!$ticketConfig || $this->type !== 'invoice' || (string) $this->document->document_type_id !== '01') {
+            return $pdf;
+        }
+
+        return TicketPdf::fit($pdf, $ticketConfig, $render);
+    }
+
     public function createPdf($document = null, $type = null, $format = null, $output = 'pdf', array $downloadOptions = []) {
         ini_set("pcre.backtrack_limit", "5000000");
         $format_pdf = $this->actions['format_pdf'] ?? 'a4';
@@ -511,7 +525,7 @@ class Facturalo
             $total_taxed       = $this->document->total_taxed != '' ? '10' : '0';
 
             $quantity_rows     = count($this->document->items) + $was_deducted_prepayment;
-            $document_payments     = count($this->document->payments ?? []);
+            $document_payments = $this->ticketPaymentRowCount($format_pdf);
             // Credit installments and the received/applied currency details add lines to tickets.
             $receipt_detail_height = $this->document instanceof Document ? $document_payments * 12 : 0;
             $installment_height = ($this->document instanceof Document || $this->document instanceof \App\Models\Tenant\SaleNote)
@@ -584,15 +598,11 @@ class Facturalo
             $heightQr = ($heightQr - 95);
             if ($format_pdf === 'ticket_58') $heightQr += 10; // evita una pagina en blanco cuando esta el qr
 
-            $pdf = new Mpdf([
+            $ticketConfig = [
                 'mode' => 'utf-8',
                 'format' => [
                     $width,
                     80 +
-                    // ######## INICIO ALTURA DE REPRESENTACIÓN FINAL ########
-                    (($this->type === 'invoice' && (string) $this->document->document_type_id === '01'
-                        && $this->document->fiscal_emission_mode !== 'digital') ? 8 : 0) +
-                    // ######## FIN ALTURA DE REPRESENTACIÓN FINAL ########
                     // ######## INICIO ALTURA DEL ENCABEZADO DE FACTURA ########
                     (($this->type === 'invoice' && (string) $this->document->document_type_id === '01')
                         ? ($format_pdf === 'ticket_58' ? 12 : 18) : 0) +
@@ -644,7 +654,8 @@ class Facturalo
                 'margin_bottom' => 0,
                 'margin_left' => 1,
                 'default_font' => 'monospace'
-            ]);
+            ];
+            $pdf = new Mpdf($ticketConfig);
         } elseif ($format_pdf === 'a5' && $this->type === 'invoice' && $this->document->document_type_id === '01'
             && in_array($base_pdf_template, ['default', 'modern-2027', 'marca_de_agua', 'Plantilla_personalizable'], true)) {
             $pdf = new Mpdf([
@@ -865,10 +876,7 @@ class Facturalo
             return "<style>".$ticket_html.$stylesheet."</style>".$html;
         }
         else {
-            $pdf->WriteHTML($stylesheet, HTMLParserMode::HEADER_CSS);
-            $this->renderMpdfSafely(function () use ($pdf, $html) {
-                return $pdf->WriteHTML($html, HTMLParserMode::HTML_BODY);
-            });
+            $pdf = $this->renderPdfBody($pdf, $stylesheet, $html, $ticketConfig ?? null);
 
             $helper_facturalo = new HelperFacturalo();
 
@@ -1117,7 +1125,7 @@ class Facturalo
         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
         $normalized = \App\Services\Payments\ReceiptChange::apply($normalized,
             \App\Support\Exact\Decimal::readRequired($document, $document->total_payable === null ? 'total' : 'total_payable'),
-            $document->currency_type_id);
+            $document->currency_type_id, \App\Support\Exact\Decimal::readRequired($document, 'total'));
         // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
         foreach ($normalized as $index => $row) {
             $context = $receiptContexts[$index];
@@ -1323,6 +1331,15 @@ class Facturalo
     }
     // ######## FIN CALCULOS EXACTOS SAB ########
 
+    private function ticketPaymentRowCount($format): int
+    {
+        if (in_array($format, ['ticket', 'ticket_58', 'ticket_80'], true) && in_array($this->type, ['invoice', 'sale_note'], true)) {
+            return 0;
+        }
+
+        return count($this->document->payments ?? []);
+    }
+
     public function previewPdf($document = null, $type = null, $format = null, $output = 'pdf') {
         ini_set("pcre.backtrack_limit", "5000000");
         $template = new Template();
@@ -1413,7 +1430,7 @@ class Facturalo
             $total_taxed       = (object)$this->document->total_taxed != '' ? '10' : '0';
 
             $quantity_rows     = count($this->document->items) + $was_deducted_prepayment;
-            $document_payments     = count($this->document->payments ?? []);
+            $document_payments = $this->ticketPaymentRowCount($format_pdf);
             $document_transport     = ($this->document->transport) ? 30 : 0;
             $document_retention     = ($this->document instanceof Document && $this->document->retention_amount > 0) ? 10 : 0;
 
@@ -1481,15 +1498,11 @@ class Facturalo
                 $this->appendHeightFromDispatch($append_height, $format, $this->document);
             }
 
-            $pdf = new Mpdf([
+            $ticketConfig = [
                 'mode' => 'utf-8',
                 'format' => [
                     $width,
                     80 +
-                    // ######## INICIO ALTURA DE REPRESENTACIÓN FINAL ########
-                    (($this->type === 'invoice' && (string) $this->document->document_type_id === '01'
-                        && $this->document->fiscal_emission_mode !== 'digital') ? 8 : 0) +
-                    // ######## FIN ALTURA DE REPRESENTACIÓN FINAL ########
                     // ######## INICIO ALTURA DEL ENCABEZADO DE FACTURA ########
                     (($this->type === 'invoice' && (string) $this->document->document_type_id === '01')
                         ? ($format_pdf === 'ticket_58' ? 12 : 18) : 0) +
@@ -1533,7 +1546,8 @@ class Facturalo
                 'margin_bottom' => 0,
                 'margin_left' => 1,
                 'default_font' => 'monospace'
-            ]);
+            ];
+            $pdf = new Mpdf($ticketConfig);
         } elseif ($format_pdf === 'a5' && $this->type === 'invoice' && $this->document->document_type_id === '01'
             && in_array($base_pdf_template, ['default', 'modern-2027', 'marca_de_agua', 'Plantilla_personalizable'], true)) {
             $pdf = new Mpdf([
@@ -1726,10 +1740,7 @@ class Facturalo
             return "<style>".$ticket_html.$stylesheet."</style>".$html;
         }
         else {
-            $pdf->WriteHTML($stylesheet, HTMLParserMode::HEADER_CSS);
-            $this->renderMpdfSafely(function () use ($pdf, $html) {
-                return $pdf->WriteHTML($html, HTMLParserMode::HTML_BODY);
-            });
+            $pdf = $this->renderPdfBody($pdf, $stylesheet, $html, $ticketConfig ?? null);
 
             $helper_facturalo = new HelperFacturalo();
 
@@ -1805,7 +1816,7 @@ class Facturalo
         } else {
             $normalized = \App\Services\Payments\ReceiptChange::apply($normalized,
                 \App\Support\Exact\Decimal::readRequired($document, $document->total_payable === null ? 'total' : 'total_payable'),
-                $document->currency_type_id);
+                $document->currency_type_id, \App\Support\Exact\Decimal::readRequired($document, 'total'));
         }
         $taxTotal = \App\Support\Exact\Decimal::of(0);
         foreach ($normalized as $previewIndex => $row) {
@@ -1835,14 +1846,13 @@ class Facturalo
             $row = array_merge($row, $values);
             $payment = new \App\Models\Tenant\DocumentPayment($row);
             $document->payments[] = $payment;
-            $tax = \App\Support\Exact\Decimal::of($row['tax_amount']);
-            if ($tax->isPositive()) {
-                $amount = \App\Support\Exact\Decimal::convert($tax, $row['currency_type_id'], $document->currency_type_id, $row['exchange_rate']);
+            $amount = \App\Services\Fiscal\FiscalAmounts::invoiceIgtf($values, $this->company->igtf_rate ?? null, $document->currency_type_id);
+            if ($amount->isPositive()) {
                 $taxTotal = $taxTotal->plus($amount);
                 $previewTaxes->push(new \App\Models\Tenant\DocumentTax(['tax_kind'=>'IGTF', 'code'=>'IGTF',
                     'percentage'=>$this->company->igtf_rate, 'amount'=>\App\Support\Exact\Decimal::represent($amount),
                     'calculation_snapshot'=>\App\Support\Exact\Decimal::snapshot(['amount'=>$amount]),
-                    'base'=>\App\Support\Exact\Decimal::convert($row['original_amount'], $row['currency_type_id'], $document->currency_type_id, $row['exchange_rate'])]));
+                    'base'=>\App\Services\Fiscal\FiscalAmounts::invoiceIgtfBase($values, $document->currency_type_id)]));
             }
         }
         if ($taxTotal->isPositive() || $existingIgtf->isPositive()) {

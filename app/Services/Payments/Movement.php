@@ -2,7 +2,7 @@
 
 namespace App\Services\Payments;
 
-use App\Models\Tenant\{Cash, BankAccount, DocumentPayment, DocumentNoteRefund, DocumentChangeDisbursement, PaymentMethodType};
+use App\Models\Tenant\{Cash, BankAccount, DocumentPayment, DocumentNoteRefund, DocumentChangeDisbursement, PaymentMethodType, SaleNoteChangeDisbursement, SaleNotePayment};
 use App\Support\Exact\Decimal as D;
 use Modules\Expense\Models\ExpensePayment;
 use Modules\Finance\Models\GlobalPayment;
@@ -108,10 +108,18 @@ final class Movement
                 'amount','date_of_movement','destiny_id','destiny_type','origin_id','origin_type'])) Classification::error('payment','Revierta el cobro y registre uno nuevo para modificar importes, moneda, medio o fecha.');
             return;
         }
-        $context=$global->report_context;
-        $context['reversal']=['date'=>date('Y-m-d H:i:s'),'user_id'=>auth()->id(),'reason'=>'Eliminación del registro comercial',
-            'amounts'=>self::row($global)['calculation_snapshot'] ?? null];
-        $source->getConnection()->table('global_payments')->where('id',$global->id)->update(['report_context'=>json_encode($context,JSON_THROW_ON_ERROR)]);
+        $movements = [$global];
+        if ($source instanceof SaleNotePayment && ($source->calculation_snapshot['cash_change_disbursement'] ?? false)) {
+            $change = $source->change_disbursement_movement()->lockForUpdate()->first();
+            if ($change) $movements[] = $change;
+        }
+        foreach ($movements as $movement) {
+            $context = $movement->report_context;
+            $context['reversal'] = ['date'=>date('Y-m-d H:i:s'),'user_id'=>auth()->id(),'reason'=>'Eliminación del registro comercial',
+                'amounts'=>self::row($movement)['calculation_snapshot'] ?? null];
+            $source->getConnection()->table('global_payments')->where('id',$movement->id)
+                ->update(['report_context'=>json_encode($context,JSON_THROW_ON_ERROR)]);
+        }
     }
 
     public static function capture(GlobalPayment $global): void
@@ -192,14 +200,14 @@ final class Movement
         $person=$parent->customer ?? $parent->supplier ?? null;
         $party=is_string($person) ? $person : (string)data_get($person,'name','');
         $global->cash_session_id = $cash?->id;
-        $direction = in_array($source->getTable(), ['purchase_payments','purchase_settlement_payments','expense_payments','bank_loan_payments','document_note_refunds','document_change_disbursements'], true) ? 'egress' : 'income';
+        $direction = $source instanceof SaleNoteChangeDisbursement || in_array($source->getTable(), ['purchase_payments','purchase_settlement_payments','expense_payments','bank_loan_payments','document_note_refunds','document_change_disbursements'], true) ? 'egress' : 'income';
         $context = ['version'=>2, 'method'=>$classification, 'currency_type_id'=>$currency,
             'destination_label'=>$kind === 'cash' ? 'Caja' : trim((string)$account->description).' · '.$currency,
             'exchange_rate'=>(string)($source->exchange_rate ?? $parent->exchange_rate_sale ?? '1.00000000'),
             'direction'=>$direction, 'opening'=>$opening,
             'party'=>$party, 'number'=>(string)($opening ? $source->description : ($parent->number_full ?? $parent->number ?? '')),
             'date'=>substr((string)($source->getRawOriginal('date_of_payment') ?? $source->date ?? $parent->date_of_issue ?? date('Y-m-d')),0,10)];
-        if ($source->wasRecentlyCreated && $source instanceof \App\Models\Tenant\SaleNotePayment
+        if ($source->wasRecentlyCreated && $source instanceof SaleNotePayment && !($source instanceof SaleNoteChangeDisbursement)
             && $source->getRawOriginal('original_amount') !== null
             && is_string($parent->issuer_rif) && trim($parent->issuer_rif) !== ''
             && \Illuminate\Support\Str::isUuid((string) $parent->external_id)) {
@@ -275,6 +283,10 @@ final class Movement
             $tax = D::readRequired($source, 'tax_amount');
         } elseif ($source instanceof DocumentNoteRefund) {
             $principal = D::readRequired($source, 'original_amount'); $tax = D::of(0);
+        } elseif ($source instanceof SaleNoteChangeDisbursement) {
+            $principal = D::readRequired($source, 'received_change'); $tax = D::of(0);
+        } elseif ($source instanceof SaleNotePayment && ($source->calculation_snapshot['cash_change_disbursement'] ?? false)) {
+            $principal = D::readRequired($source, 'tendered_original_amount'); $tax = D::of(0);
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         } elseif ($source->getRawOriginal('original_amount') !== null) {
             $principal = D::readRequired($source, 'original_amount'); $tax = D::of(0);

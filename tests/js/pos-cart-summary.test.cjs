@@ -7,6 +7,7 @@ const Vue = require('vue')
 const load = require('./helpers/load-module.cjs')
 const {methods, calculateRowItem, math} = require('./support/pos-invoice-runtime.cjs')
 const {documentTotals} = load(path.resolve('resources/js/helpers/exact-document.js'))
+const {formatDisplayPrice} = load(path.resolve('resources/js/helpers/price-display.js'))
 
 const template = compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/pos/index.vue', 'utf8')).template.content
 const start = template.indexOf('<div class="pos-cart__totals">')
@@ -19,7 +20,7 @@ function cart(row, documentType = '01') {
     return new Vue({
         ...render,
         data: {form: {document_type_id: documentType, ...documentTotals([row])}, currency_type: {symbol: 'Bs.'}},
-        methods: methods('index', ['money', 'cartSummaryValue', 'cartSummaryMoney']),
+        methods: {...methods('index', ['money', 'cartSummaryValue', 'cartSummaryMoney']), displayUnitPrice: formatDisplayPrice},
     })
 }
 

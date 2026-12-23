@@ -36,7 +36,7 @@
                             <td>
                                 <div class="form-group mb-2 mr-2">
                                     <span v-if="isRecordedReceipt(row)">{{ (row.payment_method_snapshot || {}).description || (row.payment_method_type || {}).description || row.payment_method_type_id }}</span>
-                                    <el-select v-else v-model="row.payment_method_type_id" @change="changePaymentMethodType(index)">
+                                    <el-select v-else :value="row.payment_method_type_id" @input="changePaymentMethodType(index, $event)">
                                         <el-option v-for="option in receiptMethods" :key="option.id" :value="option.id" :label="option.description"></el-option>
                                     </el-select>
                                     <small v-if="!row.payment_method_type_id" class="text-muted">No hay efectivo activo para la moneda del documento; seleccione un método.</small>
@@ -81,7 +81,7 @@
                                             </div>
                                         </el-tooltip>
                                         <igtf-settings-status v-if="fiscalPaymentsApplicable && !useLocalCalculations" />
-                                        <igtf-payment-fields hide-rate-input :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-if="fiscalPaymentsApplicable && !isRecordedReceipt(row)" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision"
+                                        <igtf-payment-fields hide-rate-input hide-classification :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-if="fiscalPaymentsApplicable && !isRecordedReceipt(row)" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision"
     :payment="row" :document-currency="currencyTypeId || 'VES'" :document-rate="exchangeRateSale" :customer-id="customerId" @receipt-edited="markDialogReceiptEdited(row)" />
 
                                     </div>
@@ -152,7 +152,7 @@
 <script>
 import fiscalPaymentSettings from "@mixins/fiscal-payment-settings"
 import posDialogPayments from "@mixins/pos-dialog-payments"
-import {paymentDialogBaseline} from "@helpers/pos-dialog-payment"
+import {paymentDialogBaseline, preserveDialogTender} from "@helpers/pos-dialog-payment"
 import {suggestRemainingPayment} from "@helpers/document-creation"
 import {defaultCashForCurrency, isRecordedReceipt} from "@helpers/payment-classification"
 import IgtfPaymentFields from "./../../documents/partials/igtf_fields.vue"
@@ -239,7 +239,11 @@ import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
                 }
                 const source = this.parentOwnsPayments ? this.paymentDraftOrigin.payments : this.payments
                 this.paymentsSnapshot = this.clonePayments(source)
-                this.draftPayments = this.clonePayments(source)
+                // ######## INICIO CONSERVAR TOTAL ENTREGADO AL ABRIR PAGOS ########
+                const draft = this.clonePayments(source)
+                preserveDialogTender(draft, this.documentTypeId)
+                this.draftPayments = draft
+                // ######## FIN CONSERVAR TOTAL ENTREGADO AL ABRIR PAGOS ########
 
                 const condition = this.parentOwnsPayments ? this.paymentDraftOrigin.payment_condition_id : this.paymentConditionId
                 if (this.draftPayments.length === 0 && condition !== '02') {
@@ -337,11 +341,6 @@ import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
                 //     console.info('multiplepayment');
                 //     this.getFormPosLocalStorage()
                 // });
-            },
-            changePaymentMethodType(index) {
-                const row = this.draftPayments[index]
-                this.refreshDialogSuggestedMethod(row)
-                this.clearIncompatiblePaymentDestinations([row])
             },
         }
     }

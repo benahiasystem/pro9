@@ -1,6 +1,25 @@
 import {exactAmount, exactInput, exactSum, exactValue} from '../helpers/exchange-rate-math'
 import {isRecordedReceipt} from '../helpers/payment-classification'
 
+// ######## INICIO PRESENTACION DEL VUELTO EN AMBAS MONEDAS ########
+function formatChange(rows) {
+    const amounts = {VES: exactAmount(0), USD: exactAmount(0)}
+    for (const {currency, amount, rate} of rows) {
+        const other = currency === 'VES' ? 'USD' : 'VES'
+        amounts[currency] = amounts[currency]?.plus(amount)
+        try {
+            const exchangeRate = exactAmount(rate)
+            if (exchangeRate.compare(0) <= 0) throw new Error('Tasa no disponible')
+            const equivalent = currency === 'VES' ? amount.dividedBy(exchangeRate) : amount.times(exchangeRate)
+            amounts[other] = amounts[other]?.plus(equivalent)
+        } catch (_) {
+            amounts[other] = null
+        }
+    }
+    return `${amounts.VES?.final(2) ?? '—'} VES ⇄ $ ${amounts.USD?.final(2) ?? '—'}`
+}
+// ######## FIN PRESENTACION DEL VUELTO EN AMBAS MONEDAS ########
+
 // Mirrors ReceiptChange: allocate documentary excess to cash rows in order,
 // then convert each share to the currency actually received, without rounding.
 export function previewSettlementDifference(difference, form, methods, symbol) {
@@ -8,9 +27,9 @@ export function previewSettlementDifference(difference, form, methods, symbol) {
     const documentCurrency = form?.currency_type_id
     const fallback = (label, value) => ({label, text: `${symbol || documentCurrency || ''} ${value.final(2)}`.trim()})
     if (amount.compare(0) < 0) return fallback('Faltante', exactAmount(0).minus(amount))
-    if (amount.compare(0) === 0) return fallback('Vuelto', amount)
+    if (amount.compare(0) === 0) return {label:'Vuelto', text:formatChange([])}
     let remaining = amount
-    const totals = new Map()
+    const change = []
     for (const row of form?.payments || []) {
         if (isRecordedReceipt(row)) continue
         const method = (methods || []).find(item => String(item.id) === String(row.payment_method_type_id))
@@ -31,17 +50,24 @@ export function previewSettlementDifference(difference, form, methods, symbol) {
         if (received.compare(received.final(2)) !== 0 || (row.original_amount != null && received.compare(row.original_amount) > 0)) {
             return fallback('Exceso', amount)
         }
-        totals.set(currency, (totals.get(currency) || exactAmount(0)).plus(received))
+        change.push({currency, amount: received, rate: row.exchange_rate ?? form.exchange_rate_sale})
         remaining = remaining.minus(share)
     }
-    if (remaining.compare(0) > 0 || totals.size === 0) return fallback('Exceso', amount)
-    return {label:'Vuelto', text:Array.from(totals, ([currency, value]) => `${currency === 'VES' ? 'Bs.' : currency === 'USD' ? 'USD' : currency} ${value.final(2)}`).join(' · ')}
+    if (remaining.compare(0) > 0 || change.length === 0) return fallback('Exceso', amount)
+    return {label:'Vuelto', text:formatChange(change)}
 }
 
 // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
 // Keep POS totals synchronized when a receipt field changes its applied amount.
 export default {
     computed: {
+        checkoutIgtfRate() {
+            const {loaded, rate} = this.igtfSettings
+            return loaded && rate != null ? exactAmount(rate).decimal() : null
+        },
+        checkoutIgtfAmount() {
+            return this.localQuoteReady ? this.igtfQuote.tax_in_document_currency ?? null : null
+        },
         localTotalPayable() { return this.useLocalCalculations ? (this.igtfQuote && !this.igtfQuoteError ? this.igtfQuote.total_with_tax : null) : this.collectionTarget ?? this.form.total },
         singleTenderedCurrency() { return this.useLocalCalculations && this.form?.payments?.length === 1 ? this.form.payments[0].currency_type_id || this.form.currency_type_id : this.form?.currency_type_id },
         singleTenderedSymbol() { return this.singleTenderedCurrency === 'USD' ? '$' : this.singleTenderedCurrency === 'VES' ? 'Bs.' : this.currencyTypeActive?.symbol },
@@ -62,12 +88,10 @@ export default {
             if (!this.igtfQuote || this.igtfQuoteError) return {label:'Vuelto / faltante',text:'Pendiente de cálculo'}
             const quote = this.igtfQuote
             if (exactAmount(quote.balance).compare(0) > 0) return {label:'Faltante', text:`${this.currencyTypeActive?.symbol || this.form.currency_type_id} ${quote.balance}`}
-            const amounts = new Map()
-            for (const row of quote.payments) if (!row.reused && exactAmount(row.change).compare(0) > 0) {
-                amounts.set(row.currency_type_id,(amounts.get(row.currency_type_id) || exactAmount('0')).plus(row.change))
-            }
-            return {label:'Vuelto', text:amounts.size ? [...amounts].map(([currency, amount]) => `${currency === 'VES' ? 'Bs.' : '$'} ${amount.final(2)}`).join(' · ')
-                : `${this.currencyTypeActive?.symbol || this.form.currency_type_id} 0.00`}
+            const change = quote.payments.filter(row => !row.reused && exactAmount(row.change).compare(0) > 0)
+                .map(row => ({currency: row.currency_type_id, amount: exactAmount(row.change),
+                    rate: row.exchange_rate ?? this.form.exchange_rate_sale}))
+            return {label:'Vuelto', text:formatChange(change)}
         },
         // ######## FIN RESUMEN LOCAL DE LIQUIDACION ########
         settlementDifferenceLabel() {
@@ -125,6 +149,12 @@ export default {
             if (this.form.document_type_id !== '01') return record[field]
             try { return exactValue(record, field) } catch (_) { return exactAmount(0) }
         },
+        // ######## INICIO PRESENTACION DE TOTALES POS ########
+        checkoutSummaryAmount(field) {
+            const value = this.checkoutValue(this.form, field)
+            return this.displayUnitPrice(this.form.document_type_id === '01' ? value.fraction() : value)
+        },
+        // ######## FIN PRESENTACION DE TOTALES POS ########
         checkoutHasDiscount() {
             if (this.form.document_type_id !== '01') return this.form.total_discount > 0
             return this.checkoutValue(this.form, 'total_discount').compare(0) > 0

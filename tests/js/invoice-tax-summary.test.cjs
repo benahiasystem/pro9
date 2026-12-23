@@ -117,7 +117,7 @@ test('web invoice shows why USD cash has zero IGTF and applies 3% for an eligibl
     assert.equal(eligible.payments[0].original_amount, '48.54')
     assert.equal(eligible.payments[0].tax_amount, '1.46')
     const withProfile = makeSummary({quote:eligible})
-    assert.equal(cell(withProfile, 'igtf-tax-amount'), 'Bs. 1.341,40')
+    assert.equal(cell(withProfile, 'igtf-tax-amount'), 'Bs. 1.337,91')
     assert.doesNotMatch(text(withProfile._render()), /IGTF no aplicado/)
     withProfile.$destroy()
 })

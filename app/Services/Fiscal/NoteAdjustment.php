@@ -2,7 +2,7 @@
 namespace App\Services\Fiscal;
 use App\Support\Exact\Decimal as D;
 
-use App\Models\Tenant\{Company, Document, DocumentNoteAdjustment, DocumentReceivedRetention, DocumentTax};
+use App\Models\Tenant\{Company, Document, DocumentNoteAdjustment, DocumentPayment, DocumentReceivedRetention, DocumentTax};
 use App\Http\Controllers\Tenant\DocumentFiscalController;
 use App\Services\ExchangeRates\ExchangeRateMath as Math;
 
@@ -54,12 +54,11 @@ final class NoteAdjustment
                 FiscalDocumentPersistence::updateSettlementState($invoice);
             } else {
                 $tax=DocumentTax::where('tax_kind','IGTF')->whereNotNull('document_payment_id')->lockForUpdate()->findOrFail($data['source_id']);
-                $payment=\App\Models\Tenant\DocumentPayment::whereIn('document_id',FiscalNote::collectionDocumentIds($invoice))->whereNull('receipt_parent_id')->whereNull('reversed_at')->lockForUpdate()->find($tax->document_payment_id);
+                $payment=DocumentPayment::whereIn('document_id',FiscalNote::collectionDocumentIds($invoice))->whereNull('receipt_parent_id')->whereNull('reversed_at')->lockForUpdate()->find($tax->document_payment_id);
                 if (!$payment) FiscalAmounts::error('source_id','El cargo IGTF debe pertenecer a un cobro real vigente de la factura.');
-                $amount=isset($data['amount']) ? D::of(D::input($data['amount'],'amount')) : D::convert($tax->exactValue('amount'),$tax->document->currency_type_id,$invoice->currency_type_id,$payment->exchange_rate);
-                $used=D::sum(DocumentNoteAdjustment::where('tax_id',$tax->id)->whereNull('reversed_at')->get()->map(fn($r)=>$r->exactValue('amount')));
-                $limit=D::convert($payment->exactValue('tax_amount'),$payment->currency_type_id,$invoice->currency_type_id,$payment->exchange_rate);
-                if ($amount->isLessThanOrEqualTo(0) || $amount->isGreaterThan($limit->minus($used))) FiscalAmounts::error('amount','El ajuste supera el IGTF del cobro original aún disponible.');
+                $available=self::availableIgtf($invoice,$payment,DocumentNoteAdjustment::where('tax_id',$tax->id)->whereNull('reversed_at')->get());
+                $amount=isset($data['amount']) ? D::of(D::input($data['amount'],'amount')) : $available;
+                if (!$amount->isPositive() || $amount->isGreaterThan($available)) FiscalAmounts::error('amount','El ajuste supera el IGTF del cobro original aún disponible.');
                 $values+=['tax_id'=>$tax->id,'amount'=>$amount];
                 $values['context']+=['original_tax'=>$tax->toArray(),'document_payment_id'=>$payment->id,'original_payment'=>$payment->only(['id','operation_key','original_amount','tax_amount','exchange_rate','fiscal_context'])];
                 $values['status']='blocked';
@@ -115,6 +114,13 @@ final class NoteAdjustment
         });
     }
 
+    /** The adjustment is limited by the tax actually received, including prior pending adjustments. */
+    private static function availableIgtf(Document $invoice, DocumentPayment $payment, $adjustments): \Brick\Math\BigRational
+    {
+        $received = D::convert($payment->exactValue('tax_amount'), $payment->currency_type_id, $invoice->currency_type_id, $payment->exchange_rate);
+        return $received->minus(D::sum($adjustments->map(fn ($row) => $row->exactValue('amount'))));
+    }
+
     public static function view(Document $note): array
     {
         if (!FiscalNote::ordinary($note) || $note->document_type_id !== '07') return [];
@@ -124,8 +130,13 @@ final class NoteAdjustment
         $sources=[];
         foreach ($invoice->received_retentions()->where('application_status','applied')->get() as $r) $sources[]=['kind'=>$r->tax_kind,'id'=>$r->id,'description'=>$r->tax_kind.' '.$r->voucher_number,'amount'=>$r->applied_amount];
         if ($invoice->guarantee_fund) $sources[]=['kind'=>'fund','id'=>$invoice->guarantee_fund->id,'description'=>'Fondo de garantía','amount'=>$invoice->guarantee_amount];
-        $payments=\App\Models\Tenant\DocumentPayment::whereIn('document_id',FiscalNote::collectionDocumentIds($invoice))->whereNull('reversed_at')->whereNull('receipt_parent_id')->pluck('id');
-        foreach (DocumentTax::where('tax_kind','IGTF')->whereIn('document_payment_id',$payments)->get() as $t) $sources[]=['kind'=>'IGTF','id'=>$t->id,'description'=>'IGTF del cobro '.$t->document_payment_id,'amount'=>$t->amount];
+        $payments=DocumentPayment::whereIn('document_id',FiscalNote::collectionDocumentIds($invoice))->whereNull('reversed_at')->whereNull('receipt_parent_id')->get()->keyBy('id');
+        $taxes=DocumentTax::where('tax_kind','IGTF')->whereIn('document_payment_id',$payments->keys())->get();
+        $adjustments=DocumentNoteAdjustment::whereIn('tax_id',$taxes->modelKeys())->whereNull('reversed_at')->get()->groupBy('tax_id');
+        foreach ($taxes as $tax) {
+            $available=self::availableIgtf($invoice,$payments[$tax->document_payment_id],$adjustments->get($tax->id,collect()));
+            if ($available->isPositive()) $sources[]=['kind'=>'IGTF','id'=>$tax->id,'description'=>'IGTF del cobro '.$tax->document_payment_id,'amount'=>D::represent($available)];
+        }
         return ['can_create'=>$u->type === 'admin' || $u->delete_payment,'sources'=>$sources,
             'records'=>DocumentNoteAdjustment::where('document_id',$note->id)->get()->map(fn ($r)=>[
                 'id'=>$r->id,'kind'=>$r->kind,'amount'=>$r->amount,'status'=>$r->status,'diagnostic'=>$r->diagnostic,
