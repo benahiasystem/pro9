@@ -473,7 +473,7 @@ test(panelName + ' sale summary renders the configured IGTF and the quoted amoun
     const totals = () => instance._render().children.filter(node => node.tag === 'div').flatMap(node =>
         (node.data.staticClass === 'pos-checkout__totals' ? node.children.filter(child => child.tag) : [node])
             .map(row => row.children.filter(child => child.tag).map(text)));
-    const firstRows = [['BI', 'Bs. 25.86'], ['IVA (16%)', 'Bs. 4.14'], ['Total Factura', 'Bs. 30.00']];
+    const firstRows = [['Base Imponible', 'Bs. 25.86'], ['IVA (16%)', 'Bs. 4.14'], ['Total Factura', 'Bs. 30.00']];
     assert.deepEqual(totals(), [...firstRows, ['IGTF', '—'], ['TOTAL A PAGAR', 'Bs. —']]);
 
     async function quotePayment(currency, rate) {

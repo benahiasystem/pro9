@@ -209932,27 +209932,6 @@
             "operation_language": "php"
         }
     },
-    "4bb2898989810378e094a861": {
-        "category": "technical",
-        "justification": "Comparación estricta con cadena vacía: comprueba una entrada vacía sin convertir cero, texto decimal, booleanos ni null. Los operandos anidados conservan su revisión: privateResponse === ''",
-        "evidence": [
-            "public/js/sign-message.js",
-            "scripts/exact_guard_proof.cjs",
-            "tests/js/exact-vue-audit.test.cjs#strict empty string guards preserve zero and never approve loose coercion"
-        ],
-        "evidence_sha256": {
-            "public/js/sign-message.js": "368c896326211a01fc7615acff605793ba69cc1d7ae819964106cf53bfec3729",
-            "scripts/exact_guard_proof.cjs": "9e14f2909b990eae612ec2255e8b643920b45875fade0cf981d276c78d992585",
-            "tests/js/exact-vue-audit.test.cjs": "6ae235b469a09e5a7917636d79123e8b0e23a411affebf8f575f396217c73c72"
-        },
-        "proof": "strict_empty_string_guard",
-        "source": {
-            "file": "public/js/sign-message.js",
-            "symbol": "{file}",
-            "operation": "native_===",
-            "operation_language": "javascript"
-        }
-    },
     "4bb2b12078e22ee768308d27": {
         "category": "technical",
         "justification": "Concatenación generada por Vue exclusivamente para texto renderizado: une literales y resultados de _s, sin calcular importes. Los operadores dentro de las interpolaciones se revisan por separado: _s(row.currency_type_symbol)+\" \"",
@@ -275769,27 +275748,6 @@
             "symbol": "{blade}",
             "operation": "format",
             "operation_language": "php"
-        }
-    },
-    "63fb52e30070cc906c5a66ff": {
-        "category": "technical",
-        "justification": "Comparación estricta con cadena vacía: comprueba una entrada vacía sin convertir cero, texto decimal, booleanos ni null. Los operandos anidados conservan su revisión: digitalResponse === ''",
-        "evidence": [
-            "public/js/sign-message.js",
-            "scripts/exact_guard_proof.cjs",
-            "tests/js/exact-vue-audit.test.cjs#strict empty string guards preserve zero and never approve loose coercion"
-        ],
-        "evidence_sha256": {
-            "public/js/sign-message.js": "368c896326211a01fc7615acff605793ba69cc1d7ae819964106cf53bfec3729",
-            "scripts/exact_guard_proof.cjs": "9e14f2909b990eae612ec2255e8b643920b45875fade0cf981d276c78d992585",
-            "tests/js/exact-vue-audit.test.cjs": "6ae235b469a09e5a7917636d79123e8b0e23a411affebf8f575f396217c73c72"
-        },
-        "proof": "strict_empty_string_guard",
-        "source": {
-            "file": "public/js/sign-message.js",
-            "symbol": "{file}",
-            "operation": "native_===",
-            "operation_language": "javascript"
         }
     },
     "63fc6a411339862db02a207a": {

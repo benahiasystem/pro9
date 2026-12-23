@@ -71,7 +71,7 @@
         <footer class="pos-checkout__summary-footer">
             <div class="pos-checkout__totals">
                 <div class="pos-checkout__total-row">
-                    <span>BI</span>
+                    <span>Base Imponible</span>
                     <span>{{ currencyTypeActive.symbol }} {{ checkoutSummaryAmount('total_taxed') }}</span>
                 </div>
                 <div class="pos-checkout__total-row">
@@ -323,10 +323,10 @@
                         Aún no se ha registrado ninguna forma de pago.
                     </li>
                 </ul>
-                <div v-if="fiscalPaymentsApplicable && !['02','03'].includes(form.payment_condition_id)" class="mt-2">
-                    <igtf-settings-status v-if="!useLocalCalculations" />
-                    <igtf-quote-summary v-if="fiscalPaymentsApplicable" :quote="igtfQuote" :loading="igtfQuoteLoading" :error="igtfQuoteError" :currency="fiscalQuoteCurrency" />
-                    <igtf-payment-fields :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
+                <div v-if="fiscalPaymentsApplicable && !['02','03'].includes(form.payment_condition_id)">
+                    <small v-if="!useLocalCalculations && igtfQuoteError" class="d-block mt-2 text-danger" role="alert">{{ igtfQuoteError }}</small>
+                    <!-- La evaluación fiscal sigue activa y sólo muestra errores de validación. -->
+                    <igtf-payment-fields errors-only :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
                         :payment="row" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision" :document-currency="form.currency_type_id"
                         :document-rate="form.exchange_rate_sale" :customer-id="form.customer_id" />
                 </div>
@@ -1412,43 +1412,15 @@ export default {
 }
 </script>
 
+<style scoped src="./payment_difference.css"></style>
 <style scoped>
 .pos-checkout__document-total {
     color: var(--pos-text);
 }
 
-/* ######## INICIO VUELTO Y CONFIRMACION INDIGO POS ######## */
+/* ######## INICIO CONFIRMACION INDIGO POS ######## */
 .pos-checkout {
     --checkout-indigo: #4a3b86;
-    --checkout-change-text: var(--checkout-indigo);
-    --checkout-change-bg: #f4f1fd;
-    --checkout-change-border: #e1d9f6;
-}
-
-html.dark .pos-checkout {
-    --checkout-change-text: #dcd0ff;
-    --checkout-change-bg: #29223c;
-    --checkout-change-border: #594a78;
-}
-
-.pos-checkout .pos-change.is-change {
-    align-items: flex-start;
-    min-height: 58px;
-    padding: 9px 12px;
-    border-color: var(--checkout-change-border);
-    border-inline-start: 4px solid var(--checkout-change-text);
-    background: var(--checkout-change-bg);
-}
-
-.pos-checkout .pos-change.is-change .pos-change__value,
-.pos-checkout .pos-change.is-change .pos-change__label {
-    color: var(--checkout-change-text);
-}
-
-.pos-checkout .pos-change.is-change .pos-change__value {
-    font-size: 15px;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
 }
 
 .pos-checkout .pos-checkout__confirm:not(:disabled) {
@@ -1461,7 +1433,7 @@ html.dark .pos-checkout {
     outline: 2px solid var(--pos-primary);
     outline-offset: 3px;
 }
-/* ######## FIN VUELTO Y CONFIRMACION INDIGO POS ######## */
+/* ######## FIN CONFIRMACION INDIGO POS ######## */
 
 /* ######## INICIO SELECTOR DE COMPROBANTE POS ######## */
 .pos-doctype {

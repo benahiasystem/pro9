@@ -4,9 +4,65 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 
-async function ticketJob(printer) {
+function loadQzPrinting(context) {
     const source = fs.readFileSync('resources/js/utils/qzTrayPrinting.js', 'utf8')
         .replaceAll('export ', '').replaceAll("import('qz-tray')", '({ default: qzMock })');
+    vm.runInNewContext(source, context);
+}
+
+test('the tenant layout starts without the legacy global QZ scripts or a public signer', () => {
+    const layout = fs.readFileSync('resources/views/tenant/layouts/app.blade.php', 'utf8');
+    const scripts = layout.match(/<script\b[^>]*\bsrc=[^>]*>/gi) || [];
+    assert.doesNotMatch(scripts.join('\n'), /js\/(?:sign-message|qz-tray|function-qztray)\.js/);
+    assert.equal(fs.existsSync('public/js/sign-message.js'), false);
+});
+
+test('printer discovery connects on demand and uses the server signature without a global qz', async () => {
+    const calls = [];
+    let certificate, job;
+    const context = {
+        qzMock: {
+            security: {
+                setCertificatePromise: provider => { certificate = provider; },
+                setSignatureAlgorithm: algorithm => assert.equal(algorithm, 'SHA512'),
+            },
+            websocket: {
+                isActive: () => false,
+                connect: async () => {
+                    assert.equal(await new Promise(certificate), 'test-certificate');
+                    calls.push('connect');
+                },
+            },
+            printers: {
+                find: async (query, signature, timestamp) => {
+                    assert.equal(query, undefined);
+                    assert.equal(signature, 'test-signature');
+                    assert.deepEqual(job, { call: 'printers.find', params: {}, timestamp });
+                    calls.push('find');
+                    return ['Office'];
+                },
+            },
+        },
+    };
+    loadQzPrinting(context);
+    assert.deepEqual(calls, []);
+    const names = await context.listQzPrinters({
+        get: async url => {
+            calls.push(url);
+            return { data: 'test-certificate' };
+        },
+        post: async (url, { message }) => {
+            calls.push(url);
+            job = JSON.parse(message);
+            return { data: { signature: 'test-signature' } };
+        },
+    });
+    assert.deepEqual(calls, ['/certificates-qztray/digital', 'connect', '/certificates-qztray/sign', 'find']);
+    assert.equal(allowed(job), true);
+    assert.deepEqual(Array.from(names), ['Office']);
+});
+
+async function ticketJob(printer) {
     let job;
     const context = {
         URL, setTimeout, clearTimeout,
@@ -19,16 +75,21 @@ async function ticketJob(printer) {
             configs: { create: (name, opts) => ({
                 getPrinter: () => ({ name }), getOptions: () => ({ copies: 1, ...opts }),
             }) },
-            print: async (config, data) => assert.equal(JSON.stringify(data), JSON.stringify(job.params.data)),
+            print: async (config, data, signature, timestamp) => {
+                assert.equal(signature, 'test');
+                assert.equal(timestamp, job.timestamp);
+                assert.equal(JSON.stringify(data), JSON.stringify(job.params.data));
+            },
         },
     };
-    vm.runInNewContext(source, context);
+    loadQzPrinting(context);
     await context.printQzTicket({
         get: async url => {
             assert.equal(url, 'https://example.test/print/document/123/ticket_58');
             return { data: { type: 'application/pdf' } };
         },
         post: async (url, { message }) => {
+            assert.equal(url, '/certificates-qztray/sign');
             job = JSON.parse(message);
             return { data: { signature: 'test' } };
         },

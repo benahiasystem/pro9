@@ -306,13 +306,15 @@ test('flat SAB AJAX validation maps the recipient error to the visible email fie
  const ctx=context(async()=>{throw{response:{status:422,data:{'recipients.0':['Ingrese una dirección de correo válida.']}}}});
  await ctx.clickSendEmail();assert.deepEqual(ctx.errors.customer_email,['Ingrese una dirección de correo válida.']);assert.equal(ctx.emailBusy,false);
 });
-test('garage initial amount waits for rendering and tolerates an absent input',async()=>{
- const payment=load('resources/js/views/tenant/pos/partials/fast_payment_garage.vue');
- const calls=[],ctx={form:{total:400},$refs:{},$nextTick:async()=>calls.push('rendered')};
- await payment.methods.setInitialAmount.call(ctx);assert.equal(ctx.enter_amount,400);
- ctx.$refs.enter_amount={$el:{querySelector:()=>({focus:()=>calls.push('focus'),select:()=>calls.push('select')})}};
- await payment.methods.setInitialAmount.call(ctx);assert.deepEqual(calls,['rendered','rendered','focus','select']);
-});
+for (const file of ['fast_payment.vue', 'fast_payment_garage.vue']) {
+ test(file + ' initial amount waits for rendering and tolerates an absent input',async()=>{
+  const payment=load('resources/js/views/tenant/pos/partials/'+file);
+  const calls=[],ctx={form:{total:400},$refs:{},$nextTick:async()=>calls.push('rendered')};
+  await payment.methods.setInitialAmount.call(ctx);assert.equal(ctx.enter_amount,400);
+  ctx.$refs.enter_amount={$el:{querySelector:()=>({focus:()=>calls.push('focus'),select:()=>calls.push('select')})}};
+  await payment.methods.setInitialAmount.call(ctx);assert.deepEqual(calls,['rendered','rendered','focus','select']);
+ });
+}
 for(const file of ['payment.vue','fast_payment_garage.vue']) {
  test(`${file} tolerates missing optional configuration after the sale is saved`,async()=>{
   const payment=load('resources/js/views/tenant/pos/partials/'+file);
@@ -570,6 +572,70 @@ test('POS rápido conserva pagos vivos y descarta la respuesta del catálogo de 
  resolve({data:{series:[],payment_method_types:[],payment_destinations:[]}})
  await closing
  assert.equal(filtered,0)
+})
+
+test('POS rápido clasifica los cobros sin ciclos al cargar los dos catálogos en distinto orden', async () => {
+ const Vue = require('vue')
+ const classification = require('./support/exact-runtime.cjs')('payment-classification').default
+ const file = 'resources/js/views/tenant/pos/partials/fast_payment.vue'
+ const panel = load(file)
+ const dialog = load('resources/js/views/tenant/pos/partials/multiple_payment.vue')
+ const tag = compiler.parseComponent(fs.readFileSync(file,'utf8')).template.content
+  .match(/<multiple-payment-form\b[\s\S]*?<\/multiple-payment-form>/)[0]
+ const render = compiler.compileToFunctions(tag)
+ const catalog = {
+  series: [], payment_destinations: [{id:'cash'},{id:7,currency_type_id:'VES'}],
+  payment_method_types: [
+   {id:'01',collection_kind:'cash',currency_type_id:'VES',is_active:true},
+   {id:'02',collection_kind:'account',currency_type_id:'VES',bank_account_id:7,is_active:true},
+  ],
+ }
+ for (const dialogFirst of [false,true]) for (const restored of [true,false]) {
+  const form = {currency_type_id:'VES',document_type_id:'01',payment_condition_id:'01',total:'120.00',payments: restored ? [
+   {payment_method_type_id:'01',payment_destination_id:'cash',payment:'100.00'},
+   {payment_method_type_id:'02',payment_destination_id:7,payment:'20.00'},
+  ] : []}
+  // Acotar la prueba si dos observadores vuelven a escribirse mutuamente.
+  let passes = 0
+  function classify(rows) {
+   if (rows?.length && ++passes <= 30) classification.methods.clearIncompatiblePaymentDestinations.call(this,rows)
+  }
+  const parent = new Vue({
+   ...render, mixins:[classification], components:{MultiplePaymentForm:{props:dialog.props}},
+   data:()=>({...panel.data.call({form}),form,collectionTarget:form.total}),
+   methods:{...panel.methods,filterSeries(){},inputAmount(){},clearIncompatiblePaymentDestinations:classify},
+  })
+  const binding = parent._render().componentOptions
+  const child = new Vue({
+   parent, mixins:[classification], props:dialog.props, propsData:binding.propsData, data:dialog.data,
+   methods:{...dialog.methods,clearIncompatiblePaymentDestinations:classify},
+  })
+  // Sin montar el DOM, reproducir el enlace de la plantilla al reemplazar el array en addRow.
+  parent.$watch(() => parent._render().componentOptions.propsData.payments, rows => { child.payments = rows })
+  parent.$http = child.$http = {get:async()=>({data:catalog})}
+  child.$on('add',binding.listeners.add)
+  try {
+   const loadPanel = ()=>parent.getTables()
+   const loadDialog = ()=>dialog.created.call(child)
+   for (const start of dialogFirst ? [loadDialog,loadPanel] : [loadPanel,loadDialog]) {
+    await start()
+    await Vue.nextTick()
+    assert.ok(passes <= 30, 'El panel y el diálogo se reclasifican mutuamente')
+    if (restored || start === loadDialog) {
+     assert.deepEqual(Array.from(form.payments, row => row.payment_destination_id), restored ? ['cash',7] : ['cash'])
+    }
+   }
+   child.create()
+   const expected = restored ? [['100.00','cash','none'],['20.00',7,'financial_institution']] : [['120.00','cash','none']]
+   for (const rows of [form.payments,child.draftPayments]) {
+    assert.deepEqual(Array.from(rows,r=>[r.payment,r.payment_destination_id,r.financial_intermediation]),expected)
+   }
+   assert.notEqual(child.draftPayments[0],form.payments[0])
+  } finally {
+   child.$destroy()
+   parent.$destroy()
+  }
+ }
 })
 
 test('POS rápido conserva el diálogo del comprobante al iniciar la venta siguiente', async () => {

@@ -21,7 +21,7 @@ function checkout(name) {
         const row = content.match(/<span class="pos-checkout__item-total">[\s\S]*?<\/span>/)[0]
         fragment = row + content.slice(start, end)
     } else {
-        const label = content.indexOf(name === 'fast_payment' ? 'SUBTOTAL' : '>BI<')
+        const label = content.indexOf(name === 'fast_payment' ? 'SUBTOTAL' : '>Base Imponible<')
         fragment = content.slice(content.lastIndexOf('<template>', label), content.indexOf('</template>', label) + '</template>'.length)
     }
     const {money} = methods('partials/' + name, ['money'])
@@ -59,6 +59,34 @@ for (const name of ['payment', 'fast_payment', 'fast_payment_garage']) {
             const note = text(view._render())
             assert.equal((note.match(/Bs\. 0\.01/g) || []).length, name === 'payment' ? 3 : 2)
             if (name === 'payment') assert.doesNotMatch(note, /Descuento/)
+        } finally {
+            view.$destroy()
+        }
+    })
+}
+
+for (const name of ['fast_payment', 'fast_payment_garage']) {
+    test(name + ' styles the displayed settlement and keeps excess and pending amounts neutral', () => {
+        const source = fs.readFileSync('resources/js/views/tenant/pos/partials/' + name + '.vue', 'utf8')
+        const {content} = compiler.parseComponent(source).template
+        const badge = content.match(/<div[^>]*class="pos-change"[\s\S]*?<\/div>/)[0]
+        const view = new Vue({
+            ...compiler.compileToFunctions(badge),
+            data: {form: {payment_condition_id: '01'}, difference: '0', settlementDifferenceLabel: '', settlementDifferenceDisplay: ''},
+        })
+        try {
+            for (const [label, amount] of [
+                ['Faltante', 'Bs. 120.00'], ['Vuelto', '0.00 VES ⇄ $ 0.00'],
+                ['Exceso', 'Bs. 10.00'], ['Vuelto / faltante', 'Pendiente de cálculo'],
+            ]) {
+                view.settlementDifferenceLabel = label
+                view.settlementDifferenceDisplay = amount
+                const node = view._render()
+                assert.equal(node.data.class['is-missing'], label === 'Faltante')
+                assert.equal(node.data.class['is-change'], label === 'Vuelto')
+                assert.equal(node.children[0].data.domProps.textContent, label)
+                assert.equal(text(node).trim(), amount)
+            }
         } finally {
             view.$destroy()
         }

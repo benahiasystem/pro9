@@ -31,8 +31,8 @@
                                     @change="changeEnabledDiscount"></el-switch>
             </div>
         </div>
-        <div v-if="!['02','03'].includes(form.payment_condition_id)" class="row d-flex align-items-end">
-            <div class="col-4">
+        <div v-if="!['02','03'].includes(form.payment_condition_id)" class="pos-amount__grid my-2">
+            <div class="pos-amount__field">
                 <div class="form-group">
                     <label class="control-label">Ingrese monto</label>
                     <el-input ref="enter_amount"
@@ -47,19 +47,12 @@
                     <small v-if="singleAmountInvalid" class="text-danger">Indique un monto válido.</small>
                 </div>
             </div>
-            <div class="col-3">
-                <div :class="{'has-danger': difference < 0}"
-                        class="form-group">
-                    <label class="control-label"
-                            v-text="settlementDifferenceLabel"></label>
-                    <!-- <el-input v-model="difference" :disabled="true">
-                        <template slot="prepend">{{currencyTypeActive.symbol}}</template>
-                    </el-input> -->
-                    <h4 class="control-label font-weight-semibold m-0 text-center m-b-0">
-                        {{ settlementDifferenceDisplay }}</h4>
-                </div>
+            <div class="pos-change"
+                 :class="{'is-missing': settlementDifferenceLabel === 'Faltante', 'is-change': settlementDifferenceLabel === 'Vuelto'}">
+                <span class="pos-change__label" v-text="settlementDifferenceLabel"></span>
+                <span class="pos-change__value">{{ settlementDifferenceDisplay }}</span>
             </div>
-            <div class="col-5">
+            <div class="pos-amount__field">
                 <button class="btn btn-sm btn-block btn-primary" @click="clickAddPayment()">
                     Agregar Pagos
                 </button>
@@ -167,15 +160,16 @@
 
         <calculation-review :context="localCalculationContext" v-if="useLocalCalculations" :summary="localCalculationReview && localCalculationReview.summary" :loading="igtfQuoteLoading" :error="igtfQuoteError" :retryable="!localCalculationContext" @retry="refreshLocalContext(true)" />
                 <div v-if="fiscalPaymentsApplicable && !['02','03'].includes(form.payment_condition_id)" class="col-12">
-            <igtf-settings-status v-if="!useLocalCalculations" />
-                    <igtf-quote-summary v-if="fiscalPaymentsApplicable" :quote="igtfQuote" :loading="igtfQuoteLoading" :error="igtfQuoteError" :currency="fiscalQuoteCurrency" />
-            <igtf-payment-fields :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
+            <small v-if="!useLocalCalculations && igtfQuoteError" class="d-block mt-2 text-danger" role="alert">{{ igtfQuoteError }}</small>
+            <!-- La evaluación fiscal sigue activa y sólo muestra errores de validación. -->
+            <igtf-payment-fields errors-only :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
                 :payment="row" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision" :document-currency="form.currency_type_id"
                 :document-rate="form.exchange_rate_sale" :customer-id="form.customer_id" />
         </div>
                     <receipt-currency-fields v-for="(row, currencyIndex) in form.payments" v-if="form.document_type_id === '80' && !['02','03'].includes(form.payment_condition_id) && !isRecordedReceipt(row)" :key="'currency-' + currencyIndex" :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
-        <multiple-payment-form
-        :payments="payments"
+    <!-- El diálogo copia los cobros desde paymentState al abrirse. Compartir también
+         payments haría que los dos catálogos reclasificaran las mismas filas. -->
+    <multiple-payment-form
         :parent-owns-payments="true"
         :payment-state="getCurrentPaymentForm"
         :payment-total="getCurrentPaymentTotal"
@@ -191,6 +185,7 @@
                       :showClose="true"></sale-notes-options>  -->
 </div>
 </template>
+<style scoped src="./payment_difference.css"></style>
 <style>
 .c-width {
     margin-right: 0 !important;
@@ -282,7 +277,8 @@ export default {
             form_cash_document: {},
             statusDocument: {},
             payment_method_types: [],
-            payment_destinations: [],
+            // Hasta recibir el catálogo, el clasificador debe conservar el destino del borrador.
+            payment_destinations: null,
             payments: JSON.parse(JSON.stringify(this.form?.payments || [])),
             locked_submit: false,
             fiscalQuoteInline: true
@@ -372,11 +368,12 @@ export default {
             const rows = this.form.payments || []
             this.enter_amount = rows.length ? this.enteredReceiptAmount(rows) : (this.collectionTarget ?? this.form.total)
             if (rows.length) this.amount = this.enter_amount
-            // this.form.payments = this.payments
-            // this.$eventHub.$emit('eventSetFormPosLocalStorage', this.form)
-            await this.$refs.enter_amount.$el.getElementsByTagName('input')[0].focus()
-            await this.$refs.enter_amount.$el.getElementsByTagName('input')[0].select()
-            // console.log(this.$refs.enter_amount.$el.getElementsByTagName('input')[0])
+            await this.$nextTick()
+            if (this._paymentDisposed || this.singleAmountLocked) return
+            const input = this.$refs.enter_amount?.$el.querySelector('input')
+            if (!input) return
+            input.focus()
+            input.select()
         },
         changeEnabledDiscount() {
 
@@ -498,7 +495,7 @@ export default {
             const entered = exactAmount(!text ? '0' : (text.endsWith('.') ? text.slice(0, -1) : text)).decimal()
             if (rows.length === 0 && exactAmount(entered).compare(0) > 0) {
                 const method = defaultCashForCurrency(this.payment_method_types, this.form.currency_type_id)
-                const destination = this.payment_destinations.find(item => item.id === 'cash')
+                const destination = this.payment_destinations?.find(item => item.id === 'cash')
                 if (!method || !destination) {
                     this.$message.warning('Seleccione un método y destino en Agregar pagos.')
                     return

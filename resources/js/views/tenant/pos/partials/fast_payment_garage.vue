@@ -40,8 +40,8 @@
         </div>
 
         <!-- Monto + descuento + vuelto -->
-        <div class="fp-amount-row px-1 pt-1 pb-1 d-flex align-items-end" style="gap:8px">
-            <div class="flex-grow-1 fp-field-wrap" v-if="enabled_discount">
+        <div class="fp-amount-row pos-amount__grid px-1 pt-1 pb-1">
+            <div class="pos-amount__field fp-field-wrap" v-if="enabled_discount">
                 <label class="fp-field-label mb-0">
                     Descuento ({{ discount_type === '01' ? currencyTypeActive.symbol : '%' }})
                 </label>
@@ -59,7 +59,7 @@
                     />
                 </div>
             </div>
-            <div v-if="!['02','03'].includes(form.payment_condition_id)" class="flex-grow-1 fp-field-wrap">
+            <div v-if="!['02','03'].includes(form.payment_condition_id)" class="pos-amount__field fp-field-wrap">
                 <label class="fp-field-label mb-0">Total entregado por el cliente</label>
                 <div class="position-relative">
                     <span class="fp-sym">{{ singleAmountLocked ? currencyTypeActive.symbol : singleTenderedSymbol || currencyTypeActive.symbol }}</span>
@@ -78,14 +78,10 @@
                     <small v-if="singleAmountInvalid" class="text-danger">Indique un monto válido.</small>
                 </div>
             </div>
-            <div v-if="!['02','03'].includes(form.payment_condition_id)" class="fp-change-wrap garage-change"
-                 :class="{'garage-change--ready': settlementDifferenceLabel === 'Vuelto'}">
-                <small class="fp-field-label d-block" :class="{'text-danger': settlementDifferenceLabel === 'Faltante'}">
-                    {{ settlementDifferenceLabel }}
-                </small>
-                <span class="fp-change-val" :class="{'text-danger': settlementDifferenceLabel === 'Faltante'}">
-                    {{ settlementDifferenceDisplay }}
-                </span>
+            <div v-if="!['02','03'].includes(form.payment_condition_id)" class="pos-change"
+                 :class="{'is-missing': settlementDifferenceLabel === 'Faltante', 'is-change': settlementDifferenceLabel === 'Vuelto'}">
+                <span class="pos-change__label" v-text="settlementDifferenceLabel"></span>
+                <span class="pos-change__value">{{ settlementDifferenceDisplay }}</span>
             </div>
         </div>
 
@@ -104,7 +100,7 @@
 
             <template>
                 <div class="fp-total-row d-flex justify-content-between py-1">
-                    <span class="fp-total-label">BI</span>
+                    <span class="fp-total-label">Base Imponible</span>
                     <span class="fp-total-val">{{ currencyTypeActive.symbol }} {{ checkoutSummaryAmount('total_taxed') }}</span>
                 </div>
                 <div class="fp-total-row d-flex justify-content-between py-1">
@@ -136,9 +132,9 @@
 
         <calculation-review :context="localCalculationContext" v-if="useLocalCalculations" :summary="localCalculationReview && localCalculationReview.summary" :loading="igtfQuoteLoading" :error="igtfQuoteError" :retryable="!localCalculationContext" @retry="refreshLocalContext(true)" />
                 <div v-if="fiscalPaymentsApplicable && !['02','03'].includes(form.payment_condition_id)" class="col-12">
-            <igtf-settings-status v-if="!useLocalCalculations" />
-                    <igtf-quote-summary v-if="fiscalPaymentsApplicable" :quote="igtfQuote" :loading="igtfQuoteLoading" :error="igtfQuoteError" :currency="fiscalQuoteCurrency" />
-            <igtf-payment-fields :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
+            <small v-if="!useLocalCalculations && igtfQuoteError" class="d-block mt-2 text-danger" role="alert">{{ igtfQuoteError }}</small>
+            <!-- La evaluación fiscal sigue activa y sólo muestra errores de validación. -->
+            <igtf-payment-fields errors-only :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
                 @receipt-edited="userTouchedAmount = true" :payment="row" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision" :document-currency="form.currency_type_id"
                 :document-rate="form.exchange_rate_sale" :customer-id="form.customer_id" />
         </div>
@@ -266,40 +262,11 @@
 }
 </style>
 
+<style scoped src="./payment_difference.css"></style>
 <style scoped>
-/* ######## INICIO VUELTO Y PAGO INDIGO GARAGE ######## */
+/* ######## INICIO PAGO INDIGO GARAGE ######## */
 .fp-payment-panel {
     --garage-indigo: #4a3b86;
-    --garage-change-text: var(--garage-indigo);
-    --garage-change-bg: #f4f1fd;
-    --garage-change-border: #e1d9f6;
-}
-
-html.dark .fp-payment-panel {
-    --garage-change-text: #dcd0ff;
-    --garage-change-bg: #29223c;
-    --garage-change-border: #594a78;
-}
-
-.fp-payment-panel .garage-change--ready {
-    border: 1px solid var(--garage-change-border);
-    border-inline-start: 4px solid var(--garage-change-text);
-    border-radius: 8px;
-    background: var(--garage-change-bg);
-    padding: 7px 10px;
-    text-align: start;
-}
-
-.fp-payment-panel .garage-change--ready .fp-field-label,
-.fp-payment-panel .garage-change--ready .fp-change-val {
-    color: var(--garage-change-text);
-}
-
-.fp-payment-panel .garage-change--ready .fp-change-val {
-    font-size: 14px;
-    line-height: 1.35;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
 }
 
 .fp-payment-panel .garage-pay-btn:not(:disabled) {
@@ -313,7 +280,7 @@ html.dark .fp-payment-panel {
 .fp-payment-panel .garage-pay-btn:hover:not(:disabled) {
     filter: brightness(1.06);
 }
-/* ######## FIN VUELTO Y PAGO INDIGO GARAGE ######## */
+/* ######## FIN PAGO INDIGO GARAGE ######## */
 </style>
 
 <script>
