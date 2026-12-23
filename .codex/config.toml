@@ -1,5 +1,5 @@
-model = "gpt-6.1-sol"
-model_reasoning_effort = "max"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 
 [agents]
 max_concurrent_threads_per_session = 3
