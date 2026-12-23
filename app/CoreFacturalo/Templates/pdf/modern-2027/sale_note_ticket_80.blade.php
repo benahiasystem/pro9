@@ -314,25 +314,9 @@
 @include('pdf.partials.sale_note_credit_installments', ['document' => $document])
 
 @if($payments->count())
-    @php
-        $payment = 0;
-    @endphp
-    <table class="full-width">
-        <tr>
-            <td class="m27-label pt-2">Pagos:</td>
-        </tr>
-        @foreach($payments as $row)
-            <tr>
-                <td class="m27-value">&#8226; {{ $row->date_of_payment->format('d/m/Y') }} - @include('pdf.partials.sale_note_receipt', ['row' => $row, 'document' => $document])</td>
-            </tr>
-            @php
-                $payment += (float) $row->payment;
-            @endphp
-        @endforeach
-        <tr>
-            <td class="m27-value"><span class="font-bold">SALDO:</span> {{ $document->currency_type->symbol }} {{ number_format($document->total - $payment, 2) }}</td>
-        </tr>
-    </table>
+<table class="full-width">
+    @include('pdf.partials.sale_note_balance', ['payments' => $payments, 'document' => $document])
+</table>
 @endif
 
 @if ($document->terms_condition)

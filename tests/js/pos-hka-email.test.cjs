@@ -306,13 +306,15 @@ test('flat SAB AJAX validation maps the recipient error to the visible email fie
  const ctx=context(async()=>{throw{response:{status:422,data:{'recipients.0':['Ingrese una dirección de correo válida.']}}}});
  await ctx.clickSendEmail();assert.deepEqual(ctx.errors.customer_email,['Ingrese una dirección de correo válida.']);assert.equal(ctx.emailBusy,false);
 });
-test('garage initial amount waits for rendering and tolerates an absent input',async()=>{
- const payment=load('resources/js/views/tenant/pos/partials/fast_payment_garage.vue');
- const calls=[],ctx={form:{total:400},$refs:{},$nextTick:async()=>calls.push('rendered')};
- await payment.methods.setInitialAmount.call(ctx);assert.equal(ctx.enter_amount,400);
- ctx.$refs.enter_amount={$el:{querySelector:()=>({focus:()=>calls.push('focus'),select:()=>calls.push('select')})}};
- await payment.methods.setInitialAmount.call(ctx);assert.deepEqual(calls,['rendered','rendered','focus','select']);
-});
+for (const file of ['fast_payment.vue', 'fast_payment_garage.vue']) {
+ test(file + ' initial amount waits for rendering and tolerates an absent input',async()=>{
+  const payment=load('resources/js/views/tenant/pos/partials/'+file);
+  const calls=[],ctx={form:{total:400},$refs:{},$nextTick:async()=>calls.push('rendered')};
+  await payment.methods.setInitialAmount.call(ctx);assert.equal(ctx.enter_amount,400);
+  ctx.$refs.enter_amount={$el:{querySelector:()=>({focus:()=>calls.push('focus'),select:()=>calls.push('select')})}};
+  await payment.methods.setInitialAmount.call(ctx);assert.deepEqual(calls,['rendered','rendered','focus','select']);
+ });
+}
 for(const file of ['payment.vue','fast_payment_garage.vue']) {
  test(`${file} tolerates missing optional configuration after the sale is saved`,async()=>{
   const payment=load('resources/js/views/tenant/pos/partials/'+file);
@@ -572,6 +574,70 @@ test('POS rápido conserva pagos vivos y descarta la respuesta del catálogo de 
  assert.equal(filtered,0)
 })
 
+test('POS rápido clasifica los cobros sin ciclos al cargar los dos catálogos en distinto orden', async () => {
+ const Vue = require('vue')
+ const classification = require('./support/exact-runtime.cjs')('payment-classification').default
+ const file = 'resources/js/views/tenant/pos/partials/fast_payment.vue'
+ const panel = load(file)
+ const dialog = load('resources/js/views/tenant/pos/partials/multiple_payment.vue')
+ const tag = compiler.parseComponent(fs.readFileSync(file,'utf8')).template.content
+  .match(/<multiple-payment-form\b[\s\S]*?<\/multiple-payment-form>/)[0]
+ const render = compiler.compileToFunctions(tag)
+ const catalog = {
+  series: [], payment_destinations: [{id:'cash'},{id:7,currency_type_id:'VES'}],
+  payment_method_types: [
+   {id:'01',collection_kind:'cash',currency_type_id:'VES',is_active:true},
+   {id:'02',collection_kind:'account',currency_type_id:'VES',bank_account_id:7,is_active:true},
+  ],
+ }
+ for (const dialogFirst of [false,true]) for (const restored of [true,false]) {
+  const form = {currency_type_id:'VES',document_type_id:'01',payment_condition_id:'01',total:'120.00',payments: restored ? [
+   {payment_method_type_id:'01',payment_destination_id:'cash',payment:'100.00'},
+   {payment_method_type_id:'02',payment_destination_id:7,payment:'20.00'},
+  ] : []}
+  // Acotar la prueba si dos observadores vuelven a escribirse mutuamente.
+  let passes = 0
+  function classify(rows) {
+   if (rows?.length && ++passes <= 30) classification.methods.clearIncompatiblePaymentDestinations.call(this,rows)
+  }
+  const parent = new Vue({
+   ...render, mixins:[classification], components:{MultiplePaymentForm:{props:dialog.props}},
+   data:()=>({...panel.data.call({form}),form,collectionTarget:form.total}),
+   methods:{...panel.methods,filterSeries(){},inputAmount(){},clearIncompatiblePaymentDestinations:classify},
+  })
+  const binding = parent._render().componentOptions
+  const child = new Vue({
+   parent, mixins:[classification], props:dialog.props, propsData:binding.propsData, data:dialog.data,
+   methods:{...dialog.methods,clearIncompatiblePaymentDestinations:classify},
+  })
+  // Sin montar el DOM, reproducir el enlace de la plantilla al reemplazar el array en addRow.
+  parent.$watch(() => parent._render().componentOptions.propsData.payments, rows => { child.payments = rows })
+  parent.$http = child.$http = {get:async()=>({data:catalog})}
+  child.$on('add',binding.listeners.add)
+  try {
+   const loadPanel = ()=>parent.getTables()
+   const loadDialog = ()=>dialog.created.call(child)
+   for (const start of dialogFirst ? [loadDialog,loadPanel] : [loadPanel,loadDialog]) {
+    await start()
+    await Vue.nextTick()
+    assert.ok(passes <= 30, 'El panel y el diálogo se reclasifican mutuamente')
+    if (restored || start === loadDialog) {
+     assert.deepEqual(Array.from(form.payments, row => row.payment_destination_id), restored ? ['cash',7] : ['cash'])
+    }
+   }
+   child.create()
+   const expected = restored ? [['100.00','cash','none'],['20.00',7,'financial_institution']] : [['120.00','cash','none']]
+   for (const rows of [form.payments,child.draftPayments]) {
+    assert.deepEqual(Array.from(rows,r=>[r.payment,r.payment_destination_id,r.financial_intermediation]),expected)
+   }
+   assert.notEqual(child.draftPayments[0],form.payments[0])
+  } finally {
+   child.$destroy()
+   parent.$destroy()
+  }
+ }
+})
+
 test('POS rápido conserva el diálogo del comprobante al iniciar la venta siguiente', async () => {
  const view=load('resources/js/views/tenant/pos/fast.vue')
  const panel=load('resources/js/views/tenant/pos/partials/fast_payment.vue')
@@ -702,16 +768,16 @@ test('POS previews exact cash change in each received currency in server allocat
   const preview = require('./helpers/load-module.cjs')(path.resolve('resources/js/mixins/payment-settlement-summary.js')).previewSettlementDifference
   const methods = [{id:'10',collection_kind:'cash',currency_type_id:'USD'}, {id:'04',collection_kind:'cash',currency_type_id:'VES'}, {id:'01',collection_kind:'account',currency_type_id:'USD'}]
   const form = {currency_type_id:'VES',payments:[{payment_method_type_id:'10',currency_type_id:'USD',payment:'200',original_amount:'2',exchange_rate:'100'}]}
-  assert.equal(preview('100',form,methods,'Bs.').text, 'USD 1.00')
+  assert.equal(preview('100',form,methods,'Bs.').text, '100.00 VES ⇄ $ 1.00')
   assert.equal(preview('100',form,methods,'Bs.').label, 'Vuelto')
-  assert.equal(preview('68',{currency_type_id:'VES',payments:[{payment_method_type_id:'10',currency_type_id:'USD',payment:'300',original_amount:'30',exchange_rate:'10'}]},methods,'Bs.').text,'USD 6.80')
+  assert.equal(preview('68',{currency_type_id:'VES',payments:[{payment_method_type_id:'10',currency_type_id:'USD',payment:'300',original_amount:'30',exchange_rate:'10'}]},methods,'Bs.').text,'68.00 VES ⇄ $ 6.80')
   assert.equal(preview('1', {...form,payments:[{...form.payments[0],exchange_rate:'300'}]},methods,'Bs.').label,'Exceso')
   form.payments.push({payment_method_type_id:'04',currency_type_id:'VES',payment:'10',original_amount:'10',exchange_rate:'100'})
-  assert.equal(preview('205',form,methods,'Bs.').text, 'USD 2.00 · Bs. 5.00')
+  assert.equal(preview('205',form,methods,'Bs.').text, '205.00 VES ⇄ $ 2.05')
   assert.equal(preview('211',form,methods,'Bs.').label,'Exceso')
   assert.equal(preview('-5',form,methods,'Bs.').text,'Bs. 5.00')
   const inverse={currency_type_id:'USD',payments:[{payment_method_type_id:'04',currency_type_id:'VES',payment:'2',original_amount:'200',exchange_rate:'100'}]}
-  assert.equal(preview('1',inverse,methods,'$').text,'Bs. 100.00')
+  assert.equal(preview('1',inverse,methods,'$').text,'100.00 VES ⇄ $ 1.00')
 })
 
 test('POS never previews change from a previously recorded or reused cash receipt', () => {
@@ -724,8 +790,51 @@ test('POS never previews change from a previously recorded or reused cash receip
     const form={currency_type_id:'VES',payments:[{...cash,...origin},bank]}
     assert.equal(preview('10',form,methods,'Bs.').label,'Exceso',JSON.stringify(origin))
     form.payments.push({...cash,payment:'10',original_amount:'10'})
-    assert.equal(preview('10',form,methods,'Bs.').text,'Bs. 10.00',JSON.stringify(origin))
+    assert.equal(preview('10',form,methods,'Bs.').text,'10.00 VES ⇄ $ 1.00',JSON.stringify(origin))
   }
+})
+
+test('Garage actualiza solo el efectivo sugerido al cambiar el carrito', () => {
+    const runtime = require('./support/exact-runtime.cjs')
+    const methodsFor = name => load('resources/js/views/tenant/pos/partials/' + name).methods
+    const ctx = {
+        ...methodsFor('fast_payment_garage.vue'),
+        form:{items:[], currency_type_id:'VES', payment_condition_id:'01', payments:[]},
+        $refs:{componentMultiplePaymentGarage:{
+            buildPaymentRow:methodsFor('multiple_payment_garage.vue').buildPaymentRow,
+            currencyTypeId:'VES', payment_destinations:[{id:'cash'}],
+            payment_method_types:[{id:'13', collection_kind:'cash', currency_type_id:'VES', is_active:true}],
+        }},
+        inputDiscountAmount(){}, lStoPayment(){}, $eventHub:{$emit(){}},
+    }
+    const update = (...items) => {
+        ctx.form.items = items
+        ctx.collectionTarget = ctx.form.total_payable = runtime('exchange-rate-math').exactSum(items).final(2)
+        ctx.checkPaymentGarage()
+    }
+    update('500')
+    const row = ctx.form.payments[0]
+    assert.equal(row.payment, '500.00')
+    Object.assign(row, {currency_type_id:'VES', original_amount:'500.00', tendered_amount:'500.00'})
+    update('500','10')
+    assert.equal(ctx.enter_amount, '510.00')
+    update('500','10','120')
+    assert.equal(ctx.form.payments.length, 1)
+    assert.equal(row.payment, '630.00')
+    assert.equal(row.original_amount, '630.00')
+    assert.equal(ctx.enter_amount, '630.00')
+    assert.equal(ctx.difference, '0')
+    update('500')
+    assert.equal(ctx.enter_amount, '500.00')
+    ctx.userTouchedAmount = true
+    update('500','120')
+    assert.equal(ctx.difference, '-120')
+    update()
+    update('10')
+    ctx.addRow([{payment:'5', original_amount:'5'}])
+    update('10','120')
+    assert.equal(ctx.enter_amount, '5')
+    assert.equal(ctx.difference, '-125')
 })
 
 test('Garage restores multiple decimal receipts without floating point drift', () => {
@@ -839,3 +948,169 @@ for (const file of ['payment.vue','fast_payment.vue','fast_payment_garage.vue'])
  })
 }
 // ######## FIN MONEDA DEL MEDIO DE COBRO ########
+
+test('POS and Garage format fiscal change as one VES/USD pair', () => {
+  const {default: summary} = require('./helpers/load-module.cjs')('resources/js/mixins/payment-settlement-summary.js')
+  const display = (currency, change, rate = '937.3539') => summary.computed.localSettlementDisplay.call({
+    useLocalCalculations:true, form:{currency_type_id:'VES', exchange_rate_sale:rate},
+    igtfQuote:{balance:'0', payments:[{currency_type_id:currency, change, exchange_rate:rate}]},
+  }).text
+  assert.equal(display('USD', '0.54'), '506.17 VES ⇄ $ 0.54')
+  assert.equal(display('VES', '506.17'), '506.17 VES ⇄ $ 0.54')
+  assert.equal(display('VES', '0'), '0.00 VES ⇄ $ 0.00')
+})
+
+const checkoutTenderSummary = require('./helpers/load-module.cjs')('resources/js/mixins/checkout-tender-summary.js').default
+
+test('Garage requests the separate cash outflow only for a sale note', async () => {
+  const component = load('resources/js/views/tenant/pos/partials/fast_payment_garage.vue')
+  for (const [kind, url] of [['80', '/sale-notes'], ['01', '/documents']]) {
+    const submissions = []
+    const form = {
+      document_type_id:kind, currency_type_id:'VES', items:[{quantity:'1', unit_type_id:'UND'}],
+      payments:[], date_of_issue:moment().format('YYYY-MM-DD'), customer_id:1, series_id:1,
+    }
+    const ctx = {
+      form, rowsItems:1, businessTurns:{}, configuration:{},
+      asignPlateNumberToItems:async () => {}, ensureFiscalPaymentsReady:async () => true,
+      prepareCalculationSubmission:component.methods.prepareCalculationSubmission,
+      $http:{post:async (resource, payload) => { submissions.push([resource, payload]); return {data:{success:false, message:'Simulado'}} }},
+      $message:{error:() => {}, warning:message => assert.fail(message)},
+    }
+    await component.methods.clickPayment.call(ctx)
+    assert.equal(submissions.length, 1)
+    assert.equal(submissions[0][0], url)
+    assert.equal(submissions[0][1].separate_cash_change, kind === '80' ? true : undefined)
+    assert.equal(form.separate_cash_change, undefined)
+  }
+})
+
+test('POS and Garage use the gross tender in each currency and break down the collected USD', () => {
+  const usd = {payment_method_type_id:'usd', currency_type_id:'USD', payment:'496.80', tendered_amount:'0.55'}
+  const ves = {payment_method_type_id:'ves', currency_type_id:'VES', payment:'500', tendered_amount:'500'}
+  const ctx = {
+    form:{currency_type_id:'VES'}, payment_method_types:[], fiscalQuoteRows:[usd, ves],
+    igtfQuote:{payments:[{original_amount:'0.53', tax_amount:'0.02', exchange_rate:'937.3539'}]},
+    igtfQuoteKey:'current', fiscalQuoteKey:'current', fiscalPaymentsApplicable:true, isRecordedReceipt:() => false,
+  }
+  const detail = checkoutTenderSummary.methods.paymentReceiptDetail.call(ctx, usd)
+  assert.deepEqual({...detail}, {currency:'USD', tendered:'0.55', principal:'0.53', tax:'0.02', total:'0.55', equivalent:'Bs. 515.54'})
+  const local = checkoutTenderSummary.methods.paymentReceiptDetail.call(ctx, ves)
+  assert.equal(local.currency, 'VES')
+  assert.equal(local.tendered, '500.00')
+})
+
+for (const file of ['payment.vue', 'fast_payment_garage.vue']) {
+test(file + ' preserves the gross mixed tenders and refreshes settlement when switching document type', () => {
+  const component = load('resources/js/views/tenant/pos/partials/' + file)
+  const fiscal = require('./helpers/load-module.cjs')('resources/js/mixins/fiscal-payment-settings.js').default
+  const {exactAmount} = require('./support/exact-runtime.cjs')('exchange-rate-math')
+  const rate = '937.3539'
+  const date = '2026-12-11'
+  const methods = ['USD', 'VES'].map(currency_type_id => ({
+    id:currency_type_id, currency_type_id, is_active:true, collection_kind:'cash',
+  }))
+  const payments = [
+    ['USD', '0.71', '0.69'], ['VES', '600.00', '600.00'], ['USD', '1.29', '1.25'], ['VES', '25.22', '25.22'],
+  ].map(([currency, tendered, principal]) => ({
+    currency_type_id:currency, payment_method_type_id:currency, date_of_payment:date, exchange_rate:rate,
+    tendered_amount:tendered, original_amount:principal,
+    payment:currency === 'USD' ? exactAmount(principal).times(rate).final(2) : principal,
+  }))
+  const ctx = {
+    useLocalCalculations:true, form:{document_type_id:'01', currency_type_id:'VES', exchange_rate_sale:rate, total:'1950', payments},
+    payment_method_types:methods, localCalculationContext:{enabled:true, rate:'3', dates:{[date]:{issuer_spe:true}}, methods},
+    igtfSettings:{enabled:true, rate:'3'}, enter_amount:'2443.68',
+    $set:(row, key, value) => { row[key] = value }, $delete:(row, key) => delete row[key],
+    refreshScaleTotals:() => true, filterSeries:() => {}, isRecordedReceipt:() => false,
+  }
+  for (const name of ['fiscalPaymentsApplicable','localDocumentType','fiscalQuoteRows','fiscalQuoteCurrency','fiscalQuoteKey']) {
+    Object.defineProperty(ctx, name, {get: fiscal.computed[name].bind(ctx)})
+  }
+  for (const name of ['checkoutReceipts','checkoutTenderedTotal']) {
+    Object.defineProperty(ctx, name, {get: checkoutTenderSummary.computed[name].bind(ctx)})
+  }
+  ctx.fiscalQuoteRequest = fiscal.methods.fiscalQuoteRequest.bind(ctx)
+  ctx.syncLocalDocumentPayments = fiscal.methods.syncLocalDocumentPayments.bind(ctx)
+  ctx.paymentReceiptDetail = checkoutTenderSummary.methods.paymentReceiptDetail.bind(ctx)
+
+  for (const [kind, total, tax, change] of [
+    ['01', '2004.55', '54.55', '493.69'], ['80', '1950.00', '0.00', '549.93'], ['01', '2004.55', '54.55', '493.69'],
+  ]) {
+    const previous = ctx.form.document_type_id
+    if (file === 'payment.vue') assert.equal(component.methods.selectDocumentType.call(ctx, kind), true)
+    else if (previous !== kind) component.methods.handleFn113.call(ctx)
+    assert.equal(ctx.form.document_type_id, kind)
+    if (previous !== kind) fiscal.watch.localDocumentType.call(ctx, kind, previous)
+    const quote = fiscal.methods.refreshLocalQuote.call(ctx, payments)
+    assert.equal(quote.total_with_tax, total)
+    assert.equal(quote.tax_in_document_currency, tax)
+    assert.equal(quote.payments[1].change, change)
+    assert.equal(quote.balance, '0.00')
+    assert.equal(ctx.checkoutTenderedTotal, '2499.93')
+    assert.deepEqual(Array.from(ctx.checkoutReceipts, receipt => receipt.tendered), ['0.71', '600.00', '1.29', '25.22'])
+  }
+})
+}
+
+test('POS and Garage refresh the editable single tender and preserve in-progress decimal input', () => {
+  const {watch, computed} = checkoutTenderSummary
+  const ctx = {enter_amount:'5.'}
+  watch.checkoutSingleTendered.call(ctx, '5.00')
+  assert.equal(ctx.enter_amount, '5.')
+  watch.checkoutSingleTendered.call(ctx, '600.00')
+  assert.equal(ctx.enter_amount, '600.00')
+  assert.equal(computed.checkoutSingleTendered.call({
+    singleAmountLocked:false, checkoutReceipts:[{currency:'USD', tendered:'0.71'}],
+  }), '0.71')
+})
+
+for (const file of ['multiple_payment.vue', 'multiple_payment_garage.vue'])
+test(file + ' vuelve a cotizar el pago completo al cambiar entre efectivo VES y USD', () => {
+ const component = load('resources/js/views/tenant/pos/partials/' + file)
+ const dialog = require('./helpers/load-module.cjs')('resources/js/mixins/pos-dialog-payments.js').default
+ const date = '2026-12-11'
+ const usd = {id:'usd', currency_type_id:'USD', collection_kind:'cash', is_active:true}
+ const ves = {...usd,id:'ves',currency_type_id:'VES'}
+ const row = {payment_method_type_id:'ves', date_of_payment:date, currency_type_id:'VES',
+  original_amount:'4500.00', tendered_amount:'4500.00', payment:'4500', _tendered_edited:true}
+ const ctx = {...component.methods, ...dialog.methods, draftPayments:[row], receiptMethods:[usd,ves],
+  useLocalCalculations:true, documentTypeId:'01', currencyTypeId:'VES', paymentConditionId:undefined,
+  paymentTotal:()=> '4500', localCalculationContext:{enabled:true,rate:'3',methods:[usd,ves],dates:{[date]:{issuer_spe:true}}},
+  fiscalQuoteRequest:payments=>({payments, principal_due:'4500', currency_type_id:'VES', exchange_rate_sale:'939.32330000'}),
+  $set:(obj,key,value)=>{obj[key]=value}, clearIncompatiblePaymentDestinations(){}}
+ for (const partial of ['2000.00','4500.01','']) {
+  const manual = {...row,tendered_amount:partial}
+  ctx.draftPayments = [manual]
+  ctx.changePaymentMethodType(0,'usd')
+  assert.equal(manual.tendered_amount,partial)
+ }
+ ctx.draftPayments = [row]
+ ctx.changePaymentMethodType(0,'usd')
+ assert.equal(row.currency_type_id,'USD')
+ assert.equal(row.tendered_amount,'4.93')
+ const {quotePaymentDialog} = require('./helpers/load-module.cjs')('resources/js/helpers/pos-dialog-payment.js')
+ const quote = quotePaymentDialog(ctx.fiscalQuoteRequest([row]),[row],ctx.localCalculationContext,'01')
+ assert.equal(quote.tax_in_document_currency,'135.00')
+ assert.equal(quote.total_with_tax,'4635.00')
+ assert.equal(quote.balance,'0.00')
+ // Reopen the dialog with the accepted USD payment, without any suggested-row markers.
+ for (const amount of ['2.06','5.96','4.93']) {
+  const reopened = {...row,tendered_amount:amount}
+  ctx.draftPayments = [reopened]
+  ctx.showDialog = true
+  ctx.dialogPaymentQuote = dialog.computed.dialogPaymentQuote.call(ctx)
+  ctx.changePaymentMethodType(0,'ves')
+  if (amount !== '4.93') {
+   assert.equal(reopened.tendered_amount,amount)
+   continue
+  }
+  assert.equal(reopened.tendered_amount,'4500.00')
+  assert.equal(reopened.currency_type_id,'VES')
+  const result = dialog.computed.dialogPaymentQuote.call(ctx)
+  assert.equal(result.tax_in_document_currency,'0.00')
+  assert.equal(result.total_with_tax,'4500.00')
+  assert.equal(result.payments[0].change,'0.00')
+  assert.equal(result.balance,'0.00')
+ }
+})

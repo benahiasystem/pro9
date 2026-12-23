@@ -77,7 +77,7 @@ class Template
         }
         if (($document->document_type_id ?? null) === '01' && \App\Services\ThirdPartyInvoicePolicy::isThirdParty($document)) {
             $third = (array) $document->fiscal_data->third_party;
-            $thirdIdentity = view('pdf.partials.third_party_identity', compact('third'))->render();
+            $thirdIdentity = view('pdf.partials.third_party_identity', ['third' => $third, 'compactTicket' => $ticketInvoice])->render();
             if ($isPaperInvoice) {
                 $paperSpecialIdentity .= $thirdIdentity;
             } elseif (preg_match('/<body\b[^>]*>/i', $html)) {
@@ -203,13 +203,6 @@ class Template
                 }
             }
         }
-        // ######## INICIO REPRESENTACIÓN FINAL DE FACTURA TICKET ########
-        if ($ticketInvoice && ($document->fiscal_emission_mode ?? null) !== 'digital') {
-            $footer = '<div data-ticket-representation style="text-align:center; font-size:10px; font-weight:bold; margin-top:6px;">Representacion impresa de la Factura</div>';
-            $bodyEnd = strripos($html, '</body>');
-            $html = $bodyEnd === false ? $html.$footer : substr_replace($html, $footer, $bodyEnd, 0);
-        }
-        // ######## FIN REPRESENTACIÓN FINAL DE FACTURA TICKET ########
         return $html;
         // ######## FIN PERSISTENCIA FISCAL VENEZUELA ########
     }

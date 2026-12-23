@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\Fiscal\PaymentQuote;
+use App\Support\Exact\Decimal as D;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -38,6 +39,74 @@ class PaymentQuoteTest extends TestCase
     private function quote(array $rows, string $currency = 'USD', string $due = '100', bool $enabled = true, bool $later = false): array
     {
         return PaymentQuote::calculate($rows, $currency, '10', $due, fn()=>SpeProfiles::profile(), $enabled, '3', $later);
+    }
+
+    public function test_igtf_uses_the_invoice_principal_before_dollar_settlement(): void
+    {
+        $row = $this->row('5');
+        $row['tendered_amount'] = '5';
+        $row['exchange_rate'] = '939.32330000';
+        $quote = $this->quote([$row], 'VES', '4500');
+        self::assertSame('135.00', $quote['tax_in_document_currency']);
+        self::assertSame('4635.00', $quote['total_with_tax']);
+        self::assertSame('0.14', $quote['payments'][0]['tax_amount']);
+        self::assertSame('0.07', $quote['payments'][0]['change']);
+    }
+
+    public function test_draft_quote_preserves_the_exact_total_and_deducts_a_fund_once(): void
+    {
+        $row = array_replace($this->row('1'), ['exchange_rate'=>'0.4']);
+        $quote = PaymentQuote::calculate([$row], 'VES', '0.4', '0.40', fn()=>SpeProfiles::profile(), true, '3', false, D::of('0.404'));
+        self::assertSame('0.42', $quote['total_with_tax']);
+        self::assertSame('0.00', $quote['balance']);
+        self::assertSame('0.03', $quote['payments'][0]['tax_amount']);
+        $partial = PaymentQuote::calculate([$this->row('0.50', 'VES')], 'VES', '1', '1', fn()=>SpeProfiles::profile(), true, '3',
+            false, D::of('1.001'), D::of(1)->dividedBy(3));
+        self::assertSame('1.00', $partial['total_with_tax']);
+        self::assertSame('0.17', $partial['balance']);
+    }
+
+    public function test_draft_quote_cannot_change_the_principal_or_override_a_stored_balance(): void
+    {
+        foreach ([
+            [false, '0.405', null, 'commercial_total_exact'],
+            [true, '0.404', null, 'commercial_total_exact'],
+            [false, '0.404', '0.41', 'settlements_exact'],
+            [false, '0.404', '-0.01', 'settlements_exact'],
+            [false, null, '0.01', 'settlements_exact'],
+        ] as [$later, $total, $settled, $field]) {
+            try {
+                PaymentQuote::calculate([$this->row('0.2','VES')], 'VES', '1', '0.40', fn()=>SpeProfiles::profile(), true, '3', $later,
+                    $total === null ? null : D::of($total), $settled === null ? null : D::of($settled));
+                self::fail('Debe rechazarse el importe de borrador incompatible.');
+            } catch (ValidationException $error) {
+                self::assertArrayHasKey($field, $error->errors());
+            }
+        }
+    }
+
+    public function test_quote_rejects_invalid_fractions_and_draft_totals_on_later_payments(): void
+    {
+        $controller = new \App\Http\Controllers\Tenant\DocumentPaymentQuoteController();
+        $request = ['principal_due'=>'1','currency_type_id'=>'VES','exchange_rate_sale'=>'1','payments'=>[$this->row('1','VES')]];
+        foreach ([
+            [['n'=>'1','d'=>'0'], 'commercial_total_exact.d'],
+            [['n'=>1,'d'=>'1'], 'commercial_total_exact.n'],
+            [['n'=>'1','d'=>str_repeat('1',101)], 'commercial_total_exact.d'],
+            [['n'=>'1','d'=>'1','extra'=>'1'], 'commercial_total_exact'],
+            ['-1', 'commercial_total_exact'],
+            ['1.0000000000001', 'commercial_total_exact'],
+            ['1', 'commercial_total_exact', 99],
+        ] as $case) {
+            try {
+                $controller(\Illuminate\Http\Request::create('/documents/payment-quote', 'POST', $request + [
+                    'commercial_total_exact'=>$case[0], 'document_id'=>$case[2] ?? null,
+                ]));
+                self::fail('Debe rechazarse el total comercial inválido.');
+            } catch (ValidationException $error) {
+                self::assertArrayHasKey($case[1], $error->errors());
+            }
+        }
     }
 
     public function test_tax_uses_the_settled_cents_in_preview(): void
@@ -154,7 +223,7 @@ class PaymentQuoteTest extends TestCase
         self::assertSame(['USD'=>'5.74'], $quote['received_by_currency']);
     }
 
-    public function test_mixed_cash_closes_the_last_dollar_receipt_in_either_order(): void
+    public function test_mixed_cash_returns_available_bolivars_before_adjusting_dollars_in_either_order(): void
     {
         $ves = $this->row('1000', 'VES');
         $usd = $this->row('4.46');
@@ -164,12 +233,13 @@ class PaymentQuoteTest extends TestCase
             $receipt = collect($quote['payments'])->firstWhere('currency_type_id', 'USD');
             self::assertSame('5000.00', $quote['principal_applied']);
             self::assertSame('0.00', $quote['balance']);
-            self::assertSame('4000', $receipt['payment']);
+            self::assertSame('4003.02', $receipt['payment']);
+            self::assertSame('120.09', $quote['tax_in_document_currency']);
             self::assertSame('0.13', $receipt['tax_amount']);
-            self::assertSame('-3.02', $receipt['settlement_adjustment']);
-            self::assertSame(['n'=>'-1510409','d'=>'500000'], $receipt['settlement_adjustment_exact']);
+            self::assertNull($receipt['settlement_adjustment']);
+            self::assertSame('3.02', collect($quote['payments'])->firstWhere('currency_type_id', 'VES')['change']);
             self::assertSame('4.59', $quote['received_by_currency']['USD']);
-            self::assertSame('1000.00', $quote['received_by_currency']['VES']);
+            self::assertSame('996.98', $quote['received_by_currency']['VES']);
         }
     }
 
@@ -230,7 +300,7 @@ class PaymentQuoteTest extends TestCase
     {
         foreach ([
             ['70', '904.44850000', '54266.91', '60.00', '10.00', '1.80', '61.80', '71.80', '1628.01'],
-            ['0.57', '897.53830000', '500', '0.56', '0.01', '0.02', '0.58', '0.59', '17.95'],
+            ['0.57', '897.53830000', '500', '0.56', '0.01', '0.02', '0.58', '0.59', '15.00'],
         ] as [$amount,$rate,$due,$net,$change,$tax,$received,$tendered,$taxVes]) {
             $row=$this->row($amount);$row['exchange_rate']=$rate;
             $quote=PaymentQuote::calculate([$row], 'VES', $rate, $due, fn()=>SpeProfiles::profile(), true, '3');

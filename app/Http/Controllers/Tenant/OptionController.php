@@ -211,6 +211,7 @@ class OptionController extends Controller
             $saleNote->inventory_kardex()->delete();
             $saleNote->payments()->each(function ($payment) {
                 $payment->cashDocumentPayments()->delete();
+                $payment->change_disbursement_movement()->delete();
                 if ($movement = $payment->global_payment()->first()) \App\Services\Payments\Movement::deleteCommissionForDemo($movement);
                 $payment->global_payment()->delete();
                 $payment->delete();

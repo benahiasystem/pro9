@@ -31,20 +31,20 @@ test('sale note applies the cash default after the catalog arrives without repla
     ctx.id=null;ctx.form.payments=[{}];apply.call(ctx,empty);assert.equal(empty.payment_method_type_id,null)
 })
 
-test('Garage replaces the cash destination with the fixed bank account when changing the draft method',()=>{
-    const source=compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/pos/partials/multiple_payment_garage.vue','utf8'))
-    assert.match(source.template.content, /v-model="row\.payment_method_type_id"\s+@change="changePaymentMethodType\(index\)"/)
-    const tree=parser.parse(source.script.content,{sourceType:'module'})
-    const methods=tree.program.body.find(node=>node.type==='ExportDefaultDeclaration').declaration.properties.find(node=>node.key.name==='methods').value
-    const entry=methods.properties.find(node=>node.key?.name==='changePaymentMethodType')
-    const change=vm.runInNewContext(`({${generate(entry).code}}).changePaymentMethodType`)
+for (const file of ['multiple_payment.vue', 'multiple_payment_garage.vue'])
+test(file + ' replaces the cash destination with the fixed bank account when changing the draft method',()=>{
+    const source=compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/pos/partials/'+file,'utf8'))
+    assert.match(source.template.content, /:value="row\.payment_method_type_id"\s+@input="changePaymentMethodType\(index, \$event\)"/)
+    const dialog=require('./helpers/load-module.cjs')('resources/js/mixins/pos-dialog-payments.js').default.methods
     const mixin=helper.default.methods
-    const row={payment_method_type_id:'14',payment_destination_id:'cash'}
+    const row={payment_method_type_id:'cash',payment_destination_id:'cash'}
     const ctx={draftPayments:[row],currencyTypeId:'VES',payment_method_types:[{id:'14',collection_kind:'account',currency_type_id:'VES',bank_account_id:42}],
         payment_destinations:[{id:'cash'},{id:42,currency_type_id:'VES'},{id:43,currency_type_id:'VES'}],$set(object,key,value){object[key]=value}}
     ctx.classifiedPaymentDestinations=(destinations,payment)=>mixin.classifiedPaymentDestinations.call(ctx,destinations,payment)
     ctx.clearIncompatiblePaymentDestinations=rows=>mixin.clearIncompatiblePaymentDestinations.call(ctx,rows)
-    change.call(ctx,0)
+    Object.assign(ctx,dialog)
+    ctx.changePaymentMethodType(0,'14')
+    assert.equal(row.payment_method_type_id,'14')
     assert.equal(row.payment_destination_id,42)
     assert.equal(row.collection_kind,'account')
     assert.deepEqual(compiler.compile(source.template.content).errors,[])

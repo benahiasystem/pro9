@@ -55,9 +55,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     {{--</div>--}}
 @endif
 
-@if($ticketInvoice && ($ticketFiscal['environment'] ?? null) === 'demo')
-    <div style="border: 1px solid #555; padding: 5px; margin-bottom: 6px; font-size: 9pt; font-weight: bold; text-align: center;">DEMO — SIN VALIDEZ FISCAL</div>
-@endif
+@include('pdf.partials.invoice_ticket_58_demo')
 
 @if($document->state_type->id == '11')
     <div class="company_logo_box" style="position: absolute; text-align: center; top:500px">
@@ -166,34 +164,14 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     </tr>
     <tr>
         <td width="" class="pt-3"><p class="desc">F. Emisión:</p></td>
-        <td width="" class="pt-3"><p class="desc">{{ $document->date_of_issue->format('Y-m-d') }}</p></td>
+        <td width="" class="pt-3"><p class="desc">{{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueDateTime($document) }}</p></td>
     </tr>
-    <tr>
-        <td width=""><p class="desc">H. Emisión:</p></td>
-        <td width=""><p class="desc">{{ $document->time_of_issue }}</p></td>
-    </tr>
-    @isset($invoice->date_of_due)
-        <tr>
-            <td><p class="desc">F. Vencimiento:</p></td>
-            <td><p class="desc">{{ $invoice->date_of_due->format('Y-m-d') }}</p></td>
-        </tr>
-    @endisset
 
     @else
     <tr>
         <td width="" class="pt-3"><p class="desc">F. Emisión:</p></td>
-        <td width="" class="pt-3"><p class="desc">{{ $document->date_of_issue->format('Y-m-d') }}</p></td>
+        <td width="" class="pt-3"><p class="desc">{{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueDateTime($document) }}</p></td>
     </tr>
-    <tr>
-        <td width=""><p class="desc">H. Emisión:</p></td>
-        <td width=""><p class="desc">{{ $document->time_of_issue }}</p></td>
-    </tr>
-    @isset($invoice->date_of_due)
-        <tr>
-            <td><p class="desc">F. Vencimiento:</p></td>
-            <td><p class="desc">{{ $invoice->date_of_due->format('Y-m-d') }}</p></td>
-        </tr>
-    @endisset
 
     <tr>
         <td class="align-top"><p class="desc">Cliente:</p></td>
@@ -789,22 +767,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
                 </p>
             @endif
 
-            @if (in_array((string) $document->payment_condition_id, ['01', '02', '03'], true))
-
-                @if($payments->count())
-                        <p class="desc pt-5">
-                            <strong>PAGOS:</strong>
-                        </p>
-                    @foreach($payments as $row)
-                        <p>
-                            {{-- ######## INICIO MONEDA DEL MEDIO DE COBRO ######## --}}
-                            <span class="desc">&#8226; @include('pdf.partials.invoice_receipt', ['row' => $row, 'document' => $document])</span>
-                            {{-- ######## FIN MONEDA DEL MEDIO DE COBRO ######## --}}
-                        </p>
-                    @endforeach
-                @endif
-            @endif
-                @if (in_array((string) $document->payment_condition_id, ['02', '03'], true))
+            @if (in_array((string) $document->payment_condition_id, ['02', '03'], true))
                 @foreach($document->fee as $key => $quote)
                     <p class="desc pt-5">
                         <span class="desc">&#8226; {{ (empty($quote->getStringPaymentMethodType()) ? 'Cuota #'.( $key + 1) : $quote->getStringPaymentMethodType()) }} / Fecha: {{ $quote->date->format('d-m-Y') }} / Monto: {{ $quote->currency_type->symbol }}{{ $quote->amount }}</span>

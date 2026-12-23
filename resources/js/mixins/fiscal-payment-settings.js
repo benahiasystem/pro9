@@ -52,7 +52,10 @@ export default {
         fiscalQuoteKey() {
             if ((!this.fiscalPaymentsApplicable && !this.useLocalCalculations) || this.showDialog === false || (this.is_payment === false && !this.fiscalQuoteInline)) return ''
             const request = this.fiscalQuoteRequest(this.fiscalQuoteRows)
-            return request ? JSON.stringify([request, this.igtfSettings.enabled, this.igtfSettings.rate]) : ''
+            if (!request) return ''
+            const key = [request, this.igtfSettings.enabled, this.igtfSettings.rate]
+            if (this.useLocalCalculations) key.push(this.localDocumentType)
+            return JSON.stringify(key)
         },
     },
     created() {
@@ -115,7 +118,7 @@ export default {
             const key = calculationDraftKey(form)
             const approved = this.localCalculationReview?.key === key ? this.localCalculationReview.summary : null
             this.localCalculationSubmission = {revision,key}
-            return calculationPayload(form,this.igtfQuote,revision,approved,this.localCalculationContext?.methods || this.payment_method_types || [],this.localCalculationContext?.destinations || [])
+            return calculationPayload(form,this.igtfQuote,revision,approved,this.localCalculationContext?.methods || this.payment_method_types || [],this.localCalculationContext?.destinations || [], this.$options?.cashChangeOutflows === true)
         },
         handleCalculationChanged(error, currentForm) {
             const data = error.response?.data
@@ -168,7 +171,7 @@ export default {
                     Object.assign(quote, quoteFromCalculation(quote, this.localCalculationReview.summary))
                 } else if (this.localCalculationReview) this.localCalculationReview = null
                 this.igtfQuote = quote
-                this.igtfQuoteKey = JSON.stringify([request, this.igtfSettings.enabled, this.igtfSettings.rate])
+                this.igtfQuoteKey = JSON.stringify([request, this.igtfSettings.enabled, this.igtfSettings.rate, this.localDocumentType])
                 this.igtfQuoteLoading = false
                 return quote
             } catch (error) { this.igtfQuoteError = error.message; this.igtfQuoteLoading = false; return null }
@@ -184,9 +187,12 @@ export default {
             if (rows.some(row => !isRecordedReceipt(row) && !row.payment_method_type_id)) return null
             if (!rows.some(row => !isRecordedReceipt(row)) && !this.useLocalCalculations) return null
             const documentId = Array.isArray(this.records) ? this.documentId : null
-            const currency = this.form?.currency_type_id || this.currencyTypeId || this.document?.currency_type_id
-            const rate = this.form?.exchange_rate_sale ?? this.exchangeRateSale ?? this.document?.exchange_rate_sale
-            const due = this.collectionTarget ?? this.form?.total_payable ?? this.form?.total ?? this.total ?? this.document?.amount_payable ?? this.document?.total_difference ?? this.document?.total
+            // Conversions keep the invoice draft on document, separate from the source form.
+            const draft = !documentId && this.document?.payments === payments && this.form?.payments !== payments
+                ? this.document : this.form
+            const currency = draft?.currency_type_id || this.currencyTypeId || this.document?.currency_type_id
+            const rate = draft?.exchange_rate_sale ?? this.exchangeRateSale ?? this.document?.exchange_rate_sale
+            let due = this.collectionTarget ?? draft?.total_payable ?? draft?.total ?? this.total ?? this.document?.amount_payable ?? this.document?.total_difference ?? this.document?.total
             if (!documentId && (!currency || !rate || due === undefined || due === null)) return null
             const payloadRows = rows.map(row => {
                 const money = row.currency_type_id || currency
@@ -208,10 +214,31 @@ export default {
                     // ######## FIN INTERMEDIACION AUTOMATICA DEL COBRO ########
                 }
             })
-            return {...(this.useLocalCalculations && this.form?.total != null ? {
-                commercial_total_exact:this.form.calculation_snapshot?.values?.total ?? this.form.total,
-                settlements_exact:this.form.guarantee_fund?.calculation_snapshot?.values?.amount ?? this.form.guarantee_fund?.amount ?? '0',
-            } : {}), document_id: documentId || undefined, customer_id: this.form?.customer_id || this.customerId || this.document?.customer_id || undefined,
+            // ######## INICIO TOTAL FISCAL DEL DIALOGO POS ########
+            const fiscalForm = typeof this.paymentState === 'function' && this.documentTypeId === '01'
+                ? this.paymentState() ?? draft : draft
+            // ######## FIN TOTAL FISCAL DEL DIALOGO POS ########
+            const amounts = {}
+            if (!documentId && fiscalForm?.total != null) {
+                const total = fiscalForm.calculation_snapshot?.values?.total ?? fiscalForm.total
+                const fund = fiscalForm.guarantee_fund
+                const settlements = fund?.calculation_snapshot?.values?.amount ?? fund?.amount ?? '0'
+                if (this.useLocalCalculations) {
+                    amounts.commercial_total_exact = total
+                    amounts.settlements_exact = settlements
+                } else {
+                    // Do not substitute a full draft total for a separate outstanding balance.
+                    try {
+                        const exact = exactAmount(total)
+                        if (exact.final(2) === exactAmount(due).final(2)) {
+                            due = exact.final(2)
+                            amounts.commercial_total_exact = exact.fraction()
+                            amounts.settlements_exact = exactAmount(settlements).fraction()
+                        }
+                    } catch (_) { return null }
+                }
+            }
+            return {...amounts, document_id: documentId || undefined, customer_id: draft?.customer_id || this.customerId || this.document?.customer_id || undefined,
                 currency_type_id: currency, exchange_rate_sale: rate, principal_due: due, payments: payloadRows}
         },
         fiscalQuotePresentation(quote) {

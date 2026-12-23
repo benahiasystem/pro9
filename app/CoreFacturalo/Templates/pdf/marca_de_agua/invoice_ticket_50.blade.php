@@ -5,7 +5,6 @@
 
     $establishment = $document->establishment;
     $customer = $document->customer;
-    $invoice = $document->invoice;
     //$path_style = app_path('CoreFacturalo'.DIRECTORY_SEPARATOR.'Templates'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR.'style.css');
     /* ######## INICIO NUMERACIÓN FISCAL VENEZUELA ######## */
 $document_number = $document->number_full;
@@ -112,10 +111,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
 <table class="full-width" style="font-family: helvetica">
     <tr>
         <td class="desc text-uppercase" colspan="2">
-            Fecha de Emisión: {{ $document->date_of_issue->format('Y-m-d') }} <br>
-            @isset($invoice->date_of_due)
-                F. Vencimiento: {{ $invoice->date_of_due->format('Y-m-d') }} <br>
-            @endisset
+            Fecha de Emisión: {{ $document->date_of_issue->format('Y-m-d') }} {{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueTime($document->time_of_issue) }} <br>
             Cliente: {{ $customer->name }} <br>
             {{ $customer->identity_document_type->description }}: {{ format_identity_document($customer->identity_document_type_id ?? null, $customer->number) }} <br>
             Dirección: {{ $customer->address }}

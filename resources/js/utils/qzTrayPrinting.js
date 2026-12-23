@@ -66,13 +66,21 @@ export async function printQzTicket(http, url, printer) {
     const { default: qz } = await import('qz-tray');
     await connect(qz, http);
 
-    const printOptions = { jobName: 'Ticket SAB' };
-    if (printer === 'Roccia58-PDF') {
-        printOptions.units = 'mm';
-        printOptions.margins = { left: 5, right: 5, top: 0, bottom: 0 };
-    }
-    const config = qz.configs.create(printer, printOptions);
-    const data = [{ type: 'pixel', format: 'pdf', flavor: 'base64', data: base64 }];
+    // Roccia58 is the unfiltered USB queue paired with Roccia58-PDF.
+    // Keep the PDF's vertical positions in one 48 mm, 203 dpi raster.
+    const thermal = printer === 'Roccia58-PDF' || printer === 'Roccia58';
+    const config = qz.configs.create(thermal ? 'Roccia58' : printer, {
+        jobName: 'Ticket SAB',
+        density: thermal ? 203 : 0,
+    });
+    const data = thermal ? [
+        {
+            type: 'raw', format: 'pdf', flavor: 'base64', data: base64,
+            options: { language: 'ESCPOS', imageEncoding: 'gs_v_0', pageWidth: 384 },
+        },
+        // ESC J 72: preserve the driver's 9 mm tear-off feed, once per job.
+        { type: 'raw', format: 'command', flavor: 'base64', data: 'G0pI' },
+    ] : [{ type: 'pixel', format: 'pdf', flavor: 'base64', data: base64 }];
     const timestamp = Date.now();
     const params = { printer: config.getPrinter(), options: config.getOptions(), data };
     const signature = await signQzCall(http, 'print', params, timestamp);

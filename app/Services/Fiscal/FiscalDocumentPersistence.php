@@ -436,21 +436,28 @@ final class FiscalDocumentPersistence
                 $payment->payment_method_snapshot=array_merge($sourceMethod,['receipt_origin'=>$receiptOrigin]);
                 $payment->save();
             }
-            if (D::readRequired($values, 'tax_amount')->isPositive()) {
+            $invoiceTax = $initial ? FiscalAmounts::invoiceIgtf($values, $company->igtf_rate, $document->currency_type_id) : null;
+            if (($invoiceTax ?? D::readRequired($values, 'tax_amount'))->isPositive()) {
                 $target = $initial ? $document : self::igtfNote($document, $payment);
                 $taxBase = isset($values['calculation_snapshot']['values']['tax_base_exact'])
                     ? D::readRequired($values, 'tax_base_exact') : D::readRequired($values, 'original_amount');
-                $base = D::convert($taxBase, $values['currency_type_id'], $target->currency_type_id, $values['exchange_rate']);
-                $tax = D::convert($values['tax_amount'], $values['currency_type_id'], $target->currency_type_id, $values['exchange_rate']);
+                $base = $initial ? FiscalAmounts::invoiceIgtfBase($values, $document->currency_type_id)
+                    : D::convert($taxBase, $values['currency_type_id'], $target->currency_type_id, $values['exchange_rate']);
+                $receivedTax = D::convert(D::readRequired($values, 'tax_amount'), $values['currency_type_id'], $target->currency_type_id, $values['exchange_rate']);
+                $tax = $invoiceTax ?? $receivedTax;
+                $previousPayable = $initial ? D::readRequired($target, 'total_payable') : D::of(0);
                 $target->taxes()->create(['document_payment_id' => $payment->id, 'tax_kind' => 'IGTF', 'code' => 'IGTF',
                     'percentage' => $company->igtf_rate, 'base' => $base, 'amount' => $tax,
-                    'base_ves' => D::convert($taxBase, $values['currency_type_id'], 'VES', $values['exchange_rate']),
-                    'amount_ves' => D::convert($values['tax_amount'], $values['currency_type_id'], 'VES', $values['exchange_rate'])]);
+                    'base_ves' => D::convert($base, $target->currency_type_id, 'VES', $values['exchange_rate']),
+                    'amount_ves' => D::convert($tax, $target->currency_type_id, 'VES', $values['exchange_rate'])]);
                 self::summarize($target);
                 // ######## INICIO CALCULOS EXACTOS SAB ########
-                $appliedTax = D::of(D::represent($tax, 2));
+                // Settle the cumulative total once, including any fractional cents from previous rows.
+                $appliedTax = $initial ? D::readRequired($target, 'total_payable')->minus($previousPayable)
+                    : D::of(D::represent($tax, 2));
                 $derivedValues = ['original_amount'=>$payment->exactValue('tax_amount'), 'payment'=>$appliedTax,
-                    'tax_amount'=>D::of(0), 'converted_principal'=>$tax, 'payment_adjustment'=>$appliedTax->minus($tax)];
+                    'tax_amount'=>D::of(0), 'converted_principal'=>$receivedTax, 'document_tax'=>$tax,
+                    'payment_adjustment'=>$appliedTax->minus($receivedTax)];
                 $target->payments()->create(['date_of_payment'=>$payment->date_of_payment,'payment_method_type_id'=>$payment->payment_method_type_id,
                         'currency_type_id'=>$payment->currency_type_id,'exchange_rate'=>$payment->exchange_rate,
                         'original_amount'=>$payment->tax_amount,'payment'=>D::represent($appliedTax),'tax_amount'=>0,'receipt_parent_id'=>$payment->id,

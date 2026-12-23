@@ -7,6 +7,12 @@ const min = (a, b) => a.compare(b) < 0 ? a : D(b)
 const max = (a, b) => a.compare(b) > 0 ? a : D(b)
 const settled = value => D(D(value).final(2))
 const tax = (net, rate) => settled(D(net).times(rate).dividedBy('100'))
+function collectedTax(row) {
+    if (row.igtf_status !== 'subject') return D('0')
+    const input = row.inclusive
+    return input && !input.capped && row.original_amount.compare(input.principal) === 0
+        ? input.tax : tax(row.original_amount, row.percentage)
+}
 export function convertExact(amount, from, to, rate) {
     if (!['VES', 'USD'].includes(from) || !['VES', 'USD'].includes(to)) throw new Error('Seleccione una moneda válida.')
     if (from === to) return D(amount)
@@ -48,7 +54,7 @@ function normalize(row, request, context, methods, invoice) {
         if (gross.compare(0) <= 0) throw new Error('Indique un total entregado positivo.')
         const split = splitTendered(gross.final(2), percentage)
         original = D(split.principal)
-        inclusive = {gross, principal: original, tax: D(split.tax), rate: percentage, capped: false}
+        inclusive = {gross, principalExact: split.principalExact, principal: original, tax: D(split.tax), rate: percentage, capped: false}
     }
     if (original.compare(0) <= 0 || settled(original).compare(0) <= 0) throw new Error('El importe recibido debe ser positivo y liquidable en céntimos.')
     original = settled(original)
@@ -64,16 +70,44 @@ function finish(rows, payable) {
         if (!input || row.reused) continue
         const net = row.original_amount
         if (rows.length === 1 && row.payment.compare(payable) === 0 && net.plus(tax(net, input.rate)).compare(input.gross) <= 0) input.capped = true
-        const collected = !input.capped && net.compare(input.principal) === 0 ? input.tax : tax(net, input.rate)
+        const collected = collectedTax(row)
         row.change = input.gross.minus(net).minus(collected)
         if (row.change.compare(0) < 0) throw new Error('El total entregado no cubre el principal y su IGTF.')
         if (row.change.compare(0) > 0 && !row.cash) throw new Error('El total bancario debe coincidir con el principal y su IGTF, sin vuelto.')
     }
 }
-function allocateInvoice(rows, payable, currency) {
+// ######## INICIO CONCILIACION DEL VUELTO CON IGTF ########
+function reconcileTaxedTender(rows, payable, excess, cash) {
+    if (rows.some(row => row.reused)) return excess
+    let gross = D('0'), exactTax = D('0'), appliedTax = D('0'), taxedRow = null
+    for (const row of rows) {
+        const receivedTax = collectedTax(row)
+        const convertedTax = convertExact(receivedTax, row.currency_type_id, 'VES', row.exchange_rate)
+        exactTax = exactTax.plus(convertedTax)
+        appliedTax = appliedTax.plus(settled(convertedTax))
+        gross = gross.plus(convertExact(row.original_amount, row.currency_type_id, 'VES', row.exchange_rate)).plus(convertedTax)
+        if (receivedTax.compare(0) > 0) taxedRow = row
+    }
+    if (!taxedRow || appliedTax.compare(settled(exactTax)) !== 0) return excess
+    const change = settled(gross).minus(settled(payable.plus(exactTax)))
+    if (change.compare(0) <= 0 || change.compare(cash) > 0 || change.compare(excess) === 0) return excess
+    const adjusted = taxedRow.payment.plus(change.minus(excess))
+    if (adjusted.compare(0) <= 0) return excess
+    taxedRow.settlement = adjusted
+    return change
+}
+// ######## FIN CONCILIACION DEL VUELTO CON IGTF ########
+function allocateInvoice(rows, payable, currency, commercialTotal) {
     const sum = rows.reduce((total, row) => total.plus(row.payment), D('0'))
+    // ######## INICIO PRIORIDAD DE VUELTO EN MONEDA DOCUMENTAL ########
+    const excess = max(sum.minus(payable), '0')
+    const cashInDocumentCurrency = rows.filter(row => row.cash && row.currency_type_id === currency)
+        .reduce((total, row) => total.plus(min(row.payment, row.original_amount)), D('0'))
+    const returnInDocumentCurrency = excess.compare(0) > 0 && excess.compare(excess.final(2)) === 0 &&
+        cashInDocumentCurrency.compare(excess) >= 0
+    // ######## FIN PRIORIDAD DE VUELTO EN MONEDA DOCUMENTAL ########
     const closing = rows.filter(row => currency === 'VES' && row.currency_type_id === 'USD' && row.cash).slice(-1)[0]
-    if (closing) {
+    if (closing && !returnInDocumentCurrency) {
         const remaining = payable.minus(sum.minus(closing.payment))
         if (remaining.compare(0) > 0) {
             const due = settled(convertExact(remaining, currency, 'USD', closing.exchange_rate))
@@ -86,10 +120,11 @@ function allocateInvoice(rows, payable, currency) {
             }
         }
     }
-    let remaining = max(sum.minus(payable), '0')
+    let remaining = returnInDocumentCurrency && currency === 'VES' && payable.compare(commercialTotal) === 0
+        ? reconcileTaxedTender(rows, payable, excess, cashInDocumentCurrency) : excess
     for (const row of rows) {
-        if (!row.cash || remaining.compare(0) <= 0) continue
-        const share = min(remaining, row.payment)
+        if (!row.cash || remaining.compare(0) <= 0 || (returnInDocumentCurrency && row.currency_type_id !== currency)) continue
+        const share = min(remaining, returnInDocumentCurrency ? min(row.payment, row.original_amount) : row.payment)
         const change = convertExact(share, currency, row.currency_type_id, row.exchange_rate)
         if (rows.length === 1 && settled(change).compare(0) === 0) row.settlement = row.payment.minus(share)
         else {
@@ -107,8 +142,13 @@ function allocateSaleNote(rows, payable, currency) {
     const target = payable.minus(historical)
     if (target.compare(0) < 0 || target.compare(target.final(2)) !== 0) throw new Error('El saldo después de los abonos debe ser no negativo y expresarse en céntimos.')
     let remaining = max(rows.filter(row=>!row.reused).reduce((total, row) => total.plus(row.payment), D('0')).minus(target), '0')
+    // ######## INICIO VUELTO DE NOTA EN MONEDA DOCUMENTAL ########
+    const localCash = rows.filter(row => row.cash && row.currency_type_id === currency)
+        .reduce((total, row) => total.plus(row.payment), D('0'))
+    const useLocalCash = localCash.compare(remaining) >= 0
+    // ######## FIN VUELTO DE NOTA EN MONEDA DOCUMENTAL ########
     for (const row of rows) {
-        if (!row.cash || remaining.compare(0) <= 0) continue
+        if (!row.cash || remaining.compare(0) <= 0 || (useLocalCash && row.currency_type_id !== currency)) continue
         const share = min(remaining, row.payment)
         const change = convertExact(share, currency, row.currency_type_id, row.exchange_rate)
         if (change.compare(change.final(2)) !== 0) throw new Error('El vuelto no puede expresarse en céntimos de la moneda recibida; ajuste el importe.')
@@ -124,20 +164,25 @@ export function localPaymentQuote(request, context, methods, kind = '01') {
     if (payable.compare(0) < 0) throw new Error('El saldo no puede ser negativo.')
     if (!invoice && payable.compare(payable.final(2)) !== 0) throw new Error('El importe liquidable debe expresarse en céntimos.')
     const rows = request.payments.map(row => normalize(row, request, context, methods, invoice))
-    if (invoice) allocateInvoice(rows, payable, request.currency_type_id)
+    if (invoice) allocateInvoice(rows, payable, request.currency_type_id, request.commercial_total_exact ?? payable)
     else allocateSaleNote(rows, payable, request.currency_type_id)
-    let applied = D('0'), taxDocument = D('0'), appliedTax = D('0')
+    let applied = D('0'), taxDocument = D('0')
     const received = {}, tendered = {}
-    const payments = rows.map(row => {
+    const taxBases = []
+    let receivedTax = D('0')
+    const payments = rows.map((row, index) => {
         const converted = convertExact(row.original_amount, row.currency_type_id, request.currency_type_id, row.exchange_rate)
-        const input = row.inclusive
-        const collected = invoice && row.igtf_status === 'subject'
-            ? input && !input.capped && row.original_amount.compare(input.principal) === 0 ? input.tax : tax(row.original_amount, row.percentage) : D('0')
+        const collected = collectedTax(row)
         if (invoice && !row.reused) row.payment = row.settlement ?? settled(converted)
         applied = applied.plus(row.payment)
-        const convertedTax = convertExact(collected, row.currency_type_id, request.currency_type_id, row.exchange_rate)
-        taxDocument = taxDocument.plus(convertedTax)
-        appliedTax = appliedTax.plus(settled(convertedTax))
+        if (row.igtf_status === 'subject') {
+            const split = row.inclusive
+            const base = request.currency_type_id === 'USD' && split && !split.capped && row.original_amount.compare(split.principal) === 0
+                ? D(split.principalExact) : row.payment
+            taxBases[index] = base.fraction()
+            taxDocument = taxDocument.plus(base.times(row.percentage).dividedBy(100))
+            receivedTax = receivedTax.plus(convertExact(collected, row.currency_type_id, request.currency_type_id, row.exchange_rate))
+        }
         if (!row.reused) {
             const net = row.original_amount.plus(collected), money = row.currency_type_id
             received[money] = (received[money] || D('0')).plus(net)
@@ -150,9 +195,11 @@ export function localPaymentQuote(request, context, methods, kind = '01') {
     })
     const totalExact = D(request.commercial_total_exact ?? payable.fraction()).plus(taxDocument)
     const totalPayable = settled(totalExact)
+    const appliedTax = totalPayable.minus(settled(request.commercial_total_exact ?? payable))
     const balance = request.commercial_total_exact == null ? max(payable.minus(applied),'0')
         : max(totalPayable.minus(applied).minus(appliedTax).minus(request.settlements_exact || '0'),'0')
-    return {payments, principal_due: payable.final(2), principal_applied: applied.final(2), tax_in_document_currency: taxDocument.final(2),
+    const taxAdjustment = appliedTax.minus(receivedTax)
+    return {payments, tax_bases_exact: taxBases, tax_adjustment: taxAdjustment.decimal(), principal_due: payable.final(2), principal_applied: applied.final(2), tax_in_document_currency: taxDocument.final(2),
         total_with_tax: totalPayable.final(2), total_with_tax_exact:totalExact.fraction(), balance:balance.final(2), balance_exact:balance.fraction(),
         settlement_adjustment_exact:totalPayable.minus(totalExact).fraction(),
         received_by_currency: Object.fromEntries(Object.entries(received).map(([key, amount]) => [key, amount.final(2)])),
@@ -162,7 +209,9 @@ export function localPaymentQuote(request, context, methods, kind = '01') {
 // A corrected summary is presentation only. Never replace the tendered inputs.
 export function quoteFromCalculation(previous, summary) {
     const applied = summary.payments.reduce((sum, row) => sum.plus(row.payment_exact ?? row.payment), D('0'))
-    const tax = summary.payments.reduce((sum, row) => sum.plus(convertExact(row.tax_amount, row.currency_type_id, summary.currency_type_id, row.exchange_rate)), D('0'))
+    const tax = summary.totals?.total != null && summary.total_with_tax_exact != null
+        ? D(summary.total_with_tax_exact).minus(summary.totals.total)
+        : summary.payments.reduce((sum, row) => sum.plus(convertExact(row.tax_amount, row.currency_type_id, summary.currency_type_id, row.exchange_rate)), D('0'))
     const received = {}, tendered = {}
     const payments = summary.payments.map((row,index) => {
         if (!row.reused) {
@@ -172,7 +221,7 @@ export function quoteFromCalculation(previous, summary) {
         }
         return {...previous.payments?.[index], ...row}
     })
-    return {...previous, server_verified:true, payments, principal_applied:applied.final(2), tax_in_document_currency:tax.final(2),
+    return {...previous, server_verified:true, tax_bases_exact: null, tax_adjustment: null, payments, principal_applied:applied.final(2), tax_in_document_currency:tax.final(2),
         igtf_enabled:summary.igtf_enabled,igtf_rate:summary.igtf_rate,
         total_with_tax:summary.total_with_tax, total_with_tax_exact:summary.total_with_tax_exact,
         balance:summary.balance, balance_exact:summary.balance_exact, settlement_adjustment_exact:summary.settlement_adjustment_exact,

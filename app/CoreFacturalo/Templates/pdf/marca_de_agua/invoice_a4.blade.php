@@ -7,7 +7,6 @@
 
     $establishment = $document->establishment;
     $customer = $document->customer;
-    $invoice = $document->invoice;
     $document_base = ($document->note) ? $document->note : null;
 
     //$path_style = app_path('CoreFacturalo'.DIRECTORY_SEPARATOR.'Templates'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR.'style1.css');
@@ -337,30 +336,20 @@ $affected_document_number = $document_base->affected_document ? $document_base->
                     </td>
                     <td class="font-sm" width="8px">:</td>
                     <td class="font-sm">
-                        {{ $document->time_of_issue }}
+                        {{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueTime($document->time_of_issue) }}
                     </td>
                 </tr>
+                @if(!$invoicePdf)
                 <tr>
-                    @if($invoice)
-                        <td class="font-sm" width="90px">
-                            <strong>Fecha de Vcto</strong>
-                        </td>
-                        <td class="font-sm" width="8px">:</td>
-                        <td class="font-sm">
-                            {{$invoice->date_of_due->format('d-m-Y')}}
-                        </td>
-                    @endif
-
-                    @if(!$invoicePdf)
-<td class="font-sm align-top" width="70px">
+                    <td class="font-sm align-top" width="70px">
                         <strong>Moneda</strong>
                     </td>
                     <td class="font-sm align-top" width="8px">:</td>
                     <td class="font-sm">
                         {{ $document->currency_type->description }}
                     </td>
-@endif
                 </tr>
+                @endif
                 <tr>
                     @if($document->purchase_order)
                         <td class="font-sm" width="90px">

@@ -7,7 +7,6 @@
 
     $establishment = $document->establishment;
     $customer = $document->customer;
-    $invoice = $document->invoice;
     //$path_style = app_path('CoreFacturalo'.DIRECTORY_SEPARATOR.'Templates'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR.'style.css');
     /* ######## INICIO NUMERACIÓN FISCAL VENEZUELA ######## */
 $document_number = $document->number_full;
@@ -91,7 +90,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     </tr>
     <tr>
         <td class="text-center desc text-uppercase">
-            <br>
+            @if(!$ticketInvoice)<br>@endif
             {{ ($establishment->address !== '-')? $establishment->address : '' }}
             {{ (!empty($establishment->district->description))? ', '.$establishment->district->description : '' }}
             {{ (!empty($establishment->province->description))? ', '.$establishment->province->description : '' }}
@@ -99,17 +98,18 @@ $affected_document_number = $document_base->affected_document ? $document_base->
         </td>
     </tr>
 
+    @if($ticketInvoice)
+        @include('pdf.partials.invoice_ticket_58_contacts')
+    @else
     <tr>
         <td class="text-center desc text-uppercase">
             @isset($establishment->trade_address)
                 {{  ($establishment->trade_address !== '-')? 'D. COMERCIAL: '.$establishment->trade_address : ''  }}
                 <br>
             @endisset
-            {{ ($establishment->telephone !== '-') ? ($ticketInvoice ? 'Teléfono: ' : 'CENTRAL TELEFÓNICA: ').$establishment->telephone : '' }} <br>
+            {{ ($establishment->telephone !== '-') ? 'CENTRAL TELEFÓNICA: '.$establishment->telephone : '' }} <br>
             {{-- ######## INICIO CORREO EN TICKET DE FACTURA ######## --}}
-            @if(!$ticketInvoice)
             {{ ($establishment->email !== '-')? 'EMAIL: '.$establishment->email : '' }} <br>
-            @endif
             {{-- ######## FIN CORREO EN TICKET DE FACTURA ######## --}}
             @isset($establishment->web_address)
                 {{ ($establishment->web_address !== '-')? 'WEB: '.$establishment->web_address : '' }} <br>
@@ -119,6 +119,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
             @endisset
         </td>
     </tr>
+    @endif
     <tr>
         <td class="ticket-58 text-center pt-2 border-top"><h5>{{ $document->document_type->description }}</h5></td>
     </tr>
@@ -133,15 +134,9 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     @if($ticketInvoice)
             Cliente: {{ $customer->name }} <br>
             {{ $customer->identity_document_type->description }}: {{ format_identity_document($customer->identity_document_type_id ?? null, $customer->number) }} <br>
-            F.Emisión: {{ $document->date_of_issue->format('Y-m-d') }} {{ $document->time_of_issue }} <br>
-            @isset($invoice->date_of_due)
-                F.Vencimiento: {{ $invoice->date_of_due->format('Y-m-d') }} <br>
-            @endisset
+            F.Emisión: {{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueDateTime($document) }} <br>
     @else
             F.Emisión: {{ $document->date_of_issue->format('Y-m-d') }} <br>
-            @isset($invoice->date_of_due)
-                F.Vencimiento: {{ $invoice->date_of_due->format('Y-m-d') }} <br>
-            @endisset
             Cliente: {{ $customer->name }} <br>
             {{ $customer->identity_document_type->description }}: {{ format_identity_document($customer->identity_document_type_id ?? null, $customer->number) }} <br>
     @endif
@@ -403,7 +398,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     @endif
     @if($document->total_taxed > 0)
         <tr>
-            <td colspan="3" class="desc-ticket text-uppercase">Base imponible:
+            <td @if($ticketInvoice) nowrap="nowrap" @endif colspan="3" class="desc-ticket text-uppercase">Base imponible:
                 {{ $document->currency_type->symbol }}</td>
             <td colspan="2"
                 class="text-right desc-ticket text-uppercase">{{ \App\Support\Exact\Decimal::format(\App\Support\Exact\PdfAmounts::read($document, 'total_taxed'), 2) }}</td>
@@ -481,7 +476,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
     <tr><td colspan="5" class="desc-ticket text-uppercase text-left">Productos: {{ \App\Support\Exact\InvoicePdfSummary::quantities($document->items) }}</td></tr>
     @endif
     @if($ticketInvoice)
-        @include('pdf.partials.invoice_ticket_igtf', ['labelSpan'=>3, 'amountSpan'=>2, 'labelClass'=>'text-right desc', 'amountClass'=>'text-right desc'])
+        @include('pdf.partials.invoice_ticket_igtf', ['labelSpan'=>3, 'amountSpan'=>2, 'labelClass'=>'text-left desc', 'amountClass'=>'text-right desc'])
     @endif
     <tr><td colspan="3" class="desc-ticket text-uppercase">TOTAL A PAGAR: {{ $document->currency_type->symbol }}</td>
         <td colspan="2" class="text-right desc-ticket text-uppercase">{{ \App\Support\Exact\Decimal::format(\App\Support\Exact\PdfAmounts::read($document, 'total'), 2) }}</td></tr>

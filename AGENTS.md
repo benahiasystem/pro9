@@ -12,11 +12,11 @@ Para cambios pequeños, tareas secuenciales o cuando la coordinación añada má
 
 ### Modelos y niveles de razonamiento
 
-- **Principal y coordinador:** `gpt-6.1-sol`, razonamiento `max`.
-- **Explorador:** `gpt-6.1-terra`, razonamiento `high`.
-- **Implementador:** `gpt-6.1-sol`, razonamiento `max`; este rol lo ejerce el agente principal.
-- **Revisor:** `gpt-6.1-terra`, razonamiento `high`.
-- **Verificador:** `gpt-6.1-terra`, razonamiento `medium`.
+- **Principal y coordinador:** `gpt-6.3-astra`, razonamiento `medium`.
+- **Explorador:** `gpt-6.2-sol`, razonamiento `medium`.
+- **Implementador:** `gpt-6.3-astra`, razonamiento `medium`. Este rol lo ejerce el agente principal.
+- **Revisor:** `gpt-6.2-sol`, razonamiento `medium`.
+- **Verificador:** `gpt-6.2-sol`, razonamiento `medium`.
 
 Para delegar, selecciona los agentes personalizados `explorador`, `revisor` y `verificador` definidos en `.codex/agents/` para los roles correspondientes. Cada archivo fija su modelo y nivel de razonamiento. El rol de implementador pertenece al agente principal y no requiere un subagente. La configuración de proyecto `.codex/config.toml` establece el modelo y nivel predeterminados del principal; la selección explícita de una sesión puede prevalecer. Si un modelo o nivel no está disponible o una instrucción de mayor prioridad impide seleccionarlo, utiliza la mejor alternativa disponible e informa de la limitación.
 

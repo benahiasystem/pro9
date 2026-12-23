@@ -7,14 +7,14 @@ namespace App\Support\Exact;
 final class TenderAllocation
 {
 
-    public static function calculate($payable, array $rows, ?array $cashMethods = null): array
+    public static function calculate($payable, array $rows, ?array $cashMethods = null, ?string $documentCurrency = null): array
     {
         $cashMethods ??= \App\Services\Payments\Classification::cashIds();
         $target = Decimal::of($payable);
         if ($target->isNegative() || !$target->isEqualTo(Decimal::represent($target, 2))) {
             \App\Services\Fiscal\FiscalAmounts::error('total_payable', 'El importe liquidable debe ser no negativo y expresarse en céntimos.');
         }
-        $received = $cash = Decimal::of(0);
+        $received = $cash = $localCash = Decimal::of(0);
         foreach ($rows as $i => $row) {
             if (is_float($row['payment'] ?? null)) {
                 \App\Services\Fiscal\FiscalAmounts::error('payments.'.$i.'.payment', 'Transmita el importe decimal como texto, sin convertirlo a flotante.');
@@ -27,15 +27,24 @@ final class TenderAllocation
             $rows[$i]['requested'] = $request;
             $rows[$i]['received'] = $amount;
             $received = $received->plus($amount);
-            if (in_array($row['payment_method_type_id'] ?? null, $cashMethods, true)) $cash = $cash->plus($amount);
+            if (in_array($row['payment_method_type_id'] ?? null, $cashMethods, true)) {
+                $cash = $cash->plus($amount);
+                if ($documentCurrency !== null && ($row['currency_type_id'] ?? null) === $documentCurrency) {
+                    $localCash = $localCash->plus($amount);
+                }
+            }
         }
         $remaining = $received->minus($target);
         if ($remaining->isNegative()) $remaining = Decimal::of(0);
         if ($remaining->isGreaterThan($cash)) {
             \App\Services\Fiscal\FiscalAmounts::error('payments', 'El exceso sólo puede devolverse desde el efectivo recibido.');
         }
+        // ######## INICIO VUELTO DE NOTA EN MONEDA DOCUMENTAL ########
+        $useLocalCash = $documentCurrency !== null && !$localCash->isLessThan($remaining);
         foreach ($rows as $i => $row) {
-            $change = in_array($row['payment_method_type_id'] ?? null, $cashMethods, true)
+            $eligible = in_array($row['payment_method_type_id'] ?? null, $cashMethods, true)
+                && (!$useLocalCash || ($row['currency_type_id'] ?? null) === $documentCurrency);
+            $change = $eligible
                 ? ($remaining->isLessThan($row['received']) ? $remaining : $row['received']) : Decimal::of(0);
             $remaining = $remaining->minus($change);
             $net = $row['received']->minus($change);
@@ -49,6 +58,7 @@ final class TenderAllocation
             $row['calculation_snapshot'] = $snapshot;
             $rows[$i] = $row;
         }
+        // ######## FIN VUELTO DE NOTA EN MONEDA DOCUMENTAL ########
         return array_values($rows);
     }
 }

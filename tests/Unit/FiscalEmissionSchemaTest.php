@@ -1940,15 +1940,21 @@ PHP;
         $taxes = $document->taxes()->where('tax_kind', 'IGTF')->get();
         self::assertCount(2, $taxes);
         foreach ($taxes as $tax) {
-            self::assertTrue($tax->exactValue('base')->isEqualTo('3.536'));
-            self::assertTrue($tax->exactValue('amount')->isEqualTo('0.104'));
+            $receipt = $document->payments->find($tax->document_payment_id);
+            self::assertTrue($receipt->exactValue('original_amount')->isEqualTo('0.34'));
+            self::assertTrue($receipt->exactValue('tax_amount')->isEqualTo('0.01'));
+            self::assertTrue($receipt->exactValue('converted_principal')->isEqualTo('3.536'));
+            self::assertTrue($tax->exactValue('base')->isEqualTo('3.54'));
+            self::assertTrue($tax->exactValue('amount')->isEqualTo('0.1062'));
         }
+        self::assertTrue($document->exactBalance()->isZero());
+        self::assertTrue($document->exactValue('total_other_taxes')->isEqualTo('0.2124'));
         $prepared = (new \App\Services\Fiscal\HkaEmissionPreparation())->prepare($document);
         $totals = $prepared->payload['documentoElectronico']['encabezado']['totales'];
         $tax = collect($totals['impuestosSubtotal'])->firstWhere('codigoTotalImp', 'IGTF');
         self::assertSame('0.21', $totals['totalIGTF']);
         self::assertSame($totals['totalIGTF'], $tax['valorTotalImp']);
-        self::assertSame('7.07', $tax['baseImponibleImp']);
+        self::assertSame('7.08', $tax['baseImponibleImp']);
         self::assertSame($prepared->payload, (new \App\Services\Fiscal\HkaEmissionPreparation())->prepare($document->fresh())->payload);
     }
 

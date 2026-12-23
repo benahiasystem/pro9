@@ -5,7 +5,6 @@ use Modules\Template\Helpers\TemplatePdf;
 
 $establishment = $document->establishment;
 $customer = $document->customer;
-$invoice = $document->invoice;
 $document_base = ($document->note) ? $document->note : null;
 $itinerant = $document->itinerant;
 // dd($itinerant->description);
@@ -175,16 +174,9 @@ $safeLogo = \App\CoreFacturalo\Helpers\Template\TemplateHelper::printLogoDataUri
         <tr>
             <td width="120px">FECHA DE EMISIÓN</td>
             <td width="8px">:</td>
-            <td>{{$document->date_of_issue->format('Y-m-d')}} / {{ $document->time_of_issue }}</td>
+            <td>{{$document->date_of_issue->format('Y-m-d')}} / {{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueTime($document->time_of_issue) }}</td>
 
         </tr>
-        @if($invoice)
-        <tr>
-            <td>FECHA VENC.</td>
-            <td width="8px">:</td>
-            <td>{{$invoice->date_of_due->format('Y-m-d')}}</td>
-        </tr>
-        @endif
 
         <tr>
             <td style="vertical-align: top;">CLIENTE</td>

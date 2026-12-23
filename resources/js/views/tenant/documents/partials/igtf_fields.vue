@@ -1,33 +1,35 @@
 <template>
-    <div v-if="!isRecordedReceipt(payment)" class="mt-2">
-        <small v-if="!hideClassification && proposal && proposal.issuer_spe" class="d-block">Emisor: Sujeto Pasivo Especial vigente.</small>
-        <small v-if="proposal && proposal.buyer_spe" class="d-block">Comprador: Sujeto Pasivo Especial vigente. RIF fiscal: {{ proposal.buyer.rif }}</small>
-        <!-- ######## INICIO CAMPOS DE COBRO SIMPLIFICADOS ######## -->
-        <!-- Moneda e intermediación proceden del método seleccionado. -->
-        <!-- ######## FIN CAMPOS DE COBRO SIMPLIFICADOS ######## -->
-        <template v-if="!totalTendered && payment.currency_type_id && payment.currency_type_id !== documentCurrency">
-            <label>Importe recibido para la venta, sin IGTF ({{ payment.currency_type_id }})</label>
-            <el-input v-model="payment.original_amount" @input="clearServerError('original_amount'); convertPrincipal()"/>
-            <small v-if="!documentId" class="d-block">Si hay exceso en efectivo, el vuelto se calcula antes del IGTF.</small>
+    <div v-if="!isRecordedReceipt(payment) && (!errorsOnly || error || serverErrors.length)" class="mt-2">
+        <template v-if="!errorsOnly">
+            <small v-if="!hideClassification && proposal && proposal.issuer_spe" class="d-block">Emisor: Sujeto Pasivo Especial vigente.</small>
+            <small v-if="proposal && proposal.buyer_spe" class="d-block">Comprador: Sujeto Pasivo Especial vigente. RIF fiscal: {{ proposal.buyer.rif }}</small>
+            <!-- ######## INICIO CAMPOS DE COBRO SIMPLIFICADOS ######## -->
+            <!-- Moneda e intermediación proceden del método seleccionado. -->
+            <!-- ######## FIN CAMPOS DE COBRO SIMPLIFICADOS ######## -->
+            <template v-if="!totalTendered && payment.currency_type_id && payment.currency_type_id !== documentCurrency">
+                <label>Importe recibido para la venta, sin IGTF ({{ payment.currency_type_id }})</label>
+                <el-input v-model="payment.original_amount" @input="clearServerError('original_amount'); convertPrincipal()"/>
+                <small v-if="!documentId" class="d-block">Si hay exceso en efectivo, el vuelto se calcula antes del IGTF.</small>
+                <!-- ######## INICIO MONEDA DEL MEDIO DE COBRO ######## -->
+                <small v-if="settledReceived" class="d-block">Se liquidará {{ settledReceived }} {{ payment.currency_type_id }}.</small>
+                <small class="d-block">El importe aplicado corresponde a los centavos recibidos.</small>
+                <!-- ######## FIN MONEDA DEL MEDIO DE COBRO ######## -->
+            </template>
+            <!-- ######## INICIO TASA DOCUMENTAL COMPARTIDA ######## -->
+            <template v-if="!hideRateInput && !useDocumentRate && payment.currency_type_id && (payment.currency_type_id !== documentCurrency || !hasDocumentRate)">
+                <label>Tasa VES por USD</label><el-input v-model="payment.exchange_rate" @input="$emit('receipt-edited'); clearServerError('exchange_rate'); convertPrincipal()"/>
+            </template>
+            <!-- ######## FIN TASA DOCUMENTAL COMPARTIDA ######## -->
             <!-- ######## INICIO MONEDA DEL MEDIO DE COBRO ######## -->
-            <small v-if="settledReceived" class="d-block">Se liquidará {{ settledReceived }} {{ payment.currency_type_id }}.</small>
-            <small class="d-block">El importe aplicado corresponde a los centavos recibidos.</small>
+            <small v-if="payment.currency_type_id === documentCurrency && settledReceived" class="d-block">Se liquidará {{ settledReceived }} {{ payment.currency_type_id }}.</small>
             <!-- ######## FIN MONEDA DEL MEDIO DE COBRO ######## -->
+            <template v-if="igtfEnabled && !hideClassification">
+                <label>Clasificación IGTF</label>
+                <small class="d-block">{{ payment.igtf_status === 'subject' ? 'Sujeto' : 'No aplica' }}</small>
+                <small v-if="payment.igtf_status === 'subject'">{{ totalTendered ? 'El total entregado incluye el IGTF.' : 'El IGTF se cobra adicional al importe neto aplicado.' }}</small>
+            </template>
+            <small v-if="proposal && proposal.retention && proposal.retention.eligible">Retención IVA prevista: {{ proposal.retention.percentage }} %. El saldo se aplica al registrar el comprobante.</small>
         </template>
-        <!-- ######## INICIO TASA DOCUMENTAL COMPARTIDA ######## -->
-        <template v-if="!hideRateInput && !useDocumentRate && payment.currency_type_id && (payment.currency_type_id !== documentCurrency || !hasDocumentRate)">
-            <label>Tasa VES por USD</label><el-input v-model="payment.exchange_rate" @input="$emit('receipt-edited'); clearServerError('exchange_rate'); convertPrincipal()"/>
-        </template>
-        <!-- ######## FIN TASA DOCUMENTAL COMPARTIDA ######## -->
-        <!-- ######## INICIO MONEDA DEL MEDIO DE COBRO ######## -->
-        <small v-if="payment.currency_type_id === documentCurrency && settledReceived" class="d-block">Se liquidará {{ settledReceived }} {{ payment.currency_type_id }}.</small>
-        <!-- ######## FIN MONEDA DEL MEDIO DE COBRO ######## -->
-        <template v-if="igtfEnabled && !hideClassification">
-            <label>Clasificación IGTF</label>
-            <small class="d-block">{{ payment.igtf_status === 'subject' ? 'Sujeto' : 'No aplica' }}</small>
-            <small v-if="payment.igtf_status === 'subject'">{{ totalTendered ? 'El total entregado incluye el IGTF.' : 'El IGTF se cobra adicional al importe neto aplicado.' }}</small>
-        </template>
-        <small v-if="proposal && proposal.retention && proposal.retention.eligible">Retención IVA prevista: {{ proposal.retention.percentage }} %. El saldo se aplica al registrar el comprobante.</small>
         <small v-if="error" class="text-danger">{{ error }}</small>
         <!-- ######## INICIO MONEDA DEL MEDIO DE COBRO ######## -->
         <small v-for="(message, index) in serverErrors" :key="index" class="d-block text-danger">{{ message }}</small>
@@ -41,7 +43,7 @@ import {totalTendered as tenderedForPrincipal, principalFromTendered} from '../.
 import {localPaymentDecision} from '../../../../helpers/local-payment-quote'
 // ######## INICIO CAMPOS DE COBRO SIMPLIFICADOS ########
 export default {
-    props: {hideRateInput: Boolean, localCalculation: Boolean, localContext: {type: Object, default: null}, hideClassification: {type: Boolean, default: false}, totalTendered: {type: Boolean, default: false}, igtfRate: {default: '0'}, settingsVersion: {type: Number, default: 0}, igtfEnabled: {type: Boolean, default: false}, payment: {type: Object, required: true}, paymentMethods: {type: Array, default: () => []}, documentCurrency: {default: 'VES'}, documentRate: {default: null}, useDocumentRate: {type: Boolean, default: false}, customerId: {default: null}, documentId: {default: null}},
+    props: {errorsOnly: Boolean, hideRateInput: Boolean, localCalculation: Boolean, localContext: {type: Object, default: null}, hideClassification: {type: Boolean, default: false}, totalTendered: {type: Boolean, default: false}, igtfRate: {default: '0'}, settingsVersion: {type: Number, default: 0}, igtfEnabled: {type: Boolean, default: false}, payment: {type: Object, required: true}, paymentMethods: {type: Array, default: () => []}, documentCurrency: {default: 'VES'}, documentRate: {default: null}, useDocumentRate: {type: Boolean, default: false}, customerId: {default: null}, documentId: {default: null}},
     data: () => ({proposal: null, error: '', sequence: 0, lastApplied: null, lastTendered: null}),
     created() {
         if (isRecordedReceipt(this.payment)) return

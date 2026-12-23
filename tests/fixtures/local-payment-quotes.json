@@ -1,5 +1,14 @@
 [
   {
+    "name": "IGTF on VES principal before USD cash settlement",
+    "currency": "VES",
+    "due": "4500",
+    "rate": "939.32330000",
+    "payments": [
+      {"currency_type_id": "USD", "payment_method_type_id": "10", "payment": "4500", "original_amount": "5", "tendered_amount": "5"}
+    ]
+  },
+  {
     "name": "60 plus IGTF paid 70",
     "currency": "USD",
     "due": "60",
@@ -331,5 +340,80 @@
       }
     ],
     "igtf_rate": "3.125"
+  },
+  {
+    "name": "invoice reconciles mixed tender and IGTF before returning bolivars",
+    "currency": "VES",
+    "due": "1950",
+    "rate": "937.3539",
+    "payments": [
+      {"currency_type_id": "USD", "payment_method_type_id": "10", "original_amount": "0.71", "tendered_amount": "0.71"},
+      {"currency_type_id": "VES", "payment_method_type_id": "04", "original_amount": "600", "tendered_amount": "600"},
+      {"currency_type_id": "USD", "payment_method_type_id": "10", "original_amount": "1.29", "tendered_amount": "1.29"},
+      {"currency_type_id": "VES", "payment_method_type_id": "04", "original_amount": "25.22", "tendered_amount": "25.22"}
+    ]
+  },
+  {
+    "name": "fractional commercial total preserves bolivar change even with the same payable",
+    "currency": "VES",
+    "due": "1950.00",
+    "commercial_total_exact": {"n": "1949999", "d": "1000"},
+    "rate": "937.3539",
+    "payments": [
+      {"currency_type_id": "USD", "payment_method_type_id": "10", "original_amount": "0.71", "tendered_amount": "0.71"},
+      {"currency_type_id": "VES", "payment_method_type_id": "04", "original_amount": "600", "tendered_amount": "600"},
+      {"currency_type_id": "USD", "payment_method_type_id": "10", "original_amount": "1.29", "tendered_amount": "1.29"},
+      {"currency_type_id": "VES", "payment_method_type_id": "04", "original_amount": "25.22", "tendered_amount": "25.22"}
+    ]
+  },
+  {
+    "name": "cumulative IGTF on a fractional bolivar invoice",
+    "currency": "VES",
+    "due": "0.40",
+    "commercial_total_exact": "0.404",
+    "rate": "0.4",
+    "payments": [{"currency_type_id": "USD", "payment_method_type_id": "10", "original_amount": "1"}]
+  },
+  {
+    "name": "guarantee fund is deducted once from the outstanding balance",
+    "currency": "VES",
+    "due": "1.00",
+    "commercial_total_exact": "1.001",
+    "settlements_exact": {"n":"1","d":"3"},
+    "rate": "1",
+    "payments": [{"currency_type_id": "VES", "payment_method_type_id": "04", "original_amount": "0.50"}]
+  },
+  {
+    "name": "sale note returns mixed payment excess in bolivars",
+    "kind": "80",
+    "currency": "VES",
+    "due": "1950",
+    "rate": "937.3539",
+    "payments": [
+      {
+        "currency_type_id": "USD",
+        "payment_method_type_id": "10",
+        "original_amount": "0.67",
+        "payment": "628.03"
+      },
+      {
+        "currency_type_id": "VES",
+        "payment_method_type_id": "04",
+        "original_amount": "600",
+        "payment": "600"
+      },
+      {
+        "currency_type_id": "USD",
+        "payment_method_type_id": "10",
+        "original_amount": "1.21",
+        "payment": "1134.20"
+      },
+      {
+        "currency_type_id": "VES",
+        "payment_method_type_id": "04",
+        "original_amount": "25.22",
+        "payment": "25.22"
+      }
+    ]
   }
 ]

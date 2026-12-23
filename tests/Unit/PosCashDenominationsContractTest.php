@@ -19,7 +19,7 @@ class PosCashDenominationsContractTest extends TestCase
         self::assertNotFalse($pos);
         self::assertNotFalse($fastPos);
         self::assertStringContainsString('ref="enter_amount"', $payment);
-        self::assertStringContainsString('@input="enterAmount()"', $payment);
+        self::assertStringContainsString('@input="enter_amount = $event; enterAmount()"', $payment);
         self::assertStringContainsString("v-text=\"settlementDifferenceLabel\"", $payment);
         self::assertStringContainsString('{{ settlementDifferenceDisplay }}', $payment);
         self::assertStringContainsString('setAmountCash(amount)', $payment);

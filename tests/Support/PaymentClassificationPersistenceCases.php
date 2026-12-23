@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Models\Tenant\{Cash, BankAccount};
 use App\Services\Payments\{CashLedger, Movement};
+use App\Support\Exact\Decimal as D;
 use Modules\Finance\Models\IncomePayment;
 use Modules\Expense\Models\ExpensePayment;
 
@@ -171,7 +172,7 @@ trait PaymentClassificationPersistenceCases
         self::assertNotSame($oldCash,$changedCash['payments'][0]['cash_id']);
         self::assertSame((string)$newCash->id,$changedCash['payments'][0]['cash_id']);
         self::assertSame(1,$db->table('documents')->count());
-        // The exact header and each converted tax receipt settle independently.
+        // The derived tax receipt covers the change in the rounded total, not a second rounding of the converted tax.
         $db->table('companies')->update(['igtf_rate'=>'3','fiscal_emission_mode'=>'free_form']);
         $fractional=$input;
         $fractional['currency_type_id']='VES';$fractional['exchange_rate_sale']='0.4';
@@ -185,9 +186,17 @@ trait PaymentClassificationPersistenceCases
         $process->mustRun();
         $fractional['expected_calculation']=json_decode($process->getOutput(),true,512,JSON_THROW_ON_ERROR);
         self::assertSame('0.42',$fractional['expected_calculation']['total_with_tax']);
-        self::assertSame('0.01',$fractional['expected_calculation']['balance']);
-        $small=(new \App\CoreFacturalo\Facturalo())->save($fractional)->getDocument();
-        self::assertSame('0.01',\App\Support\Exact\Decimal::represent($small->fresh()->exactBalance()));
+        self::assertSame('0.00',$fractional['expected_calculation']['balance']);
+        $small=(new \App\CoreFacturalo\Facturalo())->save($fractional)->getDocument()->fresh();
+        self::assertTrue($small->exactBalance()->isZero());
+        self::assertTrue($small->exactValue('total_payable')->isEqualTo('0.42'));
+        self::assertTrue($small->exactValue('total_other_taxes')->isEqualTo('0.012'));
+        $principal=$small->payments->whereNull('receipt_parent_id')->first();
+        self::assertTrue($principal->exactValue('payment')->isEqualTo('0.40'));
+        self::assertTrue($principal->exactValue('tax_amount')->isEqualTo('0.03'));
+        $taxReceipt=$small->payments->firstWhere('receipt_parent_id',$principal->id);
+        self::assertTrue($taxReceipt->exactValue('payment')->isEqualTo('0.02'));
+        self::assertTrue(D::readRequired($taxReceipt,'payment_adjustment')->isEqualTo('0.008'));
     }
     // ######## FIN ACEPTACION DE CALCULOS LOCALES ########
     public function test_cash_report_entry_points_authorize_before_reading_other_cash(): void
@@ -11560,6 +11569,16 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(1,$db->table('global_payments')->count());
     }
 
+    private static function assertReceiptVisibility(string $format, string $html, string $text): void
+    {
+        if (in_array($format, ['ticket', 'ticket_58', 'ticket_80'], true)) {
+            self::assertStringNotContainsStringIgnoringCase('Pagos:', $html);
+            self::assertStringNotContainsString($text, $html);
+        } else {
+            self::assertStringContainsString($text, $html, $format);
+        }
+    }
+
     public function test_credit_sale_note_installments_discount_cross_currency_receipt(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture(false);
@@ -11635,8 +11654,8 @@ trait PaymentClassificationPersistenceCases
             ['Plantilla_personalizable','ticket_58'],['Plantilla_personalizable','ticket_80'],['modern-2027','a4'],
             ['modern-2027','ticket'],['modern-2027','ticket_58'],['modern-2027','ticket_80']] as [$template,$format]) {
             $html=(new \App\CoreFacturalo\Template())->pdf($template,'sale_note',\App\Models\Tenant\Company::active(),$printNote,$format,['is_preview'=>false]);
-            self::assertStringContainsString('Recibido USD 5.00',$html,$template.'/'.$format);
-            self::assertStringContainsString('Aplicado VES 50.00',$html,$template.'/'.$format);
+            self::assertReceiptVisibility($format, $html, 'Recibido USD 5.00');
+            self::assertReceiptVisibility($format, $html, 'Aplicado VES 50.00');
             self::assertStringNotContainsString('<h4>COTIZACIÓN</h4>',$html,$template.'/'.$format);
             self::assertStringContainsString('26-11-2026',$html,$template.'/'.$format);
             self::assertStringContainsString('26-12-2026',$html,$template.'/'.$format);
@@ -11644,7 +11663,7 @@ trait PaymentClassificationPersistenceCases
             $installmentHtml=(new \App\CoreFacturalo\Template())->pdf($template,'sale_note',\App\Models\Tenant\Company::active(),$printNote,$format,['is_preview'=>false]);
             self::assertStringContainsString('26-11-2026',$installmentHtml,$template.'/'.$format.' crédito con cuotas');
             self::assertStringContainsString('26-12-2026',$installmentHtml,$template.'/'.$format.' crédito con cuotas');
-            self::assertStringContainsString('Recibido USD 5.00',$installmentHtml,$template.'/'.$format.' crédito con cuotas');
+            self::assertReceiptVisibility($format, $installmentHtml, 'Recibido USD 5.00');
             $printNote->payment_condition_id='02';
             if ($template==='modern-2027' && str_starts_with($format,'ticket')) {
                 self::assertStringNotContainsString('Recibido:</td>',$html);
@@ -11969,7 +11988,9 @@ trait PaymentClassificationPersistenceCases
                 $itemData=(array)$item->item; $itemData['lots']=[]; $itemData['is_set']=$itemData['is_set'] ?? 0; $item->item=$itemData;
             }
             $html=(new \App\CoreFacturalo\Template())->pdf('modern-2027',$type,\App\Models\Tenant\Company::active(),$printDocument,'ticket_58',['is_preview'=>false]);
-            foreach (['26-11-2026','26-12-2026','Recibido USD 5.00','Aplicado VES 50.00'] as $text) self::assertStringContainsString($text,$html,$type);
+            foreach (['26-11-2026','26-12-2026'] as $text) self::assertStringContainsString($text,$html,$type);
+            self::assertReceiptVisibility('ticket_58', $html, 'Recibido USD 5.00');
+            self::assertReceiptVisibility('ticket_58', $html, 'Aplicado VES 50.00');
             $pdf=new \Mpdf\Mpdf(['tempDir'=>sys_get_temp_dir(),'format'=>[56,300],'margin_top'=>0,'margin_right'=>1,'margin_bottom'=>0,'margin_left'=>1,'default_font'=>'arial']);
             $pdf->WriteHTML($html);
             $bytes=$pdf->Output('','S');
@@ -12300,12 +12321,12 @@ trait PaymentClassificationPersistenceCases
             $conditionLabel = $format === 'ticket_58' ? 'CONDICIÓN DE PAGO: Crédito' : 'CONDICIÓN: CRÉDITO';
             self::assertStringContainsString($conditionLabel, $html);
             self::assertStringContainsString('Cuota #1',$html);
-            self::assertStringContainsString('Recibido USD 5.00',$html);
-            self::assertStringContainsString('Aplicado VES 50.00',$html);
+            self::assertReceiptVisibility($format, $html, 'Recibido USD 5.00');
+            self::assertReceiptVisibility($format, $html, 'Aplicado VES 50.00');
             $printDocument->payment_condition_id='03';
             $installmentHtml=(new \App\CoreFacturalo\Template())->pdf($template,'invoice',\App\Models\Tenant\Company::active(),$printDocument,$format,['is_preview'=>false]);
             self::assertStringContainsString('Cuota #1',$installmentHtml,$template.'/'.$format.' crédito con cuotas');
-            self::assertStringContainsString('Recibido USD 5.00',$installmentHtml,$template.'/'.$format.' crédito con cuotas');
+            self::assertReceiptVisibility($format, $installmentHtml, 'Recibido USD 5.00');
             $printDocument->payment_condition_id='02';
             $pdf=new \Mpdf\Mpdf(['tempDir'=>sys_get_temp_dir(),'format'=>[$format==='ticket_50' ? 50 : 56,250],
                 'margin_top'=>0,'margin_right'=>1,'margin_bottom'=>0,'margin_left'=>1,'default_font'=>'arial']);
@@ -12330,13 +12351,13 @@ trait PaymentClassificationPersistenceCases
             // Exercise local paper templates without bypassing the digital HKA route guard.
             if (in_array($format,['a4','a5'],true)) $renderDocument->fiscal_emission_mode='free_form';
             $html=(new \App\CoreFacturalo\Template())->pdf($template,'invoice',\App\Models\Tenant\Company::active(),$renderDocument,$format,['is_preview'=>false]);
-            self::assertStringContainsString('Recibido USD 5.00',$html,$view);
-            self::assertStringContainsString('Aplicado VES 50.00',$html,$view);
+            self::assertReceiptVisibility($format, $html, 'Recibido USD 5.00');
+            self::assertReceiptVisibility($format, $html, 'Aplicado VES 50.00');
             self::assertStringContainsString('26-11-2026',$html,$view);
             $renderDocument->payment_condition_id='03';
             $installmentHtml=(new \App\CoreFacturalo\Template())->pdf($template,'invoice',\App\Models\Tenant\Company::active(),$renderDocument,$format,['is_preview'=>false]);
             self::assertStringContainsString('26-11-2026',$installmentHtml,$view.' crédito con cuotas');
-            self::assertStringContainsString('Recibido USD 5.00',$installmentHtml,$view.' crédito con cuotas');
+            self::assertReceiptVisibility($format, $installmentHtml, 'Recibido USD 5.00');
             $renderDocument->payment_condition_id='02';
             if ($template==='modern-2027' && str_starts_with($format,'ticket')) {
                 self::assertStringNotContainsString('Recibido:</td>',$html,$view);
@@ -12791,7 +12812,7 @@ trait PaymentClassificationPersistenceCases
                   ] as $template=>$formats) {
             foreach ($formats as $format) {
                 $html=(new \App\CoreFacturalo\Template())->pdf($template,'sale_note',\App\Models\Tenant\Company::active(),$note->fresh(),$format,['is_preview'=>false]);
-                self::assertStringContainsString('Vuelto USD 6.80',$html,"$template $format");
+                self::assertReceiptVisibility($format, $html, 'Vuelto USD 6.80');
                 self::assertStringNotContainsString('VUELTO:',$html,"$template $format no mezcla monedas");
             }
         }
@@ -12872,6 +12893,57 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('52800',CashLedger::report($cash)['balances_by_currency']['VES']['final_balance']);
     }
     // ######## FIN MONEDA DEL MEDIO DE COBRO ########
+
+    /** @dataProvider posSaleNoteChangeChannels */
+    public function test_pos_sale_note_records_gross_income_and_change_outflow_in_the_same_cash_session(bool $createdFromPos, bool $garage): void
+    {
+        [$db, $app, $input] = $this->bootHkaFixture();
+        $company = \App\Models\Tenant\Company::firstOrFail();
+        $company->forceFill(['igtf_enabled'=>true, 'igtf_rate'=>'3'])->save();
+        \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
+        $cash = Cash::where('user_id', $input['user_id'])->where('state', true)->firstOrFail();
+        $input['items'][0]['quantity'] = '1';
+        $input['items'][0]['unit_price'] = '1950';
+        $input = array_replace($input, ['id'=>null, 'series'=>'NV01', 'document_type_id'=>'80', 'prefix'=>'NV',
+            'created_from_pos'=>$createdFromPos, 'separate_cash_change'=>$garage, 'currency_type_id'=>'VES', 'exchange_rate_sale'=>'937.3539',
+            'payments'=>array_map(fn ($row) => [
+                'date_of_payment'=>'2026-09-10', 'payment_destination_id'=>'cash', 'exchange_rate'=>'937.3539',
+                'currency_type_id'=>$row[0], 'payment_method_type_id'=>$row[0] === 'USD' ? '10' : '01',
+                'original_amount'=>$row[1], 'payment'=>$row[2],
+            ], [['VES','600','600'], ['USD','0.71','665.52'], ['USD','1.29','1209.19'], ['VES','25.22','25.22']]),
+        ]);
+        $controller = $this->getMockBuilder(\App\Http\Controllers\Tenant\SaleNoteController::class)->onlyMethods(['createPdf'])->getMock();
+        $result = $controller->storeWithData($input);
+        self::assertTrue($result['success'], $result['message'] ?? '');
+        $note = \App\Models\Tenant\SaleNote::findOrFail($result['data']['id']);
+        self::assertSame($createdFromPos, (bool)$note->created_from_pos);
+        $receipt = $note->payments()->orderBy('id')->firstOrFail();
+        self::assertSame(['50.07','549.93'], [$receipt->original_amount, $receipt->change]);
+        self::assertTrue($note->exactValue('total_other_taxes')->isZero());
+        self::assertSame('1950', $note->total_payable);
+        $outflow = $receipt->change_disbursement_movement()->sole();
+        self::assertSame(['income','600','0'], array_values(array_intersect_key(
+            Movement::row($receipt->global_payment), array_flip(['direction','amount','tax']))));
+        self::assertSame(['egress','549.93','0'], array_values(array_intersect_key(
+            Movement::row($outflow), array_flip(['direction','amount','tax']))));
+        self::assertSame($cash->id, $outflow->cash_session_id);
+        $report = CashLedger::report($cash);
+        self::assertSame(['625.22','549.93','75.29'], array_values(array_intersect_key(
+            $report['balances_by_currency']['VES'], array_flip(['income','egress','final_balance']))));
+        self::assertSame('2', $report['balances_by_currency']['USD']['final_balance']);
+
+        $note->state_type_id = '11';
+        $note->save();
+        self::assertNull(Movement::row($outflow->fresh()));
+        self::assertNull(Movement::row($receipt->global_payment->fresh()));
+        $db->transaction(fn () => $receipt->delete());
+        self::assertArrayHasKey('reversal', $outflow->fresh()->report_context);
+    }
+
+    public static function posSaleNoteChangeChannels(): array
+    {
+        return ['POS' => [true, false], 'Garage' => [false, true]];
+    }
 
     public function test_invoice_fully_returned_cash_keeps_gross_receipt_and_change_movements(): void
     {
@@ -12994,6 +13066,33 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('0', CashLedger::report($cash)['balances_by_currency']['USD']['final_balance']);
     }
 
+    public function test_ves_invoice_igtf_is_exact_before_dollar_cash_settlement(): void
+    {
+        [$db, $app, $input] = $this->bootHkaFixture();
+        $db->table('configurations')->update(['auto_send_hka'=>false]);
+        $company = \App\Models\Tenant\Company::firstOrFail();
+        $company->forceFill(['fiscal_emission_mode'=>'free_form', 'igtf_enabled'=>true, 'igtf_rate'=>'3'])->save();
+        \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
+        $input['currency_type_id'] = 'VES';
+        $input['exchange_rate_sale'] = '939.32330000';
+        $input['items'][0]['quantity'] = '1';
+        $input['items'][0]['unit_price'] = '4500';
+        $input['payments'] = [[
+            'date_of_payment'=>'2026-09-10', 'currency_type_id'=>'USD', 'payment_method_type_id'=>'10',
+            'exchange_rate'=>$input['exchange_rate_sale'], 'payment'=>'4500', 'original_amount'=>'5',
+            'tendered_amount'=>'5', 'payment_destination_id'=>'cash', 'operation_key'=>(string) \Illuminate\Support\Str::uuid(),
+        ]];
+        $document = (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
+        $tax = $document->taxes()->where('tax_kind', 'IGTF')->sole();
+        self::assertTrue($tax->exactValue('base')->isEqualTo('4500'));
+        self::assertTrue($tax->exactValue('amount')->isEqualTo('135'));
+        self::assertTrue($document->exactValue('total_payable')->isEqualTo('4635'));
+        self::assertTrue($document->exactBalance()->isZero());
+        $derived = $document->payments()->whereNotNull('receipt_parent_id')->sole();
+        self::assertTrue($derived->exactValue('original_amount')->isEqualTo('0.14'));
+        self::assertTrue($derived->exactValue('payment_adjustment')->isEqualTo('3.494738'));
+    }
+
     public function test_invoice_dollar_change_can_leave_cash_and_a_bolivar_bank_account(): void
     {
         [$db,$app,$input]=$this->bootHkaFixture();
@@ -13073,6 +13172,88 @@ trait PaymentClassificationPersistenceCases
         self::assertNull(Movement::row($change->fresh()->global_payment));
         self::assertSame('0',$finance->getBalanceByBankAcounts(collect([$account->fresh()]),'VES')->first()['balance']);
     }
+
+    // ######## INICIO VUELTO MIXTO REGISTRADO EN CAJA ########
+    /** @dataProvider mixedInvoiceCashChangeCases */
+    public function test_mixed_invoice_records_exact_bolivar_change_in_cash(
+        string $firstUsd, string $lastUsd, string $total, string $change, string $netCash, array $cashBalances, array $combinedBalances,
+        string $unitPrice = '1950'
+    ): void
+    {
+        [$db, $app, $input] = $this->bootHkaFixture();
+        $db->table('configurations')->update(['auto_send_hka'=>false]);
+        $company = \App\Models\Tenant\Company::firstOrFail();
+        $company->forceFill(['fiscal_emission_mode'=>'free_form', 'igtf_enabled'=>true, 'igtf_rate'=>'3'])->save();
+        \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
+        $cash = Cash::where('user_id', $input['user_id'])->where('state', true)->firstOrFail();
+        $input['currency_type_id'] = 'VES';
+        $input['exchange_rate_sale'] = '937.3539';
+        $input['items'][0]['quantity'] = '1';
+        $input['items'][0]['unit_price'] = $unitPrice;
+        $input['payments'] = array_map(fn ($tender) => [
+            'date_of_payment'=>'2026-09-10', 'currency_type_id'=>$tender[0],
+            'payment_method_type_id'=>$tender[0] === 'USD' ? '10' : '01',
+            'exchange_rate'=>'937.3539', 'payment'=>$tender[1], 'original_amount'=>$tender[1],
+            'tendered_amount'=>$tender[1], 'payment_destination_id'=>'cash',
+            'operation_key'=>(string) \Illuminate\Support\Str::uuid(),
+        ], [['USD',$firstUsd], ['VES','600'], ['USD',$lastUsd], ['VES','25.22']]);
+
+        if (!\Illuminate\Http\Request::hasMacro('validate')) {
+            \Illuminate\Http\Request::macro('validate', function (array $rules) { return validator($this->all(), $rules)->validate(); });
+        }
+        $quote = (new \App\Http\Controllers\Tenant\DocumentPaymentQuoteController())(
+            \Illuminate\Http\Request::create('/documents/payment-quote', 'POST', [
+                'currency_type_id'=>'VES', 'exchange_rate_sale'=>$input['exchange_rate_sale'],
+                'principal_due'=>'1950.00', 'commercial_total_exact'=>D::fraction($unitPrice), 'payments'=>$input['payments'],
+            ])
+        )['data'];
+        self::assertSame($total, $quote['total_with_tax']);
+        self::assertSame('0.00', $quote['balance']);
+        self::assertSame($change, D::represent($quote['payments'][1]['change']));
+
+        $document = (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
+        $receipts = $document->payments()->whereNull('receipt_parent_id')->orderBy('id')->get();
+        self::assertCount(4, $receipts);
+        self::assertSame($change, \App\Support\Exact\Decimal::represent($receipts[1]->change));
+        self::assertSame($netCash, Movement::row($receipts[1]->global_payment)['amount']);
+        self::assertSame('VES', Movement::row($receipts[1]->global_payment)['currency_type_id']);
+        self::assertTrue($receipts[1]->global_payment->destination->is($cash));
+        self::assertSame([$firstUsd,$lastUsd], [
+            Movement::row($receipts[0]->global_payment)['amount'],
+            Movement::row($receipts[2]->global_payment)['amount'],
+        ]);
+        $balances = CashLedger::report($cash)['balances_by_currency'];
+        self::assertSame($cashBalances, [$balances['VES']['final_balance'], $balances['USD']['final_balance']]);
+        self::assertSame($total, \App\Support\Exact\Decimal::represent($document->total_payable, 2, true));
+        self::assertTrue($document->exactBalance()->isZero());
+
+        // The invoicing screen sends the default cash disbursement explicitly.
+        foreach ($input['payments'] as &$payment) $payment['operation_key'] = (string) \Illuminate\Support\Str::uuid();
+        unset($payment);
+        $input['payments'][1]['change_disbursements'] = [['payment_method_type_id'=>'01', 'amount'=>$quote['payments'][1]['change']]];
+        $document = (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
+        $receipts = $document->payments()->whereNull('receipt_parent_id')->orderBy('id')->get();
+        $outflows = $receipts->flatMap(fn ($receipt) => $receipt->change_disbursements()->get());
+        self::assertCount(1, $outflows);
+        $outflow = $outflows->first()->global_payment;
+        $movement = Movement::row($outflow);
+        self::assertSame(['egress','VES',$change], [$movement['direction'], $movement['currency_type_id'], $movement['amount']]);
+        self::assertSame(Cash::class, $outflow->destination_type);
+        self::assertSame((int) $cash->id, (int) $outflow->destination_id);
+        $balances = CashLedger::report($cash)['balances_by_currency'];
+        self::assertSame($combinedBalances, [$balances['VES']['final_balance'], $balances['USD']['final_balance']]);
+        self::assertTrue($document->exactBalance()->isZero());
+    }
+
+    public static function mixedInvoiceCashChangeCases(): array
+    {
+        return [
+            'exact change' => ['0.55', '1.02', '1992.74', '100', '500', ['525.22', '1.57'], ['1050.44', '3.14']],
+            'one cent of conversion rounding' => ['0.71', '1.29', '2004.55', '493.69', '106.31', ['131.53', '2'], ['263.06', '4']],
+            'same payable with fractional commercial total' => ['0.71', '1.29', '2004.55', '493.68', '106.32', ['131.54', '2'], ['263.08', '4'], '1949.999'],
+        ];
+    }
+    // ######## FIN VUELTO MIXTO REGISTRADO EN CAJA ########
 
     public function test_invoice_default_cash_change_leaves_the_open_general_cash_register(): void
     {

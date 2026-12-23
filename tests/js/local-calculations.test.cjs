@@ -117,8 +117,27 @@ test('the exact invoice header and converted IGTF settle to the same cents as pe
     const {load}=runtime(),{localPaymentQuote}=load('resources/js/helpers/local-payment-quote.js')
     const quote=localPaymentQuote({currency_type_id:'VES',exchange_rate_sale:'0.4',principal_due:'0.40',commercial_total_exact:'0.404',payments:[
         {date_of_payment:'2026-09-10',payment_method_type_id:'10',currency_type_id:'USD',original_amount:'1',payment:'0.40',exchange_rate:'0.4'}]},context,context.methods)
-    assert.equal(quote.total_with_tax,'0.42');assert.equal(quote.balance,'0.01')
+    assert.equal(quote.total_with_tax,'0.42');assert.equal(quote.balance,'0.00')
+    assert.equal(quote.payments[0].tax_amount,'0.03')
+    assert.equal(quote.tax_adjustment,'0.008')
     assert.deepEqual({...quote.total_with_tax_exact},{n:'52',d:'125'})
+})
+test('remote draft quotes preserve the commercial fraction and exclude it from later payments',()=>{
+    const {load}=runtime(),{fiscalQuoteRequest}=load('resources/js/mixins/fiscal-payment-settings.js').default.methods
+    const payments=[{date_of_payment:'2026-09-10',payment_method_type_id:'10',currency_type_id:'USD',original_amount:'1',payment:'0.40',exchange_rate:'0.4'}]
+    const form={currency_type_id:'VES',exchange_rate_sale:'0.4',total:'0.404',total_payable:'0.40',payments,
+        calculation_snapshot:{version:1,values:{total:{n:'101',d:'250'}}},guarantee_fund:{amount:'0.01'}}
+    const draft=fiscalQuoteRequest.call({form,payment_method_types:context.methods},payments)
+    assert.equal(draft.principal_due,'0.40')
+    assert.deepEqual({...draft.commercial_total_exact},{n:'101',d:'250'})
+    assert.deepEqual({...draft.settlements_exact},{n:'1',d:'100'})
+    const converted=fiscalQuoteRequest.call({form:{total:'99'},document:{...form,total_payable:null},payment_method_types:context.methods},payments)
+    assert.equal(converted.principal_due,'0.40')
+    assert.deepEqual({...converted.commercial_total_exact},{n:'101',d:'250'})
+    const later=fiscalQuoteRequest.call({documentId:1,records:payments,form,payment_method_types:context.methods},payments)
+    assert.equal(later.document_id,1)
+    assert.equal('commercial_total_exact' in later,false)
+    assert.equal('settlements_exact' in later,false)
 })
 test('editing an existing invoice keeps the legacy settings object initialized',()=>{
     const {load}=runtime(),mixin=load('resources/js/mixins/fiscal-payment-settings.js').default

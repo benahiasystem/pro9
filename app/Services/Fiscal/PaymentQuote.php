@@ -21,7 +21,8 @@ final class PaymentQuote
      * @param BigRational|float|int|string $payable Stored exact balance or decimal draft amount.
      * @param callable(string): array $issuerAt
      */
-    public static function calculate(array $payments, string $currency, $documentRate, $payable, callable $issuerAt, bool $enabled, $rate, bool $later = false): array
+    public static function calculate(array $payments, string $currency, $documentRate, $payable, callable $issuerAt,
+        bool $enabled, $rate, bool $later = false, ?BigRational $commercialTotal = null, ?BigRational $settlements = null): array
     {
         $normalized = [];
         foreach (array_values($payments) as $row) {
@@ -58,7 +59,13 @@ final class PaymentQuote
             $payable = D::of(D::input($payable, 'principal_due'));
         }
         if ($payable->isNegative()) FiscalAmounts::error('principal_due', 'El saldo no puede ser negativo.');
-        if (!$later) $normalized = ReceiptChange::apply($normalized, $payable, $currency);
+        if ($commercialTotal !== null && ($later || $commercialTotal->isNegative() || !$payable->isEqualTo(D::represent($commercialTotal, 2)))) {
+            FiscalAmounts::error('commercial_total_exact', 'El total comercial debe coincidir con el importe liquidable del borrador.');
+        }
+        if ($settlements !== null && ($commercialTotal === null || $settlements->isNegative() || $settlements->isGreaterThan($payable))) {
+            FiscalAmounts::error('settlements_exact', 'El importe aplicado debe estar dentro del total liquidable del borrador.');
+        }
+        if (!$later) $normalized = ReceiptChange::apply($normalized, $payable, $currency, $commercialTotal);
 
         $result = [];
         $taxDocument = D::of(0);
@@ -81,7 +88,10 @@ final class PaymentQuote
             $row = array_merge($row, $values);
             $applied = $applied->plus(D::readRequired($values, 'payment'));
             $tax = D::readRequired($row, 'tax_amount');
-            $taxDocument = $taxDocument->plus(D::convert($tax, $row['currency_type_id'], $currency, $row['exchange_rate']));
+            $documentTax = $later
+                ? D::convert($tax, $row['currency_type_id'], $currency, $row['exchange_rate'])
+                : FiscalAmounts::invoiceIgtf($values, $rate, $currency);
+            $taxDocument = $taxDocument->plus($documentTax);
             if (!$reused) {
                 $money = $row['currency_type_id'];
                 $net = D::readRequired($row, 'original_amount')->plus($tax);
@@ -105,8 +115,9 @@ final class PaymentQuote
         }
         return ['payments'=>$result, 'principal_due'=>D::represent($payable, 2, true),
             'principal_applied'=>D::represent($applied, 2, true), 'tax_in_document_currency'=>D::represent($taxDocument, 2, true),
-            'total_with_tax'=>D::represent($payable->plus($taxDocument), 2, true),
-            'balance'=>D::represent(D::max(0, $payable->minus($applied)), 2, true),
+            'total_with_tax'=>D::represent(($commercialTotal ?? $payable)->plus($taxDocument), 2, true),
+            // The tax receipt covers the increase in the rounded invoice total.
+            'balance'=>D::represent(D::max(0, $payable->minus($applied)->minus($settlements ?? 0)), 2, true),
             'received_by_currency'=>array_map(fn ($amount)=>D::represent($amount, 2, true), $received),
             'tendered_by_currency'=>array_map(fn ($amount)=>D::represent($amount, 2, true), $tendered), 'can_submit'=>true];
     }

@@ -20,7 +20,7 @@ const extract = name => {
         isExactPositive,
         isExactPositiveInteger,
         posInvoiceQuantityError: () => null,
-        withoutDraftRetentions: value => value,
+        withoutDraftRetentions: load(path.resolve('resources/js/helpers/document-creation.js')).withoutDraftRetentions,
     })
 }
 

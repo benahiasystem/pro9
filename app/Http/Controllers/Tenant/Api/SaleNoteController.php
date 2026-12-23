@@ -4,6 +4,7 @@
 
 namespace App\Http\Controllers\Tenant\Api;
 
+use App\CoreFacturalo\TicketPdf;
 use App\Http\Controllers\Tenant\EmailController;
 use App\Models\Tenant\Configuration;
 use App\Models\Tenant\Establishment as EstablishmentModel;
@@ -513,66 +514,17 @@ class SaleNoteController extends Controller
 
         $html = $template->pdf($base_template, 'sale_note', $this->company, $this->document, $format_pdf);
 
-        if (($format_pdf === 'ticket') or ($format_pdf === 'ticket_58')) {
-            $width = ($format_pdf === 'ticket_58') ? 56 : 78;
-            if (config('tenant.enabled_template_ticket_80')) {
-                $width = 76;
-            }
-
-            $company_logo = ($this->company->logo) ? 40 : 0;
-            $company_name = (strlen($this->company->name) / 20) * 10;
-            $company_address = (strlen($this->document->establishment->address) / 30) * 10;
-            $company_number = $this->document->establishment->telephone != '' ? '10' : '0';
-            $customer_name = strlen($this->document->customer->name) > '25' ? '10' : '0';
-            $customer_address = (strlen((string) ($this->document->customer->address ?? '')) / 200) * 10;
-            $p_order = $this->document->purchase_order != '' ? '10' : '0';
-
-            $total_exportation = $this->document->total_exportation != '' ? '10' : '0';
-            $total_free = $this->document->total_free != '' ? '10' : '0';
-            $total_unaffected = $this->document->total_unaffected != '' ? '10' : '0';
-            $total_exonerated = $this->document->total_exonerated != '' ? '10' : '0';
-            $total_taxed = $this->document->total_taxed != '' ? '10' : '0';
-            $quantity_rows = count($this->document->items);
-            $payments = $this->document->payments()->count() * 2;
-
-            $extra_by_item_description = 0;
-            $discount_global = 0;
-            foreach ($this->document->items as $it) {
-                if (strlen($it->item->description) > 100) {
-                    $extra_by_item_description += 24;
-                }
-                if ($it->discounts) {
-                    $discount_global = $discount_global + 1;
-                }
-            }
-            $legends = $this->document->legends != '' ? '10' : '0';
-
-            $pdf = new Mpdf([
+        if (in_array($format_pdf, ['ticket', 'ticket_58', 'ticket_80'], true)) {
+            $width = TicketPdf::saleNoteWidth($format_pdf);
+            $ticketConfig = [
                 'mode' => 'utf-8',
-                'format' => [
-                    $width,
-                    40 +
-                    (($quantity_rows * 8) + $extra_by_item_description) +
-                    ($discount_global * 3) +
-                    $company_logo +
-                    $payments +
-                    $company_name +
-                    $company_address +
-                    $company_number +
-                    $customer_name +
-                    $customer_address +
-                    $p_order +
-                    $legends +
-                    $total_exportation +
-                    $total_free +
-                    $total_unaffected +
-                    $total_exonerated +
-                    $total_taxed],
+                'format' => [$width, 200 + 20 * count($this->document->items)],
                 'margin_top' => 0,
                 'margin_right' => 2,
                 'margin_bottom' => 0,
                 'margin_left' => 2
-            ]);
+            ];
+            $pdf = new Mpdf($ticketConfig);
         } elseif ($format_pdf === 'a5') {
             $company_name = (strlen($this->company->name) / 20) * 10;
             $company_address = (strlen($this->document->establishment->address) / 30) * 10;
@@ -671,12 +623,17 @@ class SaleNoteController extends Controller
         }
 
 
-        $pdf->WriteHTML($stylesheet, HTMLParserMode::HEADER_CSS);
-        $pdf->WriteHTML($html, HTMLParserMode::HTML_BODY);
-
-        if (config('tenant.pdf_template_footer')) {
-            $html_footer = $template->pdfFooter($base_template, $this->document);
-            $pdf->SetHTMLFooter($html_footer);
+        $footer = config('tenant.pdf_template_footer')
+            ? $template->pdfFooter($base_template, $this->document)
+            : null;
+        if (isset($ticketConfig)) {
+            $pdf = TicketPdf::saleNote($pdf, $ticketConfig, $stylesheet, $html, $footer);
+        } else {
+            $pdf->WriteHTML($stylesheet, HTMLParserMode::HEADER_CSS);
+            $pdf->WriteHTML($html, HTMLParserMode::HTML_BODY);
+            if ($footer !== null) {
+                $pdf->SetHTMLFooter($footer);
+            }
         }
 
         $this->uploadFile($this->document->filename, $pdf->output('', 'S'), 'sale_note');

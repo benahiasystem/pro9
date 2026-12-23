@@ -45,6 +45,12 @@ class SaleNotePayment extends ModelTenant
         return $this->morphOne(GlobalPayment::class, 'payment');
     }
 
+    public function change_disbursement_movement()
+    {
+        return $this->hasOne(GlobalPayment::class, 'payment_id')
+            ->where('payment_type', SaleNoteChangeDisbursement::class);
+    }
+
     public function associated_record_payment()
     {
         return $this->belongsTo(SaleNote::class, 'sale_note_id');
@@ -85,6 +91,7 @@ class SaleNotePayment extends ModelTenant
      */
     public function getRowResourceCashPayment()
     {
+        $splitChange = $this->calculation_snapshot['cash_change_disbursement'] ?? false;
         return [
             'type' => 'sale_note',
             'type_transaction' => 'income',
@@ -93,10 +100,11 @@ class SaleNotePayment extends ModelTenant
             'number_full' => $this->associated_record_payment->number_full,
             'acquirer_name' => $this->associated_record_payment->customer->name,
             'acquirer_number' => $this->associated_record_payment->customer->number,
-            'currency_type_id' => $this->associated_record_payment->currency_type_id,
+            'currency_type_id' => $splitChange ? $this->currency_type_id : $this->associated_record_payment->currency_type_id,
             'document_type_description' => $this->associated_record_payment->getDocumentTypeDescription(),
             'payment_method_type_id' => $this->payment_method_type_id,
-            'payment' => $this->associated_record_payment->isVoidedOrRejected() ? 0 : $this->payment,
+            'payment' => $this->associated_record_payment->isVoidedOrRejected() ? 0 : ($splitChange
+                ? \App\Support\Exact\Decimal::represent($this->exactValue('tendered_original_amount')) : $this->payment),
         ];
     }
 
@@ -237,13 +245,19 @@ class SaleNotePayment extends ModelTenant
         if(!$this->associated_record_payment->isVoidedOrRejected())
         {
             $total = $this->associated_record_payment->total;
-            $change = $this->change ?? 0;
             $payment = $this->payment;
-            $payment_for_calculate = $this->payment;
+            $change = $this->change ?? 0;
+            $payment_for_calculate = $payment;
 
             if(!$this->associated_record_payment->hasNationalCurrency())
             {
-                $payment_for_calculate = $this->associated_record_payment->generalConvertValueToPen($this->payment, $this->associated_record_payment->exchange_rate_sale);
+                $payment_for_calculate = $this->associated_record_payment->generalConvertValueToPen($payment, $this->associated_record_payment->exchange_rate_sale);
+            }
+            if ($this->calculation_snapshot['cash_change_disbursement'] ?? false) {
+                $payment = \App\Support\Exact\Decimal::represent($this->exactValue('payment')->plus($this->exactValue('change')));
+                $cashChange = \App\Support\Exact\Decimal::convert($this->exactValue('received_change'), $this->currency_type_id, 'VES', $this->exchange_rate);
+                $payment_for_calculate = \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::of($payment_for_calculate)->plus($cashChange));
+                $change = 0;
             }
         }
 

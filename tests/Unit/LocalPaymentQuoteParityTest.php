@@ -28,7 +28,7 @@ class LocalPaymentQuoteParityTest extends \Tests\TestCase
                     $original=D::of(D::represent($row['original_amount'],2));
                     return array_replace($row,['payment'=>D::represent(D::convert($original,$row['currency_type_id'],$case['currency'],$row['exchange_rate']),2)]);
                 },$rows);
-                $allocated = TenderAllocation::calculate($case['due'],$prepared,['10','04']);
+                $allocated = TenderAllocation::calculate($case['due'],$prepared,['10','04'],$case['currency']);
                 foreach ($allocated as $j=>$row) {
                     $change=D::convert($row['change'],$case['currency'],$row['currency_type_id'],$row['exchange_rate']);
                     self::assertSame(D::represent($change,2,true),$local[$i]['quote']['payments'][$j]['change'],$case['name']);
@@ -37,7 +37,9 @@ class LocalPaymentQuoteParityTest extends \Tests\TestCase
                 continue;
             }
             try {
-                $quote=PaymentQuote::calculate($rows,$case['currency'],$case['rate'],$case['due'],fn()=>SpeProfiles::profile(['spe'=>$case['issuer_spe'] ?? true]),$case['enabled'] ?? true,$case['igtf_rate'] ?? '3');
+                $quote=PaymentQuote::calculate($rows,$case['currency'],$case['rate'],$case['due'],fn()=>SpeProfiles::profile(['spe'=>$case['issuer_spe'] ?? true]),$case['enabled'] ?? true,$case['igtf_rate'] ?? '3',false,
+                    isset($case['commercial_total_exact']) ? D::inputRational($case['commercial_total_exact']) : null,
+                    isset($case['settlements_exact']) ? D::inputRational($case['settlements_exact']) : null);
                 $quote += ['igtf_enabled'=>$case['enabled'] ?? true,'igtf_rate'=>$case['igtf_rate'] ?? '3'];
                 $quote['payments']=array_map(fn($row)=>$row+['payment_exact'=>D::fraction($row['payment'])],$quote['payments']);
                 self::assertArrayNotHasKey('error',$local[$i],$case['name']);

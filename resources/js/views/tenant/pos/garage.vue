@@ -26,7 +26,7 @@
                     ></el-switch>
                 </h2>
             </div>
-            <div class="col-md-4 d-flex justify-content-center align-items-center gap-2">
+            <div class="col-md-4 d-flex justify-content-end align-items-center gap-2">
                 <h2 class="px-0">
                     <el-tooltip
                         class="item"
@@ -95,26 +95,17 @@
                     </el-tooltip>
                 </h2>
             </div>
-            <div class="col-md-4" v-if="currency_types.length && (canChangeDocumentCurrency || posRateUnavailable)">
-                <div class="pull-right h-100 d-flex align-items-center">
-                    <p class="pr-3 m-0 exchange-currency">
-                        T.C.
-                        <span>Bs. {{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }}</span> <button v-if="currency_types.length && posRateUnavailable" type="button" class="btn btn-sm btn-default" @click="changeExchangeRate">Actualizar tasa</button> <span v-if="canChangeDocumentCurrency">Cambiar Moneda</span>
-                        <a v-if="canChangeDocumentCurrency"
-                            class="btn btn-sm btn-default"
-                            @click="selectCurrencyType"
-                        >
-                            <template v-if="form.currency_type_id == 'VES'">
-                                <strong>Bs.</strong>
-                            </template>
-                            <template v-else>
-                                <strong>$</strong>
-                            </template>
-                            <!-- <i class="fa fa-usd" aria-hidden="true"></i> -->
-                        </a>
-                    </p>
+            <!-- ######## INICIO TASA EN CABECERA GARAGE ######## -->
+            <div class="col-md-4 d-flex justify-content-end align-items-center">
+                <div class="garage-toolbar-rate d-flex flex-wrap justify-content-end align-items-center gap-2 py-1">
+                    <span>Tasa VES por USD <strong>{{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }}</strong></span>
+                    <button v-if="currency_types.length && posRateUnavailable" type="button" class="btn btn-sm btn-default" @click="changeExchangeRate">Actualizar tasa</button>
+                    <button v-if="canChangeDocumentCurrency" type="button" class="btn btn-sm btn-default" @click="selectCurrencyType">
+                        Cambiar moneda · {{ form.currency_type_id === 'VES' ? 'Bs.' : '$' }}
+                    </button>
                 </div>
             </div>
+            <!-- ######## FIN TASA EN CABECERA GARAGE ######## -->
         </div>
 
         <div
@@ -672,7 +663,7 @@
             >
                 <!-- ── TOP: Tipo documento + cliente ── -->
                 <div class="fp-top-header">
-                    <div class="fp-doc-tabs d-flex align-items-start px-1 py-1">
+                    <div class="fp-doc-tabs d-flex align-items-start px-1 py-1" role="group" aria-label="Tipo de comprobante">
                         <div
                             v-for="tab in docTypeTabsAvailable"
                             :key="tab.id"
@@ -680,7 +671,8 @@
                             :class="{'active': form.document_type_id === tab.id}"
                         >
                             <button
-                                class="fp-doc-tab w-100"
+                                type="button" class="fp-doc-tab w-100"
+                                :aria-pressed="form.document_type_id === tab.id ? 'true' : 'false'"
                                 :class="{'active': form.document_type_id === tab.id}"
                                 @click="setDocType(tab.id)"
                             >{{ tab.label }}</button>
@@ -905,6 +897,24 @@
     </div>
 </template>
 <style>
+/* ######## INICIO TASA Y SELECTOR GARAGE ######## */
+.garage .garage-toolbar-rate {
+    font-size: 14px;
+    margin-inline-end: 1.25rem;
+    text-align: end;
+}
+
+.garage .garage-toolbar-rate strong {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+.garage .fp-doc-tabs .fp-doc-tab[aria-pressed="false"] {
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+}
+/* ######## FIN TASA Y SELECTOR GARAGE ######## */
 .el-select-dropdown__item.hover {
     /* background-color: red; */
     background-color: var(--tq-accent-color-muted);

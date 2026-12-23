@@ -13,6 +13,7 @@
     @endforeach
     @endif
     {{-- ######## FIN IGTF EN TOTALES DEL TICKET ######## --}}
+    @if($document->document_type_id !== '01')
     @foreach($document->payments->whereNull('receipt_parent_id')->whereNull('reversed_at') as $payment)
     @if($payment->currency_type_id !== $document->currency_type_id || \App\Support\Exact\Decimal::read($payment, 'tax_amount')->isPositive())
     @if($payment->original_amount !== null)
@@ -28,6 +29,7 @@
     <tr><td>Principal aplicado ({{ $document->currency_type_id }})</td><td style="text-align:right">{{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::read($payment, 'payment'), 2) }}</td></tr>
     @endif
     @endforeach
+    @endif
     @foreach($document->received_retentions as $retention)
     @if(\App\Support\Exact\Decimal::read($retention, 'applied_amount')->isPositive())
     <tr><td>Retención {{ $retention->tax_kind }} — {{ $retention->voucher_number }}</td><td style="text-align:right">{{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::read($retention, 'applied_amount'), 2) }}</td></tr>

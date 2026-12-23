@@ -17,12 +17,13 @@ function runtime() {
         const exports = {};
         cache.set(file, exports);
         vm.runInNewContext(babel.transformSync(source, {configFile:false, babelrc:false,
-            plugins:['@babel/plugin-transform-modules-commonjs']}).code, {exports, headers_token:{}, moment:require('moment'), require(name) {
+            plugins:['@babel/plugin-transform-modules-commonjs']}).code, {exports, crypto:require('node:crypto').webcrypto, headers_token:{}, moment:require('moment'), require(name) {
             if (name === 'vue') return Vue;
             if (name === 'vuex') return {mapActions:()=>({}),mapState:()=>({})};
             if (name === '@mixins/fiscal-payment-settings') return load('resources/js/mixins/fiscal-payment-settings.js');
             if (name.includes('exchange-rate-math')) return load('resources/js/helpers/exchange-rate-math.js');
             if (name.includes('payment-classification')) return load('resources/js/helpers/payment-classification.js');
+            if (name.includes('document-creation') && name.includes('helpers/')) return load('resources/js/helpers/document-creation.js');
             if (name.includes('tendered-receipt')) return load('resources/js/helpers/tendered-receipt.js');
             if (name.startsWith('.') && /igtf-settings|IgtfSettingsStatus|document-payment-draft|local-payment-quote|calculation-context/.test(name)) {
                 return load(path.resolve(path.dirname(file), /\.(vue|js)$/.test(name) ? name : name + '.js'));
@@ -431,6 +432,80 @@ test('editing a later collection updates the inclusive quote locally and submits
     view.$destroy();
 });
 
+for (const panelName of ['payment', 'fast_payment_garage'])
+test(panelName + ' sale summary renders the configured IGTF and the quoted amounts in the invoice currency', async () => {
+    const {load} = runtime();
+    const file = 'resources/js/views/tenant/pos/partials/' + panelName + '.vue';
+    const panel = load(file).default;
+    const settlement = load('resources/js/mixins/payment-settlement-summary.js').default;
+    const fiscal = load('resources/js/mixins/fiscal-payment-settings.js').default;
+    const {exactSnapshot} = load('resources/js/helpers/exchange-rate-math.js');
+    const template = compiler.parseComponent(fs.readFileSync(file, 'utf8')).template.content;
+    const footer = panelName === 'fast_payment_garage'
+        ? template.slice(template.indexOf('<div class="fp-totals'), template.indexOf('<calculation-review'))
+        : template.match(/<footer class="pos-checkout__summary-footer">[\s\S]*?<\/footer>/)[0];
+    const {render, staticRenderFns} = compiler.compileToFunctions(footer);
+    const date = '2026-11-25';
+    const methods = ['VES', 'USD'].map(currency => ({
+        id: currency, is_active: true, collection_kind: 'cash', currency_type_id: currency,
+    }));
+    const form = {document_type_id: '01', total: '30', total_taxed: '25.86', total_igv: '4.14', total_discount: '0',
+        calculation_snapshot: exactSnapshot({total: '30', total_taxed: {n: '750', d: '29'},
+            total_igv: {n: '120', d: '29'}, total_discount: '0'})};
+    const instance = new Vue({
+        render, staticRenderFns,
+        data: () => ({form, percentageIgv: '0.16', currencyTypeActive: {symbol: 'Bs.'}, useLocalCalculations: true,
+            igtfSettings: {loaded: false, rate: null}, igtfQuoteLoading: true, igtfQuoteError: '', igtfQuote: null, igtfQuoteKey: null,
+            quoteRequest: null, localCalculationContext: null,
+            stockBlocked: false, currencyBlocked: false, singleAmountInvalid: false, settlementPaymentBlocked: false,
+            locked_submit: false}),
+        computed: {...panel.computed, checkoutIgtfRate: settlement.computed.checkoutIgtfRate,
+            checkoutIgtfAmount: settlement.computed.checkoutIgtfAmount, localTotalPayable: settlement.computed.localTotalPayable,
+            localQuoteReady: settlement.computed.localQuoteReady, localDocumentType: fiscal.computed.localDocumentType,
+            fiscalQuoteKey: fiscal.computed.fiscalQuoteKey, fiscalQuoteRows: fiscal.computed.fiscalQuoteRows},
+        watch: {fiscalQuoteKey: fiscal.watch.fiscalQuoteKey},
+        methods: {...settlement.methods, money: panel.methods.money, displayUnitPrice: panel.methods.money,
+            refreshFiscalQuote: fiscal.methods.refreshFiscalQuote, refreshLocalQuote: fiscal.methods.refreshLocalQuote,
+            fiscalQuoteRequest() { return this.quoteRequest; },
+            clickPayment() {}, clickCancel() {}},
+    });
+    const text = node => (node.text || '') + (node.children || []).map(text).join('');
+    const totals = () => instance._render().children.filter(node => node.tag === 'div').flatMap(node =>
+        (node.data.staticClass === 'pos-checkout__totals' ? node.children.filter(child => child.tag) : [node])
+            .map(row => row.children.filter(child => child.tag).map(text)));
+    const firstRows = [['Base Imponible', 'Bs. 25.86'], ['IVA (16%)', 'Bs. 4.14'], ['Total Factura', 'Bs. 30.00']];
+    assert.deepEqual(totals(), [...firstRows, ['IGTF', '—'], ['TOTAL A PAGAR', 'Bs. —']]);
+
+    async function quotePayment(currency, rate) {
+        instance.quoteRequest = {currency_type_id: 'VES', exchange_rate_sale: '10', principal_due: '30',
+            commercial_total_exact: '30', payments: [{currency_type_id: currency, payment_method_type_id: currency,
+                date_of_payment: date, exchange_rate: '10', payment: '30', original_amount: currency === 'USD' ? '3' : '30'}]};
+        instance.igtfSettings = {loaded: true, rate};
+        instance.localCalculationContext = {enabled: true, rate, dates: {[date]: {issuer_spe: true}}, methods};
+        await Vue.nextTick();
+        assert.equal(instance.igtfQuoteKey, instance.fiscalQuoteKey);
+    }
+    await quotePayment('VES', '3.00000000');
+    assert.deepEqual(totals(), [...firstRows, ['IGTF (3%)', 'Bs. 0.00'], ['TOTAL A PAGAR', 'Bs. 30.00']]);
+    instance.quoteRequest = {...instance.quoteRequest, payments: [
+        {...instance.quoteRequest.payments[0], payment: '10', original_amount: '10'},
+        {...instance.quoteRequest.payments[0], currency_type_id: 'USD', payment_method_type_id: 'USD',
+            payment: '20', original_amount: '2'},
+    ]};
+    await Vue.nextTick();
+    assert.deepEqual(totals(), [...firstRows, ['IGTF (3%)', 'Bs. 0.60'], ['TOTAL A PAGAR', 'Bs. 30.60']]);
+    await quotePayment('USD', '4.50000000');
+    assert.deepEqual(totals(), [...firstRows, ['IGTF (4.5%)', 'Bs. 1.35'], ['TOTAL A PAGAR', 'Bs. 31.35']]);
+    instance.igtfQuoteError = 'No se pudo evaluar el cobro';
+    assert.deepEqual(totals(), [...firstRows, ['IGTF (4.5%)', '—'], ['TOTAL A PAGAR', 'Bs. —']]);
+
+    instance.form.document_type_id = '80';
+    await Vue.nextTick();
+    assert.deepEqual(totals(), [...firstRows.slice(0, 2), ['Total Nota de venta', 'Bs. 30.00'],
+        ['IGTF (4.5%)', 'Bs. 0.00'], ['TOTAL A PAGAR', 'Bs. 30.00']]);
+    instance.$destroy();
+});
+
 test('the delivered amount popover renders the exact receipt breakdown for VES and USD', () => {
     const {load} = runtime();
     const file = 'resources/js/views/tenant/documents/partials/payments.vue';
@@ -680,3 +755,41 @@ test('an already populated checkout displays a quote on creation', async () => {
     assert.ok(calls>0);assert.equal(instance.igtfQuote.payments[0].tax_amount,'3.00');
     assert.equal(row.quoted_tax_amount,'3.00');instance.$destroy();
 });
+
+test('Garage conserva el total sugerido de 10 + 120 + 10 después de actualizar los campos fiscales', async () => {
+    const {load} = runtime()
+    const garage = load('resources/js/views/tenant/pos/partials/fast_payment_garage.vue').default
+    const dialog = load('resources/js/views/tenant/pos/partials/multiple_payment_garage.vue').default
+    const fields = load('resources/js/views/tenant/documents/partials/igtf_fields.vue').default
+    const paymentMethods = [{id:'13', currency_type_id:'VES', collection_kind:'cash', is_active:true}]
+    const view = new Vue({
+        data:() => ({form:{items:[{}], payments:[], currency_type_id:'VES', document_type_id:'01',
+            payment_condition_id:'01', total_payable:'10.00'}, payments:[], userTouchedAmount:false}),
+        computed:{collectionTarget() { return this.form.total_payable }},
+        methods:{...garage.methods, inputDiscountAmount(){}, lStoPayment(){}},
+    })
+    view.$eventHub = {$emit(){}}
+    view.$refs.componentMultiplePaymentGarage = {buildPaymentRow:dialog.methods.buildPaymentRow,
+        currencyTypeId:'VES', payment_method_types:paymentMethods, payment_destinations:[{id:'cash'}]}
+    view.checkPaymentGarage()
+    const payment = view.form.payments[0]
+    const fiscal = new Vue({...fields, methods:{...fields.methods, evaluate(){}},
+        propsData:{payment, paymentMethods, documentCurrency:'VES', documentRate:'939.55810000',
+            totalTendered:true, localCalculation:true}})
+    try {
+        await Vue.nextTick()
+        for (const total of ['130.00', '140.00']) {
+            view.form.items.push({})
+            view.form.total_payable = total
+            view.checkPaymentGarage()
+            await Vue.nextTick()
+            assert.equal(payment.payment, total)
+            assert.equal(payment.tendered_amount, total)
+            assert.equal(view.enter_amount, total)
+            assert.equal(view.difference, '0')
+        }
+    } finally {
+        fiscal.$destroy()
+        view.$destroy()
+    }
+})

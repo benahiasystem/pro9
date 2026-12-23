@@ -71,27 +71,31 @@
         <footer class="pos-checkout__summary-footer">
             <div class="pos-checkout__totals">
                 <div class="pos-checkout__total-row">
-                    <span>Subtotal</span>
-                    <span>{{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_taxed').fraction()) }}</span>
+                    <span>Base Imponible</span>
+                    <span>{{ currencyTypeActive.symbol }} {{ checkoutSummaryAmount('total_taxed') }}</span>
                 </div>
                 <div class="pos-checkout__total-row">
                     <!-- ########## INICIO CAMBIO IGV A IVA -->
-                    <span>IVA</span>
+                    <span>IVA ({{ checkoutIvaRate }}%)</span>
                     <!-- ######### FIN CAMBIO IGV A IVA -->
-                    <span>{{ currencyTypeActive.symbol }} {{ displayUnitPrice(checkoutValue(form, 'total_igv').fraction()) }}</span>
+                    <span>{{ currencyTypeActive.symbol }} {{ checkoutSummaryAmount('total_igv') }}</span>
                 </div>
-                <!-- ########## INICIO SIN DETRACCIONES E ISC -->
-                <!-- ######### FIN SIN DETRACCIONES E ISC -->
                 <div class="pos-checkout__total-row" v-if="checkoutHasDiscount()">
                     <span>Descuento</span>
                     <span>- {{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total_discount')) }}</span>
                 </div>
-
-
+                <div class="pos-checkout__total-row">
+                    <strong class="pos-checkout__document-total">{{ isInvoiceDocument ? 'Total Factura' : 'Total Nota de venta' }}</strong>
+                    <span>{{ currencyTypeActive.symbol }} {{ money(checkoutValue(form, 'total')) }}</span>
+                </div>
+                <div class="pos-checkout__total-row">
+                    <span>IGTF<template v-if="checkoutIgtfRate !== null"> ({{ checkoutIgtfRate }}%)</template></span>
+                    <span>{{ checkoutIgtfAmount === null ? '—' : currencyTypeActive.symbol + ' ' + money(checkoutIgtfAmount) }}</span>
+                </div>
             </div>
 
             <div class="pos-checkout__grand-total">
-                <span>{{ fiscalPaymentsApplicable ? 'TOTAL A PAGAR' : 'TOTAL' }}</span>
+                <span>TOTAL A PAGAR</span>
                 <span>{{ currencyTypeActive.symbol }} {{ (localTotalPayable === null ? '—' : money(localTotalPayable)) }}</span>
             </div>
 
@@ -130,15 +134,16 @@
 
                 <div class="pos-card__voucher-fields">
                     <div class="pos-field">
-                        <el-radio-group :value="form.document_type_id"
-                                        class="pos-doctype"
-                                        size="small"
-                                        @input="selectDocumentType">
-                            <el-radio-button label="01">FACTURA</el-radio-button>
-                            <!-- ########## INICIO CAMBIO SOLO FACTURAS Y NOTAS DE VENTA -->
-                            <el-radio-button label="80">N. VENTA</el-radio-button>
-                            <!-- ######### FIN CAMBIO SOLO FACTURAS Y NOTAS DE VENTA -->
-                        </el-radio-group>
+                        <!-- ######## INICIO SELECTOR DE COMPROBANTE POS ######## -->
+                        <div class="pos-doctype" role="group" aria-label="Tipo de comprobante">
+                            <button v-for="option in [{id: '01', label: 'FACTURA'}, {id: '80', label: 'N. VENTA'}]"
+                                    :key="option.id" type="button"
+                                    :aria-pressed="form.document_type_id === option.id ? 'true' : 'false'"
+                                    @click="selectDocumentType(option.id)">
+                                {{ option.label }}
+                            </button>
+                        </div>
+                        <!-- ######## FIN SELECTOR DE COMPROBANTE POS ######## -->
                     </div>
 
                     <div v-if="hasNamedSeries" class="pos-field pos-field--series">
@@ -164,14 +169,14 @@
 
                 <div class="pos-amount__grid">
                     <div class="pos-field">
-                        <label class="pos-field__label">Con cuánto paga el cliente</label>
+                        <label class="pos-field__label">Total entregado por el cliente</label>
                         <div class="pos-money-input">
                             <span class="pos-money-input__symbol">{{ currencyTypeActive.symbol }}</span>
                             <el-input ref="enter_amount"
                                       inputmode="decimal"
-                                      v-model="enter_amount"
-                                      :disabled="singleAmountLocked"
-                                      @input="enterAmount()"
+                                      :value="checkoutAmountLocked ? checkoutTenderedTotal : enter_amount"
+                                      :disabled="checkoutAmountLocked"
+                                      @input="enter_amount = $event; enterAmount()"
                                       @focus="valueInputSelect"
                                       @click.native="valueInputSelect"
                                       @keyup.enter.native="keyupEnterAmount()">
@@ -182,14 +187,14 @@
                              class="pos-quick-cash">
                             <button type="button"
                                     class="pos-quick-cash__btn pos-quick-cash__btn--exact"
-                                    :disabled="singleAmountLocked"
+                                    :disabled="checkoutAmountLocked"
                                     @click="setExactAmount()">Importe exacto
                             </button>
                             <!-- ########## INICIO CAMBIO QUITAR SELECCIÓN DE BILLETES -->
                             <!-- El importe se captura manualmente; no se muestran denominaciones rápidas. -->
                             <!-- ######### FIN CAMBIO QUITAR SELECCIÓN DE BILLETES -->
                         </div>
-                        <small v-if="singleAmountLocked">Modifique los importes en Agregar pagos.</small>
+                        <small v-if="checkoutAmountLocked">Modifique los importes en Agregar pagos.</small>
                         <small v-if="singleAmountInvalid" class="text-danger">Indique un monto válido.</small>
                     </div>
 
@@ -282,7 +287,7 @@
                 <div class="pos-card__head">
                     <div>
                         <h5 class="pos-card__title">Formas de pago</h5>
-                        <p class="pos-card__hint">Divide el cobro en uno o varios métodos de pago.</p>
+                        <p class="pos-card__hint">Importes entregados antes del vuelto.</p>
                     </div>
                     <button type="button"
                             class="pos-btn-outline"
@@ -299,18 +304,29 @@
                         <span class="pos-payments__method">
                             {{ getDescriptionPaymentMethodType(pay.payment_method_type_id) }}
                         </span>
-                        <span class="pos-payments__amount">
-                            {{ currencyTypeActive.symbol }} {{ money(fiscalAppliedPayment(pay)) }}
-                        </span>
+                        <!-- ######## INICIO IMPORTE Y DETALLE EN MONEDA RECIBIDA ######## -->
+                        <template v-for="detail in [checkoutReceipts[index]]">
+                            <el-popover v-if="detail.currency === 'USD'" :key="'receipt-' + index" placement="top" trigger="hover">
+                                <div class="text-start">
+                                    <small class="d-block">USD</small>
+                                    <small class="d-block">Principal recibido: {{ detail.principal }} USD</small>
+                                    <small class="d-block">IGTF: {{ detail.tax }} USD</small>
+                                    <small class="d-block"><strong>Total cobrado: {{ detail.total }} USD ⇄ {{ detail.equivalent }}</strong></small>
+                                </div>
+                                <span slot="reference" class="pos-payments__amount" tabindex="0">$ {{ detail.tendered }}</span>
+                            </el-popover>
+                            <span v-else :key="'receipt-' + index" class="pos-payments__amount">Bs. {{ detail.tendered }}</span>
+                        </template>
+                        <!-- ######## FIN IMPORTE Y DETALLE EN MONEDA RECIBIDA ######## -->
                     </li>
                     <li v-if="form.payments.length === 0" class="pos-payments__empty">
                         Aún no se ha registrado ninguna forma de pago.
                     </li>
                 </ul>
-                <div v-if="fiscalPaymentsApplicable && !['02','03'].includes(form.payment_condition_id)" class="mt-2">
-                    <igtf-settings-status v-if="!useLocalCalculations" />
-                    <igtf-quote-summary v-if="fiscalPaymentsApplicable" :quote="igtfQuote" :loading="igtfQuoteLoading" :error="igtfQuoteError" :currency="fiscalQuoteCurrency" />
-                    <igtf-payment-fields :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
+                <div v-if="fiscalPaymentsApplicable && !['02','03'].includes(form.payment_condition_id)">
+                    <small v-if="!useLocalCalculations && igtfQuoteError" class="d-block mt-2 text-danger" role="alert">{{ igtfQuoteError }}</small>
+                    <!-- La evaluación fiscal sigue activa y sólo muestra errores de validación. -->
+                    <igtf-payment-fields errors-only :total-tendered="true" :igtf-rate="igtfSettings.rate" :local-calculation="useLocalCalculations" :local-context="localCalculationContext" :payment-methods="payment_method_types" v-for="(row, fiscalIndex) in form.payments" v-if="!isRecordedReceipt(row)" :key="'fiscal-' + fiscalIndex"
                         :payment="row" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision" :document-currency="form.currency_type_id"
                         :document-rate="form.exchange_rate_sale" :customer-id="form.customer_id" />
                 </div>
@@ -387,6 +403,7 @@ import {defaultCashForCurrency, checkoutValidationMessage} from '@helpers/paymen
 import fiscalPaymentSettings from "@mixins/fiscal-payment-settings"
 // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
 import paymentSettlementSummary from "@mixins/payment-settlement-summary"
+import checkoutTenderSummary from "@mixins/checkout-tender-summary"
 // ######## FIN MONEDA DEL MEDIO DE COBRO ########
 import {withoutDraftRetentions, suggestRemainingPayment} from "@helpers/document-creation"
 import {applyInvoiceCheckoutDiscount, checkoutTotals} from '../../../../helpers/exact-commercial'
@@ -412,8 +429,9 @@ const invoiceDiscountByDraft = new WeakMap()
 
 export default {
     localCalculations: true,
+    cashChangeOutflows: true,
     components: {IgtfPaymentFields,ReceiptCurrencyFields,OptionsForm, SaleNotesOptions, MultiplePaymentForm, Keypress, DiscountPermissionForm, SearchAgent},
-    mixins: [paymentSettlementSummary, fiscalPaymentSettings, documentCreationMixin,pointSystemFunctions, benahiaPrinter],
+    mixins: [paymentSettlementSummary, checkoutTenderSummary, fiscalPaymentSettings, documentCreationMixin,pointSystemFunctions, benahiaPrinter],
 
     props: [
         'stockBlocked',
@@ -522,6 +540,12 @@ export default {
         // console.log(this.currencyTypeActive)
     },
     computed: {
+        // ########## INICIO CAMBIO AFECTACIÓN IVA
+        checkoutIvaRate() {
+            const rate = this.percentageIgv == null || this.percentageIgv === '' ? '0.16' : this.percentageIgv
+            return exactAmount(rate).times(100).decimal()
+        },
+        // ######### FIN CAMBIO AFECTACIÓN IVA
         hasNamedSeries() {
             return this.series.some(option => (option.number || '').trim() !== '')
         },
@@ -573,6 +597,10 @@ export default {
             if (this.difference === '-') return '0.00';
             const value=exactAmount(this.difference || '0');
             return (value.compare(0) < 0 ? exactAmount(0).minus(value) : value).final(2);
+        },
+        checkoutAmountLocked() {
+            return this.singleAmountLocked || (this.checkoutReceipts.length === 1 &&
+                this.checkoutReceipts[0].currency !== this.form.currency_type_id)
         },
     },
     methods:
@@ -700,7 +728,7 @@ export default {
          * Coloca en el campo de cobro el importe exacto de la venta.
          */
         setExactAmount() {
-            if (this.singleAmountLocked) return
+            if (this.checkoutAmountLocked || this.singleAmountLocked) return
             this.enter_amount = this.getTotal()
             this.enterAmount()
         },
@@ -888,7 +916,7 @@ export default {
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         async enterAmount() {
             const rows = this.form.payments || []
-            if (rows.length !== 1 || this.singleAmountLocked || this.singleAmountInvalid) return
+            if (rows.length !== 1 || this.checkoutAmountLocked || this.singleAmountLocked || this.singleAmountInvalid) return
             const text = String(this.enter_amount ?? '').trim()
             if (text && !/^\d+(?:\.\d*)?$/.test(text)) return
             const entered = exactAmount(!text ? '0' : (text.endsWith('.') ? text.slice(0, -1) : text)).decimal()
@@ -1383,3 +1411,56 @@ export default {
     }
 }
 </script>
+
+<style scoped src="./payment_difference.css"></style>
+<style scoped>
+.pos-checkout__document-total {
+    color: var(--pos-text);
+}
+
+/* ######## INICIO CONFIRMACION INDIGO POS ######## */
+.pos-checkout {
+    --checkout-indigo: #4a3b86;
+}
+
+.pos-checkout .pos-checkout__confirm:not(:disabled) {
+    background: var(--checkout-indigo);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--checkout-indigo) 25%, transparent);
+}
+
+.pos-checkout .pos-checkout__confirm:focus-visible,
+.pos-doctype button:focus-visible {
+    outline: 2px solid var(--pos-primary);
+    outline-offset: 3px;
+}
+/* ######## FIN CONFIRMACION INDIGO POS ######## */
+
+/* ######## INICIO SELECTOR DE COMPROBANTE POS ######## */
+.pos-doctype {
+    display: inline-flex;
+    border: 1px solid var(--pos-border-strong);
+    border-radius: 4px;
+}
+
+.pos-doctype button {
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--pos-surface);
+    color: var(--pos-text);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    cursor: pointer;
+}
+
+.pos-doctype button[aria-pressed="false"]:hover {
+    background: var(--pos-surface-2);
+}
+
+.pos-doctype button[aria-pressed="true"] {
+    background: var(--pos-primary);
+    color: #fff;
+}
+/* ######## FIN SELECTOR DE COMPROBANTE POS ######## */
+</style>

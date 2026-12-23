@@ -1248,42 +1248,18 @@
                         <kbd>F2</kbd>
                     </div>
                     <div class="table-responsive" v-loading="loading_items" v-else>
-                        <table class="table table-sm">
+                        <table class="table table-sm invoice-items-table">
                             <thead>
                                 <tr class="table-titles-default">
-                                    <th width="0.5%"></th>
-                                    <th
-                                        class="font-weight-bold"
-                                        width="30%"
-                                    >
-                                        Descripción
-                                    </th>
-                                    <th
-                                        class="text-center font-weight-bold"
-                                        width="8%"
-                                    >
-                                        Unidad
-                                    </th>
-                                    <th class="text-end font-weight-bold"
-                                        width="8%">
-                                        Cantidad
-                                    </th>
-                                    <!-- <th class="text-end font-weight-bold">
-                                        Valor Unitario
-                                    </th> -->
-                                    <th class="text-end font-weight-bold">
-                                        Precio Unitario
-                                    </th>
-                                    <!-- <th class="text-end font-weight-bold">
-                                        Subtotal
-                                    </th> -->
-                                    <th class="text-end font-weight-bold">
-                                        Descuento
-                                    </th>
-                                    <!--<th class="text-end font-weight-bold">Cargo</th>-->
-                                    <th class="text-end font-weight-bold">
-                                        Total
-                                    </th>
+                                    <th scope="col" class="font-weight-bold" width="22%">Descripción</th>
+                                    <th scope="col" class="font-weight-bold" width="8%">Unidad</th>
+                                    <th scope="col" class="font-weight-bold" width="7%">Cantidad</th>
+                                    <th scope="col" class="font-weight-bold" width="13%">BI Unitaria</th>
+                                    <th scope="col" class="font-weight-bold" width="7%">IVA</th>
+                                    <th scope="col" class="font-weight-bold" width="11%">Precio unitario</th>
+                                    <th scope="col" class="font-weight-bold" width="13%">BI Total</th>
+                                    <th scope="col" class="font-weight-bold" width="8%">Descuento</th>
+                                    <th scope="col" class="font-weight-bold" width="11%">Total</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1292,7 +1268,6 @@
                                     v-for="(row, index) in form.items"
                                     :key="invoiceInputKey(row)"
                                 >
-                                    <td></td>
                                     <td>
                                         <template v-if="canAddDescriptionToDocumentItem">
                                             <label
@@ -1393,10 +1368,10 @@
                                             </button>
                                         </p>
                                     </td>
-                                    <td class="text-center">
+                                    <td>
                                         {{ row.item.unit_type_id }}
                                     </td>
-                                    <td class="text-end">
+                                    <td>
                                         <el-input
                                             v-if="showEditableItems"
                                             v-model="row.quantity"
@@ -1408,7 +1383,12 @@
                                          inputmode="decimal"></el-input>
                                         <template v-else>{{ row.quantity }}</template>
                                     </td>
-                                    <td class="text-end">
+                                    <td>
+                                        {{ documentCurrencySymbol }}
+                                        {{ displayUnitPrice(row, 'unit_value', { separator: ',', group: '.' }) }}
+                                    </td>
+                                    <td>{{ invoiceRowIvaPercentage(row) }} %</td>
+                                    <td>
                                         <div v-if="showEditableItems" class="input-with-currency">
                                             <span class="currency-symbol">{{ documentCurrencySymbol }}</span>
                                             <display-price-input
@@ -1425,10 +1405,14 @@
                                         </div>
                                         <template v-else>
                                             {{ documentCurrencySymbol }}
-                                            {{ displayUnitPrice(row, 'unit_price') }}
+                                            {{ displayUnitPrice(row, 'unit_price', { separator: ',', group: '.' }) }}
                                         </template>
                                     </td>
-                                    <td class="text-end">
+                                    <td>
+                                        {{ documentCurrencySymbol }}
+                                        {{ displayUnitPrice(row, 'total_base_igv', { separator: ',', group: '.' }) }}
+                                    </td>
+                                    <td>
                                         <div v-if="showEditableItems" class="input-with-currency">
                                             <span class="currency-symbol">{{ documentCurrencySymbol }}</span>
                                             <exact-decimal-input
@@ -1446,10 +1430,11 @@
                                             ></exact-decimal-input>
                                         </div>
                                         <template v-else>
-                                            {{ documentCurrencySymbol }} {{ setTextDiscountItem(row) }}
+                                            {{ documentCurrencySymbol }}
+                                            {{ displayUnitPrice(setTextDiscountItem(row), null, { decimals: 2, separator: ',', group: '.' }) }}
                                         </template>
                                     </td>
-                                    <td class="text-end">
+                                    <td>
                                         <div v-if="showEditableItems" class="input-with-currency">
                                             <span class="currency-symbol">{{ documentCurrencySymbol }}</span>
                                             <el-input
@@ -1464,12 +1449,13 @@
                                              inputmode="decimal"></el-input>
                                         </div>
                                         <template v-else>
-                                            {{ documentCurrencySymbol }} {{ row.total }}
+                                            {{ documentCurrencySymbol }}
+                                            {{ displayUnitPrice(row, 'total', { decimals: 2, separator: ',', group: '.' }) }}
                                         </template>
                                     </td>
                                 </tr>
                                 <tr v-if="form.items.length > 0">
-                                    <td colspan="7" class="pt-1">
+                                    <td colspan="9" class="pt-1">
                                         <button
                                             class="btn waves-effect waves-light add-row-table m-0 py-2 px-4 fs-6"
                                             type="button"
@@ -2533,6 +2519,18 @@
     gap: 12px;
     padding-bottom: 16px;
     border-bottom: 1px solid #e5e5e5;
+}
+.invoice-items-table th,
+.invoice-items-table td,
+.invoice-items-table >>> .el-input__inner {
+    text-align: left;
+}
+.invoice-items-table th,
+.invoice-items-table tbody td:not(:first-child) {
+    white-space: nowrap;
+}
+.invoice-items-table .input-with-currency {
+    justify-content: flex-start;
 }
 .input-with-currency {
     display: flex;
@@ -3650,6 +3648,9 @@ export default {
         }
     },
     methods: {
+        invoiceRowIvaPercentage(row) {
+            return exactValue(row, 'percentage_igv').decimal().replace('.', ',');
+        },
         documentRowUnitPrice(row) { return exactValue(row,'unit_price').decimal(); },
         beginEditableInvoiceRow(row, field, event) {
             this._invoiceRowBeforeEdit ||= new WeakMap();

@@ -55,7 +55,7 @@
                 titleDialog: null,
                 resource: 'cash',
                 errors: {},
-                form: {},
+                form: { opening_balances: { VES: '0', USD: '0' } },
                 user: {},
                 all_departments: [],
                 all_provinces: [],
@@ -134,8 +134,17 @@
                 if (this.recordId) {
                     this.$http.get(`/${this.resource}/record/${this.recordId}`)
                         .then(response => {
-                            this.form = response.data.data
-                            if (this.form.balances_by_currency) this.$set(this.form,'opening_balances',{VES: this.form.balances_by_currency.VES.beginning_balance,USD: this.form.balances_by_currency.USD.beginning_balance})
+                            const record = response.data.data
+                            const balances = record.balances_by_currency
+                            // Empty on an old record if the amount is missing. Do not show zero as if it was stored.
+                            this.form = {
+                                ...record,
+                                opening_balances: {
+                                    VES: balances?.VES?.beginning_balance ?? '',
+                                    USD: balances?.USD?.beginning_balance ?? '',
+                                },
+                            }
+                            this.originalForm = JSON.stringify(this.form)
                         })
                 }else{
                     this.form.user_id = this.user.id //sesion

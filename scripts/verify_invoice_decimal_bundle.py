@@ -501,10 +501,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
     && tableOptions.methods.priceOptions({item_unit_types:[multiplierUnit]})[0].quantity_label===null,
     'compiled POS price selector distinguishes a presentation just above one physical unit');
   const largePrice='9007199254740993.01';
-  assert(displayedPrice.call({config:{decimal_quantity:2}},{sale_unit_price:largePrice})===largePrice,
+  assert(displayedPrice.call(root,{sale_unit_price:largePrice})===largePrice,
     'compiled POS preserves both cents and large integers in the product table');
   const originalPrice={n:'3349999999999',d:'10000000000000'};
-  assert(displayedPrice.call({config:{decimal_quantity:2}},
+  assert(displayedPrice.call(root,
     {price:'0.335',calculation_snapshot:{version:1,values:{price:originalPrice}}},'price')==='0.33',
     'compiled POS displays a price list choice from its original catalog fraction');
   const variant={id:'1',description:'Variación temporal',stock:'1',sale_unit_price:'0.335',
@@ -787,12 +787,25 @@ document.addEventListener('DOMContentLoaded',async()=>{
         total_taxed:{n:'99999999999',d:'20000000000000'},total_discount:{n:'1',d:'30000000000000'},
       }}},
     })});
-    const formatted=()=>checkoutSummary.money(checkoutSummary.checkoutValue(checkoutSummary.form,'total_taxed'));
+    const formatted=()=>checkoutSummary.checkoutSummaryAmount('total_taxed');
     const exactSummary=formatted()==='0.00' && checkoutSummary.checkoutHasDiscount();
     checkoutSummary.form.document_type_id='80';
-    assert(options.render.toString().includes('checkoutValue') && exactSummary && formatted()==='0.01' && !checkoutSummary.checkoutHasDiscount(),
+    assert(options.render.toString().includes('checkoutSummaryAmount') && exactSummary && formatted()==='0.01' && !checkoutSummary.checkoutHasDiscount(),
       'compiled '+name+' checkout presents the invoice fraction and preserves sales note amounts');
     checkoutSummary.$destroy();
+    if(panel===fastPayment){
+      const quick=new Vue({staticRenderFns:options.staticRenderFns,methods:{...checkoutMix.methods,money:options.methods.money},
+        data:()=>({businessTurns:{active:false},currencyTypeActive:{symbol:'Bs.'},localTotalPayable:null,
+          form:{document_type_id:'01',currency_type_id:'VES',total_discount:'0',total_taxed:'2.00',total_igv:'0.32',items:[],payments:[]}})});
+      for(const type of ['01','80']){
+        quick.form.document_type_id=type;
+        const rendered=options.render.call(quick,quick.$createElement);
+        const text=node=>node.text??(node.children||[]).map(text).join('');
+        assert(text(rendered).includes('Bs. 2.00') && text(rendered).includes('Bs. 0.32'),
+          'compiled quick checkout renders the subtotal and IVA for document '+type);
+      }
+      quick.$destroy();
+    }
     const form=new Vue({mixins:[settlement],methods:{enterAmount:options.methods.enterAmount,inputAmount(){}},data:()=>({
       useLocalCalculations:true,enter_amount:'0.0049999999999',
       form:{document_type_id:'01',payment_condition_id:'01',payments:[{payment:'0.01'}]},

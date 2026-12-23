@@ -17,7 +17,7 @@
         </div></td></tr>
     @endforeach
 @endif
-@if ($payments->count())
+@if (!($showInvoice58Condition ?? false) && $payments->count())
     <tr><td class="desc-ticket"><div style="font-size: 10px;">PAGOS:</div></td></tr>
     @foreach ($payments as $row)
         <tr><td class="desc-ticket text-uppercase"><div style="font-size: 10px;">

@@ -67,7 +67,9 @@ test('editable invoice columns accept decimal text instead of coercing it with a
     visit(result.ast)
     for(const field of ['quantity','unit_price','total']) {
         const input=nodes.find(n=>n.attrsMap?.['v-model']==='row.'+field)
-        assert.ok(input,field);assert.equal(input.tag,'el-input',field);assert.equal(input.attrsMap.inputmode,'decimal',field)
+        assert.ok(input,field)
+        assert.equal(input.tag,field==='unit_price'?'display-price-input':'el-input',field)
+        assert.equal(input.attrsMap.inputmode,'decimal',field)
     }
 })
 
