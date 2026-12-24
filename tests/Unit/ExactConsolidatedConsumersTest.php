@@ -25,6 +25,10 @@ class ExactConsolidatedConsumersTest extends TestCase
         config(['database.connections.tenant'=>['driver'=>'sqlite','database'=>':memory:','prefix'=>''], 'tenant.items_per_page'=>2]);
         auth()->setUser((new User())->forceFill(['id'=>1, 'type'=>'admin']));
         view()->addNamespace('report', base_path('modules/Report/Resources/views'));
+        Schema::connection('tenant')->create('users', function ($table) {
+            $table->increments('id');
+            $table->string('name');
+        });
         Schema::connection('tenant')->create('notes', function ($t) {
             $t->integer('document_id')->unique();
             $t->string('note_credit_type_id')->nullable();
@@ -34,6 +38,7 @@ class ExactConsolidatedConsumersTest extends TestCase
             $t->string('document_type_id')->default('01'); $t->string('state_type_id')->default('01');
             $t->string('currency_type_id')->default('VES'); $t->text('exchange_rate_sale')->default('1.00000000');
             $t->date('date_of_issue')->default('2026-10-17'); $t->integer('establishment_id')->default(1);
+            $t->json('customer')->nullable();
             $t->integer('customer_id')->default(1); $t->integer('user_id')->default(1); $t->integer('seller_id')->default(1);
             $t->boolean('changed')->default(false);
             $t->integer('document_id')->nullable();
@@ -80,6 +85,48 @@ class ExactConsolidatedConsumersTest extends TestCase
     private function params(): array
     {
         return ['document_type_id'=>'[]', 'date_range_type_id'=>'date_of_issue', 'date_start'=>'2026-10-01', 'date_end'=>'2026-10-31', 'person_id'=>null];
+    }
+
+    public function test_product_and_detail_pages_share_indicators_and_show_only_relevant_fields(): void
+    {
+        $db = DB::connection('tenant');
+        $db->table('users')->insert(['id'=>1,'name'=>'Ana']);
+        $db->table('documents')->update(['customer'=>json_encode(['name'=>'Cliente A'])]);
+        $db->table('sale_notes')->update(['customer'=>json_encode(['name'=>'Cliente B'])]);
+        $db->table('brands')->insert(['id'=>1,'name'=>'Marca A']);
+        $db->table('categories')->insert(['id'=>1,'name'=>'Categoría A']);
+        $db->table('items')->update(['brand_id'=>1,'category_id'=>1]);
+        $db->table('document_items')->where('id', 2)->update(['item'=>json_encode(['unit_type_id'=>'KG'])]);
+        $db->table('sale_note_items')->update(['item_id'=>2]);
+        $this->discountHeader();
+        $controller = new ReportSaleConsolidatedController();
+        $page = fn($view, $number=1, $filters=[])=>$controller->records(new Request(
+            array_replace($this->params(), $filters, ['view'=>$view, 'page'=>$number])
+        ))->response()->getData(true);
+        $products = $page('products');
+        self::assertSame(3, $products['meta']['total']);
+        self::assertSame(2, $products['period']['product_count']);
+        self::assertTrue($products['period']['mixed_units']);
+        self::assertSame(['net_sale'=>'1930.00','iva'=>'0.00','total_sale'=>'1930.00'], $products['period']['display']);
+        self::assertSame('1900.00', $products['page_total']);
+        self::assertSame('Marca A', $products['data'][0]['brand']['name']);
+        self::assertSame('Categoría A', $products['data'][0]['category_name']);
+        self::assertArrayNotHasKey('customer_name', $products['data'][0]);
+        $second = $page('products', 2);
+        self::assertSame($products['period'], $second['period']);
+        self::assertSame('30.00', $second['page_total']);
+        self::assertSame('1.55', $second['data'][0]['display']['sales_share']);
+        self::assertSame('10.00', $second['data'][0]['display']['average_price']);
+        $detail = $page('detail');
+        self::assertSame($products['period'], $detail['period']);
+        self::assertSame('Factura', $detail['data'][0]['document_type']);
+        self::assertSame('Cliente A', $detail['data'][0]['customer_name']);
+        self::assertSame('Ana', $detail['data'][0]['seller_name']);
+        self::assertSame('Cliente B', $page('detail', 2)['data'][1]['customer_name']);
+        $empty = $page('products', 1, ['series'=>'INEXISTENTE']);
+        self::assertSame([], $empty['data']);
+        self::assertSame(0, $empty['period']['product_count']);
+        self::assertSame('0.00', $empty['period']['display']['total_sale']);
     }
 
     public function test_product_totals_reach_the_dialog_as_json_and_respect_series_and_seller(): void
@@ -201,7 +248,7 @@ class ExactConsolidatedConsumersTest extends TestCase
         $secondPage = $controller->records(new Request($this->params()+['page'=>2]))->response()->getData(true);
         self::assertCount(4, array_unique(array_column(array_merge($response['data'], $secondPage['data']), 'report_key')));
         $html = view('report::sales_consolidated.exact_table', ['records'=>\App\Support\Exact\ReportProjection::money($records, ['total_sale','total_ves','total_usd']), 'reportSummary'=>$summary, 'detail'=>true, 'excel'=>false])->render();
-        self::assertStringContainsString('1,931.00', $html);
+        self::assertStringContainsString('1.931,00', $html);
         self::assertStringContainsString('Moneda original', $html);
         self::assertStringContainsString('=1+1', $html);
     }
@@ -244,18 +291,30 @@ class ExactConsolidatedConsumersTest extends TestCase
             $book = IOFactory::load($path);
             self::assertSame(2, $book->getSheetCount());
             self::assertSame('document:1', $book->getSheet(1)->getCell('A2')->getValue());
-            self::assertSame('sale_note:1', $book->getSheet(1)->getCell('A32')->getValue());
+            self::assertContains('sale_note:1', array_column($book->getSheet(1)->toArray(), 0));
             self::assertSame('=1+1', $book->getSheet(0)->getCell('D2')->getValue());
             self::assertSame('s', $book->getSheet(0)->getCell('D2')->getDataType());
         } finally { unlink($path); }
     }
 
+    public function test_sheet_preserves_long_identifiers_and_does_not_lose_cents_beyond_excel_precision(): void
+    {
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $book->getActiveSheet();
+        $sheet->fromArray(['#', 'Código interno', 'Total (Bs.)'], null, 'A1');
+        $sheet->setCellValueExplicit('B2', '000000000000000008', 's');
+        $sheet->setCellValueExplicit('C2', '123456789012345678.91', 's');
+        $sheet->setCellValueExplicit('C3', '-0.01', 's');
+        $sheet->setCellValueExplicit('C4', '123456789012345678.90', 's');
+        \Modules\Report\Exports\SalesReportSheet::format($sheet, 2);
+        self::assertSame('000000000000000008', $sheet->getCell('B2')->getValue());
+        self::assertSame('123456789012345678.91', $sheet->getCell('C2')->getValue());
+        self::assertSame('n', $sheet->getCell('C3')->getDataType());
+        self::assertSame('123456789012345678.90', $sheet->getCell('C4')->getValue());
+    }
+
     public function test_full_sales_exports_keep_vendor_rif_and_original_currency_with_no_district(): void
     {
-        Schema::connection('tenant')->create('users', function ($table) {
-            $table->increments('id');
-            $table->string('name');
-        });
         DB::connection('tenant')->table('users')->insert(['id'=>1, 'name'=>'Vendedor de prueba']);
         $company = (new \App\Models\Tenant\Company())->forceFill(['name'=>'Empresa de prueba', 'number'=>'J000000000']);
         $establishment = (new \App\Models\Tenant\Establishment())->forceFill(['address'=>'Caracas']);
@@ -269,7 +328,10 @@ class ExactConsolidatedConsumersTest extends TestCase
             $records = \App\Support\Exact\ReportProjection::money($rows, ['total_sale','total_ves','total_usd']);
             $html = view('report::sales_consolidated.report_pdf'.$suffix,
                 compact('records','reportSummary','company','establishment','params'))->render();
-            foreach (['J000000000','Vendedor de prueba','1,931.00','USD 0.33'] as $label) {
+            foreach (['Consolidado de ventas por producto','J000000000','Vendedor de prueba','1.931,00','USD 0,33'] as $label) {
+                self::assertStringContainsString($label, $html);
+            }
+            foreach (['Marca','Venta neta sin IVA','Descuentos','IVA','Productos distintos', $suffix ? 'Participación' : 'Cliente'] as $label) {
                 self::assertStringContainsString($label, $html);
             }
             self::assertStringStartsWith('%PDF-', \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->output());
@@ -279,8 +341,32 @@ class ExactConsolidatedConsumersTest extends TestCase
                 file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX));
                 $book = IOFactory::load($path);
                 self::assertSame('Fracciones exactas', $book->getSheet(1)->getTitle());
-                $cells = json_encode($book->getSheet(0)->toArray());
-                foreach (['J000000000','Vendedor de prueba','1931','USD'] as $label) {
+                $sheet = $book->getSheet(0);
+                self::assertSame('B6', $sheet->getFreezePane());
+                self::assertLessThan(10, $sheet->getColumnDimension('A')->getWidth());
+                self::assertTrue($sheet->getStyle('A5')->getFont()->getBold());
+                $total = $suffix ? 'Q7' : 'S10';
+                self::assertSame('n', $sheet->getCell($total)->getDataType());
+                self::assertEquals(1931, $sheet->getCell($total)->getValue());
+                self::assertTrue($sheet->getStyle($total)->getFont()->getBold());
+                self::assertStringContainsString('#,##0.00', $sheet->getStyle($total)->getNumberFormat()->getFormatCode());
+                self::assertSame('n', $sheet->getCell($suffix ? 'Q6' : 'S6')->getDataType());
+                self::assertEquals(1931, $sheet->getCell($suffix ? 'D11' : 'D14')->getValue());
+                if ($suffix) {
+                    self::assertEquals(1, $sheet->getCell('R6')->getValue());
+                    self::assertSame('0.00%', $sheet->getStyle('R6')->getNumberFormat()->getFormatCode());
+                }
+                $cells = json_encode($book->getSheet(0)->toArray(null, false, false), JSON_UNESCAPED_UNICODE);
+                foreach (['Venta bruta','Descuentos','Venta neta sin IVA','IVA','Marca',$suffix ? 'Precio promedio' : 'Vendedor'] as $label) {
+                    self::assertStringContainsString($label, $cells);
+                }
+                $fields = array_column($book->getSheet(1)->toArray(), 1);
+                self::assertContains('iva', $fields);
+                if ($suffix) {
+                    self::assertContains('average_price', $fields);
+                    self::assertContains('sales_share', $fields);
+                }
+                foreach (['Consolidado de ventas por producto','J000000000','Vendedor de prueba','1931','USD'] as $label) {
                     self::assertStringContainsString($label, $cells);
                 }
             } finally { unlink($path); }

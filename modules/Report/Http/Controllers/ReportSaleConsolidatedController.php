@@ -4,6 +4,7 @@ namespace Modules\Report\Http\Controllers;
 
 use App\Models\Tenant\Catalogs\DocumentType;
 use App\Http\Controllers\Controller;
+use Modules\Report\Services\SalesConsolidatedTicket;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Http\Request;
 use App\Models\Tenant\Establishment;
@@ -19,7 +20,9 @@ use Modules\Report\Exports\SaleConsolidatedExport;
 use Modules\Report\Exports\SaleConsolidatedTotalExport;
 use Modules\Report\Traits\ConsolidatedReportTrayTrait;
 // ######## INICIO CALCULOS EXACTOS SAB ########
+use App\Support\Exact\Decimal;
 use App\Support\Exact\SalesConsolidated;
+use App\Support\Exact\SalesReportProjection;
 use App\Support\Exact\ReportDataset;
 // ######## FIN CALCULOS EXACTOS SAB ########
 
@@ -65,7 +68,32 @@ class ReportSaleConsolidatedController extends Controller
     // ######## INICIO CALCULOS EXACTOS SAB ########
     public function records(Request $request)
     {
-        $request->validate(['page'=>'sometimes|integer|min:1']);
+        $request->validate(['page'=>'sometimes|integer|min:1', 'view'=>'sometimes|in:products,detail']);
+        if ($request->has('view')) {
+            $products = $request->input('view') === 'products';
+            $dataset = $products ? $this->totalsByItem($request)->sortBy('item_id') : $this->detailRecords($request->all());
+            [$projected, $period] = SalesReportProjection::prepare($dataset);
+            unset($period['display'], $period['rounding']);
+            $page = $projected
+                ->paginate(max(1, min(500, (int)config('tenant.items_per_page', 50))), (int)$request->input('page', 1));
+            $page->setCollection($page->getCollection()->map(function ($row) {
+                foreach (['average_price', 'sales_share'] as $field) {
+                    if (isset($row[$field])) {
+                        $row['display'][$field] = Decimal::represent(Decimal::readRequired($row, $field), 2, true);
+                    }
+                }
+                unset($row['_report_position']);
+                return $row;
+            }));
+            foreach (['net_sale', 'iva', 'total_sale'] as $field) {
+                $period['display'][$field] = Decimal::represent(Decimal::readRequired($period, $field), 2, true);
+            }
+            return (new SaleConsolidatedCollection($page))->additional([
+                'period'=>$period, 'summary'=>SalesConsolidated::summary($page->items()),
+                'page_total'=>Decimal::represent(Decimal::sum(array_column(array_column($page->items(), 'display'), 'total_sale')), 2, true),
+            ]);
+        }
+        // Mantener la consulta de detalle paginada para consumidores anteriores.
         $query = $this->getRecordsSalesConsolidated($request->all());
         return \App\Support\Exact\ReadSnapshot::run($query->getModel()->getConnection(), function () use ($query, $request) {
             $perPage = max(1, min(500, (int)config('tenant.items_per_page', 50)));
@@ -155,10 +183,14 @@ class ReportSaleConsolidatedController extends Controller
 
         $types = $params['document_type_id'] ?: self::TYPES;
         $documents = DocumentItem::whereDefaultDocumentType($params)
+            ->leftJoin('users as assigned_seller', 'assigned_seller.id', '=', 'documents.seller_id')
+            ->addSelect(['documents.customer as report_customer', 'assigned_seller.name as report_seller'])
             ->whereIn('documents.document_type_id', array_diff($types, ['80']));
         if (!in_array('80', $types, true)) return $documents;
 
-        $notes = SaleNoteItem::whereDefaultDocumentType($params);
+        $notes = SaleNoteItem::whereDefaultDocumentType($params)
+            ->leftJoin('users as assigned_seller', 'assigned_seller.id', '=', 'sale_notes.seller_id')
+            ->addSelect(['sale_notes.customer as report_customer', 'assigned_seller.name as report_seller']);
         if (in_array('01', $types, true)) {
             // La conversión guarda document_id aun cuando la interfaz no haya marcado changed.
             // Sólo sustituir la nota si la factura vigente aparece en esta misma consulta.
@@ -198,7 +230,7 @@ class ReportSaleConsolidatedController extends Controller
             'pdf',
             'detail',
             'sales',
-            'Consolidado de items de ventas',
+            'Consolidado de ventas por producto',
             $this->consolidatedDetailCount($request)
         )) {
             return $trayResponse;
@@ -207,11 +239,10 @@ class ReportSaleConsolidatedController extends Controller
         [$company, $establishment] = $this->consolidatedCompanyAndEstablishment($request);
         $records = $this->detailRecords($request->all());
         $params = $request->all();
-        $reportSummary = SalesConsolidated::summary($records);
-        $records = \App\Support\Exact\ReportProjection::money($records, ['total_sale', 'total_ves', 'total_usd']);
+        [$records, $reportSummary] = SalesReportProjection::prepare($records);
 
         $pdf = PDF::loadView('report::sales_consolidated.report_pdf', compact('records', 'company', 'establishment', 'params', 'reportSummary'));
-        $filename = 'Reporte_Consolidado_Items_Ventas_'.date('YmdHis');
+        $filename = 'Consolidado_de_ventas_por_producto_'.date('YmdHis');
 
         return $pdf->stream($filename.'.pdf');
     }
@@ -223,7 +254,7 @@ class ReportSaleConsolidatedController extends Controller
             'xlsx',
             'detail',
             'sales',
-            'Consolidado de items de ventas',
+            'Consolidado de ventas por producto',
             $this->consolidatedDetailCount($request)
         )) {
             return $trayResponse;
@@ -232,8 +263,7 @@ class ReportSaleConsolidatedController extends Controller
         [$company, $establishment] = $this->consolidatedCompanyAndEstablishment($request);
         $records = $this->detailRecords($request->all());
         $params = $request->all();
-        $reportSummary = SalesConsolidated::summary($records);
-        $filename = 'Reporte_Consolidado_Items_Ventas_'.date('YmdHis');
+        $filename = 'Consolidado_de_ventas_por_producto_'.date('YmdHis');
 
         $saleConsolidatedExport = new SaleConsolidatedExport();
         $saleConsolidatedExport
@@ -252,7 +282,7 @@ class ReportSaleConsolidatedController extends Controller
             'pdf',
             'totals',
             'sales',
-            'Consolidado de items de ventas - totales',
+            'Consolidado de ventas por producto - totales',
             $this->consolidatedTotalsCount($request)
         )) {
             return $trayResponse;
@@ -261,11 +291,10 @@ class ReportSaleConsolidatedController extends Controller
         [$company, $establishment] = $this->consolidatedCompanyAndEstablishment($request);
         $records = $this->totalsByItem($request)->sortBy('item_id');
         $params = $request->all();
-        $reportSummary = SalesConsolidated::summary($records);
-        $records = \App\Support\Exact\ReportProjection::money($records, ['total_sale', 'total_ves', 'total_usd']);
+        [$records, $reportSummary] = SalesReportProjection::prepare($records);
 
         $pdf = PDF::loadView('report::sales_consolidated.report_pdf_totals', compact("records", "company", "establishment", "params", "reportSummary"));
-        $filename = 'Reporte_Consolidado_Items_Ventas_Totales_'.date('YmdHis');
+        $filename = 'Consolidado_de_ventas_por_producto_Totales_'.date('YmdHis');
 
         return $pdf->stream($filename.'.pdf');
     }
@@ -277,24 +306,13 @@ class ReportSaleConsolidatedController extends Controller
             'pdf',
             'ticket',
             'sales',
-            'Consolidado de items de ventas - totales ticket',
+            'Consolidado de ventas por producto - totales ticket',
             $this->consolidatedTotalsCount($request)
         )) {
             return $trayResponse;
         }
 
-        [$company, $establishment] = $this->consolidatedCompanyAndEstablishment($request);
-        $records = $this->totalsByItem($request)->sortBy('item_id');
-        $params = $request->all();
-        $reportSummary = SalesConsolidated::summary($records);
-        $records = \App\Support\Exact\ReportProjection::money($records, ['total_sale', 'total_ves', 'total_usd']);
-        $height = (5.8 / 2.54) * 72;
-        $customPaper = [0, 0, $height, 1440];
-        $pdf = PDF::loadView('report::sales_consolidated.report_pdf_totals_ticket', compact("records", "company", "establishment", "params", "reportSummary"))
-            ->setPaper($customPaper);
-        $filename = 'Reporte_Consolidado_Items_Ventas_Totales_'.date('YmdHis');
-
-        return $pdf->stream($filename.'.pdf');
+        return $this->salesTicket($request, false);
     }
 
     public function pdfTicketsTotal80(Request $request) {
@@ -303,26 +321,29 @@ class ReportSaleConsolidatedController extends Controller
             'pdf',
             'ticket80',
             'sales',
-            'Consolidado de items de ventas - totales ticket 80',
+            'Consolidado de ventas por producto - totales ticket 80',
             $this->consolidatedTotalsCount($request)
         )) {
             return $trayResponse;
         }
 
+        return $this->salesTicket($request, true);
+    }
+
+    private function salesTicket(Request $request, bool $wide)
+    {
         [$company, $establishment] = $this->consolidatedCompanyAndEstablishment($request);
         $records = $this->totalsByItem($request)->sortBy('item_id');
         $params = $request->all();
-        $reportSummary = SalesConsolidated::summary($records);
-        $records = \App\Support\Exact\ReportProjection::money($records, ['total_sale', 'total_ves', 'total_usd']);
-        $height = (8 / 2.54) * 72;
-        $customPaper = [0, 0, $height, 1440];
-        $pdf = PDF::loadView('report::sales_consolidated.report_pdf_totals_ticket_80', compact("records", "company", "establishment", "params", "reportSummary"))
-            ->setPaper($customPaper);
-        $filename = 'Reporte_Consolidado_Items_Ventas_Totales_'.date('YmdHis');
+        [$records, $reportSummary] = SalesReportProjection::prepare($records);
+        $ticket = new SalesConsolidatedTicket($wide, compact('records', 'company', 'establishment', 'params', 'reportSummary'));
+        $filename = 'Consolidado_de_ventas_por_producto_'.($wide ? '80' : '58').'mm_'.date('YmdHis').'.pdf';
 
-        return $pdf->stream($filename.'.pdf');
+        return response($ticket->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+        ]);
     }
-
 
     public function excelTotals(Request $request) {
         if ($trayResponse = $this->dispatchConsolidatedReportToTray(
@@ -330,7 +351,7 @@ class ReportSaleConsolidatedController extends Controller
             'xlsx',
             'totals',
             'sales',
-            'Consolidado de items de ventas - totales',
+            'Consolidado de ventas por producto - totales',
             $this->consolidatedTotalsCount($request)
         )) {
             return $trayResponse;
@@ -339,8 +360,7 @@ class ReportSaleConsolidatedController extends Controller
         [$company, $establishment] = $this->consolidatedCompanyAndEstablishment($request);
         $records = $this->totalsByItem($request)->sortBy('item_id');
         $params = $request->all();
-        $reportSummary = SalesConsolidated::summary($records);
-        $filename = 'Reporte_Consolidado_Items_Ventas_Totales_'.date('YmdHis');
+        $filename = 'Consolidado_de_ventas_por_producto_Totales_'.date('YmdHis');
 
         return (new SaleConsolidatedTotalExport)
                 ->records($records)

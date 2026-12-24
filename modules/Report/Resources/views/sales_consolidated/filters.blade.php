@@ -6,6 +6,10 @@
         $ids = is_array($params['sellers']) ? $params['sellers'] : json_decode($params['sellers'], true);
     }
     $labels = [];
+    if (isset($params['date_start'], $params['date_end'])) {
+        $labels['Período'] = implode(' al ', array_map(static fn($date)=>implode('/', array_reverse(explode('-', $date))),
+            [$params['date_start'], $params['date_end']]));
+    }
     if ($ids) {
         $role = ($params['user_type'] ?? null) === 'CREADOR' ? 'Registrado por' : 'Vendedor asignado';
         $labels[$role] = \App\Models\Tenant\User::whereIn('id', (array)$ids)->pluck('name')->implode(', ');

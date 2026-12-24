@@ -5,10 +5,9 @@ namespace Modules\Report\Exports;
 use Illuminate\Contracts\View\View;
 use Maatwebsite\Excel\Concerns\FromView;
 use Maatwebsite\Excel\Concerns\Exportable;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\FromCollection;
+use App\Support\Exact\SalesReportProjection;
 
-class SaleConsolidatedExport implements FromView, ShouldAutoSize, \Maatwebsite\Excel\Concerns\WithEvents
+class SaleConsolidatedExport implements FromView, \Maatwebsite\Excel\Concerns\WithEvents
 {
     // ######## INICIO CALCULOS EXACTOS SAB ########
     protected $records;
@@ -44,9 +43,10 @@ class SaleConsolidatedExport implements FromView, ShouldAutoSize, \Maatwebsite\E
     }
 
     public function view(): View {
+        [$records, $summary] = SalesReportProjection::prepare($this->records);
         return view('report::sales_consolidated.report_excel', [
-            'records'=> $this->records,
-            'reportSummary'=>\App\Support\Exact\SalesConsolidated::summary($this->records),
+            'records'=>$records,
+            'reportSummary'=>$summary,
             'company' => $this->company,
             'establishment'=>$this->establishment,
             'params'=>$this->params
@@ -57,8 +57,9 @@ class SaleConsolidatedExport implements FromView, ShouldAutoSize, \Maatwebsite\E
     public function registerEvents(): array
     {
         return [\Maatwebsite\Excel\Events\AfterSheet::class=>function ($event) {
+            SalesReportSheet::format($event->sheet->getDelegate(), count($this->records));
             \App\Support\Exact\FractionSheet::append($event->sheet->getDelegate(), $this->records,
-                array_merge(['quantity', 'total_sale', 'total_original'], \App\Support\Exact\HeaderAllocation::FIELDS));
+                array_merge(['quantity', 'total_sale', 'total_original'], \App\Support\Exact\HeaderAllocation::FIELDS, \App\Support\Exact\SalesConsolidated::METRICS));
         }];
     }
     // ######## FIN CALCULOS EXACTOS SAB ########

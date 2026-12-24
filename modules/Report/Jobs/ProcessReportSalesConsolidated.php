@@ -6,6 +6,7 @@ use App\CoreFacturalo\Helpers\Storage\StorageDocument;
 use App\Models\Tenant\Company;
 use App\Models\Tenant\Establishment;
 use App\Traits\JobReportTrait;
+use Modules\Report\Services\SalesConsolidatedTicket;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use App\Tenancy\Environment;
 use Illuminate\Bus\Queueable;
@@ -104,7 +105,7 @@ class ProcessReportSalesConsolidated implements ShouldQueue
     private function buildFilename($user_id): string
     {
         $prefixes = [
-            'sales' => 'Reporte_Consolidado_Items_Ventas',
+            'sales' => 'Consolidado_de_ventas_por_producto',
             'order_notes' => 'Reporte_Consolidado_Items_Pedidos',
             'guides' => 'Reporte_Consolidado_Items_Guias',
         ];
@@ -136,9 +137,14 @@ class ProcessReportSalesConsolidated implements ShouldQueue
         } else $records = $this->resolveRecords($params);
         // ######## FIN CALCULOS EXACTOS SAB ########
         // ######## INICIO CALCULOS EXACTOS SAB ########
-        $reportSummary = $this->report_source === 'sales' ? \App\Support\Exact\SalesConsolidated::summary($records) : null;
-        if ($this->report_source === 'sales') $records = \App\Support\Exact\ReportProjection::money($records, ['total_sale','total_ves','total_usd']);
+        $reportSummary = null;
+        if ($this->report_source === 'sales') [$records, $reportSummary] = \App\Support\Exact\SalesReportProjection::prepare($records);
         // ######## FIN CALCULOS EXACTOS SAB ########
+
+        if ($this->report_source === 'sales' && in_array($this->export_mode, ['ticket', 'ticket80'], true)) {
+            return new SalesConsolidatedTicket($this->export_mode === 'ticket80',
+                compact('records', 'company', 'establishment', 'params', 'reportSummary'));
+        }
 
         switch ($this->report_source) {
             case 'order_notes':
@@ -149,7 +155,9 @@ class ProcessReportSalesConsolidated implements ShouldQueue
                 $view = $this->resolveGuidesPdfView();
                 break;
             default:
-                $view = $this->resolveSalesPdfView();
+                $view = $this->export_mode === 'totals'
+                    ? 'report::sales_consolidated.report_pdf_totals'
+                    : 'report::sales_consolidated.report_pdf';
                 break;
         }
 
@@ -178,7 +186,6 @@ class ProcessReportSalesConsolidated implements ShouldQueue
             });
         } else $records = $this->resolveRecords($params);
         // ######## INICIO CALCULOS EXACTOS SAB ########
-        $reportSummary = $this->report_source === 'sales' ? \App\Support\Exact\SalesConsolidated::summary($records) : null;
         // ######## FIN CALCULOS EXACTOS SAB ########
 
         if ($this->report_source === 'guides') {
@@ -276,23 +283,6 @@ class ProcessReportSalesConsolidated implements ShouldQueue
         }
 
         return $params;
-    }
-
-    private function resolveSalesPdfView(): string
-    {
-        if (in_array($this->export_mode, ['totals', 'ticket', 'ticket80'], true)) {
-            if ($this->export_mode === 'ticket') {
-                return 'report::sales_consolidated.report_pdf_totals_ticket';
-            }
-
-            if ($this->export_mode === 'ticket80') {
-                return 'report::sales_consolidated.report_pdf_totals_ticket_80';
-            }
-
-            return 'report::sales_consolidated.report_pdf_totals';
-        }
-
-        return 'report::sales_consolidated.report_pdf';
     }
 
     private function resolveOrderNotesPdfView(): string

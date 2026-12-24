@@ -74,3 +74,36 @@ test('product dialog clears prior rows on error and avoids invalid delivery quan
     assert.equal(ctx.records.length, 0)
     assert.equal(ctx.errors.length, 1)
 })
+
+test('product view opens first and detail reuses applied filters, resets pages and selects its own export routes', async () => {
+    const calls = []
+    const ctx = component('DataTableSalesConsolidated', async url => {
+        calls.push(url)
+        if (!url.includes('/records?')) return {data:{type:'application/json', text:async ()=>'{}'}}
+        return {data:{...response(1).data, page_total:'50.00', period:{product_count:7, display:{total_sale:'120.00'}}}}
+    })
+    ctx.$message.success = () => {}
+    ctx.form.series = 'F01'
+    await ctx.getRecordsByFilter()
+    assert.equal(ctx.isProducts, true)
+    assert.match(calls[0], /view=products&page=1/)
+    assert.equal(ctx.period.product_count, 7)
+    assert.equal(ctx.totals_sale, '50.00')
+    for (const type of ['excel','pdf','ticket','ticket80']) {
+        await ctx.clickDownload(type)
+        assert.ok(calls.at(-1).includes('/' + type + '-totals?'))
+    }
+    ctx.pagination.current_page = 3
+    await ctx.changeView('detail')
+    assert.equal(ctx.isProducts, false)
+    assert.match(calls.at(-1), /view=detail&page=1/)
+    for (const type of ['pdf','excel']) {
+        await ctx.clickDownload(type)
+        assert.ok(calls.at(-1).includes('/' + type + '?'))
+    }
+    assert.ok(calls.every(url => url.includes('series=F01')))
+    ctx.form.series = 'NV'
+    await ctx.changeView('products')
+    assert.equal(ctx.view, 'detail')
+    assert.equal(ctx.money('123456789012345678.01'), '123.456.789.012.345.678,01')
+})

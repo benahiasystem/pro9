@@ -65,11 +65,11 @@
       "_exchange-rate-math-d2f530b1.js"
     ]
   },
-  "_vue-clipboard-4958bcc8.js": {
+  "_vue-clipboard-4e63e45c.js": {
     "css": [
       "assets/vue-clipboard-a067d18e.css"
     ],
-    "file": "assets/vue-clipboard-4958bcc8.js",
+    "file": "assets/vue-clipboard-4e63e45c.js",
     "imports": [
       "_vue.esm-340a2d96.js",
       "_index-3744837a.js",
@@ -201,7 +201,7 @@
     "src": "node_modules/element-ui/lib/theme-chalk/fonts/element-icons.woff"
   },
   "resources/js/app.css": {
-    "file": "assets/app-3f981385.css",
+    "file": "assets/app-56f389fa.css",
     "src": "resources/js/app.css"
   },
   "resources/js/app.js": {
@@ -211,15 +211,15 @@
       "assets/tabler-icons-9920d986.ttf"
     ],
     "css": [
-      "assets/app-3f981385.css"
+      "assets/app-56f389fa.css"
     ],
     "dynamicImports": [
       "_qz-tray-71ee6095.js",
       "_qz-tray-71ee6095.js"
     ],
-    "file": "assets/app-300b0998.js",
+    "file": "assets/app-3495c5b3.js",
     "imports": [
-      "_vue-clipboard-4958bcc8.js",
+      "_vue-clipboard-4e63e45c.js",
       "_vue.esm-340a2d96.js",
       "__plugin-vue2_normalizer-2bbd088e.js",
       "_price-display-3d5e4733.js",
@@ -249,9 +249,9 @@
     "css": [
       "assets/system-262d75eb.css"
     ],
-    "file": "assets/system-d0be127e.js",
+    "file": "assets/system-f0eed95e.js",
     "imports": [
-      "_vue-clipboard-4958bcc8.js",
+      "_vue-clipboard-4e63e45c.js",
       "_vue.esm-340a2d96.js",
       "_index-3744837a.js",
       "__plugin-vue2_normalizer-2bbd088e.js",

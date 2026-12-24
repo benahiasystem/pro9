@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta http-equiv="Content-Type" content="application/pdf; charset=utf-8" />
         <meta http-equiv="X-UA-Compatible" content="ie=edge">
-        <title>Consolidado de items</title>
+        <title>Ventas por producto</title>
         <style>
             html {
                 font-family: sans-serif;
@@ -53,20 +53,20 @@
     </head>
     <body>
         <div>
-            <p align="center" class="title"><strong>Consolidado de items por cliente/vendedor</strong></p>
+            <p align="center" class="title"><strong>Consolidado de ventas por producto</strong></p>
         </div>
         <div style="margin-top:20px; margin-bottom:20px;">
             <table>
                 <tr>
-                    <td>
+                    <td data-type="s">
                         <p>@include('partials.report_company_header')</p>
                     </td>
-                    <td>
+                    <td data-type="s">
                         <p><strong>RIF: </strong>{{$company->number}}</p>
                     </td>
                 </tr>
                 <tr>
-                    <td>
+                    <td data-type="s">
                         <p><strong>Establecimiento: </strong>{{$establishment->address}} - {{$establishment->department->description ?? ''}} - {{$establishment->district->description ?? ''}}</p>
                     </td>
                     @include('report::sales_consolidated.filters', ['ticket'=>false])

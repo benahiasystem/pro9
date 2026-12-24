@@ -709187,5 +709187,401 @@
             "tests/js/pos-checkout-summary.test.cjs": "1a9bc797860a47751ffa73c7f016023851413d376dcb190dc0b90c4dae1d7689",
             "scripts/verify_invoice_decimal_bundle.py": "e8165a4e87539866bb0de572385c89bb36c8818d9ff2fca2f6cde69de9e98075"
         }
+    },
+    "1648f2710b455f8c67aea14b": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "native_unary",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "El coeficiente entero negativo indica que el descuento se resta al bruto para calcular el neto visible.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "1a2be73d4663d5660ecbad63": {
+        "source": {
+            "file": "modules/Report/Resources/views/sales_consolidated/header_components.blade.php",
+            "symbol": "{blade}",
+            "operation": "format",
+            "operation_language": "php"
+        },
+        "category": "presentation",
+        "justification": "La composición documental en PDF usa los céntimos asignados a sus componentes y aplica separadores solo para lectura.",
+        "evidence": [
+            "modules/Report/Resources/views/sales_consolidated/header_components.blade.php",
+            "tests/Unit/ExactConsolidatedConsumersTest.php#test_full_sales_exports_keep_vendor_rif_and_original_currency_with_no_district"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactConsolidatedConsumersTest.php": "02a7fca99411a8b1c2406b346393b56f2ce8fe19dad08088ced761d2ede464c0",
+            "modules/Report/Resources/views/sales_consolidated/header_components.blade.php": "39c5b977fc5f3ae8716967eb45002268837a1b92d8a8837c99f4cfc6f9c5cac8"
+        }
+    },
+    "1d9305f8473cdc4e8abd120c": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Muestra la suma entera de diferencias residuales dividida por cien, separada de las bases y del IVA.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_incompatible_rounded_totals_disclose_the_cent_without_creating_tax_or_charges"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "2883e3386694afe0ade4ba02": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "toint",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Solo se convierte el residuo acotado de tres componentes y su total, nunca el importe del comprobante.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "30666138a2c3b604e3024c6d": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "native_unary",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "La clave negativa identifica el contador de filas que admiten reducir un céntimo.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "4586ad396ecc9764d3a7a71b": {
+        "source": {
+            "file": "modules/Report/Resources/views/sales_consolidated/exact_table.blade.php",
+            "symbol": "{blade}",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "presentation",
+        "justification": "La hoja de lectura muestra dos decimales de cada importe. La hoja de fracciones utiliza los valores exactos anteriores a la proyección.",
+        "evidence": [
+            "modules/Report/Resources/views/sales_consolidated/exact_table.blade.php",
+            "tests/Unit/ExactConsolidatedConsumersTest.php#test_full_sales_exports_keep_vendor_rif_and_original_currency_with_no_district"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactConsolidatedConsumersTest.php": "02a7fca99411a8b1c2406b346393b56f2ce8fe19dad08088ced761d2ede464c0",
+            "modules/Report/Resources/views/sales_consolidated/exact_table.blade.php": "1456492a96833bfcf7ba4e1dca5fdfa1c34aedd06a29884e918094a1e5eadd5d"
+        }
+    },
+    "4bde0a51503836f9533e912d": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "native_unary",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "La clave negativa reserva el mismo cupo de reducciones que de incrementos en la columna.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "5151f95c7d0d017aa6bb05c4": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::eligible",
+            "operation": "native_Mul",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Combina el signo del residuo y el del componente para comprobar que el ajuste respeta la fracción de origen.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "59d96b470ac42e7ee8c03e6b": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "tobiginteger",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Las cuatro cantidades visibles ya tienen dos decimales. Multiplicar su diferencia por cien da céntimos enteros sin truncamiento.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "774c11772d6099287cec9809": {
+        "source": {
+            "file": "modules/Report/Exports/SalesReportSheet.php",
+            "symbol": "SalesReportSheet::number",
+            "operation": "native_SmallerOrEqual",
+            "operation_language": "php"
+        },
+        "category": "presentation",
+        "justification": "El límite de quince cifras evita que una celda numérica de Excel pierda céntimos. Los valores más largos quedan como texto.",
+        "evidence": [
+            "modules/Report/Exports/SalesReportSheet.php",
+            "tests/Unit/ExactConsolidatedConsumersTest.php#test_sheet_preserves_long_identifiers_and_does_not_lose_cents_beyond_excel_precision"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactConsolidatedConsumersTest.php": "02a7fca99411a8b1c2406b346393b56f2ce8fe19dad08088ced761d2ede464c0",
+            "modules/Report/Exports/SalesReportSheet.php": "704ac928d7b3532a091092ab728f1ea847ce739b6ef55c9181bcc0c80d14e757"
+        }
+    },
+    "95dad40d816501bde17376d8": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "native_update",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Cuenta filas elegibles por sentido para compensar la misma cantidad de céntimos dentro de cada columna.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "a4fa45be9906b4ba6ff0aca3": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Produce dos decimales tras sumar una centésima con signo al importe mostrado. Los numeradores y denominadores permanecen intactos.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "a5db24ef836d56af44267bd5": {
+        "source": {
+            "file": "modules/Report/Resources/views/sales_consolidated/exact_ticket_table.blade.php",
+            "symbol": "{blade}",
+            "operation": "format",
+            "operation_language": "php"
+        },
+        "category": "presentation",
+        "justification": "Los tickets de ambos anchos muestran los importes con dos decimales y separadores venezolanos después de la proyección.",
+        "evidence": [
+            "modules/Report/Resources/views/sales_consolidated/exact_ticket_table.blade.php",
+            "tests/Unit/ExactReportTicketRenderingTest.php#test_local_ticket_retains_the_exact_total_and_renders_a_pdf"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactReportTicketRenderingTest.php": "90d812f2bc47a7ecfc13ef3cb6edef1f0dc7d1a3b22662addeeab12d59f990d6",
+            "modules/Report/Resources/views/sales_consolidated/exact_ticket_table.blade.php": "f626f76b2d19edefd029544e73939287f088732bd2fd419ef92861231f5ae6e2"
+        }
+    },
+    "b4715a589b395a69253094d1": {
+        "source": {
+            "file": "modules/Report/Resources/views/sales_consolidated/exact_table.blade.php",
+            "symbol": "{blade}",
+            "operation": "format",
+            "operation_language": "php"
+        },
+        "category": "presentation",
+        "justification": "El PDF A4 presenta importes en bolívares con punto de millares y coma decimal sin reutilizar texto formateado en cálculos.",
+        "evidence": [
+            "modules/Report/Resources/views/sales_consolidated/exact_table.blade.php",
+            "tests/Unit/ExactConsolidatedConsumersTest.php#test_full_sales_exports_keep_vendor_rif_and_original_currency_with_no_district"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactConsolidatedConsumersTest.php": "02a7fca99411a8b1c2406b346393b56f2ce8fe19dad08088ced761d2ede464c0",
+            "modules/Report/Resources/views/sales_consolidated/exact_table.blade.php": "1456492a96833bfcf7ba4e1dca5fdfa1c34aedd06a29884e918094a1e5eadd5d"
+        }
+    },
+    "c69d5f318ce1bcf1308cefd8": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::eligible",
+            "operation": "native_Spaceship",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Comparar el residuo entero con cero determina el sentido de la corrección de un céntimo.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "ce37860756a21690c715a6ef": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "native_update",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Consume una plaza del cupo entero únicamente después de confirmar la elegibilidad de la fila.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "d9a55c30b2b2492a0133bbbc": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "native_Minus",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Reduce en un céntimo entero el residuo de presentación que acaba de compensarse.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "e435487e220b5945ba93620f": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "native_Mul",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Multiplica dos signos enteros para aplicar una centésima o su inversa cuando el componente se resta.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "eb59ec87eb722ba6ddbf232b": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Convierte céntimos residuales de una fila a bolívares con dos decimales para exponer el ajuste de presentación.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_incompatible_rounded_totals_disclose_the_cent_without_creating_tax_or_charges"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "f41920777303ef691d84519e": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "min",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "El mínimo de dos conteos de filas limita el número de parejas que se pueden ajustar sin alterar la suma.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_visible_cents_reconcile_without_changing_exact_sales_or_credit_notes"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
+    },
+    "f55993717e02f80bb0d41e07": {
+        "source": {
+            "file": "modules/Report/Exports/SalesReportSheet.php",
+            "symbol": "SalesReportSheet::number",
+            "operation": "represent",
+            "operation_language": "php"
+        },
+        "category": "presentation",
+        "justification": "La participación ya expresada en puntos porcentuales se divide exactamente por cien para que el formato porcentual nativo de Excel no la multiplique dos veces.",
+        "evidence": [
+            "modules/Report/Exports/SalesReportSheet.php",
+            "tests/Unit/ExactConsolidatedConsumersTest.php#test_full_sales_exports_keep_vendor_rif_and_original_currency_with_no_district"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactConsolidatedConsumersTest.php": "02a7fca99411a8b1c2406b346393b56f2ce8fe19dad08088ced761d2ede464c0",
+            "modules/Report/Exports/SalesReportSheet.php": "704ac928d7b3532a091092ab728f1ea847ce739b6ef55c9181bcc0c80d14e757"
+        }
+    },
+    "f6e4014469f2bb9b62d7e69f": {
+        "source": {
+            "file": "app/Support/Exact/SalesReportProjection.php",
+            "symbol": "SalesReportProjection::prepare",
+            "operation": "native_Plus",
+            "operation_language": "php"
+        },
+        "category": "allocation",
+        "justification": "Suma exclusivamente los residuos enteros de céntimos no compensados para explicitar la diferencia en el pie.",
+        "evidence": [
+            "app/Support/Exact/SalesReportProjection.php",
+            "tests/Unit/ExactSalesConsolidatedTest.php#test_incompatible_rounded_totals_disclose_the_cent_without_creating_tax_or_charges"
+        ],
+        "evidence_sha256": {
+            "tests/Unit/ExactSalesConsolidatedTest.php": "b682dea0fdc5ce23df49e6f7316ac900abc467d2508389ed7244a921ec332b6a",
+            "app/Support/Exact/SalesReportProjection.php": "64ffbfdef9b10949e4b5e7669b108c6a70c8b3cf1c75281e0854823de165769b"
+        }
     }
 }
