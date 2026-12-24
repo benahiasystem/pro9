@@ -30,10 +30,16 @@ final class SalesConsolidated
         $currency = $data['currency_type_id'] ?? null;
         if (!in_array($currency, ['VES', 'USD'], true)) throw new \UnexpectedValueException('Moneda ausente o inválida en el consolidado.');
         $quantity = Decimal::readRequired($record, 'quantity');
+        // Una partida de ajuste tiene cantidad fiscal, pero no representa unidades vendidas.
+        $type = $data['document_type_id'] ?? null;
+        if ($type === '08' || ($type === '07' && array_key_exists('note_credit_type_id', $data)
+            && !in_array($data['note_credit_type_id'], ['01', '07'], true))) {
+            $quantity = Decimal::of(0);
+        }
         $components ??= array_replace(array_fill_keys(HeaderAllocation::FIELDS, Decimal::of(0)),
             ['line_total'=>Decimal::readRequired($record, 'total'), 'report_total'=>Decimal::readRequired($record, 'total')]);
         $original = $components['report_total'];
-        if (($data['document_type_id'] ?? '') === '07') {
+        if ($type === '07') {
             $quantity = $quantity->negated();
             $original = $original->negated();
             $components = array_map(static fn($value)=>$value->negated(), $components);

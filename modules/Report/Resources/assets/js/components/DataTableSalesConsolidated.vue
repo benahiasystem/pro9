@@ -149,7 +149,7 @@
                             <label class="control-label">Serie
                             </label>
                             <el-select v-model="form.series" filterable clearable>
-                                <el-option v-for="option in series" :key="option.number" :value="option.number || '__without_series__'" :label="option.number || '\u00a0'"></el-option>
+                                <el-option v-for="option in series" :key="option.number" :value="option.number || '__without_series__'" :label="option.number || 'Sin serie'"></el-option>
                             </el-select>
 
                         </div>
@@ -171,9 +171,10 @@
                         <div class="col-lg-7 col-md-7 col-md-7 col-sm-12" style="margin-top:29px">
                             <el-button class="submit me-2" type="primary" @click.prevent="getRecordsByFilter" :loading="loading_submit" icon="el-icon-search" >Buscar</el-button>
 
-                            <template v-if="records.length>0">
+                            <span v-if="records.length && hasUnappliedFilters">Pulsa Buscar para aplicar los cambios.</span>
+                            <template v-else-if="records.length && !loading_submit">
 
-                                <el-button class="submit me-2" type="success" @click.prevent="clickDownload('excel')"><i class="fa fa-file-excel" ></i>  Exportal Excel</el-button>
+                                <el-button class="submit me-2" type="success" @click.prevent="clickDownload('excel')"><i class="fa fa-file-excel" ></i>  Exportar Excel</el-button>
                                 <el-button class="submit me-2" type="danger"  icon="el-icon-tickets" @click.prevent="clickDownload('pdf')" >Exportar PDF</el-button>
 
                                 <template v-if="resource == 'reports/sales-consolidated'">
@@ -226,7 +227,7 @@
 
         <totals-by-item-form
             :showDialog.sync="showDialog"
-            :parameters="getQueryParameters()"
+            :parameters="appliedQuery"
             :resource="'reports/sales-consolidated'"
         ></totals-by-item-form>
     </div>
@@ -265,11 +266,11 @@ export default {
                 pagination: {},
                 search: {},
                 totals_sale: "0",
-                reportSummary: null,
                 totals: "0",
                 establishment: null,
                 establishment_id: null,
-                parameters: null,
+                appliedQuery: '',
+                requestId: 0,
                 form: {
                     user_type: null,
                     user_id: [],
@@ -285,6 +286,9 @@ export default {
             }
         },
         computed: {
+            hasUnappliedFilters() {
+                return this.appliedQuery !== this.getQueryParameters()
+            },
         },
         created() {
             this.initForm()
@@ -336,7 +340,7 @@ export default {
                 this.showRightShadow = scrollRight > 1;
             },
             clickTotalByItem(){
-                this.showDialog = true
+                if (!this.hasUnappliedFilters && !this.loading_submit) this.showDialog = true
             },
             changeDisabledDates() {
                 if (this.form.date_end < this.form.date_start) {
@@ -350,7 +354,6 @@ export default {
                 // this.records = []
             },
             changeSellers(){
-                this.form.person_id = null
                 this.$eventHub.$emit('changeFilterColumn', 'seller')
                 // this.records = []
             },
@@ -381,6 +384,7 @@ export default {
                 this.persons = this.all_persons
             },
             async clickDownload(type) {
+                if (this.hasUnappliedFilters || this.loading_submit) return
                 const mimeTypes = {
                     excel: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     pdf: 'application/pdf',
@@ -392,7 +396,7 @@ export default {
 
                 try {
                     const response = await this.$http.get(
-                        `/${this.resource}/${type}/?${this.getQueryParameters()}`,
+                        `/${this.resource}/${type}?${this.appliedQuery}`,
                         { responseType: 'blob' }
                     );
 
@@ -425,6 +429,8 @@ export default {
                 this.form = {
                     person_id: null,
                     document_type_id: [],
+                    series: null,
+                    establishment_id: null,
                     date_range_type_id: 'date_of_issue',
                     order_state_type_id: 'all_states',
                     type_person:null,
@@ -439,59 +445,41 @@ export default {
             customIndex(index) {
                 return (this.pagination.per_page * (this.pagination.current_page - 1)) + index + 1
             },
-            async getRecordsByFilter(){
-
-                // if(!this.form.person_id &&  !this.form.seller_id){
-                //     return this.$message.error('Debe seleccionar un cliente o vendedor')
-                // }
-
-                this.records= []
-                this.loading_submit = await true
-                await this.getRecords()
-                await this.getTotals()
-                this.loading_submit = await false
-
+            getRecordsByFilter() {
+                this.appliedQuery = this.getQueryParameters()
+                return this.getRecords(1)
             },
-            getTotals(){
-                // ######## INICIO CALCULOS EXACTOS SAB ########
-                this.totals = this.reportSummary?.quantity ?? '0';
-                this.totals_sale = this.reportSummary?.total_sale ?? '0';
-                // ######## FIN CALCULOS EXACTOS SAB ########
-            },
-            getRecords() {
-
-                return this.$http
-                    .get(`/${this.resource}/records?${this.getQueryParameters()}`)
-                    .then((response) => {
-                        this.records = response.data.data
-                        this.reportSummary = response.data.summary
-                        this.getTotals()
-                        this.pagination = response.data.meta
-                        this.pagination.per_page = parseInt(response.data.meta.per_page)
-                    })
-                    .finally(()=>{
-                        this.loading_submit = false
-
-                    });
-
-
+            async getRecords(page = this.pagination.current_page || 1) {
+                if (!this.appliedQuery) return this.getRecordsByFilter()
+                const id = ++this.requestId
+                this.loading_submit = true
+                try {
+                    const {data} = await this.$http.get(`/${this.resource}/records?${this.appliedQuery}&page=${page}`)
+                    if (id !== this.requestId) return
+                    this.records = data.data
+                    this.totals = data.summary.quantity
+                    this.totals_sale = data.summary.total_sale
+                    this.pagination = data.meta
+                } catch (error) {
+                    if (id !== this.requestId) return
+                    this.records = []
+                    this.pagination = {}
+                    this.$message.error(error.response?.data?.message || 'No se pudo consultar el consolidado.')
+                } finally {
+                    if (id === this.requestId) this.loading_submit = false
+                }
             },
             getQueryParameters() {
-
-                let parameters = queryString.stringify({
-                    page: this.pagination.current_page,
-                    limit: this.limit,
-                    ...this.form
+                const {sellers, user_id, user_type, document_type_id, ...filters} = this.form
+                return queryString.stringify({
+                    ...filters,
+                    user_type: user_type || 'VENDEDOR',
+                    user_id: JSON.stringify(user_id.length ? user_id : sellers),
+                    document_type_id: JSON.stringify(document_type_id),
                 })
-                delete(parameters.user_id)
-
-                return `${parameters}&user_id=${JSON.stringify(this.form.user_id)}&document_type_id=${JSON.stringify(this.form.document_type_id)}`
-                return `${parameters}&sellers=${JSON.stringify(this.form.sellers)}&document_type_id=${JSON.stringify(this.form.document_type_id)}`
-
             },
 
             ChangedSalesnote(){
-                this.form.person_id = null
                 this.form.user_id = [];
                 this.$eventHub.$emit('changeFilterColumn', 'seller')
             },

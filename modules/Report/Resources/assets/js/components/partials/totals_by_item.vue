@@ -36,7 +36,9 @@
                                         <th  class="text-center">Cod. Interno</th>
                                         <th  class="text-left">Producto</th>
                                         <th  class="text-center">Unidad</th>
-                                        <th  class="text-center">Cantidad Total</th>
+                                        <th class="text-center">Cantidad total</th>
+                                        <th v-if="isSales">Total (Bs.)</th>
+                                        <th v-if="isSales">Moneda original</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -46,6 +48,12 @@
                                         <td  class="text-left">{{row.item_description}}</td>
                                         <td  class="text-center">{{row.item_unit_type_id}}</td>
                                         <td  class="text-center">{{row.quantity}}</td>
+                                        <td v-if="isSales">{{ row.display.total_sale }}</td>
+                                        <td v-if="isSales">
+                                            <div v-for="(amount, currency) in row.currency_totals" :key="currency">
+                                                {{ currency }} {{ row.display['total_' + currency.toLowerCase()] }}
+                                            </div>
+                                        </td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -74,13 +82,22 @@
         data() {
             return {
                 loading: false,
+                requestId: 0,
                 titleDialog: 'Totales por productos',
                 // resource: 'reports/sales-consolidated',
                 records: [],
             }
         },
         computed:{
+            isSales() {
+                return this.resource === 'reports/sales-consolidated'
+            },
             canGenerateGuide(){
+                if (this.isSales) {
+                    return this.records.length > 0 &&
+                        this.records.every(row => !/^-|^0(?:\.0+)?$/.test(row.quantity)) &&
+                        new Set(this.records.map(row => row.item_id)).size === this.records.length
+                }
                 if(
                     this.resource === 'reports/order-notes-consolidated' ||
                     this.resource === 'reports/guides'){
@@ -153,21 +170,24 @@
                 }
             },
             close() {
+                this.requestId++
                 this.$emit('update:showDialog', false)
             },
             create(){
                 this.getRecords()
             },
-            getRecords() {
+            async getRecords() {
+                const id = ++this.requestId
+                this.records = []
                 this.loading = true
-                this.$http.get(`/${this.resource}/totals-by-item?${this.parameters}`)
-                    .then((response) => {
-                        this.records = response.data
-                    })
-                    .then(() => {
-                        this.loading = false
-                    })
-
+                try {
+                    const {data} = await this.$http.get(`/${this.resource}/totals-by-item?${this.parameters}`)
+                    if (id === this.requestId) this.records = data
+                } catch (error) {
+                    if (id === this.requestId) this.$message.error('No se pudieron consultar los totales por producto.')
+                } finally {
+                    if (id === this.requestId) this.loading = false
+                }
             },
         }
     }

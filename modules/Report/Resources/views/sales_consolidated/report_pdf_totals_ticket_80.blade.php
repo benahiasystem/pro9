@@ -68,26 +68,9 @@
     @include('partials.report_company_header_ticket')<br>
     <strong>RIF: </strong>{{$company->number}}<br>
     <strong>Establecimiento: </strong>{{$establishment->address}}
-    - {{$establishment->department->description}} - {{$establishment->district->description}}<br>
-    @inject('reportService', 'Modules\Report\Services\ReportService')
-    @if(isset($params['sellers']))
-        @php
-            $sellers = json_decode($params['sellers'])
-        @endphp
-        @if(count($sellers) > 0)
+    - {{$establishment->department->description ?? ''}} - {{$establishment->district->description ?? ''}}<br>
+    @include('report::sales_consolidated.filters', ['ticket'=>true])
 
-            <strong>Usuario(s): </strong>
-                @foreach ($sellers as $seller_id)
-                    - {{$reportService->getUserName($seller_id)}}
-                @endforeach
-            <br>
-
-        @endif
-    @endif
-    @if(isset($params['person_id']))
-        <strong>Cliente: </strong>{{$reportService->getPersonName($params['person_id'])}}<br>
-
-    @endif
 </div>
         {{-- ######## INICIO CALCULOS EXACTOS SAB ######## --}}
         @include('report::sales_consolidated.exact_ticket_table', ['detail'=>false, 'excel'=>false])

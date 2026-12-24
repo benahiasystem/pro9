@@ -551,20 +551,6 @@ trait ReportTrait
     }
 
     /**
-     * @return \Illuminate\Support\Collection
-     */
-    public function getCIDocumentTypes(){
-
-        return DocumentType::whereIn('id', ['01', '03', '80'])->get()->transform(function($row) {
-            return [
-                'id' => $row->id,
-                'description' => $row->description
-            ];
-        });
-
-    }
-
-    /**
      * @param $params
      *
      * @return \Illuminate\Support\Collection

@@ -67,56 +67,9 @@
                 </tr>
                 <tr>
                     <td>
-                        <p><strong>Establecimiento: </strong>{{$establishment->address}} - {{$establishment->department->description}} - {{$establishment->district->description}}</p>
+                        <p><strong>Establecimiento: </strong>{{$establishment->address}} - {{$establishment->department->description ?? ''}} - {{$establishment->district->description ?? ''}}</p>
                     </td>
-                    @inject('reportService', 'Modules\Report\Services\ReportService')
-                    {{-- @if($params['seller_id'])
-                    <td>
-                        <p><strong>Usuario: </strong>{{$reportService->getUserName($params['seller_id'])}}</p>
-                    </td>
-                    @endif  --}}
-                    @if(isset($params['sellers']))
-                        @php
-                            $sellers = json_decode($params['sellers']);
-                        @endphp
-                        @if(count($sellers) > 0)
-                        <td>
-                            <p><strong>Usuario(s): </strong>
-                            @foreach ($sellers as $seller_id)
-                            - {{$reportService->getUserName($seller_id)}}
-                            @endforeach
-                            </p>
-                        </td>
-                        @endif
-                    @elseif( isset($params['user_type']) && isset($params['user_id']) )
-                        @php
-                            $sellers = \App\CoreFacturalo\Helpers\Template\ReportHelper::getSellersFromRequest( $params['user_type'] , $params['user_id'] );
-                            // user_id   Creador del documento
-                            // seller_id Usuario Asignado
-
-                        @endphp
-                        @if(count($sellers) > 0)
-                            <td>
-                                <p>
-                                    <strong>Usuario(s): </strong>
-                                    {{-- Creador --}}
-                                    @if(isset($sellers['user_id']))
-                                        @foreach ($sellers['user_id'] as $seller) - {{ $seller }} @endforeach
-                                    @endif
-                                    {{-- Asignado --}}
-                                    @if(isset($sellers['seller_id']))
-                                        @foreach ($sellers['seller_id'] as $seller) - {{ $seller }} @endforeach
-                                    @endif
-                                </p>
-                            </td>
-                        @endif
-                    @endif
-
-                    @if($params['person_id'])
-                    <td>
-                        <p><strong>Cliente: </strong>{{$reportService->getPersonName($params['person_id'])}}</p>
-                    </td>
-                    @endif
+                    @include('report::sales_consolidated.filters', ['ticket'=>false])
                 </tr>
             </table>
         </div>

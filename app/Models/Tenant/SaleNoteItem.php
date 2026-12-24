@@ -9,7 +9,6 @@ use App\Models\Tenant\Catalogs\PriceType;
 use App\Traits\AttributePerItems;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Modules\Inventory\Models\Warehouse;
 
 class SaleNoteItem extends ModelTenant
@@ -135,73 +134,30 @@ class SaleNoteItem extends ModelTenant
             sale_note_items.sale_note_id as source_id, sale_note_items.affectation_igv_type_id,
             sale_note_items.total_value, sale_note_items.total_base_igv, sale_note_items.total_igv,
             sale_note_items.total_other_taxes, sale_note_items.total_discount, sale_note_items.total_charge,
-            sale_note_items.discounts");
+            sale_note_items.discounts, NULL as note_credit_type_id");
         // ######## FIN CALCULOS EXACTOS SAB ########
 
-        if (isset($params['establishment_id'])) {
-            $query->where('establishment_id', $params['establishment_id']);
+        if (isset($params['series'])) {
+            $series = $params['series'] === \App\Services\Fiscal\FiscalIdentity::EMPTY_SERIES_FILTER ? '' : $params['series'];
+            $query->where('sale_notes.series', $series);
         }
-
-
-        /**
-         * Con este filtro se ajsuta reportes por campo user_id y seller_id para modulos que no lo tengan, esto es
-         * si el envio de la peticion tiene user_type y user_id se considera qomo parte del filtro de creador/vendedor
-         *
-         * Este filtro es compartido por app/Models/Tenant/DocumentItem.php
-         *
-         * @var \Illuminate\Http\Request $rquest
-         */
-        $request = request();
-        $userType = ($request !== null && $request->has('user_type')&& !empty($request->user_type))?$request->user_type:null;
-        $userId =  ($request !== null && $request->has('user_id')&& !empty($request->user_id))?$request->user_id:null;
-
-        $params['user_type'] = $userType;
-        $params['user_id'] = $userId;
-
-
-
+        if (isset($params['establishment_id'])) {
+            $query->where('sale_notes.establishment_id', $params['establishment_id']);
+        }
         $query->whereHas('sale_note', function ($q) use ($params) {
-            $q->whereBetween($params['date_range_type_id'], [$params['date_start'], $params['date_end']])
+            $q->whereBetween('date_of_issue', [$params['date_start'], $params['date_end']])
                 ->whereStateTypeAccepted()
                 ->whereTypeUser();
-            if ($params['person_id']) {
+            if (!empty($params['person_id'])) {
                 $q->where('customer_id', $params['person_id']);
             }
-            if (
-                !empty($params['user_type']) &&
-                !empty($params['user_id'])
-            ) {
-                // Se ajusta las validaciones para determinar que viene por filtro de vendedor/creador
-                $column = null;
-                if($params['user_type'] == 'CREADOR'){
-                    // Quien realiza el documento
-                    $column =  'user_id';
-                }elseif($params['user_type'] == 'VENDEDOR'){
-                    // Vendedor asignado
-                    $column =  'seller_id';
-                }
-
-                if($column !== null){
-                    if(Str::startsWith($params['user_id'], '[')){
-                        // Si comienza con [ es un array serialziado por json.
-                        $usersId = json_decode($params['user_id']);
-                        if (count($usersId) > 0) {
-                            $q->whereIn($column, $usersId);
-                        }
-                    }else{
-                        $q->where($column,  $params['user_id']);
-
-                    }
-                }
-
-            }elseif (isset($params['sellers'])) {
-                $sellers = json_decode($params['sellers']);
-                if (count($sellers) > 0) {
-                    $q->whereIn('user_id', $sellers);
-                }
+            if (!empty($params['user_id'])) {
+                $column = ($params['user_type'] ?? null) === 'CREADOR' ? 'user_id' : 'seller_id';
+                $q->whereIn($column, $params['user_id']);
             }
         })
-            ->where('sale_notes.changed', false)
+            ->where(fn ($notes) => $notes->where('sale_notes.changed', false)
+                ->orWhereNotNull('sale_notes.document_id'))
             ->join('sale_notes', 'sale_note_items.sale_note_id', '=', 'sale_notes.id')
             ->select($db_raw)
             ->latest('id');

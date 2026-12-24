@@ -25,6 +25,10 @@ class ExactConsolidatedConsumersTest extends TestCase
         config(['database.connections.tenant'=>['driver'=>'sqlite','database'=>':memory:','prefix'=>''], 'tenant.items_per_page'=>2]);
         auth()->setUser((new User())->forceFill(['id'=>1, 'type'=>'admin']));
         view()->addNamespace('report', base_path('modules/Report/Resources/views'));
+        Schema::connection('tenant')->create('notes', function ($t) {
+            $t->integer('document_id')->unique();
+            $t->string('note_credit_type_id')->nullable();
+        });
         foreach (['documents','sale_notes'] as $table) Schema::connection('tenant')->create($table, function ($t) {
             $t->increments('id'); $t->string('series')->default(''); $t->integer('number')->default(1);
             $t->string('document_type_id')->default('01'); $t->string('state_type_id')->default('01');
@@ -32,6 +36,7 @@ class ExactConsolidatedConsumersTest extends TestCase
             $t->date('date_of_issue')->default('2026-10-17'); $t->integer('establishment_id')->default(1);
             $t->integer('customer_id')->default(1); $t->integer('user_id')->default(1); $t->integer('seller_id')->default(1);
             $t->boolean('changed')->default(false);
+            $t->integer('document_id')->nullable();
             foreach (['total','total_value','total_igv','total_other_taxes','total_discount','total_charge','total_prepayment'] as $field) $t->text($field)->default('0');
             $t->json('discounts')->nullable(); $t->json('calculation_snapshot')->nullable();
         });
@@ -75,6 +80,105 @@ class ExactConsolidatedConsumersTest extends TestCase
     private function params(): array
     {
         return ['document_type_id'=>'[]', 'date_range_type_id'=>'date_of_issue', 'date_start'=>'2026-10-01', 'date_end'=>'2026-10-31', 'person_id'=>null];
+    }
+
+    public function test_product_totals_reach_the_dialog_as_json_and_respect_series_and_seller(): void
+    {
+        $db = DB::connection('tenant');
+        $db->table('documents')->where('id', 1)->update(['series'=>'F1', 'seller_id'=>2]);
+        $db->table('sale_notes')->update(['series'=>'NV', 'seller_id'=>2]);
+        $controller = new ReportSaleConsolidatedController();
+        $request = Request::create('/reports/sales-consolidated/totals-by-item', 'GET', $this->params());
+        $response = \Illuminate\Routing\Router::toResponse($request, $controller->productTotals($request));
+        self::assertSame('application/json', $response->headers->get('Content-Type'));
+        $rows = $response->getData(true);
+        self::assertCount(1, $rows);
+        self::assertSame('1931.00', $rows[0]['display']['total_sale']);
+        self::assertSame('0.33', $rows[0]['display']['total_usd']);
+        foreach ([
+            [['series'=>'F1'], '1900'],
+            [['series'=>'NV'], '30'],
+            [['series'=>\App\Services\Fiscal\FiscalIdentity::EMPTY_SERIES_FILTER], '1'],
+            [['user_type'=>'VENDEDOR', 'user_id'=>'[2]'], '1930'],
+            [['user_type'=>'CREADOR', 'user_id'=>'[2]'], '0'],
+            [['document_type_id'=>'80'], '30'],
+        ] as [$filters, $expected]) {
+            $params = array_replace($this->params(), $filters);
+            self::assertSame($expected, SalesConsolidated::summary($controller->detailRecords($params))['total_sale']);
+            $groups = $controller->productTotals(new Request($params))->getData(true);
+            self::assertSame($expected === '0' ? [] : [$expected.'.00'], array_column(array_column($groups, 'display'), 'total_sale'));
+        }
+    }
+
+    public function test_credit_and_debit_notes_are_selectable_and_boletas_are_excluded(): void
+    {
+        $db = DB::connection('tenant');
+        $controller = new ReportSaleConsolidatedController();
+        foreach (['07'=>'-1', '08'=>'1'] as $type=>$amount) {
+            $db->table('documents')->where('id', 2)->update(['document_type_id'=>$type]);
+            $records = $controller->detailRecords(array_replace($this->params(), ['document_type_id'=>json_encode([$type])]));
+            self::assertSame($amount, SalesConsolidated::summary($records)['total_sale']);
+        }
+        $db->table('documents')->where('id', 2)->update(['document_type_id'=>'03']);
+        $db->table('sale_notes')->update(['state_type_id'=>'11']);
+        self::assertSame('1900', SalesConsolidated::summary($controller->detailRecords($this->params()))['total_sale']);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $controller->detailRecords(array_replace($this->params(), ['document_type_id'=>'["03"]']));
+    }
+
+    public function test_converted_note_is_replaced_only_by_its_visible_invoice_and_voided_rows_are_excluded(): void
+    {
+        $db = DB::connection('tenant');
+        $controller = new ReportSaleConsolidatedController();
+        $db->table('sale_notes')->where('id', 1)->update(['document_id'=>1, 'series'=>'NV01']);
+        $db->table('documents')->where('id', 1)->update(['series'=>'FF01', 'date_of_issue'=>'2026-10-18']);
+        $check = function (string $total, int $count, array $filters = []) use ($controller) {
+            $params = array_replace($this->params(), $filters);
+            $rows = $controller->detailRecords($params);
+            self::assertCount($count, $rows);
+            self::assertSame($total, SalesConsolidated::summary($rows)['total_sale']);
+            self::assertSame($total, SalesConsolidated::summary($controller->totalsByItem(new Request($params)))['total_sale']);
+            $page = $controller->records(new Request($params))->response()->getData(true);
+            self::assertSame($count, $page['meta']['total']);
+        };
+        foreach ([false, true] as $changed) {
+            $db->table('sale_notes')->where('id', 1)->update(compact('changed'));
+            $check('1901', 3);
+            $check('1901', 3, ['document_type_id'=>'["01","80"]']);
+            $check('30', 1, ['document_type_id'=>'["80"]']);
+            $check('30', 1, ['series'=>'NV01']);
+            $check('31', 2, ['date_end'=>'2026-10-17']);
+        }
+        foreach (['11', '09'] as $state) {
+            $db->table('documents')->where('id', 1)->update(['state_type_id'=>$state]);
+            $check('31', 2);
+            $db->table('sale_notes')->where('id', 1)->update(['state_type_id'=>$state]);
+            $check('1', 1);
+            $db->table('sale_notes')->where('id', 1)->update(['state_type_id'=>'01']);
+        }
+    }
+
+    public function test_only_returns_reduce_units_and_price_adjustments_keep_their_signed_amounts(): void
+    {
+        $db = DB::connection('tenant');
+        $controller = new ReportSaleConsolidatedController();
+        foreach ([
+            ['07','09','0','-1900'],
+            ['08',null,'0','1900'],
+            ['07','07','-3','-1900'],
+            ['07','01','-3','-1900'],
+        ] as [$type, $reason, $quantity, $amount]) {
+            $db->table('documents')->where('id', 1)->update(['document_type_id'=>$type]);
+            $db->table('notes')->updateOrInsert(['document_id'=>1], ['note_credit_type_id'=>$reason]);
+            $params = array_replace($this->params(), ['document_type_id'=>json_encode([$type])]);
+            $page = $controller->records(new Request($params))->response()->getData(true);
+            self::assertSame($quantity, $page['summary']['quantity']);
+            self::assertSame($amount, $page['summary']['total_sale']);
+            $group = $controller->productTotals(new Request($params))->getData(true)[0];
+            self::assertSame($quantity, $group['quantity']);
+            self::assertSame($amount.'.00', $group['display']['total_sale']);
+            self::assertSame($quantity, SalesConsolidated::summary($controller->detailRecords($params))['quantity']);
+        }
     }
 
     public function test_union_batches_api_groups_and_rendered_table_share_saved_values(): void
@@ -144,6 +248,43 @@ class ExactConsolidatedConsumersTest extends TestCase
             self::assertSame('=1+1', $book->getSheet(0)->getCell('D2')->getValue());
             self::assertSame('s', $book->getSheet(0)->getCell('D2')->getDataType());
         } finally { unlink($path); }
+    }
+
+    public function test_full_sales_exports_keep_vendor_rif_and_original_currency_with_no_district(): void
+    {
+        Schema::connection('tenant')->create('users', function ($table) {
+            $table->increments('id');
+            $table->string('name');
+        });
+        DB::connection('tenant')->table('users')->insert(['id'=>1, 'name'=>'Vendedor de prueba']);
+        $company = (new \App\Models\Tenant\Company())->forceFill(['name'=>'Empresa de prueba', 'number'=>'J000000000']);
+        $establishment = (new \App\Models\Tenant\Establishment())->forceFill(['address'=>'Caracas']);
+        $establishment->setRelation('department', null)->setRelation('district', null);
+        $controller = new ReportSaleConsolidatedController();
+        $params = $this->params() + ['user_id'=>'[1]', 'user_type'=>'VENDEDOR'];
+        foreach ([''=>new \Modules\Report\Exports\SaleConsolidatedExport(),
+                  '_totals'=>new \Modules\Report\Exports\SaleConsolidatedTotalExport()] as $suffix=>$export) {
+            $rows = $suffix ? $controller->totalsByItem(new Request($params)) : $controller->detailRecords($params);
+            $reportSummary = SalesConsolidated::summary($rows);
+            $records = \App\Support\Exact\ReportProjection::money($rows, ['total_sale','total_ves','total_usd']);
+            $html = view('report::sales_consolidated.report_pdf'.$suffix,
+                compact('records','reportSummary','company','establishment','params'))->render();
+            foreach (['J000000000','Vendedor de prueba','1,931.00','USD 0.33'] as $label) {
+                self::assertStringContainsString($label, $html);
+            }
+            self::assertStringStartsWith('%PDF-', \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->output());
+            $export->records($rows)->company($company)->establishment($establishment)->params($params);
+            $path = tempnam(sys_get_temp_dir(), 'sab-consolidated-');
+            try {
+                file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX));
+                $book = IOFactory::load($path);
+                self::assertSame('Fracciones exactas', $book->getSheet(1)->getTitle());
+                $cells = json_encode($book->getSheet(0)->toArray());
+                foreach (['J000000000','Vendedor de prueba','1931','USD'] as $label) {
+                    self::assertStringContainsString($label, $cells);
+                }
+            } finally { unlink($path); }
+        }
     }
 
     private function discountHeader(): void

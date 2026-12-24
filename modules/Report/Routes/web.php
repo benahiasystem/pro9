@@ -322,7 +322,7 @@
                     Route::get('sales-consolidated/excel', 'ReportSaleConsolidatedController@excel');
                     Route::get('sales-consolidated/filter', 'ReportSaleConsolidatedController@filter');
                     Route::get('sales-consolidated/records', 'ReportSaleConsolidatedController@records');
-                    Route::get('sales-consolidated/totals-by-item', 'ReportSaleConsolidatedController@totalsByItem');
+                    Route::get('sales-consolidated/totals-by-item', 'ReportSaleConsolidatedController@productTotals');
                     Route::get('sales-consolidated/pdf-totals', 'ReportSaleConsolidatedController@pdfTotals');
                     Route::get('sales-consolidated/excel-totals', 'ReportSaleConsolidatedController@excelTotals');
 

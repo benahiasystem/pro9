@@ -29,6 +29,8 @@ class ReportSaleConsolidatedController extends Controller
     use ReportTrait;
     use ConsolidatedReportTrayTrait;
 
+    private const TYPES = ['01', '07', '08', '80'];
+
     public function filter()
     {
 
@@ -37,7 +39,7 @@ class ReportSaleConsolidatedController extends Controller
         $date_range_types = $this->getDateRangeTypes(true);
         $order_state_types = [];
         $sellers = $this->getSellers();
-        $document_types = $this->getCIDocumentTypes();
+        $document_types = DocumentType::whereIn('id', self::TYPES)->get(['id', 'description']);
         $establishment_id = $this->getEstablishment();
         $series = $this->getSeries($document_types);
         $users = $this->getUsers();
@@ -103,66 +105,70 @@ class ReportSaleConsolidatedController extends Controller
     // ######## FIN CALCULOS EXACTOS SAB ########
 
 
-    /**
-     *
-     * Agrupar items por item_id y unit_type_id, para ventas individuales y por presentaciones
-     *
-     * @param  array $records
-     * @return array
-     */
-    public function groupTotalsByItem($records)
+    public function productTotals(Request $request)
     {
-        return $records->groupBy(function($row){
-
-                    $item_unit_type_id = $row->item->unit_type_id ?? false;
-                    $group_key = $row->item_id;
-
-                    if($item_unit_type_id)
-                    {
-                        $group_key .= "-".$item_unit_type_id;
-                    }
-
-                    return $group_key;
-                });
-    }
-
-
-    public function getRecordsSalesConsolidated($request){
-
-        // dd($request);
-        $records = $this->dataSalesConsolidated($request);
-
-        return $records;
-
-    }
-
-
-    private function dataSalesConsolidated($request)
-    {
-        $request['date_range_type_id'] ??= 'date_of_issue';
-        if (!in_array($request['date_range_type_id'],array_column($this->getDateRangeTypes(true),'id'),true)) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['date_range_type_id'=>'Seleccione un campo de fecha permitido para el consolidado.']);
+        $groups = $this->totalsByItem($request)->sortBy('item_id');
+        $rows = \App\Support\Exact\ReportProjection::money($groups, ['total_sale', 'total_ves', 'total_usd']);
+        $products = [];
+        foreach ($rows as $row) {
+            $products[] = array_intersect_key($row, array_flip([
+                'item_id', 'item_internal_id', 'item_description', 'item_unit_type_id',
+                'quantity', 'currency_totals', 'display',
+            ]));
         }
+        return response()->json($products);
+    }
 
-        $document_types = isset($request['document_type_id']) ? json_decode($request['document_type_id']) : [];
-        $document_items = DocumentItem::whereDefaultDocumentType($request);
-        if (!empty($document_types)) {
-            $nota_venta = null;
-            $document_items = $document_items->wherein('document_type_id', $document_types);
-            if (in_array('80', $document_types)) {
-                $request['document_type_id'] = '80';
-                $nota_venta = SaleNoteItem::whereDefaultDocumentType($request);
+    private function filterList($value): array
+    {
+        if ($value === null || $value === '') return [];
+        if (is_string($value) && str_starts_with(trim($value), '[')) {
+            $value = json_decode($value, true);
+            if (!is_array($value)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['filters'=>'Lista de filtros inválida.']);
             }
-            $data = ($nota_venta != null) ? $document_items->unionAll($nota_venta) : $document_items;
-        } else {
-            $sale_note_items = SaleNoteItem::whereDefaultDocumentType($request);
-            $data = $document_items->unionAll($sale_note_items);
         }
-
-
-        return $data;
+        return is_array($value) ? $value : [$value];
     }
 
+    public function getRecordsSalesConsolidated(array $params)
+    {
+        $params['date_range_type_id'] ??= 'date_of_issue';
+        $params['person_id'] ??= null;
+        $params['document_type_id'] = $this->filterList($params['document_type_id'] ?? null);
+        $params['user_id'] = $this->filterList($params['user_id'] ?? null);
+        if (!$params['user_id'] && !empty($params['sellers'])) {
+            $params['user_id'] = $this->filterList($params['sellers']);
+            $params['user_type'] = 'VENDEDOR';
+        }
+        validator($params, [
+            'date_range_type_id'=>'required|in:date_of_issue',
+            'date_start'=>'required|date_format:Y-m-d',
+            'date_end'=>'required|date_format:Y-m-d|after_or_equal:date_start',
+            'document_type_id.*'=>'required|string|in:'.implode(',', self::TYPES),
+            'user_type'=>'nullable|in:CREADOR,VENDEDOR',
+            'user_id.*'=>'required|integer|min:1',
+            'person_id'=>'nullable|integer|min:1',
+            'establishment_id'=>'nullable|integer|min:1',
+            'series'=>'nullable|string',
+        ])->validate();
+
+        $types = $params['document_type_id'] ?: self::TYPES;
+        $documents = DocumentItem::whereDefaultDocumentType($params)
+            ->whereIn('documents.document_type_id', array_diff($types, ['80']));
+        if (!in_array('80', $types, true)) return $documents;
+
+        $notes = SaleNoteItem::whereDefaultDocumentType($params);
+        if (in_array('01', $types, true)) {
+            // La conversión guarda document_id aun cuando la interfaz no haya marcado changed.
+            // Sólo sustituir la nota si la factura vigente aparece en esta misma consulta.
+            $invoices = (clone $documents)->reorder()->select('documents.id')
+                ->where('documents.document_type_id', '01');
+            $notes->where(fn ($query) => $query->whereNull('sale_notes.document_id')
+                ->orWhereNotIn('sale_notes.document_id', $invoices));
+        }
+        return $documents->unionAll($notes);
+    }
 
     private function consolidatedDetailCount(Request $request): int
     {
