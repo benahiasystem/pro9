@@ -1428,6 +1428,12 @@ trait NotePersistenceCases
             $invoice = $invoice->fresh();
             self::assertSame(['receivable' => '0.00', 'customer_credit' => $principal, 'refund_pending' => $principal, 'refund_recorded' => '0.00'],
                 NoteRefund::invoiceSummary($invoice, $invoice->exactBalance()));
+            $modal = (new \App\Http\Controllers\Tenant\DocumentPaymentController())->document($invoice->id);
+            self::assertSame('0.00', $modal['amount_payable']);
+            self::assertSame($principal, $modal['credit_settlement']['refund_pending']);
+            self::assertSame('0.00', $modal['credit_settlement']['refund_recorded']);
+            self::assertTrue(\App\Support\Exact\Decimal::readRequired($modal, 'total_difference')->isZero());
+            self::assertTrue(\App\Support\Exact\Decimal::readRequired($modal, 'signed_balance')->isEqualTo($invoice->exactBalance()));
             self::assertSame($before, $invoice->payments()->orderBy('id')->get()->toArray());
             self::assertSame($movements, $db->table('global_payments')->count());
         }
@@ -1660,6 +1666,10 @@ trait NotePersistenceCases
         self::assertSame($record->id,(new NoteRefund)->register($note,$refund)->id);
         self::assertEquals(-13.20,$invoice->fresh()->balance);self::assertEquals(13.20,NoteRefund::available($note));
         $currentInvoice = $invoice->fresh();
+        $modal = (new \App\Http\Controllers\Tenant\DocumentPaymentController())->document($invoice->id);
+        self::assertSame('13.20', $modal['credit_settlement']['refund_pending']);
+        self::assertSame('10.00', $modal['credit_settlement']['refund_recorded']);
+        self::assertSame('0.00', $modal['amount_payable']);
         self::assertSame(['receivable'=>'0.00','customer_credit'=>'13.20','refund_pending'=>'13.20','refund_recorded'=>'10.00'],
             NoteRefund::invoiceSummary($currentInvoice, $currentInvoice->exactBalance()));
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########

@@ -43,6 +43,12 @@ final class NoteRefund
         return D::min($remaining, D::max(0, $note->exactValue('total')->minus($noteRefunds)));
     }
 
+    public static function receivable(Document $invoice): string
+    {
+        $signed = $invoice->exactBalance();
+        return self::invoiceSummary($invoice, $signed)['receivable'] ?? D::represent($signed);
+    }
+
     public static function invoiceSummary(Document $invoice, \Brick\Math\BigRational $signedBalance): ?array
     {
         if ($invoice->document_type_id !== '01' || $invoice->isVoidedOrRejected() || $signedBalance->isPositive()) return null;

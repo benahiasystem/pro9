@@ -84,6 +84,47 @@ class SellnowSalePersistenceTest extends TestCase
         return $id;
     }
 
+    public function test_benahiapos_exact_igtf_and_cash_survive_sync_and_retry(): void
+    {
+        $company = \App\Models\Tenant\Company::firstOrFail();
+        $company->forceFill(['fiscal_emission_mode' => 'free_form', 'igtf_enabled' => true, 'igtf_rate' => 3])->save();
+        \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
+        $operations = new SaleOperations();
+        // Requests captured from BenahiaPOS. Only tenant identifiers are mapped to the fixture.
+        $fixture = json_decode(file_get_contents(base_path('tests/fixtures/benahiapos-igtf.json')), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($fixture['cases'] as $case => $data) {
+            $envelope = $this->envelope();
+            $payload = $fixture['invoice'] + $data;
+            $payload['serie_documento'] = $envelope['payload']['serie_documento'];
+            $payload['datos_del_cliente_o_receptor'] = $envelope['payload']['datos_del_cliente_o_receptor'];
+            $payload['codigo_vendedor'] = auth()->id();
+            $item = $this->input['items'][0];
+            $payload['items'][0]['codigo_interno'] = $item['item']['internal_id'];
+            $payload['items'][0]['unidad_de_medida'] = $item['item']['unit_type_id'];
+            $payload['expected_calculation']['items'][0]['item_id'] = (string) $item['item_id'];
+            foreach ($payload['pagos'] as $i => $payment) {
+                $method = $payment['currency_type_id'] === 'USD' ? '10' : '01';
+                $payload['pagos'][$i]['codigo_metodo_pago'] = $method;
+                $payload['expected_calculation']['payments'][$i]['payment_method_type_id'] = $method;
+                $payload['expected_calculation']['payments'][$i]['cash_id'] = (string) $envelope['cash_id'];
+            }
+            $envelope['payload'] = $payload;
+            $before = $this->db->table('global_payments')->count();
+            $sale = $operations->submit($envelope);
+            self::assertSame('confirmed', $sale->status, $case.' '.json_encode($sale->error));
+            $summary = $operations->view($sale)['result']['data']['receipt_summary'];
+            self::assertSame('0.00', $summary['balance']);
+            self::assertSame($payload['expected_calculation']['total_with_tax'], $summary['total_with_tax']);
+            foreach (['currency_type_id', 'tendered_amount'] as $field) {
+                self::assertSame(array_column($payload['pagos'], $field), array_column($summary['payments'], $field));
+            }
+            $saved = $this->snapshot();
+            self::assertSame($sale->document_id, $operations->submit($envelope)->document_id);
+            self::assertSame($saved, $this->snapshot());
+            self::assertSame($before + count($payload['pagos']), $this->db->table('global_payments')->count());
+        }
+    }
+
     public function test_native_invoice_and_note_replays_do_not_duplicate_document_payments_stock_or_cash(): void
     {
         $operations = new SaleOperations();

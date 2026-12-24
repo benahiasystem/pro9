@@ -739,6 +739,16 @@ trait SpePersistenceCases
 
     public function test_spe_mixed_cash_at_fixed_rate_keeps_recorded_receipt_and_pdf_totals(): void
     {
+        $this->assertMixedReceiptAndPdf(false);
+    }
+
+    public function test_spe_mixed_cash_at_fixed_rate_with_discounts_on_two_lines(): void
+    {
+        $this->assertMixedReceiptAndPdf(true);
+    }
+
+    private function assertMixedReceiptAndPdf(bool $discount): void
+    {
         [$db, $app, $input] = $this->bootHkaFixture();
         $db->table('configurations')->update(['auto_send_hka' => false]);
         $company = Company::firstOrFail();
@@ -746,6 +756,11 @@ trait SpePersistenceCases
         FiscalProfileService::store($company, SpeProfiles::profile());
         $input['exchange_rate_sale'] = '935.4819';
         $input['items'][0]['unit_price'] = '935.48';
+        if ($discount) {
+            $input['items'][0]['unit_price'] = '947.08';
+            $input['items'][0]['discounts'] = [['discount_type_id' => '00', 'amount' => '10', 'is_amount' => true,
+                'description' => 'Descuento de prueba', 'factor' => '0']];
+        }
         $input['items'][0]['quantity'] = '1';
         $input['items'][] = $input['items'][0];
         $input['customer']['identity_document_type'] = ['description' => 'Venezolano'];
@@ -784,10 +799,60 @@ trait SpePersistenceCases
             $bytes = (new \App\CoreFacturalo\Facturalo())->createPdf($invoice, 'invoice', $format, 'string');
             $process = new \Symfony\Component\Process\Process(['pdftotext', '-layout', '-', '-']);
             $text = $process->setInput($bytes)->mustRun()->getOutput();
-            foreach (['1,612.90', '258.06', '1,870.96', '28.06', '1,899.02'] as $expected) {
+            $commercial = $discount ? ['1,894.16', '23.20'] : ['1,870.96'];
+            foreach (array_merge($commercial, ['1,612.90', '258.06', '28.06', '1,899.02']) as $expected) {
                 self::assertStringContainsString($expected, $text, $format);
             }
         }
+    }
+
+    public function test_spe_partial_sale_note_and_new_cash_settle_cumulative_igtf(): void
+    {
+        [$db, $app, $input] = $this->bootHkaFixture();
+        $db->table('configurations')->update(['auto_send_hka' => false]);
+        $company = Company::firstOrFail();
+        $company->forceFill(['fiscal_emission_mode' => 'free_form', 'igtf_enabled' => true, 'igtf_rate' => 3])->save();
+        FiscalProfileService::store($company, SpeProfiles::profile());
+        $controller = new \App\Http\Controllers\Tenant\SaleNoteController();
+        $input['exchange_rate_sale'] = '935.4819';
+        $input['items'][0]['unit_price'] = '935.48';
+        $input['total'] = '1870.96';
+        $saleInput = array_replace($input, ['id' => null, 'series' => 'NV01', 'document_type_id' => '80', 'prefix' => 'NV', 'payments' => []]);
+        $note = \App\Models\Tenant\SaleNote::create($controller->mergeData($saleInput));
+        foreach ($input['items'] as $line) $note->items()->create($line);
+        $controller->savePayments($note, [['date_of_payment' => '2026-09-10', 'payment_method_type_id' => '10',
+            'payment_destination_id' => 'cash', 'currency_type_id' => 'USD', 'original_amount' => '1',
+            'exchange_rate' => '935.4819', 'payment' => '935.48']]);
+
+        $source = $note->payments()->firstOrFail();
+        self::assertTrue($source->exactValue('original_amount')->isEqualTo('1'));
+        self::assertTrue($source->exactValue('payment')->isEqualTo('935.48'));
+        self::assertNull($source->igtf_status);
+        self::assertTrue(\App\Support\Exact\SaleNoteBalance::values($note->fresh())['total_difference']->isEqualTo('935.48'));
+        self::assertSame(0, $db->table('documents')->count());
+        self::assertSame(1, $db->table('global_payments')->count());
+
+        $input['sale_note_id'] = $note->id;
+        $input['payments'] = [
+            \App\Http\Resources\Tenant\SaleNoteResource::getTransformPayments(collect([$source]))->first(),
+            ['operation_key' => (string) Str::uuid(), 'date_of_payment' => '2026-09-10', 'payment_method_type_id' => '10',
+                'payment_destination_id' => 'cash', 'currency_type_id' => 'USD', 'exchange_rate' => '935.4819',
+                'original_amount' => '1.00', 'payment' => '935.48', 'tendered_amount' => '1.03', 'quoted_tax_amount' => '0.03'],
+        ];
+        $save = fn (array $data) => (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($data)->getDocument()->fresh();
+        $input['sale_note_igtf_confirmation'] = $this->saleNoteIgtfQuote(fn () => $save($input), '0.03');
+        self::assertSame(0, $db->table('documents')->count());
+        self::assertSame(1, $db->table('global_payments')->count());
+
+        $invoice = $save($input);
+        self::assertTrue($invoice->exactBalance()->isZero());
+        self::assertTrue($invoice->exactValue('total_payable')->isEqualTo('1927.09'));
+        self::assertSame(3, $db->table('global_payments')->count());
+        self::assertSame(2, $invoice->taxes()->where('tax_kind', 'IGTF')->count());
+        $applications = $invoice->payments()->whereNotNull('receipt_parent_id')->orderBy('id')->get();
+        self::assertSame(['28.06', '28.07'], $applications->map(fn ($row) => D::represent($row->exactValue('payment'), 2, true))->all());
+        self::assertTrue($applications->last()->exactValue('payment_adjustment')->isEqualTo('0.005543'));
+        self::assertSame($source->getRawOriginal(), $source->fresh()->getRawOriginal());
     }
 
     public function test_spe_paid_cash_usd_sale_note_requires_collection_and_keeps_one_principal_movement(): void

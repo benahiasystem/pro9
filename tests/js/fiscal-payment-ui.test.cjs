@@ -392,3 +392,25 @@ test('opening POS payment fields keeps the existing gross amount when IGTF loads
     view.$destroy()
 })
 // ######## FIN CONSERVAR TOTAL ENTREGADO AL ABRIR PAGOS ########
+
+test('la conciliación distingue saldo por cobrar, crédito pendiente y dinero ya devuelto', () => {
+    const Vue = require('vue')
+    const source = fs.readFileSync('resources/js/views/tenant/documents/partials/payments.vue', 'utf8')
+    const footer = compiler.parseComponent(source).template.content.match(/<tfoot>[\s\S]*?<\/tfoot>/)[0]
+    const render = compiler.compileToFunctions(footer)
+    const text = node => (node.text || '') + (node.children || []).map(text).join(' ')
+    const view = document => {
+        const instance = new Vue({...render, data: () => ({document})})
+        const result = text(instance._render()).replace(/\s+/g, ' ')
+        instance.$destroy()
+        return result
+    }
+    const normal = view({total: '100.00', total_paid: '25.00', total_difference: '75.00'})
+    assert.match(normal, /TOTAL A PAGAR 100\.00 PENDIENTE DE PAGO 75\.00/)
+    assert.doesNotMatch(normal, /DEVOLUCIÓN/)
+    const settled = view({total: '56.13', total_paid: '1927.09', signed_balance: '-1870.96',
+        credit_settlement: {receivable: '0.00', refund_pending: '1870.96', refund_recorded: '0.00'}})
+    assert.match(settled, /TOTAL PAGADO 1927\.09 SALDO A FAVOR · DEVOLUCIÓN PENDIENTE 1870\.96/)
+    assert.match(settled, /DEVOLUCIÓN REGISTRADA 0\.00 PENDIENTE DE PAGO 0\.00/)
+    assert.doesNotMatch(settled, /TOTAL A PAGAR|-1870\.96/)
+})

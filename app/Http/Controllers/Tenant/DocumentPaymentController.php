@@ -55,8 +55,10 @@ class DocumentPaymentController extends Controller
 
         DocumentFiscalController::authorizeDocument($document);
         $paidExact = \App\Support\Exact\Decimal::sum($document->payments()->whereNull('reversed_at')->get()->map(fn($r)=>$r->exactValue('payment')));
-        $balance = $document->exactBalance();
-        $total = \App\Support\Exact\Decimal::represent($balance->plus($paidExact));
+        $signed = $document->exactBalance();
+        $settlement = \App\Services\Fiscal\NoteRefund::invoiceSummary($document, $signed);
+        $balance = $settlement ? \App\Support\Exact\Decimal::of($settlement['receivable']) : $signed;
+        $total = \App\Support\Exact\Decimal::represent($signed->plus($paidExact));
         $total_paid = \App\Support\Exact\Decimal::represent($paidExact);
         $total_difference = \App\Support\Exact\Decimal::represent($balance);
 
@@ -65,11 +67,13 @@ class DocumentPaymentController extends Controller
             'document_type_id' => $document->document_type_id,
             'iva_retention' => \App\Services\Fiscal\IvaRetentionService::view($document),
             'islr_retention' => \App\Services\Fiscal\IslrRetentionService::view($document),
+            'credit_settlement' => $settlement,
+            'signed_balance' => \App\Support\Exact\Decimal::represent($signed),
             'total_paid' => $total_paid,
             'total' => $total,
             'total_difference' => $total_difference,
             'amount_payable' => \App\Support\Exact\Decimal::represent($balance,2,true),
-            'calculation_snapshot' => \App\Support\Exact\Decimal::snapshot(['total'=>$balance->plus($paidExact),'total_paid'=>$paidExact,'total_difference'=>$balance]),
+            'calculation_snapshot' => \App\Support\Exact\Decimal::snapshot(['signed_balance'=>$signed,'total'=>$signed->plus($paidExact),'total_paid'=>$paidExact,'total_difference'=>$balance]),
             'currency_type_id' => $document->currency_type_id,
             'exchange_rate_sale' => \App\Services\ExchangeRates\ExchangeRateMath::optionalRate($document->exchange_rate_sale),
             // 'credit_notes_total' => $credit_notes_total,

@@ -253,7 +253,7 @@ abstract class ReceivedRetentionService
         })->values()->all();
         return ['enabled'=>true,'prevision'=>$document->fiscal_data->$field ?? null,
             'applied_amount'=>D::represent(D::sum($document->received_retentions->where('tax_kind',static::KIND)->map(fn($r)=>$r->exactValue('applied_amount')))),
-            'balance'=>$document->balance,'can_create'=>$canCreate,'records'=>$records];
+            'balance'=>\App\Services\Fiscal\NoteRefund::receivable($document),'can_create'=>$canCreate,'records'=>$records];
     }
 
     protected static function validateSupport(Document $document, array $input): void

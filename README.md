@@ -20,6 +20,61 @@ el nombre con el que se produjeron para mantener su trazabilidad.
 
 5.- [https://facturaloperu.com](https://facturaloperu.com) no se hace responsable por los daños o perjuicios del uso del código de este software cuando no ha sido distribuido directamente por [https://facturaloperu.com](https://facturaloperu.com)
 
+## Actualizar BenahiaPOS en SAB local
+
+SAB sirve el cliente compilado desde `public/benahiapos/`. Con Pro9 en la rama `develop`, ejecuta `npm run build:sab` en el repositorio de BenahiaPOS. Si estás en la raíz de Pro9, usa esta secuencia para volver al mismo directorio al terminar.
+
+```bash
+(
+  cd ../REA/benahiapos &&
+  nvm use &&
+  npm run build:sab
+)
+git status --short --untracked-files=all -- public/benahiapos/
+```
+
+En la primera instalación, ejecuta `npm ci` en BenahiaPOS después de activar la versión de Node indicada en `.nvmrc`. El comando compila el cliente, valida la PWA y sincroniza los archivos de `dist/` con SAB. Comprueba el resumen de archivos verificados, actualizados y retirados. Si hay un conflicto local, revisa el archivo señalado antes de repetir la operación.
+
+Para sincronizar una compilación existente, ejecuta `npm run sync:sab` desde BenahiaPOS. Ambos comandos trabajan en local y dejan los cambios pendientes de revisión en Git, sin crear commits ni desplegar a producción.
+
+## Desplegar BenahiaPOS con SAB en producción
+
+**Cada push a `prod` de Pro9 activa el despliegue de SAB completo**, incluida la carpeta `public/benahiapos/`. La sincronización local y el push a `develop` permiten preparar la entrega sin activar producción.
+
+### Preparar y revisar en develop
+
+1. Sigue [Actualizar BenahiaPOS en SAB local](#actualizar-benahiapos-en-sab-local). Guarda la revisión del código fuente en el repositorio de BenahiaPOS y anota qué versión de SAB necesita.
+2. Prueba el cliente conectado a SAB local. Para cambios de cobro revisa VES, USD, pagos mixtos, anulaciones y conversión de notas a factura. Comprueba que las notas de venta no cobren IGTF.
+3. Desde la raíz de Pro9, confirma la rama y revisa tanto los archivos nuevos como los cambios que ya estén preparados.
+
+```bash
+git branch --show-current
+git status --short --untracked-files=all -- public/benahiapos/
+git diff --cached --stat
+```
+
+En `develop`, si el área de preparación está libre de cambios ajenos, registra el compilado. Revisa el listado completo antes del commit. Incluye los archivos nuevos con hash, el índice y el service worker que correspondan a la versión.
+
+```bash
+git add -- public/benahiapos/
+git diff --cached --stat
+git commit -m "Actualiza el compilado de BenahiaPOS"
+```
+
+Registra por separado los cambios de backend o plantillas necesarios y comprueba que estén en la entrega. Revisa todos los commits locales pendientes con `git log --oneline origin/develop..HEAD` antes de ejecutar `git push origin develop`.
+
+### Activar producción solo con autorización
+
+Revisa el conjunto de cambios de `develop` que se integrará en `prod`, incluidas las migraciones. Cuando se autorice la publicación, fusiona la revisión aprobada en `prod` de Pro9 y publica esa rama en GitHub. Si se fusiona mediante una solicitud de cambios en GitHub, la propia fusión actualiza `prod` y activa el despliegue.
+
+El [flujo Despliegue de SAB](https://github.com/benahiasystem/pro9/blob/prod/.github/workflows/production.yml) construye y verifica las imágenes de PHP y Nginx desde el mismo commit. Incluye el POS ya compilado, publica las imágenes en Docker Hub, guarda los archivos de la entrega en S3 y solicita la activación en EC2 mediante AWS Systems Manager (SSM). No hace falta copiar archivos al servidor ni ejecutar npm en EC2.
+
+### Confirmar la entrega
+
+- En [GitHub Actions](https://github.com/benahiasystem/pro9/actions/workflows/production.yml), localiza el commit de `prod` y comprueba que SSM completó la activación. Una ejecución puede finalizar con éxito sin publicar si otra revisión la reemplazó.
+- Comprueba `/healthz` y abre `/benahiapos/app` en el dominio de la empresa. Verifica que el navegador carga el archivo de entrada con el hash de la versión aprobada. Si la PWA pide recargar, conserva los datos locales y las ventas pendientes.
+- Si se agota el tiempo de espera, consulta el identificador del comando SSM en el registro antes de reintentar. Para migraciones o recuperación, sigue la [guía operativa de producción](https://github.com/benahiasystem/pro9/blob/prod/docker/production/README.md).
+
 ## Manuales de Instalación
 
 ### Traslado de una instalación PostgreSQL

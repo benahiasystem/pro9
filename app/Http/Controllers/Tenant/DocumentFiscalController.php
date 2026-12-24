@@ -18,7 +18,7 @@ class DocumentFiscalController extends Controller
         $document=Document::findOrFail($id);self::authorizeDocument($document);
         return ['success'=>true,'data'=>$document->received_retentions,'document'=>[
             'id'=>$document->id,'customer_id'=>$document->customer_id,'currency_type_id'=>$document->currency_type_id,
-            'exchange_rate_sale'=>$document->exchange_rate_sale,'balance'=>$document->balance,
+            'exchange_rate_sale'=>$document->exchange_rate_sale,'balance'=>\App\Services\Fiscal\NoteRefund::receivable($document),
             'control_number'=>$document->control_number,'number_full'=>$document->number_full,
             'can_register_free_form_control'=>$document->document_type_id==='01' && \App\Services\Fiscal\FreeFormControl::canRegister($document,auth()->user()),
             'iva_retention'=>\App\Services\Fiscal\IvaRetentionService::view($document),
