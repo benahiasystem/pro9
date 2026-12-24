@@ -42,9 +42,13 @@ for(const [moduleName,filename] of [
         assert.equal(requests[0].data.exchange_rate,'40')
         assert.equal(requests[0].data.payment,'100.00')
         assert.equal(requests[0].data.paid,true)
+        assert.match(requests[0].data.operation_key, /^[0-9a-f-]{36}$/)
         finish();await new Promise(resolve=>setImmediate(resolve))
         assert.equal(row.loading,false)
         assert.deepEqual(errors,['No guardado'])
+        submit.call(ctx,0)
+        assert.equal(requests[1].data.operation_key, requests[0].data.operation_key)
+        finish()
         assert.deepEqual(compiler.compile(source.template.content).errors,[])
     })
     test(`${moduleName} validates the applied amount derived from received money`,()=>{

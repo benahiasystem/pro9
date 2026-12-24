@@ -9,7 +9,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 
-/** Collects the tax at conversion while leaving the original non-fiscal receipts intact. */
+/** Legacy receipts only. New notes freeze the fiscal decision on the day of payment. */
 final class SaleNoteConversionIgtf
 {
     public static function collect(Document $invoice, array $noteIds, $confirmation): bool
@@ -26,6 +26,7 @@ final class SaleNoteConversionIgtf
             ->where('currency_type_id', 'USD')->orderBy('id')->lockForUpdate()->get();
         $bases = [];
         foreach ($sources as $source) {
+            if (isset($source->calculation_snapshot['sale_note_igtf'])) continue;
             $context = $source->payment_method_snapshot ?? [];
             $kind = $context['collection_kind'] ?? data_get($source->global_payment?->report_context, 'method.collection_kind');
             $cash = $kind === 'cash' || ($kind === null && $source->global_payment?->destination_type === Cash::class);
@@ -53,12 +54,15 @@ final class SaleNoteConversionIgtf
         $rate = $invoice->exchange_rate_sale;
         $currency = $invoice->currency_type_id;
         $converted = D::convert($amount, 'USD', $currency, $rate);
+        // The existing invoice may already carry a fractional cent from another receipt.
+        $previousPayable = D::readRequired($invoice, 'total_payable');
+        $newPayable = D::of(D::represent(D::readRequired($invoice, 'total')->plus($converted), 2));
         $quote = [
             'amount' => D::represent($amount, 2, true),
             'currency' => 'USD',
             'rate' => D::represent($percentage),
             'method' => $method->description,
-            'invoice_amount' => D::represent($converted, 2, true),
+            'invoice_amount' => D::represent($newPayable->minus($previousPayable), 2, true),
             'invoice_currency' => $currency,
         ];
         $token = hash('sha256', json_encode([
@@ -101,7 +105,8 @@ final class SaleNoteConversionIgtf
             'calculation_snapshot' => D::snapshot($taxValues),
         ]);
 
-        $applied = D::of(D::represent($converted, 2));
+        FiscalDocumentPersistence::summarize($invoice);
+        $applied = D::readRequired($invoice, 'total_payable')->minus($previousPayable);
         $application = ['original_amount' => $amount, 'tax_amount' => D::of(0), 'payment' => $applied,
             'converted_principal' => $converted, 'payment_adjustment' => $applied->minus($converted)];
         $invoice->payments()->create($fields + D::values(array_intersect_key($application, $values)) + [
@@ -109,7 +114,6 @@ final class SaleNoteConversionIgtf
             'calculation_snapshot' => D::snapshot($application),
         ]);
         ReceiptDestination::attach($receipt, ['payment_destination_id' => 'cash']);
-        FiscalDocumentPersistence::summarize($invoice);
         FiscalDocumentPersistence::updateSettlementState($invoice);
         return true;
     }

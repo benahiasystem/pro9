@@ -264,3 +264,11 @@ El vuelto de una factura sólo se asigna al efectivo recibido en esa operación.
 Para pagos iniciales de factura, descartar el vuelto proporcionado por el cliente y calcularlo en servidor. Conservar en el snapshot la entrada original y su ajuste a céntimos; si hubo vuelto, conservar además importe entregado y vuelto en moneda recibida. El contexto de esas fracciones procede exclusivamente del cálculo interno del guardado, nunca de un snapshot publicado por el navegador. Un abono posterior no acepta vuelto arbitrario. El recurso y diálogo de pagos muestran recibido y vuelto cuando existen; para registros sin esas fracciones identifican el importe como neto, sin inventar datos históricos.
 
 - La transformación de documento web a API debe conservar la condición de crédito, las cuotas y sus pesos de asignación, además de los abonos. Al enviar al contado omitir las cuotas sin alterar el borrador; comprobar conversión de nota de venta y cobro en monedas distintas en la batería aislada.
+
+## IGTF en notas de venta
+
+Al recibir un pago o abono de una nota de venta (80), evaluar el IGTF según la fecha, el perfil SPE, la moneda y la intermediación del medio. Separar principal e IGTF en un único ingreso. Al facturar, reflejar el impuesto ya percibido con su tasa original sin volver a cobrarlo ni crear otro movimiento de caja. No presumir percepciones en notas históricas sin desglose.
+
+Si el IGTF redondea a cero en la moneda recibida, conservar la decisión fiscal y la base exacta. Mostrar cero percibido en la nota y evitar una aplicación de impuesto al convertir ese cobro en factura. Verificar el tipo 80 en la cotización y en el paquete integrado.
+
+Todo abono nuevo por `sale_note_payments` requiere un UUID en `operation_key`. Reutilizarlo al reenviar la misma operación y rechazar un cambio de importe con la misma clave. Comprobar el crédito del cliente tras anulación de facturas de contado y a crédito en A4, A5 y tickets de 58 y 80 mm, incluyendo reembolsos y reversiones.

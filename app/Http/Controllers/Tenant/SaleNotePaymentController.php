@@ -82,17 +82,43 @@ class SaleNotePaymentController extends Controller
 
         DB::connection('tenant')->transaction(function () use ($id, $request) {
             // ######## INICIO CALCULOS EXACTOS SAB ########
+            \App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
             $sale_note = SaleNote::withoutEagerLoads()->lockForUpdate()->findOrFail($request->sale_note_id);
+            if ($sale_note->document_id || $sale_note->isVoidedOrRejected()) {
+                \App\Services\Fiscal\FiscalAmounts::error('sale_note_id', 'La nota ya no admite cobros.');
+            }
             $record = $id ? $sale_note->payments()->whereKey($id)->firstOrFail() : $sale_note->payments()->make();
             // ######## FIN CALCULOS EXACTOS SAB ########
             // ######## INICIO CALCULOS EXACTOS SAB ########
             // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
             $input = $request->only(['date_of_payment','payment_method_type_id','reference','payment']);
             if (!$record->exists) {
-                $amounts = \App\Services\Payments\ReceiptAmounts::forMethod($input['payment_method_type_id'] ?? null, $sale_note->currency_type_id, $sale_note->exchange_rate_sale, $request->all());
+                validator($request->all(), ['operation_key'=>'required|uuid'])->validate();
+                $key = strtolower($request->input('operation_key'));
+                if (!$sale_note->getConnection()->getSchemaBuilder()->hasColumn('sale_note_payments', 'calculation_snapshot')) {
+                    \App\Services\Fiscal\FiscalAmounts::error('operation_key', 'Actualice el esquema de cobros antes de registrar abonos.');
+                }
+                $fingerprint = hash('sha256', json_encode($request->only(['date_of_payment','payment_method_type_id',
+                    'payment_destination_id','reference','payment','original_amount','currency_type_id','exchange_rate',
+                    'quoted_tax_amount','tendered_amount']), JSON_THROW_ON_ERROR));
+                $previous = $sale_note->payments()->whereRaw("lower(calculation_snapshot->'sale_note_igtf'->>'operation_key') = ?", [$key])->first();
+                if ($previous) {
+                    if ($previous->calculation_snapshot['sale_note_igtf']['fingerprint'] !== $fingerprint) {
+                        \App\Services\Fiscal\FiscalAmounts::error('operation_key', 'El identificador corresponde a otro abono.');
+                    }
+                    return;
+                }
+                $method = \App\Services\Payments\MethodCurrency::validateNew($input['payment_method_type_id'],
+                    $sale_note->currency_type_id, $request->all(), $sale_note->getConnection(), true);
+                $amounts = \App\Services\Fiscal\SaleNoteIgtf::prepare($sale_note, [$request->all()], collect([$method->id => $method]),
+                    \App\Support\Exact\SaleNoteBalance::values($sale_note, true)['total_difference'], false, true)[0];
+                $amounts['calculation_snapshot']['sale_note_igtf'] += ['operation_key'=>$key, 'fingerprint'=>$fingerprint];
                 $record->fill(array_replace($input, $amounts));
                 $record->calculation_snapshot = $amounts['calculation_snapshot'];
             } else {
+                if (isset($record->calculation_snapshot['sale_note_igtf'])) {
+                    \App\Services\Fiscal\FiscalAmounts::error('payment', 'El cobro registrado conserva su desglose fiscal.');
+                }
                 \App\Services\Payments\ExistingReceipts::assertCurrencyFields($record, $request->all());
                 $record->fill($input);
             }

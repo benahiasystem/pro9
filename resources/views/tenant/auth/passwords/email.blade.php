@@ -1,43 +1,53 @@
 @extends('tenant.layouts.auth')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/tenant-login.css') }}?v={{ filemtime(public_path('css/tenant-login.css')) }}">
+@endpush
+
 @section('content')
-<section class="auth">
+<section class="auth auth__form-{{ $login->position_form ?? 'right' }}">
     @include('tenant.auth.partials.side_left')
-    <article class="auth__form">
-        <form class="form-material" id="loginform" method="POST" action="{{ route('password.email', [], false) }}">
-            @include('tenant.auth.partials.form_logo')
-            <h1 class="auth__title">Bienvenido a<br>{{ $company->trade_name }}</h1>
-            <p>Ingrese su correo electrónico y le enviaremos instrucciones para restablecer su contraseña</p>
-            @if (session('status'))
-                <br>
-                <div class="alert alert-success" role="alert">
-                    {{ session('status') }}
-                </div>
-            @endif
-            
+    <article class="auth__form tenant-login">
+        <form class="login-recovery" id="loginform" method="POST" action="{{ route('password.email', [], false) }}">
             @csrf
-
-            @if (!session('status'))
-            <div class="form-group">
-                <div class="">
-                    <input id="email" type="email" class="form-control{{ $errors->has('email') ? ' is-invalid' : '' }}" name="email" value="{{ old('email') }}" required placeholder="Correo electrónico">
-
-                    @if ($errors->has('email'))
-                        <span class="invalid-feedback" role="alert">
-                            <strong>{{ $errors->first('email') }}</strong>
-                        </span>
-                    @endif
+            @if ($login->show_logo_in_form && ($useLoginGlobal ? ($login->logo ?? false) : ($company->logo ?? false)))
+                <div class="d-flex justify-content-center">
+                    <div class="row form-logo-container">
+                        @include('tenant.auth.partials.form_logo')
+                    </div>
                 </div>
-            </div>
             @endif
-            <div class="form-group text-center">
-                @if (!session('status'))
-                <button class="btn btn-signin btn-block" type="submit">ENVIAR LINK</button>
-                <br>
+
+            <div class="text-center">
+                <h1 class="auth__title {{ !$useLoginGlobal ? 'mt-0' : '' }}">
+                    <span class="text-xs">{{ $company->trade_name }}</span><br>
+                    <b>Recuperar contraseña</b>
+                </h1>
+                @unless (session('status'))
+                    <p>Ingresa el correo de tu cuenta y te enviaremos un enlace para restablecer tu contraseña.</p>
+                @endunless
+            </div>
+
+            <div class="login-fields">
+                @if (session('status'))
+                    <div class="alert alert-success" role="status">{{ session('status') }}</div>
+                @else
+                    @include('tenant.auth.partials.email_field', ['required' => true])
+                    <button type="submit" class="login-submit">
+                        Enviar enlace de recuperación
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M4 12h16m-7-7 7 7-7 7"/>
+                        </svg>
+                    </button>
                 @endif
-                <a href="{{ route('login', [], false) }}" class="btn btn-link">
-                    <i class="fa fa-arrow-left mr-2"></i> Regresar al login
-                </a>
+                <div class="login-options">
+                    <a href="{{ route('login', [], false) }}">
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M20 12H4m7-7-7 7 7 7"/>
+                        </svg>
+                        Volver al inicio de sesión
+                    </a>
+                </div>
             </div>
             @include('tenant.auth.partials.socials')
         </form>

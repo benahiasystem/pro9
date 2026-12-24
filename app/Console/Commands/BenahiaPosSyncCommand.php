@@ -30,11 +30,12 @@ class BenahiaPosSyncCommand extends Command
             $this->info($logoService->hasSystemLogo()
                 ? 'Logo del System reaplicado en BenahiaPOS.'
                 : 'El System no tiene logo; se dejó el logo por defecto de BenahiaPOS.');
-        } else {
+        } elseif ($logoService->hasCustomLogo()) {
             $logoService->applyCustomLogo();
-            $this->info($logoService->hasCustomLogo()
-                ? 'Logo personalizado reaplicado en BenahiaPOS.'
-                : 'No hay logo personalizado guardado; no se aplicó ningún cambio.');
+            $this->info('Logo personalizado reaplicado en BenahiaPOS.');
+        } else {
+            $logoService->restoreDefaultLogo();
+            $this->info('Se restauró el logo predeterminado de BenahiaPOS.');
         }
 
         return self::SUCCESS;

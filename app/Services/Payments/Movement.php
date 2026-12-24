@@ -285,8 +285,10 @@ final class Movement
             $principal = D::readRequired($source, 'original_amount'); $tax = D::of(0);
         } elseif ($source instanceof SaleNoteChangeDisbursement) {
             $principal = D::readRequired($source, 'received_change'); $tax = D::of(0);
-        } elseif ($source instanceof SaleNotePayment && ($source->calculation_snapshot['cash_change_disbursement'] ?? false)) {
-            $principal = D::readRequired($source, 'tendered_original_amount'); $tax = D::of(0);
+        } elseif ($source instanceof SaleNotePayment && $source->getRawOriginal('original_amount') !== null) {
+            $principal = D::readRequired($source, !empty($source->calculation_snapshot['cash_change_disbursement'])
+                ? 'tendered_original_amount' : 'original_amount');
+            $tax = \App\Services\Fiscal\SaleNoteIgtf::tax($source);
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         } elseif ($source->getRawOriginal('original_amount') !== null) {
             $principal = D::readRequired($source, 'original_amount'); $tax = D::of(0);

@@ -250,13 +250,23 @@
                                 <td colspan="6" class="text-right">TOTAL NOTA CRÉDITO</td>
                                 <td class="text-right">{{ document.credit_notes_total }}</td>
                             </tr>
-                            <tr>
+                            <template v-if="document.credit_settlement">
+                                <tr>
+                                    <td colspan="6" class="text-right">SALDO A FAVOR · DEVOLUCIÓN PENDIENTE</td>
+                                    <td class="text-right">{{ document.credit_settlement.refund_pending }}</td>
+                                </tr>
+                                <tr>
+                                    <td colspan="6" class="text-right">DEVOLUCIÓN REGISTRADA</td>
+                                    <td class="text-right">{{ document.credit_settlement.refund_recorded }}</td>
+                                </tr>
+                            </template>
+                            <tr v-else>
                                 <td colspan="6" class="text-right">TOTAL A PAGAR</td>
                                 <td class="text-right">{{ document.total }}</td>
                             </tr>
                             <tr>
                                 <td colspan="6" class="text-right">PENDIENTE DE PAGO</td>
-                                <td class="text-right">{{ document.total_difference }}</td>
+                                <td class="text-right">{{ document.credit_settlement ? document.credit_settlement.receivable : document.total_difference }}</td>
                             </tr>
                             </tfoot>
                         </table>

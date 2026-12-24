@@ -83,10 +83,10 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "/benahiapos/apple-touch-icon.png",
-    "revision": "a04dc2d1c980bf2a5901647b4bcd307d"
+    "revision": "7cfd07eb47b2dd7d3dfe6a4f7b55df38"
   }, {
-    "url": "/benahiapos/assets/_...all_.fadeb723.bb786f2b.js",
-    "revision": "24fe1b74d2410bb4e314821d63c6dc82"
+    "url": "/benahiapos/assets/_...all_.fadeb723.4f4116d4.js",
+    "revision": "715fd0b2d366ffa03ee913331572471f"
   }, {
     "url": "/benahiapos/assets/_commonjsHelpers.0592d25c.js",
     "revision": "0313abed0a0504ca51674736d1a6f240"
@@ -97,14 +97,11 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/assets/[...all].cd05e41e.css",
     "revision": "33b2411a95bf7ebe212a66b7124dd397"
   }, {
-    "url": "/benahiapos/assets/app.f2a637db.beddcacb.js",
-    "revision": "860e46ba4cf32477f77c17153de2f83f"
+    "url": "/benahiapos/assets/app.f2a637db.12b76356.js",
+    "revision": "ffd0b266f4106e09c778237522a1592a"
   }, {
-    "url": "/benahiapos/assets/AppLayout.5bcb43d6.js",
-    "revision": "7d6b0a40ca2cb8d6d4cbcd9897467bbd"
-  }, {
-    "url": "/benahiapos/assets/AppLayout.5dbeb306.c96089ca.js",
-    "revision": "9e285f330594f6c168f380f8c3aea718"
+    "url": "/benahiapos/assets/AppLayout.5dbeb306.18bc6cd9.js",
+    "revision": "4c889277efdacd995ecf2bd901bfcc3c"
   }, {
     "url": "/benahiapos/assets/AppLayout.7ddcb807.css",
     "revision": "c06621720c40e88c6552295f8cc473f2"
@@ -112,8 +109,11 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/assets/AppLayout.8f5ee939.css",
     "revision": "3b9f849510359e15552698c8d6e0ce1c"
   }, {
-    "url": "/benahiapos/assets/auth.735db506.1fb39ef5.js",
-    "revision": "0b68145509158ad3e9fb8d1390af949e"
+    "url": "/benahiapos/assets/AppLayout.abff9d40.js",
+    "revision": "09ecdeb1587f6f85c66fff9c7c8faff7"
+  }, {
+    "url": "/benahiapos/assets/auth.735db506.88b23e11.js",
+    "revision": "b6c39d1c00b650774a9399288e54e3db"
   }, {
     "url": "/benahiapos/assets/auth.7dbfcfa4.css",
     "revision": "49e3dad0d2f436723b49030e40acf48f"
@@ -121,20 +121,11 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/assets/background.5bd78b71.53cb4fb1.js",
     "revision": "6111024fb5803571f920ccab68180084"
   }, {
-    "url": "/benahiapos/assets/cart-placeholder.95c4f12d.svg",
-    "revision": "fb5e791b354e52ad96924031d2dc90ee"
-  }, {
     "url": "/benahiapos/assets/cart-placeholder.f1c5932f.svg",
     "revision": "fb5e791b354e52ad96924031d2dc90ee"
   }, {
     "url": "/benahiapos/assets/company1.0bfbc22c.svg",
     "revision": "187b0cef6f20c7ea367ecfcd78eb9d0a"
-  }, {
-    "url": "/benahiapos/assets/company1.2f76f7fd.svg",
-    "revision": "187b0cef6f20c7ea367ecfcd78eb9d0a"
-  }, {
-    "url": "/benahiapos/assets/company2.a64c0280.svg",
-    "revision": "0a3cf8030c449a0ed5cf65a96cf6b774"
   }, {
     "url": "/benahiapos/assets/company2.ec0938c8.svg",
     "revision": "0a3cf8030c449a0ed5cf65a96cf6b774"
@@ -142,20 +133,17 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/assets/company3.8bd044da.svg",
     "revision": "32ca8d76eafd1a0d1c53e965120af149"
   }, {
-    "url": "/benahiapos/assets/company3.e22635d3.svg",
-    "revision": "32ca8d76eafd1a0d1c53e965120af149"
+    "url": "/benahiapos/assets/effect-8918.53620540.js",
+    "revision": "adeec1b13ad75b8f53aa50c11dc4a209"
   }, {
-    "url": "/benahiapos/assets/effect-8918.5ab50216.js",
-    "revision": "0fd5badf7b2b93ed3f43bd9aabba5754"
+    "url": "/benahiapos/assets/effect-955.4d473cd2.js",
+    "revision": "acb4422df939c8851bd4ef9679f1b5b1"
   }, {
-    "url": "/benahiapos/assets/effect-955.29a2f72c.js",
-    "revision": "1d3243f12836f0a8d9fea46702cc2be6"
+    "url": "/benahiapos/assets/entry.495b4eb3.js",
+    "revision": "7cc98ece744f638a25ea704731dc683f"
   }, {
-    "url": "/benahiapos/assets/entry.8c442ead.js",
-    "revision": "7ef53bbc9a41ddd6ff978dfb70d226e1"
-  }, {
-    "url": "/benahiapos/assets/findService.ffaa3b7a.js",
-    "revision": "af186e1baefd3a0163e1e266dca9830d"
+    "url": "/benahiapos/assets/findService.743346e3.js",
+    "revision": "b931f396115926abe7ded98ec2266689"
   }, {
     "url": "/benahiapos/assets/has-nested-router-link.4fe8dab1.5bd0e1e0.js",
     "revision": "c4afff138d86cb27aa941b4b494e8f0d"
@@ -169,23 +157,23 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/assets/index.107fba77.css",
     "revision": "2afa2f36259fff8c060ffbe0fdeca212"
   }, {
-    "url": "/benahiapos/assets/index.1f531e39.a59e55ff.js",
-    "revision": "1f0f3e9cda9c219e6943df99d2629fa9"
+    "url": "/benahiapos/assets/index.1f531e39.858fad9f.js",
+    "revision": "91f48c53f1c9296b7893842043fef206"
   }, {
-    "url": "/benahiapos/assets/index.21fb6a7e.f8442e79.js",
-    "revision": "06fd2003288f4b57a38260815afbe49b"
+    "url": "/benahiapos/assets/index.21fb6a7e.76f6a832.js",
+    "revision": "f63240c6e6e9b71b94456280496068a1"
   }, {
     "url": "/benahiapos/assets/index.34e397f1.d448869f.js",
     "revision": "fa75509b330290bcd4ddd3a91425ee91"
   }, {
-    "url": "/benahiapos/assets/index.48711329.js",
-    "revision": "914e1e5c3f13dfc4181b62720f7cee3b"
+    "url": "/benahiapos/assets/index.812ed79e.js",
+    "revision": "8d6b42a4a9a5ee498577f369d7b44705"
   }, {
     "url": "/benahiapos/assets/index.d58a05f9.css",
     "revision": "222b88a17e2ada6c17697ec0a6f8300c"
   }, {
-    "url": "/benahiapos/assets/index.es.3c678d41.js",
-    "revision": "a00ee304217750672dce949f49579d38"
+    "url": "/benahiapos/assets/index.es.0e277d20.js",
+    "revision": "b3b24e79c61e9c2779597c798a6d53c2"
   }, {
     "url": "/benahiapos/assets/IsotipoMozoOficial.a97af8de.css",
     "revision": "69caed11b99350c69368155c85c4f30c"
@@ -193,41 +181,44 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/assets/login.848618dd.css",
     "revision": "4b88615b8bfe25e2806b4553298e1fe4"
   }, {
-    "url": "/benahiapos/assets/login.e8eab9bc.d0c56ef4.js",
-    "revision": "36ae46a95ae841b89669cab864362c1d"
+    "url": "/benahiapos/assets/login.e8eab9bc.5ee03cc3.css",
+    "revision": "44a1a3834ebb6f17b9561556f78b9fa7"
+  }, {
+    "url": "/benahiapos/assets/login.e8eab9bc.fbc47158.js",
+    "revision": "b790e26682dcc505c01e71e3ebac30a2"
   }, {
     "url": "/benahiapos/assets/LogoMozoOficial.a446dab9.css",
     "revision": "9861c15366e90415164b4a6b7b678b6d"
   }, {
-    "url": "/benahiapos/assets/MasterService.8d512036.js",
-    "revision": "3652911b0f867b100703c1f595d776dd"
+    "url": "/benahiapos/assets/masterService.9853fa55.f774e18d.js",
+    "revision": "1c8d3ad14fdf273ece8a2522b852c766"
   }, {
-    "url": "/benahiapos/assets/masterService.9853fa55.c456cbfe.js",
-    "revision": "2192c78e2bd29a808a44943ae4eea327"
+    "url": "/benahiapos/assets/MasterService.faa79d7f.js",
+    "revision": "c892919e82f66643f097c560518764d7"
   }, {
-    "url": "/benahiapos/assets/mesas.b408c98a.f06f75b6.js",
-    "revision": "9140c6aae9beef72d7ccad383b16f407"
+    "url": "/benahiapos/assets/mesas.b408c98a.a5fbd703.js",
+    "revision": "16b54406946d36d35e384d2f91aeca27"
   }, {
-    "url": "/benahiapos/assets/multiselect.ec027862.fc9ce3e0.js",
-    "revision": "d61607b3f08b7e898ab85c9585f3b87b"
+    "url": "/benahiapos/assets/multiselect.ec027862.6a170c9a.js",
+    "revision": "cc1dd41e5fe7cab38f2c581950f61f54"
   }, {
-    "url": "/benahiapos/assets/pageTitle.39a670b3.js",
-    "revision": "ee6c891609c0697ef3bd2e4bddc7f865"
+    "url": "/benahiapos/assets/pageTitle.bd2b93a9.js",
+    "revision": "2c7c91e2b72caa7cc2063f5f596900c9"
   }, {
-    "url": "/benahiapos/assets/pos.a287a48d.ff082691.js",
-    "revision": "d2ee4bc034059a5aa2c8db80caea2806"
+    "url": "/benahiapos/assets/pos.a287a48d.71a53378.js",
+    "revision": "fe81f3a0c1d36279318f5316e1a94145"
   }, {
-    "url": "/benahiapos/assets/pos.d22f1545.954f9c2c.js",
-    "revision": "8872221bc8321c4c4bbaae7d788ff940"
+    "url": "/benahiapos/assets/pos.d22f1545.b882a84d.js",
+    "revision": "1a60b3cd7d66a6c6c9caf313df814d52"
   }, {
     "url": "/benahiapos/assets/prices.454d4dd8.css",
     "revision": "4f2de68d03c3ed2e18e1f8c073e04466"
   }, {
-    "url": "/benahiapos/assets/prices.f212ba50.2ef32e04.js",
-    "revision": "ce24869f442e6e1e97a7ce08ce2ac0bd"
+    "url": "/benahiapos/assets/prices.f212ba50.2293bd96.js",
+    "revision": "137677a90fb1c1327775de8d855ce308"
   }, {
-    "url": "/benahiapos/assets/provideApi.2b735fa8.js",
-    "revision": "b52f869e23c83ff2c48a4be4bb7cbe03"
+    "url": "/benahiapos/assets/provideApi.db22b55f.js",
+    "revision": "f725396fadbcb38932363da0d6064858"
   }, {
     "url": "/benahiapos/assets/purify.es.00e19637.js",
     "revision": "72a7d7133fdcac4792883718e98fcc65"
@@ -235,53 +226,47 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/assets/qz-tray.1ef7bfbc.js",
     "revision": "e9e083cebfcaefd86c7eb843ba3491ba"
   }, {
-    "url": "/benahiapos/assets/signup.229bbbf2.30248984.js",
-    "revision": "832b62f5d259439f0851b56ce59729dc"
+    "url": "/benahiapos/assets/signup.229bbbf2.fc49723e.js",
+    "revision": "c7e0981e5af742e7b826fd365cb635ac"
   }, {
     "url": "/benahiapos/assets/signup.4b6fdd91.css",
     "revision": "96ba9f520b5b0952c7a6d45758e09d0f"
   }, {
-    "url": "/benahiapos/assets/slider.0f43551d.dbd57f9d.js",
-    "revision": "b086ac43852c2a502f258e4f77be7124"
+    "url": "/benahiapos/assets/slider.0f43551d.49a2bf04.js",
+    "revision": "423a4571b93ad848eb49c1fad99cd3a2"
   }, {
-    "url": "/benahiapos/assets/toggleDarkModeHandler.833ac22e.js",
-    "revision": "a4bc5a623db7ec80dd8aa6772e3879cd"
+    "url": "/benahiapos/assets/toggleDarkModeHandler.cf9b57fe.js",
+    "revision": "08f4ab233b53a24a23a0bce2ff5185c8"
   }, {
     "url": "/benahiapos/assets/tooltip.24128ff9.6c38e48e.js",
     "revision": "1d58c739f4b600dd9bb96bcde65e4189"
   }, {
-    "url": "/benahiapos/assets/travel-dark.38421fca.svg",
-    "revision": "db2b00e999d9e81511c1e281bcd275ff"
-  }, {
     "url": "/benahiapos/assets/travel-dark.68836002.svg",
     "revision": "db2b00e999d9e81511c1e281bcd275ff"
-  }, {
-    "url": "/benahiapos/assets/travel.8a2cd3ba.svg",
-    "revision": "4112c217b8e67d588483287fd48c087c"
   }, {
     "url": "/benahiapos/assets/travel.96d1475d.svg",
     "revision": "4112c217b8e67d588483287fd48c087c"
   }, {
-    "url": "/benahiapos/assets/useBagStore.74bd28fd.js",
-    "revision": "19b4fdacfe434939a6ffb3f402f07d86"
+    "url": "/benahiapos/assets/useBagStore.c0be9127.js",
+    "revision": "f4b044b061a086704876e6d07b596c58"
   }, {
-    "url": "/benahiapos/assets/useCompanySession.081bc7e2.js",
-    "revision": "7d71a32b04db20097675ec060490007b"
+    "url": "/benahiapos/assets/useCompanySession.1d029ab4.js",
+    "revision": "c6e801f651f96931f252d626e347eaa5"
   }, {
     "url": "/benahiapos/assets/useNotyf.51b49586.js",
     "revision": "67741a1532f903a44a39d5e245d1fcc6"
   }, {
-    "url": "/benahiapos/assets/useProductSession.5066ffd9.js",
-    "revision": "0fd143b4cf9c5b981464240eebcd4e13"
+    "url": "/benahiapos/assets/useProductSession.3441d549.js",
+    "revision": "bba1bb0bc48d8a33494616a4454012b4"
   }, {
-    "url": "/benahiapos/assets/useStorage.f7636b90.js",
-    "revision": "80a7ad0f056e3e19e96f2a69c727fcae"
+    "url": "/benahiapos/assets/useStorage.bd47f91f.js",
+    "revision": "eb719b049f730aa02059c56bfb3cb663"
   }, {
-    "url": "/benahiapos/assets/useUserSession.f140bd0f.js",
-    "revision": "ae3c036f3508c2e625d5cf21691c1883"
+    "url": "/benahiapos/assets/useUserSession.e92b4318.js",
+    "revision": "375096e02c4f37c152cacf91edb9b1c7"
   }, {
-    "url": "/benahiapos/assets/VButton.a7f843ac.js",
-    "revision": "58aafcceef00b637e197abd042183f2a"
+    "url": "/benahiapos/assets/VButton.d5136f48.js",
+    "revision": "6e3163bf80c7124bc592515691583af7"
   }, {
     "url": "/benahiapos/assets/VButton.e28c104e.css",
     "revision": "4443802dd30dd2d21590955e2958b165"
@@ -289,35 +274,32 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/assets/VControl.243637c8.css",
     "revision": "1ac57c116b32a82f128440f28fe90518"
   }, {
-    "url": "/benahiapos/assets/VControl.40649a83.js",
-    "revision": "d9e6698e96da1ea3797002782cbe1c44"
+    "url": "/benahiapos/assets/VControl.feb38d3b.js",
+    "revision": "74fa531920d6332af86d51dba70916d3"
   }, {
-    "url": "/benahiapos/assets/VDropdown.434913d0.js",
-    "revision": "c4287b4563a48a459efe86d0a6004117"
+    "url": "/benahiapos/assets/VDropdown.4c2f9833.js",
+    "revision": "e2f266e1a71ed7463f43a94e570baacd"
   }, {
     "url": "/benahiapos/assets/VDropdown.79a9bddc.css",
     "revision": "3e50a812f655461339a81c9afd7516da"
   }, {
-    "url": "/benahiapos/assets/VField.2e5472d6.js",
-    "revision": "ab264a98bb7fe63144db945a733905d7"
-  }, {
-    "url": "/benahiapos/assets/VIconButton.0d991c11.js",
-    "revision": "23874814e089484dc9a34380203751db"
+    "url": "/benahiapos/assets/VIconButton.c98f1c12.js",
+    "revision": "bea5715ac0bbdb15f842191a8a666fbe"
   }, {
     "url": "/benahiapos/assets/VModal.d8de09e0.css",
     "revision": "2efa864dca2c26bfcaa1a4826eb9504f"
   }, {
-    "url": "/benahiapos/assets/vue-tippy.esm-bundler.8cc1a8fa.7f7f8b6b.js",
-    "revision": "c4df9dabf8ac05d25f226d4ac39a8ef5"
+    "url": "/benahiapos/assets/vue-tippy.esm-bundler.8cc1a8fa.cb1c6074.js",
+    "revision": "cc2b237f82c24f3a5a857abfed8c84e5"
   }, {
     "url": "/benahiapos/compat/legacy-worker.js",
     "revision": "0ea445e244d2b02af206f34a29cd7df6"
   }, {
     "url": "/benahiapos/favicon.ico",
-    "revision": "2608995d3ce047aed1b4f12314b971e6"
+    "revision": "59cda8086018501811e8cf53aaf2b153"
   }, {
     "url": "/benahiapos/favicon.svg",
-    "revision": "3dcac5b40fced888f5563eaf6521c1cd"
+    "revision": "d2656667c78027fc1128aa0d88e08e00"
   }, {
     "url": "/benahiapos/fonts/fa-brands-400.eot",
     "revision": "0fabb6606be4c45acfeedd115d0caca4"
@@ -363,6 +345,9 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
   }, {
     "url": "/benahiapos/fonts/fa-solid-900.woff2",
     "revision": "c500da19d776384ba69573ae6fe274e7"
+  }, {
+    "url": "/benahiapos/fonts/figtree-latin.woff2",
+    "revision": "202cfb54d4e66d1702404ade49339ceb"
   }, {
     "url": "/benahiapos/fonts/google/0647b32d8910497efe5e.ttf",
     "revision": "7e93e2cb826cd421d89a42ac9670beee"
@@ -472,524 +457,20 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/fonts/summernote.woff2",
     "revision": "f694db69cded200e4edd999fddef81b7"
   }, {
-    "url": "/benahiapos/images/avatars/placeholder-f.jpg",
-    "revision": "29c9ada8501719487aba8d54561261be"
-  }, {
-    "url": "/benahiapos/images/avatars/placeholder-m.jpg",
-    "revision": "be8dbfb65e0b7af8d0348dc8fe2bdf21"
-  }, {
-    "url": "/benahiapos/images/avatars/placeholder.jpg",
-    "revision": "40cc7a015a4a1f89b9e4400c7d606220"
-  }, {
     "url": "/benahiapos/images/avatars/svg/vuero-1.svg",
     "revision": "fa7a59194d1bd8ffe80c968cc8b98fd9"
   }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-10.svg",
-    "revision": "b00988bf053e72fff3c4d77a82ad7a8b"
+    "url": "/benahiapos/images/bpos-isotipo.svg",
+    "revision": "e705fc5617d77ca7d71d94d9ecf8a599"
   }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-11.svg",
-    "revision": "80668f42e95d738136e30df95f547c1f"
+    "url": "/benahiapos/images/bpos-login.png",
+    "revision": "3cc10e31da134763eb6454bbd8e44b39"
   }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-12.svg",
-    "revision": "12b7aaba55dcc682b994b0e06322cb78"
-  }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-2.svg",
-    "revision": "531c38af52d7a761e0ea5a9009e48826"
-  }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-3.svg",
-    "revision": "5f5bbaea166d92c27196b6455af51324"
-  }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-4.svg",
-    "revision": "89de61d0a05834d4a6bd82d4836006f3"
-  }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-5.svg",
-    "revision": "db89681ed38e03cfb2e1ceb947332770"
-  }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-6.svg",
-    "revision": "3ee1a5c4fb8efe9de49e3662c1f3cb4b"
-  }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-7.svg",
-    "revision": "50faedbab413354f0e73a7518cceee10"
-  }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-8.svg",
-    "revision": "bc40a81adb0ae90f033f3755a90891ea"
-  }, {
-    "url": "/benahiapos/images/avatars/svg/vuero-9.svg",
-    "revision": "829b109fc4fb2550a2928ba38186718f"
-  }, {
-    "url": "/benahiapos/images/bg-gradient.png",
-    "revision": "4033d92a6b010e778d9cb9ecdc9cb7ac"
-  }, {
-    "url": "/benahiapos/images/icons/components/accordion-dark.svg",
-    "revision": "947dfaeb78a221dd8110718918f7a668"
-  }, {
-    "url": "/benahiapos/images/icons/components/accordion.svg",
-    "revision": "f250e7574f0d05ae0171c91dc1d3f058"
-  }, {
-    "url": "/benahiapos/images/icons/components/alert-dark.svg",
-    "revision": "a6d2d34a1b948142f39d7aa6867f4219"
-  }, {
-    "url": "/benahiapos/images/icons/components/alert.svg",
-    "revision": "f946219d72e251dfe56a334cc1e370ef"
-  }, {
-    "url": "/benahiapos/images/icons/components/autocomplete-dark.svg",
-    "revision": "7fc952a758a3083db06089ec339e2bd4"
-  }, {
-    "url": "/benahiapos/images/icons/components/autocomplete.svg",
-    "revision": "4db26d21e60696eb82cdd53ba75835d8"
-  }, {
-    "url": "/benahiapos/images/icons/components/avatar-dark.svg",
-    "revision": "cbed750600c954957df39034bceb977e"
-  }, {
-    "url": "/benahiapos/images/icons/components/avatar.svg",
-    "revision": "6293b63d0a057b809910d25ddc398a39"
-  }, {
-    "url": "/benahiapos/images/icons/components/badges-dark.svg",
-    "revision": "9500735699c6ae2f3e111b4632fe0d4b"
-  }, {
-    "url": "/benahiapos/images/icons/components/badges.svg",
-    "revision": "ffab85d281c638db534b2d9cf3c1ba42"
-  }, {
-    "url": "/benahiapos/images/icons/components/blocks-dark.svg",
-    "revision": "c1a4f23d68f03b706c9248bc2071e37d"
-  }, {
-    "url": "/benahiapos/images/icons/components/blocks.svg",
-    "revision": "e2c78dd2520d3206e6ceea28aa8d8999"
-  }, {
-    "url": "/benahiapos/images/icons/components/breadcrumb-dark.svg",
-    "revision": "4c8d15e206df264e8e201a5904d38d73"
-  }, {
-    "url": "/benahiapos/images/icons/components/breadcrumb.svg",
-    "revision": "4dd8f8d788a3d88340654388e470ada4"
-  }, {
-    "url": "/benahiapos/images/icons/components/buttons-dark.svg",
-    "revision": "38e6dde6fc108efe959c3ff4b1039ae8"
-  }, {
-    "url": "/benahiapos/images/icons/components/buttons.svg",
-    "revision": "55b827c96094facb58ad3a9842aec78d"
-  }, {
-    "url": "/benahiapos/images/icons/components/calendar.svg",
-    "revision": "11f44df5e4074288d5a727282bee2648"
-  }, {
-    "url": "/benahiapos/images/icons/components/cards-dark.svg",
-    "revision": "37a0a95e098cb16b584980963caa3315"
-  }, {
-    "url": "/benahiapos/images/icons/components/cards.svg",
-    "revision": "4587871456c0a2cf9c768ee6edd453fa"
-  }, {
-    "url": "/benahiapos/images/icons/components/carousel.svg",
-    "revision": "fb7f8a06377b66dce1ed441d492859e7"
-  }, {
-    "url": "/benahiapos/images/icons/components/clients.svg",
-    "revision": "ef8ff0cc75f197b6e9b63c79eec40264"
-  }, {
-    "url": "/benahiapos/images/icons/components/colors-dark.svg",
-    "revision": "486b11ee5c12174b52f7ea43e25523ec"
-  }, {
-    "url": "/benahiapos/images/icons/components/colors.svg",
-    "revision": "9202ff8185e9ba932d9d8bf4ef9d7a5e"
-  }, {
-    "url": "/benahiapos/images/icons/components/content-dark.svg",
-    "revision": "6a3b167c18ab104ce187bcd00bdfa494"
-  }, {
-    "url": "/benahiapos/images/icons/components/content.svg",
-    "revision": "899f61c17921c5efd37df6144cde9a65"
-  }, {
-    "url": "/benahiapos/images/icons/components/counters.svg",
-    "revision": "c82c34ec29eb037d51309a4726621c60"
-  }, {
-    "url": "/benahiapos/images/icons/components/datepicker-dark.svg",
-    "revision": "7eda3be6c0a60e668f19a37b49027a65"
-  }, {
-    "url": "/benahiapos/images/icons/components/datepicker.svg",
-    "revision": "f6fd20c37677e8b43af3ff0cfc2f802b"
-  }, {
-    "url": "/benahiapos/images/icons/components/dropdowns-dark.svg",
-    "revision": "cdfae01f3c96875e5e58607aeb5d77e2"
-  }, {
-    "url": "/benahiapos/images/icons/components/dropdowns.svg",
-    "revision": "18f797c5a2e69149bdcbb0d54557f297"
-  }, {
-    "url": "/benahiapos/images/icons/components/feather-icons-dark.svg",
-    "revision": "b36df8d5a70068983f01c3f1c2b9edd8"
-  }, {
-    "url": "/benahiapos/images/icons/components/feather-icons.svg",
-    "revision": "d3e6740da6b33ba03a609108f21980e5"
-  }, {
-    "url": "/benahiapos/images/icons/components/features.svg",
-    "revision": "b585722a69e0b359bbf0433d16c916ef"
-  }, {
-    "url": "/benahiapos/images/icons/components/file-input-dark.svg",
-    "revision": "daadfb7f2c4bce6c6e00ec6448db71bd"
-  }, {
-    "url": "/benahiapos/images/icons/components/file-input.svg",
-    "revision": "a1cc0ff25aa86f326b3350c856bb2354"
-  }, {
-    "url": "/benahiapos/images/icons/components/flex-tables-dark.svg",
-    "revision": "17b14233d1a85aad86e186ab0b03536a"
-  }, {
-    "url": "/benahiapos/images/icons/components/flex-tables.svg",
-    "revision": "1d1bce7e0dccb9ebafb9fbc66362bba3"
-  }, {
-    "url": "/benahiapos/images/icons/components/font-awesome-dark.svg",
-    "revision": "4233c78745c9aa6cb650b63cefe08cf3"
-  }, {
-    "url": "/benahiapos/images/icons/components/font-awesome.svg",
-    "revision": "5b3f433e4e2230115f1944ab7d8d4469"
-  }, {
-    "url": "/benahiapos/images/icons/components/footer.svg",
-    "revision": "80bb1be1fd56f352e0d6544be20cd401"
-  }, {
-    "url": "/benahiapos/images/icons/components/forms-dark.svg",
-    "revision": "537bc9ce66067c71d74d84f8c6326920"
-  }, {
-    "url": "/benahiapos/images/icons/components/forms.svg",
-    "revision": "4634ad545abe23b5e37b1082c74dab30"
-  }, {
-    "url": "/benahiapos/images/icons/components/grid.svg",
-    "revision": "7b4dc0728468f66769fb05ff8c9e921e"
-  }, {
-    "url": "/benahiapos/images/icons/components/icon-box-dark.svg",
-    "revision": "731926602e108c370e540c58e08e9c0e"
-  }, {
-    "url": "/benahiapos/images/icons/components/icon-box.svg",
-    "revision": "f7b6bbadbfc6b6e8a1e6d6d53d6779c1"
-  }, {
-    "url": "/benahiapos/images/icons/components/iconpicker.svg",
-    "revision": "c4ecc16906f5c44047a6751f1de91c5b"
-  }, {
-    "url": "/benahiapos/images/icons/components/icons.svg",
-    "revision": "dbbf1fa431df054cda1150fb41b1c8a4"
-  }, {
-    "url": "/benahiapos/images/icons/components/inputs-addons-dark.svg",
-    "revision": "8b1b7b744794acc24901be7f6243cbad"
-  }, {
-    "url": "/benahiapos/images/icons/components/inputs-addons.svg",
-    "revision": "d334e221f3fd59915b2b5a2091adc5e1"
-  }, {
-    "url": "/benahiapos/images/icons/components/inputs-dark.svg",
-    "revision": "016b341826913bb3ec9ea337ef19ab2c"
-  }, {
-    "url": "/benahiapos/images/icons/components/inputs.svg",
-    "revision": "4e79b576dbeb1c84cd3a2ae6bb7fe614"
-  }, {
-    "url": "/benahiapos/images/icons/components/layout-1-dark.svg",
-    "revision": "7bd8dec913bcf153ff50367484233597"
-  }, {
-    "url": "/benahiapos/images/icons/components/layout-1.svg",
-    "revision": "411d79a64d5ff83b93f2aac1f9c68b92"
-  }, {
-    "url": "/benahiapos/images/icons/components/layout-2-dark.svg",
-    "revision": "5a1858350ed6d6cd0328ab5c4666e6bd"
-  }, {
-    "url": "/benahiapos/images/icons/components/layout-2.svg",
-    "revision": "e8fc5d48ee12c470dca5767abcd30de0"
-  }, {
-    "url": "/benahiapos/images/icons/components/layout-3-dark.svg",
-    "revision": "a0619ed4d243919d49b32705e2c7d791"
-  }, {
-    "url": "/benahiapos/images/icons/components/layout-3.svg",
-    "revision": "15c6184ce797f6667794108ad5b9c962"
-  }, {
-    "url": "/benahiapos/images/icons/components/lightbox-dark.svg",
-    "revision": "7c9512202ad5775fd3a4c790e26871e7"
-  }, {
-    "url": "/benahiapos/images/icons/components/lightbox.svg",
-    "revision": "7c2bf9dc6c36b3ca03407e4449b4bb9d"
-  }, {
-    "url": "/benahiapos/images/icons/components/line-icons-dark.svg",
-    "revision": "edeff3e4a8973423d59b1ff8f665f229"
-  }, {
-    "url": "/benahiapos/images/icons/components/line-icons.svg",
-    "revision": "c06d442696481b1803b9fc33973983cf"
-  }, {
-    "url": "/benahiapos/images/icons/components/line-icons2-dark.svg",
-    "revision": "bf4672ba184b848e3e28500e8890502e"
-  }, {
-    "url": "/benahiapos/images/icons/components/line-icons2.svg",
-    "revision": "1a0de4beffd12133ff0fbb7c8bf66d03"
-  }, {
-    "url": "/benahiapos/images/icons/components/lists.svg",
-    "revision": "4c1312c3b85ba664da7efd59097f70ac"
-  }, {
-    "url": "/benahiapos/images/icons/components/messages-dark.svg",
-    "revision": "57e56b744fceffed4082e2618b9a5cee"
-  }, {
-    "url": "/benahiapos/images/icons/components/messages.svg",
-    "revision": "ffc140ab21a891c114efa6cc2f69bd1c"
-  }, {
-    "url": "/benahiapos/images/icons/components/modals-dark.svg",
-    "revision": "371c58fa6b9ce8fcc021dff7733eb443"
-  }, {
-    "url": "/benahiapos/images/icons/components/modals.svg",
-    "revision": "537978a8fd768a3db0325d99185f4d07"
-  }, {
-    "url": "/benahiapos/images/icons/components/popover-dark.svg",
-    "revision": "fe6f43be175837fb35cc073f83eca419"
-  }, {
-    "url": "/benahiapos/images/icons/components/popover.svg",
-    "revision": "7abd378a02cda581c76468692e6ffad8"
-  }, {
-    "url": "/benahiapos/images/icons/components/pricing.svg",
-    "revision": "0b182be59734d2458fe8df8cc2a9d6bd"
-  }, {
-    "url": "/benahiapos/images/icons/components/progress-dark.svg",
-    "revision": "063b5b706a61f40953c659bf88f605c4"
-  }, {
-    "url": "/benahiapos/images/icons/components/progress.svg",
-    "revision": "fce687738aed5a9e7d63b703eeb6dc46"
-  }, {
-    "url": "/benahiapos/images/icons/components/selects-dark.svg",
-    "revision": "768ac8e32e31235b961a63696074cfac"
-  }, {
-    "url": "/benahiapos/images/icons/components/selects.svg",
-    "revision": "6d0c62d0c72249653a8c75bae37cf019"
-  }, {
-    "url": "/benahiapos/images/icons/components/slider-dark.svg",
-    "revision": "ddfc901961e65f7292a1696d15a098c5"
-  }, {
-    "url": "/benahiapos/images/icons/components/slider-tabs-dark.svg",
-    "revision": "3b8078a7471dce1dee7ec4e09686ace2"
-  }, {
-    "url": "/benahiapos/images/icons/components/slider-tabs.svg",
-    "revision": "2df8cdf015468c93cfffdcc26d2a0f44"
-  }, {
-    "url": "/benahiapos/images/icons/components/slider.svg",
-    "revision": "39d312256dcd9508209374494cea6ec7"
-  }, {
-    "url": "/benahiapos/images/icons/components/snacks-dark.svg",
-    "revision": "4150d701ae0425a3e7c752a356beafc9"
-  }, {
-    "url": "/benahiapos/images/icons/components/snacks.svg",
-    "revision": "d9947cf50724c23df0e640c1505a3ff5"
-  }, {
-    "url": "/benahiapos/images/icons/components/steps.svg",
-    "revision": "bc287461f4fdd9e9b1d006a47ef06aa8"
-  }, {
-    "url": "/benahiapos/images/icons/components/summernote-dark.svg",
-    "revision": "9b0ef532b184315ca0e98b6506051f08"
-  }, {
-    "url": "/benahiapos/images/icons/components/summernote.svg",
-    "revision": "312bf39d6a0f4ba4d3766077e869ea26"
-  }, {
-    "url": "/benahiapos/images/icons/components/switch-dark.svg",
-    "revision": "e1b11ae9474d6a02f9009e7525369a80"
-  }, {
-    "url": "/benahiapos/images/icons/components/switch.svg",
-    "revision": "434535160445d35633f48600d324e83e"
-  }, {
-    "url": "/benahiapos/images/icons/components/tables-dark.svg",
-    "revision": "040a4c40197349a52921b0808ed87c15"
-  }, {
-    "url": "/benahiapos/images/icons/components/tables.svg",
-    "revision": "54ac72ed0d6b306095294d353c8787ae"
-  }, {
-    "url": "/benahiapos/images/icons/components/tabs-dark.svg",
-    "revision": "468b74e3f9d26abc32c2b9531e808089"
-  }, {
-    "url": "/benahiapos/images/icons/components/tabs.svg",
-    "revision": "a77830b3ed29c3c4a9054b1b261df576"
-  }, {
-    "url": "/benahiapos/images/icons/components/tags-inputs-dark.svg",
-    "revision": "5af0071c2ca73452ffba19d927dbee56"
-  }, {
-    "url": "/benahiapos/images/icons/components/tags-inputs.svg",
-    "revision": "1c489d430b2f79d6af7a37695b02fe5e"
-  }, {
-    "url": "/benahiapos/images/icons/components/team.svg",
-    "revision": "eae3f0ab6d641c04da122b2a9e493818"
-  }, {
-    "url": "/benahiapos/images/icons/components/testimonials.svg",
-    "revision": "b20b1316ca70c853e982963b73070542"
-  }, {
-    "url": "/benahiapos/images/icons/components/textarea-dark.svg",
-    "revision": "ef9951cc088d1fb9168f08a99099ed3c"
-  }, {
-    "url": "/benahiapos/images/icons/components/textarea.svg",
-    "revision": "6eb8f360bcd0c17987342d672a83480d"
-  }, {
-    "url": "/benahiapos/images/icons/components/timeline.svg",
-    "revision": "02e7ec77482429993f7875dc385e94cd"
-  }, {
-    "url": "/benahiapos/images/icons/components/toasts-dark.svg",
-    "revision": "fd05967effb5bbfaf31ab4748a8771b9"
-  }, {
-    "url": "/benahiapos/images/icons/components/toasts.svg",
-    "revision": "66dbb91deadfccb99dfd77a718a7170d"
-  }, {
-    "url": "/benahiapos/images/icons/components/toggles-dark.svg",
-    "revision": "6f8e35fa5ab6c03ac6b81d67c13cecd9"
-  }, {
-    "url": "/benahiapos/images/icons/components/toggles.svg",
-    "revision": "4893ce00ac0a66311a319376076011a0"
-  }, {
-    "url": "/benahiapos/images/icons/components/tooltip-dark.svg",
-    "revision": "841e31912e0259634d04c005f02c1644"
-  }, {
-    "url": "/benahiapos/images/icons/components/tooltip.svg",
-    "revision": "e2e70bbe6bc7eb2e2f6a63ed6a5e2d46"
-  }, {
-    "url": "/benahiapos/images/icons/components/typography.svg",
-    "revision": "f84493f9d3f78a94decd4016d68c3c00"
-  }, {
-    "url": "/benahiapos/images/icons/components/uploader.svg",
-    "revision": "0b111956fb360340f071c654d621f5a2"
-  }, {
-    "url": "/benahiapos/images/icons/components/video-dark.svg",
-    "revision": "388903dc9cf7f187e6f9feb5a72fde8a"
-  }, {
-    "url": "/benahiapos/images/icons/components/video-gallery-dark.svg",
-    "revision": "cbeef33e87e2bd60ce6fd7662be93782"
-  }, {
-    "url": "/benahiapos/images/icons/components/video-gallery.svg",
-    "revision": "31c37ece1e9f6fe7eb5d1b700637aa53"
-  }, {
-    "url": "/benahiapos/images/icons/components/video.svg",
-    "revision": "32c4b00324d93cd918724d10aa35aa27"
-  }, {
-    "url": "/benahiapos/images/icons/cryptocurrencies/bnb.svg",
-    "revision": "34f97f010971c1c9c931e76b3fcdd770"
-  }, {
-    "url": "/benahiapos/images/icons/cryptocurrencies/btc.svg",
-    "revision": "cb3eecebd019a3dabc20942e741f67ce"
-  }, {
-    "url": "/benahiapos/images/icons/cryptocurrencies/link.svg",
-    "revision": "4b02bc11930246d53d859deaa960862f"
-  }, {
-    "url": "/benahiapos/images/icons/cryptocurrencies/ltc.svg",
-    "revision": "6046cca14ef5741d48469675250f8d1a"
-  }, {
-    "url": "/benahiapos/images/icons/cryptocurrencies/xmr.svg",
-    "revision": "22ac5949dd8d861e10abeee3e4d546d0"
-  }, {
-    "url": "/benahiapos/images/icons/dashboards/banking/bank-1.svg",
-    "revision": "c2fb6c33bfbeaf78cfe44f76791f61f2"
-  }, {
-    "url": "/benahiapos/images/icons/dashboards/banking/bank-2.svg",
-    "revision": "7a229c21768cd4b55555dc54d1d10083"
-  }, {
-    "url": "/benahiapos/images/icons/dashboards/banking/bank-3.svg",
-    "revision": "1b38898334b9fe8bd29174da284b24b4"
-  }, {
-    "url": "/benahiapos/images/icons/dashboards/banking/visa-squared-color.svg",
-    "revision": "35c71b0b122c1df0456cc4aec7c0b56e"
-  }, {
-    "url": "/benahiapos/images/icons/dashboards/banking/visa-squared-white.svg",
-    "revision": "8dc09043b53f168c9640328e6a05efc3"
-  }, {
-    "url": "/benahiapos/images/icons/dashboards/banking/visa-text-dark.svg",
-    "revision": "0d37476600f92f96bfd73354da7630c4"
-  }, {
-    "url": "/benahiapos/images/icons/dashboards/banking/visa-text-white.svg",
-    "revision": "1db7a3ee2144b56d534bfdb4d87eb2c8"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/beer.svg",
-    "revision": "cec0f6916dacdcfc2b4ed38a1e5b13d4"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/capuccino.svg",
-    "revision": "4185f94dec767045fff6bd6d4abc3398"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/cocktail.svg",
-    "revision": "6fce20b9deba6642dfbbbb7b46b31116"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/coffee.svg",
-    "revision": "403a8ebc7d72ea062e37445c8b8391ce"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/cola.svg",
-    "revision": "4c3888e879d88a96e252ffd054c1e2d0"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/cosmopolitan.svg",
-    "revision": "27dbf19b229a5f04b5aa8b568ba230ec"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/infusion.svg",
-    "revision": "c12ba82288e47da8f12d4a1113777184"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/juice.svg",
-    "revision": "d3cee57fe7dd4244b350e3a0020ec1a9"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/latte.svg",
-    "revision": "470dee0c482aec9c6ff7fde28e246472"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/lemonade.svg",
-    "revision": "741f13ef0526605f7081d087d1ad4d0b"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/milk.svg",
-    "revision": "a817a0b1821e819cc151f8ba9d80e565"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/milkshake.svg",
-    "revision": "b3b212a37f8c6265111c25b3334795a1"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/mojito.svg",
-    "revision": "1832f354c23806e923bb1309cea840fb"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/sangria.svg",
-    "revision": "b85dd1ea3ead8d91352b5b05870e0edd"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/smoothie.svg",
-    "revision": "e94a4c149d4b14ca2c32bef09e8e93b9"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/soda.svg",
-    "revision": "316f4a0f6da66705e9190c89367c38a5"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/sort_asc.png",
-    "revision": "aa975d8421a18b6b231e8ba53d1a9c90"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/sort_both.png",
-    "revision": "58d14db1a6b1cf70b8092ff2ba76fcc6"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/sort_desc.png",
-    "revision": "66109f2d27c571bdd5c3c272d0e60a79"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/tea.svg",
-    "revision": "9c8addd90eb9c37dcf993ffa56a6355e"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/water.svg",
-    "revision": "363107420b435415bbc3f190fb3fd099"
-  }, {
-    "url": "/benahiapos/images/icons/datatable/wine.svg",
-    "revision": "6e827ad65eed55bfbc120753ad1d55df"
-  }, {
-    "url": "/benahiapos/images/icons/files/ai.svg",
-    "revision": "7e1ae021e26467ce6f53df97b4c1d972"
-  }, {
-    "url": "/benahiapos/images/icons/files/doc-2.svg",
-    "revision": "affca76336092796126d4bc140e21865"
-  }, {
-    "url": "/benahiapos/images/icons/files/doc.svg",
-    "revision": "c051d28e6342ca8a858234e6d36aae0a"
-  }, {
-    "url": "/benahiapos/images/icons/files/pdf.svg",
-    "revision": "b1e8e7aa42653bcf64d765a1227cd32c"
-  }, {
-    "url": "/benahiapos/images/icons/files/ppt.svg",
-    "revision": "56a95dfe64b6de062c8f05558cc43d5c"
-  }, {
-    "url": "/benahiapos/images/icons/files/presentation.svg",
-    "revision": "1db9b718a2866f6ade56757d1772b34c"
-  }, {
-    "url": "/benahiapos/images/icons/files/sheet.svg",
-    "revision": "d147c98ac51ef06f228ddcd25043b998"
-  }, {
-    "url": "/benahiapos/images/icons/files/video.svg",
-    "revision": "ef3f3eef083c36972f9f0338b4e49819"
-  }, {
-    "url": "/benahiapos/images/icons/files/zip-format.svg",
-    "revision": "cd79ca4f86f95c422fe0b7a7202de0a4"
-  }, {
-    "url": "/benahiapos/images/icons/flags/australia.svg",
-    "revision": "d7b1b46f8db5855164b4b5fbd1bbda6b"
-  }, {
-    "url": "/benahiapos/images/icons/flags/canada.svg",
-    "revision": "203104f019f56456339e6f385b4eefe4"
+    "url": "/benahiapos/images/bpos-logo.svg",
+    "revision": "79c19406ca74f6c43f1b694d27bebf02"
   }, {
     "url": "/benahiapos/images/icons/flags/china.svg",
     "revision": "01305c9148bc388ca8809f78cf667924"
-  }, {
-    "url": "/benahiapos/images/icons/flags/dominican-republic.svg",
-    "revision": "7efd27baa35192add274da55cd07bf4e"
-  }, {
-    "url": "/benahiapos/images/icons/flags/england.svg",
-    "revision": "578c1daba4bafca150af128d8e22f303"
   }, {
     "url": "/benahiapos/images/icons/flags/france.svg",
     "revision": "793286f64c8d4a5b0358e33aa3cffc89"
@@ -1000,35 +481,14 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/images/icons/flags/mexico.svg",
     "revision": "6ebfaa8bfa79fbdc46271c81dacd2ed2"
   }, {
-    "url": "/benahiapos/images/icons/flags/new-zealand.svg",
-    "revision": "fc030f28406debc4859299c6abafe96d"
-  }, {
-    "url": "/benahiapos/images/icons/flags/south-africa.svg",
-    "revision": "2257bd3c5057584bd83cad6cfe28e835"
-  }, {
     "url": "/benahiapos/images/icons/flags/spain.svg",
     "revision": "5c1795b8bcae4733ce34749465a92297"
-  }, {
-    "url": "/benahiapos/images/icons/flags/thailand.svg",
-    "revision": "bf7e65063365f9ca02257af788c378ec"
   }, {
     "url": "/benahiapos/images/icons/flags/united-states-of-america.svg",
     "revision": "b6e7db76e96b5e919bb75740e55ab724"
   }, {
     "url": "/benahiapos/images/icons/food/icon-1.svg",
     "revision": "92edf9ea5d6d0de96c5661de86ae1d81"
-  }, {
-    "url": "/benahiapos/images/icons/food/icon-10.svg",
-    "revision": "6f3c913b19a69a816391b545e8daac99"
-  }, {
-    "url": "/benahiapos/images/icons/food/icon-11.svg",
-    "revision": "f855a638b04f5e6d6ea5033ab681acdf"
-  }, {
-    "url": "/benahiapos/images/icons/food/icon-12.svg",
-    "revision": "bc4872f4d6091afd825b857ae54349d9"
-  }, {
-    "url": "/benahiapos/images/icons/food/icon-13.svg",
-    "revision": "53e8ce52ad60877aceba0695239a9709"
   }, {
     "url": "/benahiapos/images/icons/food/icon-2.svg",
     "revision": "e564dad0fdf45e2d33525ac590fe0bb9"
@@ -1051,608 +511,47 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "url": "/benahiapos/images/icons/food/icon-8.svg",
     "revision": "e1fa8fa9e23898c99c6f404be9117803"
   }, {
-    "url": "/benahiapos/images/icons/food/icon-9.svg",
-    "revision": "907b92a06b675f4cca7149a5878f8586"
-  }, {
-    "url": "/benahiapos/images/icons/hexagons/accent-heavy.svg",
-    "revision": "b0a9212592222815a5b12e35bca9e718"
-  }, {
-    "url": "/benahiapos/images/icons/hexagons/accent.svg",
-    "revision": "eece3b9c53f4763afe5a6cd89fbb5bbf"
-  }, {
-    "url": "/benahiapos/images/icons/hexagons/green-heavy.svg",
-    "revision": "b39c711865bebd4201ff061d0b61776c"
-  }, {
-    "url": "/benahiapos/images/icons/hexagons/green.svg",
-    "revision": "f5664dacec670a0cf8dbdaba7dc6ae44"
-  }, {
-    "url": "/benahiapos/images/icons/hexagons/orange-heavy.svg",
-    "revision": "150610632514fb91334ae0d036664384"
-  }, {
-    "url": "/benahiapos/images/icons/hexagons/orange.svg",
-    "revision": "26983833301131cbbaa154762211501a"
-  }, {
-    "url": "/benahiapos/images/icons/hexagons/purple-heavy.svg",
-    "revision": "10d4fc900a4faa3a6119994ecd758efe"
-  }, {
-    "url": "/benahiapos/images/icons/hexagons/purple.svg",
-    "revision": "1afd9f36d1379fee9af3e052c2640535"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-1-dark.svg",
-    "revision": "fc26e0a5780cac2c34a9ee3166805049"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-1.svg",
-    "revision": "c3ddb337282189b18ca3e17b02199582"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-10-dark.svg",
-    "revision": "2426f42e0f741a0bb1efc694f5373330"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-10.svg",
-    "revision": "52fa79dc52f8def769115cb0d17564a4"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-11-dark.svg",
-    "revision": "f5bdc48767db78810720e9bb3c1ed652"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-11.svg",
-    "revision": "ce35ed2d92135c204bd519bf66b84641"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-12-dark.svg",
-    "revision": "1781b3f3e43032d3a132b0a16ed97f85"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-12.svg",
-    "revision": "352b73e6137ec5ee1e7ad0900cf8588f"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-2-dark.svg",
-    "revision": "453425680c82ad00d97533d44d6dc351"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-2.svg",
-    "revision": "6a760305fe0f34307beeb8420d10d2aa"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-3-dark.svg",
-    "revision": "efeef0f30433e7087ca964954e2a48eb"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-3.svg",
-    "revision": "a883f52bd66d1a5ac60377e381daa2f3"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-4-dark.svg",
-    "revision": "43b9aea4af482d79eb08f02d16af3554"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-4.svg",
-    "revision": "e177dda14b13f0503226d0a7ffa14287"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-5-dark.svg",
-    "revision": "7baddf3841bbb27b784a6e41455a0217"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-5.svg",
-    "revision": "1ee706d4f2c53c0289011881a52ccebb"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-6-dark.svg",
-    "revision": "9af8b33130a5e7870cf052a46df766a9"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-6.svg",
-    "revision": "89fee10f1533487a5a6883c73cd58129"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-7-dark.svg",
-    "revision": "a504a1c8da51970ca1e9159d8f67a845"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-7.svg",
-    "revision": "3e5432a5359c4456ff3cbb9a104115b0"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-8-dark.svg",
-    "revision": "2168e476f9125997601c9e7e733769cc"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-8.svg",
-    "revision": "b689288c7cc6b82a2b7a2f1ce602c0fa"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-9-dark.svg",
-    "revision": "c6d46335a0ed834da2cc09cb44f33719"
-  }, {
-    "url": "/benahiapos/images/icons/layouts/layout-9.svg",
-    "revision": "4e8989071c8f461599197876c09f1a13"
-  }, {
-    "url": "/benahiapos/images/icons/logos/bar-code.svg",
-    "revision": "6edf13bea5a8fdd41031d958b2484c89"
-  }, {
-    "url": "/benahiapos/images/icons/logos/drop.svg",
-    "revision": "b652f5c9c537bad6ce0e0aed2e996121"
-  }, {
-    "url": "/benahiapos/images/icons/logos/envato.svg",
-    "revision": "b8e02f2c446e36228d0261938e3d35ad"
-  }, {
-    "url": "/benahiapos/images/icons/logos/fastpizza.svg",
-    "revision": "14b33035d7f65a20a198144a5d9e8a2c"
-  }, {
-    "url": "/benahiapos/images/icons/logos/fresco.svg",
-    "revision": "8b7ab8ebb7ff74e865c4597129be6caf"
-  }, {
-    "url": "/benahiapos/images/icons/logos/hairz.svg",
-    "revision": "7a1e0071bfa82d258ce44ba5c2b0949f"
-  }, {
-    "url": "/benahiapos/images/icons/logos/lipflow.svg",
-    "revision": "68a8db7cb127b889a67f839cd18b6209"
-  }, {
-    "url": "/benahiapos/images/icons/logos/metamovies.svg",
-    "revision": "25355826923365bb98457d405d844ee9"
-  }, {
-    "url": "/benahiapos/images/icons/logos/search-icon.svg",
-    "revision": "31919b659e870c16e8d49d25c850b58a"
-  }, {
-    "url": "/benahiapos/images/icons/logos/slicer.svg",
-    "revision": "16e36abb771b492cb6ea5002f3b7717a"
-  }, {
-    "url": "/benahiapos/images/icons/logos/vego.svg",
-    "revision": "6075c8f45e44d3159d12ca13591a339b"
-  }, {
-    "url": "/benahiapos/images/icons/misc/buoy-dark.svg",
-    "revision": "a1924b4f6e704bf15dd4b18d70972692"
-  }, {
-    "url": "/benahiapos/images/icons/misc/buoy.svg",
-    "revision": "3c53f17d14b9dc132df8a9af864e7909"
-  }, {
-    "url": "/benahiapos/images/icons/misc/docs-dark.svg",
-    "revision": "0c5d4202a19b0d331a2de7ad4013fe3b"
-  }, {
-    "url": "/benahiapos/images/icons/misc/docs.svg",
-    "revision": "e1e3897dea43c11e32917eaa3fd22773"
-  }, {
-    "url": "/benahiapos/images/icons/misc/documentation.svg",
-    "revision": "f34d69bc85526ef4bc22b5a22b412c64"
-  }, {
-    "url": "/benahiapos/images/icons/misc/error.svg",
-    "revision": "1c671939ae1c35a0e55d88ad3bd1a672"
-  }, {
-    "url": "/benahiapos/images/icons/misc/folder.svg",
-    "revision": "ca0e703277c17a25657b392cb1087342"
-  }, {
-    "url": "/benahiapos/images/icons/misc/success.svg",
-    "revision": "0a4ed2fb9e7aebf889f26c263c0c4884"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/leagues/bundesliga.svg",
-    "revision": "7744f6236ce5848dd5018b3f856f8031"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/leagues/champions-league.svg",
-    "revision": "e993528a274f2dadfbea9497ac780fd4"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/leagues/laliga.svg",
-    "revision": "055f93cc564aa4d0d9f6a10adc870a26"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/leagues/liga.svg",
-    "revision": "8b92c535b3a4b4a88b2aa1578dabe472"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/leagues/ligue-1.svg",
-    "revision": "085597e90cab28c59c17f119cb82d8c4"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/arsenal.svg",
-    "revision": "04a9a45864e458a2fe634b1318873a7b"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/barcelona.svg",
-    "revision": "8ffa967025a7135862b09b25351c3443"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/chelsea.svg",
-    "revision": "04f4de86fa285f50e56eac8b112bf263"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/everton.svg",
-    "revision": "fb71df7da9bcbbe68e47cfae6380be90"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/fiorentina.svg",
-    "revision": "59484bf8673931c6508634144e67f024"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/juventus.svg",
-    "revision": "54db5a23f6935566f7d534b167064408"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/leverkusen.svg",
-    "revision": "b4a707d7e8706eeea3209efc74861b72"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/liverpool.svg",
-    "revision": "4e6192cc90b7b329becfe08e744c91d6"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/madrid.svg",
-    "revision": "9a2e650f8c9d69eda752d6247da367d6"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/milan.svg",
-    "revision": "2aab737c863f192e2f7a4f8ddd10b615"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/psg.svg",
-    "revision": "431eb97ef4b9278298fc0a2978738c9e"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/valladolid.svg",
-    "revision": "eca876898a991b24b6163d2f5bedaeb1"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/zagreb.svg",
-    "revision": "c1c3c930aab3f826825460e6ded0242e"
-  }, {
-    "url": "/benahiapos/images/icons/soccer/teams/zaragoza.svg",
-    "revision": "068ebff1e30b89ce4cd6fdaa8ac888a0"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/all.svg",
-    "revision": "829e8a6a5a45d8105060311658ab94e9"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/android.svg",
-    "revision": "0567a1b510e446ec8f0a8b4a3618f414"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/angular.svg",
-    "revision": "809f73abb7de7effb1b983573f2d5dcc"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/bulma.svg",
-    "revision": "3dbc51db1ba0966ad2957ab8c2198902"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/cplus.svg",
-    "revision": "3ecff20bb7f09662849f77823151cb81"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/csharp.svg",
-    "revision": "18d8325f1ef6b77cd35466fe7534ef0c"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/css3.svg",
-    "revision": "9f39ef89e985eb37e64d7b4fb1749ebf"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/cypress.svg",
-    "revision": "adde4305459e26ad27192bb42f5f52b8"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/docker-whale.svg",
-    "revision": "ab1ba578b6bc0ccace853368cd440019"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/docker.svg",
-    "revision": "702759d0592fd59b1072f76b3073b74f"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/eslint.svg",
-    "revision": "ac8fa7d37cde210b7d819f87a55d767e"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/ethereum.svg",
-    "revision": "c4aab766ba011774e994b53a99d5c0b3"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/gopher.png",
-    "revision": "cb99ff410a6030af8a14aab255adec10"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/gulp.svg",
-    "revision": "599c58761d28f4f24e239d313a3f74c6"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/html5.svg",
-    "revision": "fb9604d50b786d7a48be86082b84d3cd"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/iconify.svg",
-    "revision": "ca627d7f1caa1ae914e491ede0975554"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/illustrator.svg",
-    "revision": "9beb3677d466135192953957bc387320"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/java.svg",
-    "revision": "f052e832c0fc8fb80eb02cc8b7751d8d"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/js.svg",
-    "revision": "6321dc3030cf540e64d5355e898dac35"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/laravel.svg",
-    "revision": "abff90202cef74b5a05cb2641c96a1d7"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/nodejs.svg",
-    "revision": "5cdd77a560e49c7559ed6adfd60935a6"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/photoshop.svg",
-    "revision": "de9f253fc29a4d1e8097f7510f1e35b4"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/php.svg",
-    "revision": "9839c54b65a155fc9db81de24136d6a5"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/pnpm-yarn.svg",
-    "revision": "2995785030d983577ce36ed5086dc421"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/prettier.svg",
-    "revision": "a7d01ee2766615f0b28c433613c2670f"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/python.svg",
-    "revision": "45487c6cdb1574f61a48eeddef801fd0"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/reactjs.svg",
-    "revision": "35bbfd459b035cc719eb28a8ddbb3346"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/robot.svg",
-    "revision": "63f8699c426ecee43c067d73fd8f232f"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/ruby.svg",
-    "revision": "64135f50c2c5171acce97fc072675125"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/sass.svg",
-    "revision": "56818b45463c642f9bdb8e716be7f0f4"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/sketch.svg",
-    "revision": "17ca51ff8d0f22cab010a06c785891bb"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/stylelint-reverse.svg",
-    "revision": "93a6f239d84a74c535740a45c32e1f12"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/stylelint.svg",
-    "revision": "58341a31984d1e59f00da5b26c2f56fa"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/swift.svg",
-    "revision": "23a2e8a3d094e82841630b5dd2138fdf"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/typescript-square.svg",
-    "revision": "250f8ceddc46d08e67d71d95bcb3c99c"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/typescript.svg",
-    "revision": "c87187cad0ab07cb31c76fb8facda1e1"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/vite.svg",
-    "revision": "497d14e1faa036a55cc0771260e29eb6"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/vscode.svg",
-    "revision": "09ba63ff621bd3c37c47b6f90ccb2a17"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/vuejs-solo.svg",
-    "revision": "1af39ad2d5c8b64139796a56b1946b95"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/vuejs.svg",
-    "revision": "f876a93980da6260a371fe1cb91d33dd"
-  }, {
-    "url": "/benahiapos/images/icons/stacks/wordpress.svg",
-    "revision": "cd3461fa418ce04c0650f50ffd58d71f"
-  }, {
     "url": "/benahiapos/images/logos/logo-horizontal-light.svg",
-    "revision": "72d18ec98ad6d40173f5b5af496c7124"
+    "revision": "79c19406ca74f6c43f1b694d27bebf02"
   }, {
     "url": "/benahiapos/images/logos/logo-iso-light.svg",
-    "revision": "cdbd4d746f5a579b10392ca92023d9e1"
+    "revision": "e705fc5617d77ca7d71d94d9ecf8a599"
   }, {
     "url": "/benahiapos/images/logos/logo-oficial-horizontal.svg",
-    "revision": "82001c679aed640485bc6812e883c43b"
+    "revision": "79c19406ca74f6c43f1b694d27bebf02"
   }, {
     "url": "/benahiapos/images/logos/logo-oficial-iso.svg",
-    "revision": "3dcac5b40fced888f5563eaf6521c1cd"
+    "revision": "e705fc5617d77ca7d71d94d9ecf8a599"
   }, {
     "url": "/benahiapos/images/logos/logo-oficial-vertical.svg",
-    "revision": "271d121b90379cbb552219cb537fd5cc"
+    "revision": "79c19406ca74f6c43f1b694d27bebf02"
   }, {
     "url": "/benahiapos/images/logos/logo-vertical-light.svg",
-    "revision": "f6129781015e7196741cb350dc8ccffa"
-  }, {
-    "url": "/benahiapos/images/rubros/a-granel.svg",
-    "revision": "146f351810ab09917d685e3f852cc7c1"
-  }, {
-    "url": "/benahiapos/images/rubros/abarrotes.svg",
-    "revision": "58a5c60ffec25c87a40c73102b1f0aab"
-  }, {
-    "url": "/benahiapos/images/rubros/cafeteria.svg",
-    "revision": "411263fe623c53f3fa70fd5550cb2769"
-  }, {
-    "url": "/benahiapos/images/rubros/carniceria.svg",
-    "revision": "b0169ddd99b698636ccf230abbe301ee"
-  }, {
-    "url": "/benahiapos/images/rubros/comida-al-paso.svg",
-    "revision": "7899a3d2219cf65b4fcec361409cc087"
-  }, {
-    "url": "/benahiapos/images/rubros/comida-oriental.svg",
-    "revision": "324fe4400d7ea2fa2f02cd9441d30e8b"
-  }, {
-    "url": "/benahiapos/images/rubros/comida-rapida.svg",
-    "revision": "441d597fbeaa7c2d5d4e2533c6e33a99"
-  }, {
-    "url": "/benahiapos/images/rubros/cosmeticos.svg",
-    "revision": "4b99a3017f98df15f53796fa7cbe101f"
-  }, {
-    "url": "/benahiapos/images/rubros/dulceria.svg",
-    "revision": "4cd49338106631d875b918ca57bd402b"
-  }, {
-    "url": "/benahiapos/images/rubros/especeria.svg",
-    "revision": "e27037d18255223de61625b3bb602e0f"
-  }, {
-    "url": "/benahiapos/images/rubros/estudio-contable.svg",
-    "revision": "a27aa7d95886c7ce14bfe985ae9f8825"
-  }, {
-    "url": "/benahiapos/images/rubros/ferreteria.svg",
-    "revision": "7a142769db288a13b6fd30c641e65759"
-  }, {
-    "url": "/benahiapos/images/rubros/fruteria.svg",
-    "revision": "c87fe425f2cde6523042759499e904e1"
-  }, {
-    "url": "/benahiapos/images/rubros/fuente-soda.svg",
-    "revision": "b4a64e88aba42b10fdd7aa428233c398"
-  }, {
-    "url": "/benahiapos/images/rubros/grifos.svg",
-    "revision": "6f66789b327b9671dc04110e4477ebb4"
-  }, {
-    "url": "/benahiapos/images/rubros/heladeria.svg",
-    "revision": "aa5a23070484206540d3df436fbf0f56"
-  }, {
-    "url": "/benahiapos/images/rubros/joyeria.svg",
-    "revision": "939c4e7b6dac1f9b825fee38d3aa6f05"
-  }, {
-    "url": "/benahiapos/images/rubros/jugueria.svg",
-    "revision": "c040545b656b2c45a58c94b16d76955c"
-  }, {
-    "url": "/benahiapos/images/rubros/jugueteria.svg",
-    "revision": "ed6bf0259ef9e49453ede56f43921aac"
-  }, {
-    "url": "/benahiapos/images/rubros/libreria.svg",
-    "revision": "bf2623bf78ceba4165067b9cd98d2f2d"
-  }, {
-    "url": "/benahiapos/images/rubros/licoreria.svg",
-    "revision": "85e948c5653bc46337f58641f89f7b98"
-  }, {
-    "url": "/benahiapos/images/rubros/limpieza.svg",
-    "revision": "b52b82c704ea36b476bde362958e955c"
-  }, {
-    "url": "/benahiapos/images/rubros/minimarket.svg",
-    "revision": "b013d3a3c55c7bac028d65e0fb41a49b"
-  }, {
-    "url": "/benahiapos/images/rubros/panaderia.svg",
-    "revision": "9abe928dbdc55a6ab886dd89f7d252d4"
-  }, {
-    "url": "/benahiapos/images/rubros/papeleria.svg",
-    "revision": "7c086af3b8eaec8761330aa92b63d88c"
-  }, {
-    "url": "/benahiapos/images/rubros/pasteleria.svg",
-    "revision": "7c544ea66e1bbae818d88c8d89ee40d9"
-  }, {
-    "url": "/benahiapos/images/rubros/pescaderia.svg",
-    "revision": "62cac78b38e48fcd0692ad786e82a05a"
-  }, {
-    "url": "/benahiapos/images/rubros/polleria.svg",
-    "revision": "f977cbea910a1e372cd3b31b44c283d1"
-  }, {
-    "url": "/benahiapos/images/rubros/regalos.svg",
-    "revision": "d63f428a1b8f87ff1b392cfb46cbe117"
-  }, {
-    "url": "/benahiapos/images/rubros/todo-x-un-sol.svg",
-    "revision": "6c1ee3837142a94c6828cd7cf66fb614"
-  }, {
-    "url": "/benahiapos/images/rubros/verduleria.svg",
-    "revision": "37b6ddef397a41e0e235e7e0a1deb7fb"
-  }, {
-    "url": "/benahiapos/images/svg/fondo-bg.svg",
-    "revision": "83a0301cae8a038251b58f2dfcc42a84"
-  }, {
-    "url": "/benahiapos/images/svg/icons/cancel.svg",
-    "revision": "a9ee62a0fbf336d425e50bfe7d34a4ca"
-  }, {
-    "url": "/benahiapos/images/svg/icons/circle-check.svg",
-    "revision": "b03aac48a5521bd0908e6f488a69258d"
-  }, {
-    "url": "/benahiapos/images/svg/icons/fast.svg",
-    "revision": "4715fab3e6092c22f80a7959fc94eca6"
-  }, {
-    "url": "/benahiapos/images/svg/icons/pack.svg",
-    "revision": "182973464468a049bf790795c89d209a"
-  }, {
-    "url": "/benahiapos/images/svg/icons/search.svg",
-    "revision": "354d0291f6966519b15f1717057ca6b8"
-  }, {
-    "url": "/benahiapos/images/svg/icons/wifi.svg",
-    "revision": "9d8097bc074f1c5bb8ddcb6a37772a4b"
+    "revision": "79c19406ca74f6c43f1b694d27bebf02"
   }, {
     "url": "/benahiapos/images/svg/logo/isotipo-light.svg",
-    "revision": "cdbd4d746f5a579b10392ca92023d9e1"
+    "revision": "e705fc5617d77ca7d71d94d9ecf8a599"
   }, {
     "url": "/benahiapos/images/svg/logo/isotipo-oficial.svg",
-    "revision": "3dcac5b40fced888f5563eaf6521c1cd"
-  }, {
-    "url": "/benahiapos/images/svg/pricing-check-02.svg",
-    "revision": "0ceaf08e9876e906ee72d8a765d209b5"
-  }, {
-    "url": "/benahiapos/images/svg/pricing-cross-01.svg",
-    "revision": "f6376c45683fcbb1fc52732f0938c2f4"
-  }, {
-    "url": "/benahiapos/images/svg/stock-chart.svg",
-    "revision": "047875e83dd80f1b21d30846d155dd9f"
-  }, {
-    "url": "/benahiapos/images/system/admin-login.png",
-    "revision": "314a55490e56cf6babb33de1a7e6ca54"
-  }, {
-    "url": "/benahiapos/images/system/benahiapos-dark.png",
-    "revision": "7f4b5f1359d2158a14b1421fd1f55c84"
-  }, {
-    "url": "/benahiapos/images/system/benahiapos-lista.png",
-    "revision": "3a4aaa64eb4168f3d937fefaf721007f"
-  }, {
-    "url": "/benahiapos/images/system/benahiapos-login.png",
-    "revision": "642ba6063e1e313dc10dc127b0fd0349"
-  }, {
-    "url": "/benahiapos/images/system/benahiapos-pasteleria.png",
-    "revision": "8bf82dbb849fad8faed9bdee5feba982"
-  }, {
-    "url": "/benahiapos/images/system/benahiapos.png",
-    "revision": "de68209dba84f586ddf4d413144d125f"
-  }, {
-    "url": "/benahiapos/images/system/comanda-comentarios.png",
-    "revision": "57dc1f7d87ee6e4620374d656fbdf9cf"
-  }, {
-    "url": "/benahiapos/images/system/comanda-opciones.png",
-    "revision": "01dc003d0b5ccf2c01cdf2771bfca7d4"
-  }, {
-    "url": "/benahiapos/images/system/comanda-simple.png",
-    "revision": "c6ad5aa8b444b5da9be3dc8b2f91cd84"
-  }, {
-    "url": "/benahiapos/images/system/comanda.png",
-    "revision": "f6175cb8d8e963e4d1dc15d6582f4942"
-  }, {
-    "url": "/benahiapos/images/system/editar_mesas.png",
-    "revision": "3720ed2ef1db3b717a9c0dbfeb8ccd3e"
-  }, {
-    "url": "/benahiapos/images/system/ferreteria-benahiapos.png",
-    "revision": "5e887ca349e5aa54db03bcb96622ce47"
-  }, {
-    "url": "/benahiapos/images/system/ferreteria.png",
-    "revision": "d812c62c48c6faf9e9adc343d38d0f5d"
-  }, {
-    "url": "/benahiapos/images/system/impresion-pedidos.png",
-    "revision": "77f476b809553adac5fa8371789c4022"
-  }, {
-    "url": "/benahiapos/images/system/impresoras.png",
-    "revision": "a7fac927c3e41175489b566ac99d8a1c"
-  }, {
-    "url": "/benahiapos/images/system/jugueria-benahiapos.png",
-    "revision": "5a7b058ea91adcc474ac4af778c3d6dc"
-  }, {
-    "url": "/benahiapos/images/system/jugueria.png",
-    "revision": "ae16d35eb711bcb50a401548e24be8f2"
-  }, {
-    "url": "/benahiapos/images/system/mesas_datos.png",
-    "revision": "95a892efd7ea4428d902e2c632e4db9d"
-  }, {
-    "url": "/benahiapos/images/system/mesas_editar.png",
-    "revision": "d6d19206b2ddcaba517de27b0784221b"
-  }, {
-    "url": "/benahiapos/images/system/mesas_pos_icon_online.png",
-    "revision": "bb2d7e7473838c2a81e21046d38a0a84"
-  }, {
-    "url": "/benahiapos/images/system/mesas_pos_simple.png",
-    "revision": "9ecba799db7c0d66b5d9d8beab049982"
-  }, {
-    "url": "/benahiapos/images/system/mesas_pos.png",
-    "revision": "bb2d7e7473838c2a81e21046d38a0a84"
-  }, {
-    "url": "/benahiapos/images/system/mesas-2.png",
-    "revision": "f46989f1b9215c7698aba4cd33920339"
-  }, {
-    "url": "/benahiapos/images/system/mesas-angosto.png",
-    "revision": "6809c7bda8fc8dbf8681bf34a365406f"
-  }, {
-    "url": "/benahiapos/images/system/mesas-simple.png",
-    "revision": "dd4a6bd0c6063b4f8caddd42d24190c9"
-  }, {
-    "url": "/benahiapos/images/system/mesas.png",
-    "revision": "dd3cbbd56cbd23ab2c2379aa4b780b77"
-  }, {
-    "url": "/benahiapos/images/system/pantalla-bloqueada-2.png",
-    "revision": "3bfe05c744d70e5790e31bdba8aada7f"
-  }, {
-    "url": "/benahiapos/images/system/pantalla-bloqueada.png",
-    "revision": "15642a3d279e755147bb664a4eafd885"
-  }, {
-    "url": "/benahiapos/images/system/pedidos.png",
-    "revision": "b5c8fa2dbda7e66bdb1d94b6dae26860"
-  }, {
-    "url": "/benahiapos/images/system/pos_detalle_producto.png",
-    "revision": "aecc5eafc4b0326a1f1429fcdf0d4953"
-  }, {
-    "url": "/benahiapos/images/system/pos_finalizar_pedido_boleta.png",
-    "revision": "c2b309ad75445cbfcb294a0928f203cb"
-  }, {
-    "url": "/benahiapos/images/system/pos_finalizar_pedido.png",
-    "revision": "2fc978ce23bde47b24133a2dc5ef3638"
-  }, {
-    "url": "/benahiapos/images/system/pos_impresion_pdf.png",
-    "revision": "b9a9eb35ef1a381ae31cc34c32a04d30"
-  }, {
-    "url": "/benahiapos/images/system/pos_menu.png",
-    "revision": "da2f476adf67889cf9690543a98ae18f"
-  }, {
-    "url": "/benahiapos/images/system/pos.png",
-    "revision": "704065b357ea536ffe634bd2fc14ad38"
+    "revision": "e705fc5617d77ca7d71d94d9ecf8a599"
   }, {
     "url": "/benahiapos/index.html",
-    "revision": "00383547a6c6e1e45140a5ca3becffde"
+    "revision": "3356e0c61b79ee7ae607c7f5111c9c1c"
   }, {
     "url": "/benahiapos/isotipo-oficial.png",
-    "revision": "23deb092d249db0adf2e0253a1f1f763"
+    "revision": "d751ef9620fa91a51bd9a527013eea44"
+  }, {
+    "url": "/benahiapos/login-illustration.css",
+    "revision": "90ea5887c574de5739a8dcac19263852"
   }, {
     "url": "/benahiapos/manifest.webmanifest",
     "revision": "477bf5303c68b6fbc5a6d276c0d17736"
   }, {
     "url": "/benahiapos/pwa-192x192.png",
-    "revision": "7ca33e929df417a9dfc056db0b644d02"
+    "revision": "248d2290e98b81cc8eb1447bc96692c3"
   }, {
     "url": "/benahiapos/pwa-512x512.png",
-    "revision": "0da7ee3dbd1641ee2d82daa00d09433d"
+    "revision": "fab2ccd47996649fe34d6fbaffa4108b"
   }, {
     "url": "/benahiapos/vendors/font-awesome-v5.css",
     "revision": "e788a25f172c4036214a97307f345467"

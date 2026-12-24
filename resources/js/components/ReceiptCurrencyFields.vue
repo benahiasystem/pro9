@@ -5,14 +5,14 @@
         <!-- ######## FIN CAMPOS DE COBRO SIMPLIFICADOS ######## -->
         <!-- ######## INICIO CAPTURA DIRECTA DE COTIZACIONES ######## -->
         <template v-if="directReceipt && methodCurrency">
-            <el-input :value="row.original_amount" :aria-label="'Total entregado en ' + methodCurrency" @input="changeReceived">
+            <el-input :value="row.original_amount" :aria-label="(principalInput ? 'Principal en ' : 'Total entregado en ') + methodCurrency" @input="changeReceived">
                 <template slot="append">{{ methodCurrency }}</template>
             </el-input>
             <small v-if="settledReceived" class="d-block">Se liquidará {{ settledReceived }} {{ methodCurrency }}.</small>
         </template>
         <!-- ######## FIN CAPTURA DIRECTA DE COTIZACIONES ######## -->
         <template v-if="!directReceipt && methodCurrency && methodCurrency !== documentCurrency">
-            <label>Importe recibido ({{ methodCurrency }})</label>
+            <label>{{ principalInput ? 'Principal' : 'Importe recibido' }} ({{ methodCurrency }})</label>
             <el-input :value="row.original_amount" @input="changeReceived" />
             <!-- ######## INICIO MONEDA DEL MEDIO DE COBRO ######## -->
             <small v-if="settledReceived" class="d-block">Se liquidará {{ settledReceived }} {{ methodCurrency }}.</small>
@@ -51,6 +51,7 @@ export default {
         hideAppliedAmount: Boolean,
         // ######## INICIO CAPTURA DIRECTA DE COTIZACIONES ########
         directReceipt: Boolean,
+        principalInput: Boolean,
         // ######## FIN CAPTURA DIRECTA DE COTIZACIONES ########
     },
     data: () => ({error: '', lastApplied: null}),

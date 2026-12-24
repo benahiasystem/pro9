@@ -84,6 +84,34 @@ class SystemConfigurationImageUploadTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_bpos_restores_current_brand_after_removing_a_custom_logo(): void
+    {
+        $this->app->usePublicPath($this->diskRoot . '/public');
+        $this->app->useStoragePath($this->diskRoot . '/storage');
+        $root = public_path('benahiapos');
+        $brand = storage_path('app/benahiapos-branding');
+        $files = $this->app['files'];
+        $files->ensureDirectoryExists($root . '/images/logos');
+        $files->ensureDirectoryExists($brand);
+        $files->put($root . '/index.html', '');
+        $full = $root . '/images/logos/logo-oficial-horizontal.svg';
+        $icon = $root . '/images/logos/logo-iso-light.svg';
+        $files->put($full, 'VendeYa');
+        $files->put($icon, 'VendeYa');
+        $service = new BenahiaPosLogoService();
+        $service->ensureOriginalsBackup();
+        $files->put($root . '/images/bpos-logo.svg', 'BPOS');
+        $files->put($root . '/images/bpos-isotipo.svg', 'B');
+        $files->put($brand . '/custom-logo.svg', 'Personalizado');
+        $this->artisan('benahiapos:sync')->assertSuccessful();
+        $this->assertSame('Personalizado', $files->get($full));
+        $this->assertSame('Personalizado', $files->get($icon));
+        $service->deleteCustomLogo();
+        $this->assertSame('BPOS', $files->get($full));
+        $this->assertSame('B', $files->get($icon));
+        $this->assertSame('B', $files->get($root . '/images/svg/logo/isotipo-oficial.svg'));
+    }
+
     public static function modernUploads(): array
     {
         return [

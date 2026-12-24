@@ -37,7 +37,8 @@
                                     <!-- ######## INICIO CALCULOS EXACTOS SAB ######## -->
                                     <td class="text-right">
                                         {{ row.payment }}
-                                        <small v-if="row.currency_type_id && row.tendered_original_amount !== null && row.tendered_original_amount !== undefined" class="d-block">{{ row.tendered_original_amount }} {{ row.currency_type_id }} recibido · tasa {{ row.exchange_rate }}</small>
+                                        <small v-if="row.total_tendered" class="d-block">{{ row.total_tendered }} {{ row.currency_type_id }} recibido · Principal {{ row.original_amount }} · IGTF {{ row.tax_amount }} · tasa {{ row.exchange_rate }}</small>
+                                        <small v-else-if="row.currency_type_id && row.tendered_original_amount !== null && row.tendered_original_amount !== undefined" class="d-block">{{ row.tendered_original_amount }} {{ row.currency_type_id }} recibido · tasa {{ row.exchange_rate }}</small>
                                         <small v-else-if="row.currency_type_id" class="d-block">{{ row.original_amount }} {{ row.currency_type_id }} neto · tasa {{ row.exchange_rate }}</small>
                                         <small v-if="hasCashAdjustment(row)" class="d-block text-muted">Ajuste de liquidación: {{ cashAdjustmentText(row) }}</small>
                                         <small v-if="hasChange(row) && row.received_change !== null && row.received_change !== undefined" class="d-block text-muted">Vuelto: {{ row.received_change }} {{ row.currency_type_id }}</small>
@@ -72,7 +73,8 @@
                                             <el-select v-model="row.payment_method_type_id">
                                                 <el-option v-for="option in payment_method_types" v-show="['cash', 'account'].includes(option.collection_kind)" :key="option.id" :value="option.id" :label="option.description"></el-option>
                                             </el-select>
-                                            <receipt-currency-fields :row="row" :methods="payment_method_types" :document-currency="document.currency_type_id" :document-rate="document.exchange_rate_sale" />
+                                            <receipt-currency-fields principal-input :row="row" :methods="payment_method_types" :document-currency="document.currency_type_id" :document-rate="document.exchange_rate_sale" />
+                                            <sale-note-igtf :row="row" :methods="payment_method_types" :currency="document.currency_type_id" :rate="document.exchange_rate_sale" :due="document.total_difference" />
                                             <small class="form-control-feedback" v-if="row.errors.payment_method_type_id" v-text="row.errors.payment_method_type_id[0]"></small>
                                         </div>
                                     </td>
@@ -180,18 +182,20 @@
 <script>
     // ######## INICIO CALCULOS EXACTOS SAB ########
     import {exactAmount, exactInput, exactValue, appliedReceiptAmount} from '../../../../helpers/exchange-rate-math'
+    import {newPaymentOperationKey} from '../../../../helpers/payment-operation-key'
     import {paymentValidationMessage} from '../../../../helpers/payment-classification'
     // ######## FIN CALCULOS EXACTOS SAB ########
 
     import {deletable} from '../../../../mixins/deletable'
     import DocumentOptions from '../../../../../../modules/Finance/Resources/assets/js/views/unpaid/partials/options.vue'
+    import SaleNoteIgtf from '@components/SaleNoteIgtf.vue';
     import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
 
     export default {
         props: ['showDialog', 'documentId','external','configuration'],
         mixins: [deletable],
         components: {
-            DocumentOptions, ReceiptCurrencyFields
+            DocumentOptions, SaleNoteIgtf, ReceiptCurrencyFields
         },
         data() {
             return {
@@ -343,6 +347,7 @@
                     applied = appliedReceiptAmount(row, this.document.currency_type_id);
                     if (requested.compare(0) <= 0 || applied.compare(0) <= 0) throw new Error('Indique un cobro positivo y liquidable en céntimos.');
                     row.payment = applied.final(2);
+                    if (!row.id && !row.operation_key) row.operation_key = newPaymentOperationKey();
                 } catch (error) { this.$message.error(error.message); return; }
                 if(applied.compare(exactValue(this.document, 'total_difference')) > 0) {
                     this.$message.error('El monto ingresado supera al monto pendiente de pago, verifique.');
@@ -368,6 +373,8 @@
                     currency_type_id: this.records[index].currency_type_id,
                     original_amount: this.records[index].original_amount,
                     exchange_rate: this.records[index].exchange_rate,
+                    operation_key: row.operation_key,
+                    quoted_tax_amount: row.quoted_tax_amount,
                     paid: paid
                 };
                 this.$http.post(`/${this.resource}`, form)

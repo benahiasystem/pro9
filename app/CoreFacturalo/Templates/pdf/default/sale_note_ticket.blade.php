@@ -378,6 +378,9 @@
 
 @if($payments->count())
 <table class="full-width">
+    @foreach($payments as $row)
+        <tr><td>@include('pdf.partials.sale_note_receipt', ['row' => $row, 'document' => $document])</td></tr>
+    @endforeach
     @include('pdf.partials.sale_note_balance', ['payments' => $payments, 'document' => $document])
 </table>
 @endif

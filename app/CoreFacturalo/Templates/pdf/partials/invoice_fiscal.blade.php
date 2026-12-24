@@ -27,6 +27,13 @@
 <table class="full-width {{ $invoiceFormat === 'a5' ? 'invoice-a5-fiscal' : '' }}" style="{{ $invoiceFormat === 'a5' ? 'border-top: 0.5pt solid #999;' : '' }} margin-top: {{ $invoiceFormat === 'a5' ? '3px' : '8px' }};" data-invoice-{{ $invoiceFormat }}-balance>
     @if($invoicePdf['guarantee'] !== null)<tr><td>Fondo de garantía</td><td class="text-right">{{ $invoicePdf['currency'] }} {{ $invoicePdf['guarantee'] }}</td></tr>@endif
     @if($invoicePdf['balance'] !== null)<tr><td><strong>Saldo pendiente</strong></td><td class="text-right"><strong>{{ $invoicePdf['currency'] }} {{ $invoicePdf['balance'] }}</strong></td></tr>@endif
+    @if($invoicePdf['credit_settlement'])
+        @foreach(['refund_pending' => 'Saldo a favor (devolución pendiente)', 'refund_recorded' => 'Devolución registrada'] as $field => $label)
+            @if(\App\Support\Exact\Decimal::of($invoicePdf['credit_settlement'][$field])->isPositive())
+            <tr><td>{{ $label }}</td><td class="text-right">{{ $invoicePdf['currency'] }} {{ \App\Support\Exact\Decimal::format($invoicePdf['credit_settlement'][$field]) }}</td></tr>
+            @endif
+        @endforeach
+    @endif
     @if($invoicePdf['ves_totals'])
     <tr><td>IVA en VES</td><td class="text-right">Bs. {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::read($invoicePdf['ves_totals'], 'iva')) }}</td></tr>
     <tr><td>Total en VES</td><td class="text-right">Bs. {{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::read($invoicePdf['ves_totals'], 'total')) }}</td></tr>

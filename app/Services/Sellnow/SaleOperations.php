@@ -36,6 +36,7 @@ final class SaleOperations
                     throw new ConflictHttpException('Esta referencia local ya fue recibida con otros datos.');
                 }
                 if ($sale->status === 'confirmed') return $sale;
+                \App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
                 $cash = $this->cash($sale->cash_id);
                 $payload = $sale->envelope['payload'];
                 if (isset($payload['expected_calculation']['payments']) && is_array($payload['expected_calculation']['payments'])) {
@@ -75,9 +76,7 @@ final class SaleOperations
                     // Existing observers and receipt destinations also use CashContext;
                     // this final upsert covers documents without an initial receipt.
                     app(CashDocumentLinks::class)->attach($document);
-                    if ($document instanceof Document) {
-                        $result['data']['receipt_summary'] = self::receiptSummary($document);
-                    }
+                    $result['data']['receipt_summary'] = self::receiptSummary($document);
                     return $result;
                 });
                 $actions = self::actions($payload);
@@ -142,6 +141,10 @@ final class SaleOperations
     public function view(SellnowSale $sale): array
     {
         $result = $sale->result;
+        if ($result && $sale->sale_note_id && !isset($result['data']['receipt_summary'])) {
+            $note = SaleNote::find($sale->sale_note_id);
+            if ($note && !$note->payments()->whereNull('original_amount')->exists()) $result['data']['receipt_summary'] = self::receiptSummary($note);
+        }
         if ($result && $sale->document_id) {
             $document = Document::find($sale->document_id);
             if ($document) {
@@ -159,14 +162,16 @@ final class SaleOperations
         ];
     }
 
-    private static function receiptSummary(Document $document): array
+    private static function receiptSummary(Document|SaleNote $document): array
     {
-        $taxes = $document->taxes()->where('tax_kind', 'IGTF')->get();
-        $payments = $document->payments()->whereNull('receipt_parent_id')->whereNull('reversed_at')
-            ->orderBy('id')->get()->map(function ($payment) {
+        $note = $document instanceof SaleNote;
+        $query = $document->payments();
+        if (!$note) $query->whereNull('receipt_parent_id')->whereNull('reversed_at');
+        $receipts = $query->orderBy('id')->get();
+        $payments = $receipts->map(function ($payment) use ($note) {
                 $tender = ReceiptPresentation::tender($payment);
                 $principal = D::readRequired($payment, 'original_amount');
-                $tax = D::readRequired($payment, 'tax_amount');
+                $tax = $note ? \App\Services\Fiscal\SaleNoteIgtf::tax($payment) : D::readRequired($payment, 'tax_amount');
                 $change = D::of($tender['received_change'] ?? 0);
                 $tendered = $payment->calculation_snapshot['values']['total_tendered']
                     ?? $principal->plus($tax)->plus($change);
@@ -180,6 +185,21 @@ final class SaleOperations
                 ];
             })->all();
 
+        if ($note) {
+            $tax = \App\Services\Fiscal\SaleNoteIgtf::documentTax($receipts);
+            $totals = \App\Support\Exact\SaleNoteBalance::values($document);
+            $subject = $receipts->first(fn ($p) => ($p->calculation_snapshot['sale_note_igtf']['decision']['igtf_status'] ?? null) === 'subject');
+            return [
+                'currency_type_id'=>$document->currency_type_id,
+                'principal_due'=>D::represent($totals['total'], 2, true),
+                'igtf_rate'=>$subject ? D::represent($subject->calculation_snapshot['sale_note_igtf']['rate']) : null,
+                'tax_in_document_currency'=>D::represent($tax, 2, true),
+                'total_with_tax'=>D::represent($totals['document_total']->plus($tax), 2, true),
+                'balance'=>D::represent(D::max(0, $totals['total_difference']), 2, true),
+                'payments'=>$payments,
+            ];
+        }
+        $taxes = $document->taxes()->where('tax_kind', 'IGTF')->get();
         return [
             'currency_type_id' => $document->currency_type_id,
             'principal_due' => D::represent($document->exactValue('subtotal'), 2, true),

@@ -420,6 +420,22 @@ final class FiscalDocumentPersistence
                     $values['calculation_snapshot']['values']['payment_adjustment'] = D::fraction($balance->minus(D::of($values['calculation_snapshot']['values']['converted_principal'])));
                 }
             }
+            // Only ConvertedReceipt can supply the locked source's fiscal snapshot.
+            $prior = $receiptOrigin['sale_note_igtf'] ?? null;
+            if ($prior) {
+                $values = ReceiptChange::withSettlement($values, $receiptOrigin['applied_principal']);
+                unset($receiptOrigin['applied_principal']);
+                $issuer = $prior['issuer'];
+                $decision = $prior['decision'];
+                $values['igtf_status'] = $decision['igtf_status'];
+                $values['calculation_snapshot']['values'] = array_replace($values['calculation_snapshot']['values'], $receiptOrigin['tax_values']);
+                $values['tax_amount'] = D::represent(D::readRequired($values, 'tax_amount'), 2, true);
+                // Older notes could store a positive documentary amount for a zero-cent collection.
+                if (D::readRequired($values, 'tax_amount')->isZero()) {
+                    $values['calculation_snapshot']['values']['document_tax'] = D::fraction(D::of(0));
+                }
+                unset($receiptOrigin['tax_values'], $receiptOrigin['sale_note_igtf']);
+            }
             $context = $document->getConnection()->getSchemaBuilder()->hasColumn('document_payments', 'fiscal_context')
                 ? ['fiscal_context'=>['issuer'=>$issuer, 'buyer'=>$buyer, 'decision'=>$decision, 'date'=>$date]] : [];
             $payment = $document->payments()->create($values + $fields + $context + [
@@ -430,13 +446,14 @@ final class FiscalDocumentPersistence
                 // ######## FIN TRAZABILIDAD CONFIGURACION DEL MEDIO ########
                 ]);
             if ($receiptOrigin) {
-                if (D::readRequired($values,'tax_amount')->isPositive()) FiscalAmounts::error('source_sale_note_payment_id','La reutilización de un cobro no genera otro IGTF.');
+                if (!$prior && D::readRequired($values,'tax_amount')->isPositive()) FiscalAmounts::error('source_sale_note_payment_id','La reutilización de un cobro no genera otro IGTF.');
                 $sourceMethod=$receiptOrigin['method_snapshot'] ?? $payment->payment_method_snapshot;
                 unset($receiptOrigin['method_snapshot']);
                 $payment->payment_method_snapshot=array_merge($sourceMethod,['receipt_origin'=>$receiptOrigin]);
                 $payment->save();
             }
-            $invoiceTax = $initial ? FiscalAmounts::invoiceIgtf($values, $company->igtf_rate, $document->currency_type_id) : null;
+            $invoiceTax = $prior ? D::readRequired($values, 'document_tax')
+                : ($initial ? FiscalAmounts::invoiceIgtf($values, $company->igtf_rate, $document->currency_type_id) : null);
             if (($invoiceTax ?? D::readRequired($values, 'tax_amount'))->isPositive()) {
                 $target = $initial ? $document : self::igtfNote($document, $payment);
                 $taxBase = isset($values['calculation_snapshot']['values']['tax_base_exact'])
@@ -447,7 +464,7 @@ final class FiscalDocumentPersistence
                 $tax = $invoiceTax ?? $receivedTax;
                 $previousPayable = $initial ? D::readRequired($target, 'total_payable') : D::of(0);
                 $target->taxes()->create(['document_payment_id' => $payment->id, 'tax_kind' => 'IGTF', 'code' => 'IGTF',
-                    'percentage' => $company->igtf_rate, 'base' => $base, 'amount' => $tax,
+                    'percentage' => $prior['rate'] ?? $company->igtf_rate, 'base' => $base, 'amount' => $tax,
                     'base_ves' => D::convert($base, $target->currency_type_id, 'VES', $values['exchange_rate']),
                     'amount_ves' => D::convert($tax, $target->currency_type_id, 'VES', $values['exchange_rate'])]);
                 self::summarize($target);
@@ -462,7 +479,7 @@ final class FiscalDocumentPersistence
                         'currency_type_id'=>$payment->currency_type_id,'exchange_rate'=>$payment->exchange_rate,
                         'original_amount'=>$payment->tax_amount,'payment'=>D::represent($appliedTax),'tax_amount'=>0,'receipt_parent_id'=>$payment->id,
                         'calculation_snapshot'=>D::snapshot($derivedValues),
-                        'operation_key'=>(string) Str::uuid(),'payment_method_snapshot'=>$payment->payment_method_snapshot]);
+                        'operation_key'=>(string) Str::uuid(),'payment_method_snapshot'=>$prior ? $sourceMethod : $payment->payment_method_snapshot]);
                 // ######## FIN CALCULOS EXACTOS SAB ########
                 self::updateSettlementState($target);
                 if (!$initial && HkaIgtfNote::applies($target)) HkaIgtfNote::afterCommit($target);

@@ -1396,7 +1396,13 @@ trait NotePersistenceCases
         return $input;
     }
 
-    public function test_total_credit_note_separates_receivables_from_manual_principal_refunds(): void
+    public static function creditNotePrincipalCases(): array
+    {
+        return ['unpaid'=>['0.00'], 'partial'=>['935.48'], 'paid cash'=>['1870.96']];
+    }
+
+    /** @dataProvider creditNotePrincipalCases */
+    public function test_total_credit_note_separates_receivables_from_manual_principal_refunds(string $principal): void
     {
         [$db, $app, $input] = $this->bootHkaFixture();
         $db->table('configurations')->update(['auto_send_hka' => false]);
@@ -1405,32 +1411,168 @@ trait NotePersistenceCases
         \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
         $input['exchange_rate_sale'] = '935.4819';
         $input['items'][0]['unit_price'] = '935.48';
-        foreach (['0.00', '935.48', '1870.96'] as $principal) {
-            $data = $input;
-            $data['external_id'] = (string) Str::uuid();
-            $data['payment_condition_id'] = $principal === '1870.96' ? '01' : '02';
-            $data['payments'] = $principal === '0.00' ? [] : [[
-                'operation_key' => (string) Str::uuid(), 'payment_method_type_id' => '10',
-                'date_of_payment' => '2026-09-10', 'currency_type_id' => 'USD', 'exchange_rate' => '935.4819',
-                'tendered_amount' => $principal === '1870.96' ? '2.06' : '1.03',
-                'payment_destination_id' => 'cash', 'original_amount' => $principal === '1870.96' ? '2' : '1',
-                'payment' => $principal,
-            ]];
-            $invoice = (new Facturalo)->forWebDocuments()->save($data)->getDocument()->fresh();
-            if ($principal === '1870.96') {
-                self::assertSame('1927.09', \App\Support\Exact\Decimal::represent($invoice->exactValue('total_payable'), 2, true));
+        $input['customer']['identity_document_type'] = ['description' => 'Venezolano'];
+        $views = sys_get_temp_dir().'/'.$db->getDatabaseName().'/credit-balance-views';
+        mkdir($views, 0700, true);
+        config(['tenant.enabled_template_ticket_80' => true, 'tenant.enabled_template_ticket_70' => false]);
+        config(['view.compiled' => $views, 'view.paths' => [resource_path('views')],
+            'filesystems.disks.public' => ['driver' => 'local', 'root' => sys_get_temp_dir()]]);
+        $app->register(\Illuminate\View\ViewServiceProvider::class);
+        $readPdf = static function (Document $invoice, string $format): string {
+            if (in_array($format, ['ticket_58', 'ticket'], true)) {
+                $response = (new \App\Http\Controllers\Tenant\DownloadController())->toPrint('document', $invoice->external_id, $format);
+                self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+                $bytes = $response->getContent();
+                $reader = new \setasign\Fpdi\Fpdi();
+                self::assertSame(1, $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($bytes)), $format);
+                $size = $reader->getTemplateSize($reader->importPage(1));
+                self::assertEqualsWithDelta($format === 'ticket_58' ? 56 : 76, $size['width'], 0.01, $format);
+            } else {
+                $bytes = \App\Services\Fiscal\CurrentLocalInvoicePdf::bytesIfApplicable($invoice, $format);
             }
-            $before = $invoice->payments()->orderBy('id')->get()->toArray();
-            $movements = $db->table('global_payments')->count();
-            $credit = $this->noteInput($data, $invoice, '07', '01', []);
-            $note = (new Facturalo)->forWebDocuments()->save($credit)->getDocument();
-            self::assertSame($note->id, (new Facturalo)->forWebDocuments()->save($credit)->getDocument()->id);
-            $invoice = $invoice->fresh();
-            self::assertSame(['receivable' => '0.00', 'customer_credit' => $principal, 'refund_pending' => $principal, 'refund_recorded' => '0.00'],
-                NoteRefund::invoiceSummary($invoice, $invoice->exactBalance()));
-            self::assertSame($before, $invoice->payments()->orderBy('id')->get()->toArray());
-            self::assertSame($movements, $db->table('global_payments')->count());
+            self::assertStringStartsWith('%PDF-', $bytes);
+            $process = new \Symfony\Component\Process\Process(['pdftotext', '-layout', '-', '-']);
+            return preg_replace('/\s+/u', ' ', $process->setInput($bytes)->mustRun()->getOutput());
+        };
+        $data = $input;
+        $data['external_id'] = (string) Str::uuid();
+        $data['payment_condition_id'] = $principal === '1870.96' ? '01' : '02';
+        $data['payments'] = $principal === '0.00' ? [] : [[
+            'operation_key' => (string) Str::uuid(), 'payment_method_type_id' => '10',
+            'date_of_payment' => '2026-09-10', 'currency_type_id' => 'USD', 'exchange_rate' => '935.4819',
+            'tendered_amount' => $principal === '1870.96' ? '2.06' : '1.03',
+            'payment_destination_id' => 'cash', 'original_amount' => $principal === '1870.96' ? '2' : '1',
+            'payment' => $principal,
+        ]];
+        $invoice = (new Facturalo)->forWebDocuments()->save($data)->getDocument()->fresh();
+        if ($principal === '1870.96') {
+            self::assertSame('1927.09', \App\Support\Exact\Decimal::represent($invoice->exactValue('total_payable'), 2, true));
         }
+        $before = $invoice->payments()->orderBy('id')->get()->toArray();
+        $taxes = $invoice->taxes()->orderBy('id')->get()->toArray();
+        $movements = $db->table('global_payments')->count();
+        if ($principal === '935.48') {
+            self::assertSame('28.06', \App\Support\Exact\Decimal::format($invoice->exactValue('total_other_taxes')));
+            foreach (['a4', 'a5'] as $format) {
+                $text = $readPdf($invoice, $format);
+                self::assertStringContainsString('Saldo pendiente VES 935.48', $text, $format);
+                self::assertStringNotContainsString('Saldo a favor', $text, $format);
+            }
+        }
+        $credit = $this->noteInput($data, $invoice, '07', '01', []);
+        $note = (new Facturalo)->forWebDocuments()->save($credit)->getDocument();
+        self::assertSame($note->id, (new Facturalo)->forWebDocuments()->save($credit)->getDocument()->id);
+        $invoice = $invoice->fresh();
+        self::assertSame(['receivable' => '0.00', 'customer_credit' => $principal, 'refund_pending' => $principal, 'refund_recorded' => '0.00'],
+            NoteRefund::invoiceSummary($invoice, $invoice->exactBalance()));
+        $modal = (new \App\Http\Controllers\Tenant\DocumentPaymentController())->document($invoice->id);
+        self::assertSame('0.00', $modal['amount_payable']);
+        self::assertSame($principal, $modal['credit_settlement']['refund_pending']);
+        self::assertSame('0.00', $modal['credit_settlement']['refund_recorded']);
+        self::assertTrue(\App\Support\Exact\Decimal::readRequired($modal, 'total_difference')->isZero());
+        self::assertTrue(\App\Support\Exact\Decimal::readRequired($modal, 'signed_balance')->isEqualTo($invoice->exactBalance()));
+        if ($principal === '935.48') {
+            foreach (['a4', 'a5'] as $format) {
+                $text = $readPdf($invoice, $format);
+                self::assertStringContainsString('Saldo pendiente VES 0.00', $text, $format);
+                self::assertStringContainsString('Saldo a favor (devolución pendiente) VES 935.48', $text, $format);
+                self::assertStringNotContainsString('-935.48', $text, $format);
+                self::assertStringNotContainsString('Devolución registrada', $text, $format);
+                self::assertStringContainsString('28.06', $text, $format);
+            }
+            self::assertSame('28.06', \App\Support\Exact\Decimal::format($invoice->fresh()->exactValue('total_other_taxes')));
+        }
+        self::assertSame($taxes, $invoice->taxes()->orderBy('id')->get()->toArray());
+        self::assertSame($before, $invoice->payments()->orderBy('id')->get()->toArray());
+        self::assertSame($movements, $db->table('global_payments')->count());
+        if ($principal !== '0.00') {
+            $this->assertPartialAndFinalRefundPdfs($invoice, $note, $readPdf, $principal === '1870.96');
+        }
+    }
+
+    private function assertPartialAndFinalRefundPdfs(Document $invoice, Document $note, callable $readPdf, bool $fullyPaid): void
+    {
+        $principal = $fullyPaid ? '1870.96' : '935.48';
+        $remaining = $fullyPaid ? '1496.77' : '561.29';
+        $tax = $fullyPaid ? '56.13' : '28.06';
+        $dollars = $fullyPaid ? '2' : '1';
+        $db = $invoice->getConnection();
+        $payments = $invoice->payments()->orderBy('id')->get();
+        $source = $payments->firstWhere('receipt_parent_id', null);
+        self::assertTrue($source->exactValue('tax_amount')->isEqualTo($fullyPaid ? '0.06' : '0.03'));
+        $taxes = $invoice->taxes()->orderBy('id')->get()->toArray();
+        $movements = $db->table('global_payments')->count();
+        \App\Services\Fiscal\FreeFormControl::register($invoice, ['control_number'=>'00-1', 'evidence_reference'=>'Factura de prueba']);
+        \App\Services\Fiscal\FreeFormControl::register($note, ['control_number'=>'00-2', 'evidence_reference'=>'NC de prueba']);
+        $refunds = new NoteRefund();
+        $cash = \App\Models\Tenant\Cash::findOrFail($source->global_payment()->firstOrFail()->destination_id);
+        $check = function (string $returned, string $pending, string $egress, int $count) use (
+            $invoice, $note, $readPdf, $cash, $db, $movements, $payments, $taxes, $fullyPaid, $tax
+        ): void {
+            self::assertSame($pending, NoteRefund::available($note->fresh()));
+            foreach (['a4', 'a5', 'ticket_58', 'ticket'] as $format) {
+                $text = $readPdf($invoice, $format);
+                self::assertSame(1, substr_count($text, 'Saldo pendiente'), $format);
+                self::assertStringContainsString('Saldo pendiente VES 0.00', $text, $format);
+                if ($returned === '0.00') {
+                    self::assertStringNotContainsString('Devolución registrada', $text, $format);
+                } else {
+                    self::assertStringContainsString('Devolución registrada VES '.\App\Support\Exact\Decimal::format($returned), $text, $format);
+                }
+                if ($pending === '0.00') {
+                    self::assertStringNotContainsString('Saldo a favor', $text, $format);
+                } else {
+                    self::assertStringContainsString('Saldo a favor (devolución pendiente) VES '.\App\Support\Exact\Decimal::format($pending), $text, $format);
+                }
+                self::assertStringContainsString($tax, $text, $format);
+            }
+            // Reversals retain the original rows for audit but remove the outflow from the active ledger.
+            self::assertSame($count, $db->table('document_note_refunds')->where('document_id', $note->id)->count());
+            self::assertSame($movements + $count, $db->table('global_payments')->count());
+            $usd = \App\Services\Payments\CashLedger::report($cash)['balances_by_currency']['USD'];
+            self::assertSame($fullyPaid ? '2.06' : '1.03', $usd['income']);
+            self::assertSame($egress, $usd['egress']);
+            self::assertSame($payments->toArray(), $invoice->payments()->orderBy('id')->get()->toArray());
+            self::assertSame($taxes, $invoice->taxes()->orderBy('id')->get()->toArray());
+            self::assertSame($tax, \App\Support\Exact\Decimal::format($invoice->fresh()->exactValue('total_other_taxes')));
+        };
+        $register = function (string $usd) use ($refunds, $note, $source) {
+            $request = [
+                'operation_key' => (string) Str::uuid(), 'component' => 'principal', 'document_payment_id' => $source->id,
+                'date_of_payment' => $note->date_of_issue->format('Y-m-d'), 'payment_method_type_id' => '10',
+                'payment_destination_id' => 'cash', 'currency_type_id' => 'USD', 'original_amount' => $usd,
+                'exchange_rate' => '935.48190000', 'exchange_rate_source' => 'manual',
+            ];
+            $refund = $refunds->register($note->fresh(), $request);
+            self::assertSame($refund->id, $refunds->register($note->fresh(), $request)->id);
+            self::assertSame('output', $refund->global_payment->type_movement);
+            self::assertSame(\App\Models\Tenant\Cash::class, $refund->global_payment->destination_type);
+            return $refund;
+        };
+        $reverse = function ($refund) use ($refunds, $note): void {
+            $request = ['operation_key' => (string) Str::uuid(), 'reason' => 'Reversión de prueba'];
+            $refunds->reverse($note->fresh(), $refund, $request);
+            $reversed = $refund->fresh();
+            self::assertNotNull($reversed->reversed_at);
+            self::assertSame($request['operation_key'], $reversed->reversal_key);
+            $refunds->reverse($note->fresh(), $reversed, $request);
+            self::assertSame($reversed->getRawOriginal(), $refund->fresh()->getRawOriginal());
+        };
+
+        $check('0.00', $principal, '0', 0);
+        $partial = $register('0.40');
+        $check('374.19', $remaining, '0.4', 1);
+        $remainder = $register($fullyPaid ? '1.60' : '0.60');
+        $check($principal, '0.00', $dollars, 2);
+        $reverse($remainder);
+        $check('374.19', $remaining, '0.4', 2);
+        $reverse($partial);
+        $check('0.00', $principal, '0', 2);
+
+        $full = $register($dollars.'.00');
+        $check($principal, '0.00', $dollars, 3);
+        $reverse($full);
+        $check('0.00', $principal, '0', 3);
     }
 
     public function test_note_credit_limits_inventory_idempotency_and_hka_mapping(): void
@@ -1660,6 +1802,10 @@ trait NotePersistenceCases
         self::assertSame($record->id,(new NoteRefund)->register($note,$refund)->id);
         self::assertEquals(-13.20,$invoice->fresh()->balance);self::assertEquals(13.20,NoteRefund::available($note));
         $currentInvoice = $invoice->fresh();
+        $modal = (new \App\Http\Controllers\Tenant\DocumentPaymentController())->document($invoice->id);
+        self::assertSame('13.20', $modal['credit_settlement']['refund_pending']);
+        self::assertSame('10.00', $modal['credit_settlement']['refund_recorded']);
+        self::assertSame('0.00', $modal['amount_payable']);
         self::assertSame(['receivable'=>'0.00','customer_credit'=>'13.20','refund_pending'=>'13.20','refund_recorded'=>'10.00'],
             NoteRefund::invoiceSummary($currentInvoice, $currentInvoice->exactBalance()));
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########

@@ -1,0 +1,80 @@
+/* La ilustración pertenece al panel lateral, no al logo configurable del formulario. */
+.auth-wrapper-inner .login-column .login-hero .hero-body {
+  background: #fcfcfe url("./images/bpos-login.png") center / min(95%, 100vh, 920px) auto no-repeat;
+}
+
+.auth-wrapper-inner .login-column .login-hero .hero-body img {
+  display: none;
+}
+
+/* Solo el encabezado del acceso de BPOS, en ambos temas. */
+.auth-wrapper-inner .hero-heading .auth-logo img:is([src*="/logo-oficial-horizontal.svg"], [src*="/logo-horizontal-light.svg"]) {
+  display: block;
+  height: auto;
+  aspect-ratio: 1668 / 692;
+  object-fit: contain;
+}
+
+.is-dark .auth-wrapper-inner .hero-heading .auth-logo a {
+  background: white;
+  border-radius: 10px;
+  padding: 4px 10px 8px;
+}
+
+/* Centrar el logo y el formulario juntos, dejando el selector arriba. */
+.auth-wrapper-inner .hero.is-white {
+  position: relative;
+  justify-content: center;
+  padding: 72px 0 16px;
+}
+
+.auth-wrapper-inner .hero.is-white .hero-heading {
+  position: static;
+  padding: 0;
+}
+
+.auth-wrapper-inner .hero.is-white .hero-heading .dark-mode {
+  right: max(24px, calc(50% - 156px));
+}
+
+.auth-wrapper-inner .hero-heading .auth-logo img {
+  width: min(185px, 60vw) !important;
+}
+
+.auth-wrapper-inner .hero.is-white .hero-body {
+  flex: none;
+  padding: 23px 24px 0;
+}
+
+/* Separar el naranja del logo del color configurable de la barra. */
+.navbar-layout .navbar-navbar .navbar-navbar-inner .left .brand img {
+  width: 96px;
+  height: 38px;
+  object-fit: contain;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: white;
+}
+
+.mobile-navbar .navbar-brand .brand img {
+  object-fit: contain;
+}
+
+.is-dark .mobile-navbar .navbar-brand .brand img {
+  background: white;
+  border-radius: 5px;
+}
+
+.navbar-layout .navbar-navbar .navbar-navbar-inner .left {
+  min-width: 280px;
+}
+
+.navbar-layout .navbar-navbar .navbar-navbar-inner .left .brand {
+  flex-shrink: 0;
+}
+
+.navbar-layout .navbar-navbar .navbar-navbar-inner .left .title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

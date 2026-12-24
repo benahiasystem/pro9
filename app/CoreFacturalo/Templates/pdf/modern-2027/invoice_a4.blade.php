@@ -176,6 +176,7 @@ $safeLogo = \App\CoreFacturalo\Helpers\Template\TemplateHelper::printLogoDataUri
             <td>{{$document->date_of_issue->format('Y-m-d')}} / {{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueTime($document->time_of_issue) }}</td>
 
         </tr>
+        @include('pdf.partials.invoice_due_date')
 
         <tr>
             <td style="vertical-align: top;">CLIENTE</td>

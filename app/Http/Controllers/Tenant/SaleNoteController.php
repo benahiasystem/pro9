@@ -369,7 +369,7 @@ class SaleNoteController extends Controller
             }
             $this->checkingCalculation = isset($inputs['expected_calculation']);
             $this->deferredPaymentFiles = [];
-            if ($isUpdate || $this->checkingCalculation) Company::query()->lockForUpdate()->firstOrFail();
+            Company::query()->lockForUpdate()->firstOrFail();
             $previousNote = $isUpdate ? SaleNote::query()->lockForUpdate()->findOrFail($inputs['id']) : null;
             if ($previousNote) $this->assertSaleNoteSourceEditable($previousNote);
             $previousCurrency = $previousNote ? $previousNote->currency_type_id : null;
@@ -1621,35 +1621,41 @@ class SaleNoteController extends Controller
         $cashMethods=$activeMethods->where('collection_kind','cash')->keys()->map(fn($id)=>(string)$id)->all();
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         $payments = array_values($payments);
-        $prepared = [];
-        foreach ($payments as $index => $row) {
-            $amounts = \App\Services\Payments\ReceiptAmounts::prepare($activeMethods->get($row['payment_method_type_id']), $sale_note->currency_type_id, $sale_note->exchange_rate_sale, $row);
-            $prepared[$index] = $amounts;
-            $payments[$index] = array_replace($row, $amounts);
-            if ($amounts['currency_type_id'] === $sale_note->currency_type_id) {
-                // Preserve the requested precision for TenderAllocation's audit snapshot.
-                $payments[$index]['payment'] = $row['original_amount'] ?? $row['payment'];
+        if ($activeMethods->where('currency_type_id', 'USD')->where('collection_kind', 'cash')->isNotEmpty()
+            || collect($payments)->contains(fn ($row) => isset($row['tendered_amount']))) {
+            $payments = \App\Services\Fiscal\SaleNoteIgtf::prepare($sale_note, $payments, $activeMethods,
+                $paid['total_difference'], !$isUpdate && ($sale_note->created_from_pos || $separateCashChange));
+        } else {
+            $prepared = [];
+            foreach ($payments as $index => $row) {
+                $amounts = \App\Services\Payments\ReceiptAmounts::prepare($activeMethods->get($row['payment_method_type_id']), $sale_note->currency_type_id, $sale_note->exchange_rate_sale, $row);
+                $prepared[$index] = $amounts;
+                $payments[$index] = array_replace($row, $amounts);
+                if ($amounts['currency_type_id'] === $sale_note->currency_type_id) {
+                    // Preserve the requested precision for TenderAllocation's audit snapshot.
+                    $payments[$index]['payment'] = $row['original_amount'] ?? $row['payment'];
+                }
             }
+            $payments = \App\Support\Exact\TenderAllocation::calculate($paid['total_difference'], array_values($payments), $cashMethods, $sale_note->currency_type_id);
+            foreach ($payments as $index => &$row) {
+                $gross = \App\Support\Exact\Decimal::of($prepared[$index]['original_amount']);
+                $change = \App\Support\Exact\Decimal::of($row['change']);
+                $receivedChange = \App\Support\Exact\Decimal::convert($change, $sale_note->currency_type_id, $row['currency_type_id'], $row['exchange_rate']);
+                if (!$receivedChange->isEqualTo(\App\Support\Exact\Decimal::represent($receivedChange, 2))) {
+                    \App\Services\Fiscal\FiscalAmounts::error('payments', 'El vuelto no puede expresarse en céntimos de la moneda recibida; ajuste el importe.');
+                }
+                $net = $gross->minus($receivedChange);
+                if ($net->isNegative()) \App\Services\Fiscal\FiscalAmounts::error('payments', 'El vuelto supera el importe recibido.');
+                $row['original_amount'] = \App\Support\Exact\Decimal::represent($net);
+                $row['calculation_snapshot']['values']['original_amount'] = \App\Support\Exact\Decimal::fraction($net);
+                $row['calculation_snapshot']['values']['tendered_original_amount'] = \App\Support\Exact\Decimal::fraction($gross);
+                $row['calculation_snapshot']['values']['received_change'] = \App\Support\Exact\Decimal::fraction($receivedChange);
+                if (!$isUpdate && ($sale_note->created_from_pos || $separateCashChange) && $receivedChange->isPositive()) {
+                    $row['calculation_snapshot']['cash_change_disbursement'] = true;
+                }
+            }
+            unset($row);
         }
-        $payments = \App\Support\Exact\TenderAllocation::calculate($paid['total_difference'], array_values($payments), $cashMethods, $sale_note->currency_type_id);
-        foreach ($payments as $index => &$row) {
-            $gross = \App\Support\Exact\Decimal::of($prepared[$index]['original_amount']);
-            $change = \App\Support\Exact\Decimal::of($row['change']);
-            $receivedChange = \App\Support\Exact\Decimal::convert($change, $sale_note->currency_type_id, $row['currency_type_id'], $row['exchange_rate']);
-            if (!$receivedChange->isEqualTo(\App\Support\Exact\Decimal::represent($receivedChange, 2))) {
-                \App\Services\Fiscal\FiscalAmounts::error('payments', 'El vuelto no puede expresarse en céntimos de la moneda recibida; ajuste el importe.');
-            }
-            $net = $gross->minus($receivedChange);
-            if ($net->isNegative()) \App\Services\Fiscal\FiscalAmounts::error('payments', 'El vuelto supera el importe recibido.');
-            $row['original_amount'] = \App\Support\Exact\Decimal::represent($net);
-            $row['calculation_snapshot']['values']['original_amount'] = \App\Support\Exact\Decimal::fraction($net);
-            $row['calculation_snapshot']['values']['tendered_original_amount'] = \App\Support\Exact\Decimal::fraction($gross);
-            $row['calculation_snapshot']['values']['received_change'] = \App\Support\Exact\Decimal::fraction($receivedChange);
-            if (!$isUpdate && ($sale_note->created_from_pos || $separateCashChange) && $receivedChange->isPositive()) {
-                $row['calculation_snapshot']['cash_change_disbursement'] = true;
-            }
-        }
-        unset($row);
         // ######## FIN MONEDA DEL MEDIO DE COBRO ########
         // ######## FIN CALCULOS EXACTOS SAB ########
 

@@ -1918,7 +1918,8 @@
                                                             </td>
                                                             <td>
                                                                 <span v-if="isRecordedReceipt(row)">{{ row.payment }} {{ form.currency_type_id }}</span>
-<receipt-currency-fields :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" direct-receipt @received-edited="markDraftPaymentEdited" />
+                                            <receipt-currency-fields principal-input :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" direct-receipt @received-edited="markDraftPaymentEdited" />
+                                            <sale-note-igtf :row="row" :methods="payment_method_types" :rows="form.payments" :currency="form.currency_type_id" :rate="form.exchange_rate_sale" :due="form.total_payable || form.total" />
                                                             </td>
 
                                                             <td
@@ -2214,6 +2215,7 @@ import { editableRowItems } from "@mixins/editable-row-items";
 import ItemSearchQuickSale from "@components/items/ItemSearchQuickSale.vue";
 import PackItemDescription from "@components/items/PackItemDescription.vue";
 import ConsignedForm from './partials/consigned.vue';
+import SaleNoteIgtf from '@components/SaleNoteIgtf.vue';
 import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue';
 import {paymentValidationMessage, defaultCashForCurrency, isRecordedReceipt} from '@helpers/payment-classification';
 
@@ -2225,7 +2227,7 @@ export default {
     props: ["id", "typeUser", "configuration", "authUser"],
     components: {
         SaleNotesFormItem,
-        ReceiptCurrencyFields,
+        SaleNoteIgtf, ReceiptCurrencyFields,
         PersonForm,
         SaleNotesOptions,
         CustomFieldsRenderer,

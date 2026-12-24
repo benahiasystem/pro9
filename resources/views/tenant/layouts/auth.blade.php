@@ -78,6 +78,7 @@ use Illuminate\Support\Facades\Storage;
         </style>
     @endif --}}
 
+    @stack('styles')
 </head>
 
 <body>

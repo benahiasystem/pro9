@@ -1,6 +1,6 @@
 import {igtfSettings, loadIgtfSettings, fiscalPaymentProblem} from '../helpers/igtf-settings'
 import {calculationContexts, contextKey, loadCalculationContext} from '../helpers/calculation-context'
-import {localPaymentQuote, quoteFromCalculation, convertExact} from '../helpers/local-payment-quote'
+import {localPaymentQuote, quoteFromCalculation} from '../helpers/local-payment-quote'
 import {calculationPayload, calculationDraftKey} from '../helpers/calculation-expectation'
 import IgtfSettingsStatus from '../components/IgtfSettingsStatus.vue'
 import IgtfQuoteSummary from '../components/IgtfQuoteSummary.vue'
@@ -38,7 +38,7 @@ export default {
         // ######## FIN COTIZACION LOCAL EXACTA ########
         fiscalPaymentsApplicable() {
             const type = this.documentTypeId || (this.form && this.form.document_type_id) || (this.document && this.document.document_type_id)
-            return ['01', '08'].includes(type)
+            return ['01', '08', '80'].includes(type)
         },
         igtfEnabled() { return this.igtfSettings.loaded && this.igtfSettings.enabled },
         fiscalQuoteRows() {
@@ -59,7 +59,7 @@ export default {
         },
     },
     created() {
-        if (this.useLocalCalculations) { this.syncLocalDocumentPayments(this.localDocumentType,null); this.refreshLocalContext(true); return }
+        if (this.useLocalCalculations) { this.refreshLocalContext(true); return }
         if (this.fiscalPaymentsApplicable) {
             (this.fiscalQuoteRows || []).forEach(row => retireDraftIgtfException(row, this.$set, this.$delete))
             this.refreshIgtfSettings()
@@ -67,7 +67,6 @@ export default {
         }
     },
     watch: {
-        localDocumentType(value,previous) { if (this.useLocalCalculations) this.syncLocalDocumentPayments(value,previous) },
         localDraftKey() { if (this.localCalculationReview && this.localCalculationReview.draftKey !== this.localDraftKey) this.localCalculationReview = null },
         localCatalogKey() { if (this.useLocalCalculations) this.refreshLocalContext(true) },
         localContextKey() { if (this.useLocalCalculations) this.refreshLocalContext(true) },
@@ -92,24 +91,6 @@ export default {
     methods: {
         refreshIgtfSettings() { return this.useLocalCalculations ? this.refreshLocalContext() : loadIgtfSettings(this.$http) },
         // ######## INICIO COTIZACION LOCAL EXACTA ########
-        syncLocalDocumentPayments(kind,previous) {
-            const rows=Array.isArray(this.form?.payments) ? this.form.payments : this.draftPayments || []
-            for (const row of rows) {
-                if (isRecordedReceipt(row)) continue
-                if (kind === '80') {
-                    if (previous && previous !== '80' && row.tendered_amount != null) {
-                        try {
-                            this.$set(row,'original_amount',row.tendered_amount)
-                            this.$set(row,'payment',convertExact(row.tendered_amount,row.currency_type_id || this.fiscalQuoteCurrency,this.fiscalQuoteCurrency,row.exchange_rate).final(2))
-                        } catch (_) { /* The quote reports incomplete currency inputs. */ }
-                    }
-                    this.$delete(row,'tendered_amount');this.$delete(row,'_tendered_edited')
-                } else if (previous === '80') {
-                    this.$set(row,'tendered_amount',row.original_amount ?? row.payment)
-                    this.$set(row,'_tendered_edited',true)
-                }
-            }
-        },
         applyLocalContextSettings(context) {
             Object.assign(this.igtfSettings,{loaded:true,loading:false,error:'',enabled:context.enabled,rate:context.rate,revision:this.igtfSettings.revision+1})
         },

@@ -295,7 +295,7 @@ test('quick checkout ignores an older stock result after another invoice line of
     view.$destroy()
 })
 
-test('switching invoice and sale note preserves the latest total delivered and invalidates stale tendered amounts',async()=>{
+test('switching invoice and sale note preserves the latest total delivered and keeps the tax on cash',async()=>{
     const {load}=runtime(),mixin=load('resources/js/mixins/fiscal-payment-settings.js').default
     const current={...context,methods:[...context.methods,{id:'04',currency_type_id:'VES',collection_kind:'cash',is_active:true}]}
     const bolivarCash={date_of_payment:'2026-09-10',payment_method_type_id:'04',currency_type_id:'VES',exchange_rate:'100',payment:'1000',original_amount:'1000',tendered_amount:'1000'}
@@ -309,11 +309,11 @@ test('switching invoice and sale note preserves the latest total delivered and i
     assert.equal(view.igtfQuote.principal_applied,'6000.00')
     assert.equal(view.igtfQuote.total_with_tax,'6150.00')
     view.form.document_type_id='80';await flush()
-    assert.equal(view.form.payments[1].tendered_amount,undefined)
-    assert.equal(view.form.payments[1].original_amount,'70')
-    assert.equal(view.igtfQuote.payments[0].change,'1000.00')
-    assert.equal(view.igtfQuote.payments[1].change,'10.00')
-    Object.assign(view.form.payments[1],{original_amount:'80',payment:'8000'})
+    assert.equal(view.form.payments[1].tendered_amount,'70')
+    assert.equal(view.igtfQuote.total_with_tax,'6150.00')
+    assert.equal(view.igtfQuote.payments[1].tax_amount,'1.50')
+    assert.equal(view.igtfQuote.payments[1].change,'18.50')
+    view.form.payments[1].tendered_amount='80'
     view.form.document_type_id='01';await flush()
     assert.equal(view.form.payments[1].tendered_amount,'80')
     assert.equal(view.igtfQuote.payments[1].change,'28.50')
@@ -329,4 +329,44 @@ test('rebuilding a row for currency conversion preserves pending and failed avai
     pending[0].resolve({success:false,message:'Sin existencias'});await flush()
     view.form.items=view.form.items.map(row=>({...row,item:{...row.item}}));await flush()
     assert.equal(view.posStockBlocked,true);assert.equal(view.posStockError,'Sin existencias');view.$destroy()
+})
+test('sale note and subsequent receipt confirm only the tax on USD cash', async () => {
+    const {load}=runtime(), file='resources/js/components/SaleNoteIgtf.vue'
+    const component=load(file).default
+    assert.deepEqual(compiler.compile(compiler.parseComponent(fs.readFileSync(file,'utf8')).template.content).errors,[])
+    const date='2026-09-10'
+    const methods=['cash','account'].map((collection_kind,i)=>({id:String(i+1),currency_type_id:'USD',collection_kind,is_active:true}))
+    const fiscal={enabled:true,rate:'3',methods,dates:{[date]:{issuer_spe:true},'2026-09-11':{issuer_spe:false}}}
+    const row=Vue.observable({date_of_payment:date,payment_method_type_id:'1',payment:'1870.96',currency_type_id:'USD',
+        exchange_rate:'935.4819',original_amount:'2.00'})
+    const instance=new Vue({...component,propsData:{row,methods,currency:'VES',rate:'935.4819',due:'1870.96'},
+        beforeCreate(){this.$http={post:async()=>({data:{data:fiscal}})}}})
+    const settle=()=>new Promise(resolve=>setImmediate(resolve))
+    try {
+        await settle()
+        assert.equal(instance.gross,'2.06')
+        assert.equal(row.quoted_tax_amount,'0.06')
+        row.original_amount='1.00'
+        await settle()
+        assert.equal(instance.gross,'1.03')
+        assert.equal(row.quoted_tax_amount,'0.03')
+        row.date_of_payment='2026-09-11'
+        await settle()
+        assert.equal(row.quoted_tax_amount,'0.00')
+        row.payment_method_type_id='2'
+        await settle()
+        assert.equal(row.quoted_tax_amount,undefined)
+    } finally {instance.$destroy()}
+})
+
+test('sale note tax follows cash rounding while retaining the original subject decision', () => {
+    const {localPaymentQuote} = runtime().load('resources/js/helpers/local-payment-quote.js')
+    for (const [amount, tax, documentTax] of [['0.10','0.00','0.00'], ['0.16','0.00','0.00'], ['0.17','0.01','0.05']]) {
+        const row = {...draft().payments[0], exchange_rate:'10', original_amount:amount, payment:amount}
+        delete row.tendered_amount
+        const quote = localPaymentQuote({currency_type_id:'VES', exchange_rate_sale:'10', principal_due:'5', payments:[row]}, context, context.methods, '80')
+        assert.equal(quote.payments[0].igtf_status,'subject')
+        assert.equal(quote.payments[0].tax_amount,tax)
+        assert.equal(quote.tax_in_document_currency,documentTax)
+    }
 })

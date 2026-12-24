@@ -42,6 +42,15 @@
     @php($prevision = $document->relationLoaded('fiscal_data') ? optional($document->getRelation('fiscal_data'))->iva_retention_prevision : null)
     @if($prevision)
     <tr><td>Retención IVA prevista (informativa)</td><td style="text-align:right">{{ \App\Support\Exact\Decimal::format(\App\Support\Exact\Decimal::readRequired($prevision, 'amount'), 2) }}</td></tr>
+    @endif
+    @if(!empty($ticketSettlement))
+    <tr><td colspan="2">Saldo pendiente {{ $document->currency_type_id }} {{ \App\Support\Exact\Decimal::format($ticketSettlement['receivable']) }}</td></tr>
+    @foreach(['refund_pending' => 'Saldo a favor (devolución pendiente)', 'refund_recorded' => 'Devolución registrada'] as $field => $label)
+        @if(\App\Support\Exact\Decimal::of($ticketSettlement[$field])->isPositive())
+        <tr><td colspan="2">{{ $label }}<br><strong>{{ $document->currency_type_id }} {{ \App\Support\Exact\Decimal::format($ticketSettlement[$field]) }}</strong></td></tr>
+        @endif
+    @endforeach
+    @elseif($prevision)
     <tr><td>Saldo pendiente</td><td style="text-align:right">{{ \App\Support\Exact\Decimal::format($document->exactBalance(), 2) }}</td></tr>
     @endif
     @php($guaranteeAmount = $document->exactGuaranteeAmount())

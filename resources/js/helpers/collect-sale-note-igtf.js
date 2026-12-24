@@ -7,7 +7,7 @@ export async function postInvoiceWithSaleNoteIgtf(vm, url, payload) {
         const { amount, currency, method, confirmation } = data.collection;
         try {
             await vm.$confirm(
-                `Confirme cuando haya recibido ${currency} ${amount} por ${method}. El principal de la nota ya está cobrado.`,
+                `Confirme cuando haya recibido ${currency} ${amount} por ${method}. Este cobro corresponde solo al IGTF de los abonos registrados en la nota.`,
                 'Cobrar IGTF antes de emitir',
                 { confirmButtonText: 'Confirmar cobro y emitir', cancelButtonText: 'Volver', type: 'warning' }
             );

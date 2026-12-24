@@ -186,7 +186,11 @@ class Template
                 if ($document->exists && \App\Services\Fiscal\IvaRetentionService::available($document)) $document->loadMissing('fiscal_data');
                 // ######## INICIO IGTF EN TOTALES DEL TICKET ########
                 $omitTicketIgtf = $ticketInvoice && str_contains($html, 'data-ticket-inline-igtf');
-                $summary = view('pdf.partials.document_fiscal_totals', compact('document', 'omitTicketIgtf'))->render();
+                $ticketSettlement = null;
+                if ($ticketInvoice && $document->exists && \App\Services\Fiscal\FiscalNote::activeCredits($document)->exists()) {
+                    $ticketSettlement = \App\Services\Fiscal\NoteRefund::invoiceSummary($document, $document->exactBalance());
+                }
+                $summary = view('pdf.partials.document_fiscal_totals', compact('document', 'omitTicketIgtf', 'ticketSettlement'))->render();
                 // ######## FIN IGTF EN TOTALES DEL TICKET ########
                 // Some ticket footers contain their own body: append the fiscal summary once.
                 $bodyEnd = strripos($html, '</body>');

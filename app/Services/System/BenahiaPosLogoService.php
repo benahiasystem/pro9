@@ -8,16 +8,16 @@ use Illuminate\Support\Facades\File;
 
 class BenahiaPosLogoService
 {
-    /** Todos los SVG que el build de BenahiaPOS referencia directamente. */
+    /** Cada ruta personalizable y su recurso original de la versión instalada. */
     private const LOGO_FILES = [
-        'images/logos/logo-horizontal-light.svg',
-        'images/logos/logo-iso-light.svg',
-        'images/logos/logo-oficial-horizontal.svg',
-        'images/logos/logo-oficial-iso.svg',
-        'images/logos/logo-oficial-vertical.svg',
-        'images/logos/logo-vertical-light.svg',
-        'images/svg/logo/isotipo-light.svg',
-        'images/svg/logo/isotipo-oficial.svg',
+        'images/logos/logo-horizontal-light.svg' => 'images/bpos-logo.svg',
+        'images/logos/logo-iso-light.svg' => 'images/bpos-isotipo.svg',
+        'images/logos/logo-oficial-horizontal.svg' => 'images/bpos-logo.svg',
+        'images/logos/logo-oficial-iso.svg' => 'images/bpos-isotipo.svg',
+        'images/logos/logo-oficial-vertical.svg' => 'images/bpos-logo.svg',
+        'images/logos/logo-vertical-light.svg' => 'images/bpos-logo.svg',
+        'images/svg/logo/isotipo-light.svg' => 'images/bpos-isotipo.svg',
+        'images/svg/logo/isotipo-oficial.svg' => 'images/bpos-isotipo.svg',
     ];
 
     private const RASTER_MIMES = [
@@ -80,7 +80,7 @@ class BenahiaPosLogoService
             File::makeDirectory($this->originalsDir(), 0755, true);
         }
 
-        foreach (self::LOGO_FILES as $file) {
+        foreach (array_keys(self::LOGO_FILES) as $file) {
             $backup = $this->originalsDir() . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file);
             $live = $this->livePath($file);
 
@@ -124,14 +124,17 @@ class BenahiaPosLogoService
 
         $this->ensureOriginalsBackup();
 
-        foreach (self::LOGO_FILES as $file) {
-            $relative = str_replace('/', DIRECTORY_SEPARATOR, $file);
-            $backup = $this->originalsDir() . DIRECTORY_SEPARATOR . $relative;
+        foreach (self::LOGO_FILES as $file => $default) {
+            $source = $this->livePath($default);
+            // Los respaldos de instalaciones anteriores pueden contener la marca antigua.
+            if (!File::exists($source)) {
+                $source = $this->originalsDir() . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file);
+            }
             $live = $this->livePath($file);
 
-            if (File::exists($backup) && $this->differs($live, md5_file($backup))) {
+            if (File::exists($source) && $this->differs($live, md5_file($source))) {
                 $this->ensureLiveParentDirectory($live);
-                File::copy($backup, $live);
+                File::copy($source, $live);
             }
         }
     }
@@ -220,7 +223,7 @@ class BenahiaPosLogoService
         }
 
         $hash = md5($svg);
-        foreach (self::LOGO_FILES as $file) {
+        foreach (array_keys(self::LOGO_FILES) as $file) {
             $live = $this->livePath($file);
             if ($this->differs($live, $hash)) {
                 $this->ensureLiveParentDirectory($live);

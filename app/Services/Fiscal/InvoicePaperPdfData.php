@@ -76,11 +76,18 @@ final class InvoicePaperPdfData
         $fund = self::relation($document, 'guarantee_fund');
         $guarantee = $ledger ? $ledger->exactGuaranteeAmount() : ($fund ? D::read($fund, 'amount') : D::of(0));
         $balance = null;
-        if ($retentions->isNotEmpty() || $forecasts || in_array((string) $document->payment_condition_id, ['02', '03'], true)) {
+        $settlement = null;
+        if ($retentions->isNotEmpty() || $forecasts || in_array((string) $document->payment_condition_id, ['02', '03'], true)
+            || ($persisted && FiscalNote::activeCredits($document)->exists())) {
             if ($ledger) {
                 $balance = $ledger->exactBalance();
-                if (!$persisted) $balance = $balance->plus(D::read($document, $document->total_payable !== null ? 'total_payable' : 'total'))
-                    ->minus(D::read($ledger, $ledger->total_payable !== null ? 'total_payable' : 'total'));
+                if ($persisted) {
+                    $settlement = NoteRefund::invoiceSummary($ledger, $balance);
+                    if ($settlement !== null) $balance = D::of($settlement['receivable']);
+                } else {
+                    $balance = $balance->plus(D::read($document, $document->total_payable !== null ? 'total_payable' : 'total'))
+                        ->minus(D::read($ledger, $ledger->total_payable !== null ? 'total_payable' : 'total'));
+                }
             } else {
                 // Persistence settles collected IGTF with a derived application, not another receipt.
                 $taxApplications = D::sum($payments->map(function ($payment) use ($activePayments, $currency) {
@@ -114,6 +121,7 @@ final class InvoicePaperPdfData
             'igtf' => self::taxes($document, $taxes),
             'retentions' => $retentions->map(fn ($r) => self::retention($r, $currency))->values()->all(),
             'forecasts' => $forecasts, 'balance' => $balance === null ? null : D::format($balance),
+            'credit_settlement' => $settlement,
             'historical_forecasts' => !$persisted && $ledger !== null,
             'guarantee' => $guarantee->isPositive() ? D::format($guarantee) : null,
             'ves_totals' => $vesTotals,

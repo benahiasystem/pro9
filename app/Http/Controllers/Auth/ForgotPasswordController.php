@@ -2,14 +2,13 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Models\Tenant\Company;
 use App\Http\Controllers\Controller;
+use App\Support\TenantLoginView;
 use App\Models\Tenant\Configuration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Foundation\Auth\SendsPasswordResetEmails;
 use Illuminate\Contracts\Auth\PasswordBroker;
-use App\Models\System\Configuration as SystemConfiguration;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -44,15 +43,7 @@ class ForgotPasswordController extends Controller
 
     public function showLinkRequestForm()
     {
-        $config = SystemConfiguration::first();
-        if (! $config->use_login_global) {
-            $config = Configuration::first();
-        }
-        $useLoginGlobal = $config->use_login_global;
-        $company = Company::first();
-        $login = $config->login;
-        $loginBgColor = $config->login_bg_color ?? '#ffffff';
-        return view('tenant.auth.passwords.email', compact('company', 'login', 'useLoginGlobal', 'loginBgColor'));
+        return view('tenant.auth.passwords.email', TenantLoginView::data());
     }
 
     protected function broker(): PasswordBroker

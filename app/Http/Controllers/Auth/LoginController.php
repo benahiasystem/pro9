@@ -3,10 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\System\Configuration as SystemConfiguration;
-use App\Models\Tenant\Company;
-use App\Models\Tenant\Configuration;
-use App\Models\Tenant\Skin;
+use App\Support\TenantLoginView;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -74,52 +71,6 @@ class LoginController extends Controller
      */
     public function showLoginForm()
     {
-        $config = SystemConfiguration::first();
-        if (! $config->use_login_global) {
-            $config = Configuration::first();
-        }
-        $useLoginGlobal = $config->use_login_global;
-        $login = $config->login;
-        $loginBgColor = $config->login_bg_color ?? '#ffffff';
-        $company = Company::first();
-        
-        // Obtener el tema seleccionado
-        $tenantConfig = Configuration::first();
-        $selectedSkin = null;
-        $themeColors = null;
-        $selectedTheme = 'white'; // tema por defecto
-        
-        if ($tenantConfig && $tenantConfig->skin_id) {
-            $selectedSkin = $tenantConfig->skin;
-        }
-        
-        // Obtener la configuración visual y el color de tema
-        if ($tenantConfig && $tenantConfig->visual) {
-            $visualData = $tenantConfig->visual;
-            if (isset($visualData->sidebar_theme)) {
-                $selectedTheme = $visualData->sidebar_theme;
-            }
-        }
-        
-        // Cargar los colores del tema desde themes.json
-        $themesJsonPath = public_path('json/themes/themes.json');
-        if (file_exists($themesJsonPath)) {
-            $themesData = json_decode(file_get_contents($themesJsonPath), true);
-            if (isset($themesData[$selectedTheme])) {
-                $themeColors = $themesData[$selectedTheme];
-                
-                // El tema "white" tiene una estructura especial con sub-temas
-                if ($selectedTheme === 'white') {
-                    // Determinar qué sub-tema usar basado en el skin seleccionado
-                    $subTheme = 'default'; // por defecto
-                    if ($selectedSkin && $selectedSkin->filename === 'light.css') {
-                        $subTheme = 'light';
-                    }
-                    $themeColors = $themesData['white'][$subTheme];
-                }
-            }
-        }
-        
-        return view('tenant.auth.login', compact('company', 'login', 'useLoginGlobal', 'loginBgColor', 'selectedSkin', 'themeColors', 'selectedTheme'));
+        return view('tenant.auth.login', TenantLoginView::data());
     }
 }

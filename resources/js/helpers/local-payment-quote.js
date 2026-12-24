@@ -35,9 +35,9 @@ function reason(row) {
         : !row.issuerSpe ? 'El emisor no tiene un perfil de sujeto pasivo especial vigente.'
             : row.currency_type_id !== 'USD' ? 'El cobro no es en USD.' : 'El cobro tiene intermediación financiera.'
 }
-function normalize(row, request, context, methods, invoice) {
+function normalize(row, request, context, methods, fiscalAllocation) {
     const reused = isRecordedReceipt(row)
-    const decision = reused || !invoice ? null : localPaymentDecision(row, context, methods, request.currency_type_id)
+    const decision = reused || !fiscalAllocation ? null : localPaymentDecision(row, context, methods, request.currency_type_id)
     const method = decision?.method || methods.find(value => String(value.id) === String(row.payment_method_type_id))
     if (!reused && (!method || ![true, 1, '1'].includes(method.is_active))) throw new Error('Seleccione un método de pago activo.')
     const currency = row.currency_type_id || request.currency_type_id
@@ -49,7 +49,7 @@ function normalize(row, request, context, methods, invoice) {
     if (status === 'subject' && (!context.enabled || D(percentage || '0').compare(0) <= 0)) throw new Error('Configure y habilite el IGTF antes de registrar pagos sujetos.')
     let original = D(exactInput(String(row.original_amount ?? row.payment)))
     let inclusive = null
-    if (invoice && !reused && Object.prototype.hasOwnProperty.call(row, 'tendered_amount')) {
+    if (fiscalAllocation && !reused && Object.prototype.hasOwnProperty.call(row, 'tendered_amount')) {
         const gross = settled(exactInput(String(row.tendered_amount)))
         if (gross.compare(0) <= 0) throw new Error('Indique un total entregado positivo.')
         const split = splitTendered(gross.final(2), percentage)
@@ -159,12 +159,14 @@ function allocateSaleNote(rows, payable, currency) {
     if (remaining.compare(0) > 0) throw new Error('El exceso sólo puede devolverse desde el efectivo recibido.')
 }
 export function localPaymentQuote(request, context, methods, kind = '01') {
-    const invoice = kind !== '80'
+    const fiscalAllocation = kind !== '80' || request.payments.some(row => row.tendered_amount != null ||
+        methods.some(method => String(method.id) === String(row.payment_method_type_id) &&
+            method.currency_type_id === 'USD' && method.collection_kind === 'cash'))
     const payable = D(exactInput(String(request.principal_due)))
     if (payable.compare(0) < 0) throw new Error('El saldo no puede ser negativo.')
-    if (!invoice && payable.compare(payable.final(2)) !== 0) throw new Error('El importe liquidable debe expresarse en céntimos.')
-    const rows = request.payments.map(row => normalize(row, request, context, methods, invoice))
-    if (invoice) allocateInvoice(rows, payable, request.currency_type_id, request.commercial_total_exact ?? payable)
+    if (!fiscalAllocation && payable.compare(payable.final(2)) !== 0) throw new Error('El importe liquidable debe expresarse en céntimos.')
+    const rows = request.payments.map(row => normalize(row, request, context, methods, fiscalAllocation))
+    if (fiscalAllocation) allocateInvoice(rows, payable, request.currency_type_id, request.commercial_total_exact ?? payable)
     else allocateSaleNote(rows, payable, request.currency_type_id)
     let applied = D('0'), taxDocument = D('0')
     const received = {}, tendered = {}
@@ -173,14 +175,17 @@ export function localPaymentQuote(request, context, methods, kind = '01') {
     const payments = rows.map((row, index) => {
         const converted = convertExact(row.original_amount, row.currency_type_id, request.currency_type_id, row.exchange_rate)
         const collected = collectedTax(row)
-        if (invoice && !row.reused) row.payment = row.settlement ?? settled(converted)
+        if (fiscalAllocation && !row.reused) row.payment = row.settlement ?? settled(converted)
         applied = applied.plus(row.payment)
         if (row.igtf_status === 'subject') {
             const split = row.inclusive
             const base = request.currency_type_id === 'USD' && split && !split.capped && row.original_amount.compare(split.principal) === 0
                 ? D(split.principalExact) : row.payment
             taxBases[index] = base.fraction()
-            taxDocument = taxDocument.plus(base.times(row.percentage).dividedBy(100))
+            // A sale note carries only tax actually collected in the payment currency.
+            if (kind !== '80' || collected.compare(0) > 0) {
+                taxDocument = taxDocument.plus(base.times(row.percentage).dividedBy(100))
+            }
             receivedTax = receivedTax.plus(convertExact(collected, row.currency_type_id, request.currency_type_id, row.exchange_rate))
         }
         if (!row.reused) {
@@ -204,7 +209,7 @@ export function localPaymentQuote(request, context, methods, kind = '01') {
         settlement_adjustment_exact:totalPayable.minus(totalExact).fraction(),
         received_by_currency: Object.fromEntries(Object.entries(received).map(([key, amount]) => [key, amount.final(2)])),
         tendered_by_currency: Object.fromEntries(Object.entries(tendered).map(([key, amount]) => [key, amount.final(2)])),
-        can_submit: true, igtf_enabled: invoice && context.enabled, igtf_rate: context.rate}
+        can_submit: true, igtf_enabled: context.enabled, igtf_rate: context.rate}
 }
 // A corrected summary is presentation only. Never replace the tendered inputs.
 export function quoteFromCalculation(previous, summary) {

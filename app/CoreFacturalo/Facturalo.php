@@ -1118,6 +1118,10 @@ class Facturalo
                 ? \App\Services\Fiscal\RecordedPaymentAmounts::forRetry($existingReceipt, $row, $document->currency_type_id, $document->exchange_rate_sale)
                 : \App\Services\Fiscal\FiscalAmounts::payment($row, $document->currency_type_id, $document->exchange_rate_sale, (bool)$company->igtf_enabled, $company->igtf_rate);
             if (!$existingReceipt) $values = \App\Services\Payments\TenderedReceipt::withAllocation($values, $row['_tendered_input'] ?? null);
+            // Preserve the locked note's closing adjustment before allocating change across the batch.
+            if (isset($origin['applied_principal'])) {
+                $values = \App\Services\Payments\ReceiptChange::withSettlement($values, $origin['applied_principal']);
+            }
             // ######## FIN INTERMEDIACION AUTOMATICA DEL COBRO ########
             $normalized[] = array_merge($row, $values);
             $receiptContexts[] = !$alreadyRecorded && !$origin ? $values['calculation_snapshot']['values'] : null;

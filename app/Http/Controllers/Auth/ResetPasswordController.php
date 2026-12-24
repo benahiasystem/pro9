@@ -3,13 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use Illuminate\Http\Request;
-use App\Models\Tenant\Company;
 use App\Http\Controllers\Controller;
-use App\Models\Tenant\Configuration;
+use App\Support\TenantLoginView;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Auth\PasswordBroker;
-use App\Models\System\Configuration as SystemConfiguration;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 
@@ -56,17 +54,10 @@ class ResetPasswordController extends Controller
      */
     public function showResetForm(Request $request, $token = null)
     {
-        $config = SystemConfiguration::first();
-        if (! $config->use_login_global) {
-            $config = Configuration::first();
-        }
-        $useLoginGlobal = $config->use_login_global;
-        $company = Company::first();
-        $login = $config->login;
-        $loginBgColor = $config->login_bg_color ?? '#ffffff';
-        return view('tenant.auth.passwords.reset')->with(
-            ['token' => $token, 'email' => $request->email, 'company' => $company, 'login' => $login, 'useLoginGlobal' => $useLoginGlobal, 'loginBgColor' => $loginBgColor]
-        );
+        return view('tenant.auth.passwords.reset', TenantLoginView::data() + [
+            'token' => $token,
+            'email' => $request->email,
+        ]);
     }
 
     protected function broker(): PasswordBroker
