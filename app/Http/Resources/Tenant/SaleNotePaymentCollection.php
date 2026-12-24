@@ -24,6 +24,9 @@ class SaleNotePaymentCollection extends ResourceCollection
                 // ######## FIN MONEDA DEL MEDIO DE COBRO ########
                 'reference' => $row->reference,
                 'currency_type_id' => $row->currency_type_id,
+                'tax_amount' => \App\Support\Exact\Decimal::represent(\App\Services\Fiscal\SaleNoteIgtf::tax($row), 2, true),
+                'total_tendered' => isset($row->calculation_snapshot['sale_note_igtf'])
+                    ? \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::readRequired($row, 'total_tendered'), 2, true) : null,
                 'original_amount' => $row->original_amount,
                 ...\App\Services\Payments\ReceiptPresentation::tender($row),
                 'exchange_rate' => $row->exchange_rate,

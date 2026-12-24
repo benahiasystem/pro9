@@ -57,7 +57,7 @@
                                             :content="'Importe aplicado: ' + fiscalAppliedPayment(row) + ' ' + currencyTypeId"
                                             placement="top">
                                             <div>
-                                                <el-input v-if="useLocalCalculations && documentTypeId !== '80'" :value="row.tendered_amount === '0.00' && !row._tendered_edited ? '' : row.tendered_amount"
+                                                <el-input v-if="useLocalCalculations" :value="row.tendered_amount === '0.00' && !row._tendered_edited ? '' : row.tendered_amount"
                                                     @input="markDialogReceiptEdited(row); $set(row, '_tendered_edited', true); $set(row, 'tendered_amount', $event)">
                                                     <template slot="append">{{ row.currency_type_id || currencyTypeId }}</template>
                                                 </el-input>
@@ -65,7 +65,6 @@
                                                     @input="markDialogReceiptEdited(row)" @focus="valueInputSelect">
                                                     <template slot="append">{{ row.currency_type_id || currencyTypeId }}</template>
                                                 </el-input>
-                                                <receipt-currency-fields hide-rate-input hide-applied-amount v-if="documentTypeId === '80' && !isRecordedReceipt(row)" :row="row" :methods="payment_method_types" :document-currency="currencyTypeId" :document-rate="exchangeRateSale" @received-edited="markDialogReceiptEdited(row)" @receipt-edited="markDialogReceiptEdited(row)" />
                                             </div>
                                         </el-tooltip>
                                         <igtf-settings-status v-if="fiscalPaymentsApplicable && !useLocalCalculations" />

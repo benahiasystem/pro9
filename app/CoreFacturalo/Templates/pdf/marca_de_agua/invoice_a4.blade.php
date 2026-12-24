@@ -333,6 +333,7 @@ $affected_document_number = $document_base->affected_document ? $document_base->
                         {{ \App\CoreFacturalo\Helpers\Template\TemplateHelper::invoiceIssueTime($document->time_of_issue) }}
                     </td>
                 </tr>
+                @include('pdf.partials.invoice_due_date', ['dateColumns' => 4])
                 @if(!$invoicePdf)
                 <tr>
                     <td class="font-sm align-top" width="70px">

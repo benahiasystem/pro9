@@ -84,6 +84,43 @@ class SellnowSalePersistenceTest extends TestCase
         return $id;
     }
 
+    public function test_benahiapos_sale_note_igtf_is_confirmed_once_and_rejects_a_stale_quote(): void
+    {
+        $company = \App\Models\Tenant\Company::firstOrFail();
+        $company->forceFill(['igtf_enabled'=>true, 'igtf_rate'=>3])->save();
+        \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
+        $operations = new SaleOperations();
+        $envelope = $this->envelope('sale_note');
+        $payload = json_decode(file_get_contents(base_path('tests/fixtures/benahiapos-sale-note-igtf.json')), true, 512, JSON_THROW_ON_ERROR);
+        foreach (['series_id','establishment_id','customer_id'] as $key) $payload[$key] = $envelope['payload'][$key];
+        $payload['seller_id'] = auth()->id();
+        $item = $this->input['items'][0];
+        $payload['items'][0]['item_id'] = $item['item_id'];
+        $payload['items'][0]['item'] = $item['item'];
+        $payload['expected_calculation']['items'][0]['item_id'] = (string)$item['item_id'];
+        $payload['payments'][0]['payment_method_type_id'] = '10';
+        $payload['expected_calculation']['payments'][0]['payment_method_type_id'] = '10';
+        $payload['expected_calculation']['payments'][0]['cash_id'] = (string)$envelope['cash_id'];
+        $envelope['payload'] = $payload;
+        $before = $this->db->table('global_payments')->count();
+        $stale = $envelope;
+        $stale['client_sale_id'] = (string)Str::uuid();
+        $stale['payload']['expected_calculation']['payments'][0]['tax_amount'] = '0.00';
+        self::assertSame('needs_attention', $operations->submit($stale)->status);
+        self::assertSame($before, $this->db->table('global_payments')->count());
+        $sale = $operations->submit($envelope);
+        self::assertSame('confirmed', $sale->status, json_encode($sale->error));
+        $summary = $operations->view($sale)['result']['data']['receipt_summary'];
+        self::assertSame('0.00', $summary['balance']);
+        self::assertSame('1927.09', $summary['total_with_tax']);
+        self::assertSame('56.13', $summary['tax_in_document_currency']);
+        self::assertSame('2.06', $summary['payments'][0]['tendered_amount']);
+        self::assertSame('0.06', $summary['payments'][0]['tax_amount']);
+        self::assertSame('2.00', $summary['payments'][0]['original_amount']);
+        self::assertSame($sale->sale_note_id, $operations->submit($envelope)->sale_note_id);
+        self::assertSame($before + 1, $this->db->table('global_payments')->count());
+    }
+
     public function test_benahiapos_exact_igtf_and_cash_survive_sync_and_retry(): void
     {
         $company = \App\Models\Tenant\Company::firstOrFail();

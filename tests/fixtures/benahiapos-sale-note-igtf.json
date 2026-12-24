@@ -1,0 +1,254 @@
+{
+  "document_type_id": "80",
+  "prefix": "NV",
+  "series_id": 12,
+  "establishment_id": 1,
+  "date_of_issue": "2026-09-10",
+  "time_of_issue": "00:44:01",
+  "customer_id": 1,
+  "currency_type_id": "VES",
+  "purchase_order": null,
+  "plate_number": "",
+  "exchange_rate_sale": "935.4819",
+  "operation_type_id": null,
+  "charges": [],
+  "discounts": [],
+  "attributes": [],
+  "guides": [],
+  "additional_information": null,
+  "seller_id": 7,
+  "apply_concurrency": false,
+  "type_period": null,
+  "quantity_period": 0,
+  "automatic_date_of_issue": null,
+  "enabled_concurrency": false,
+  "total_prepayment": "0",
+  "total_charge": "0",
+  "total_discount": "0",
+  "total_exportation": "0",
+  "total_free": "0",
+  "total_unaffected": "0",
+  "total_exonerated": "0",
+  "total_base_isc": "0",
+  "total_isc": "0",
+  "total_base_other_taxes": "0",
+  "total_other_taxes": "0",
+  "datos_del_cliente_o_receptor": {
+    "codigo_tipo_documento_identidad": "1",
+    "numero_documento": "V12345678",
+    "apellidos_y_nombres_o_razon_social": "Cliente de prueba",
+    "codigo_pais": "VE",
+    "ubigeo": "",
+    "direccion": "",
+    "correo_electronico": "",
+    "telefono": ""
+  },
+  "items": [
+    {
+      "source_price": "1870.96",
+      "source_currency_type_id": "VES",
+      "applied_exchange_rate": "1",
+      "item_id": 1,
+      "item": {
+        "id": 1,
+        "item_id": 1,
+        "name": "Artículo",
+        "description": "Artículo",
+        "source_price": "1870.96",
+        "source_currency_type_id": "VES",
+        "applied_exchange_rate": "1",
+        "full_description": "Artículo",
+        "currency_type_id": "VES",
+        "internal_id": "PRUEBA",
+        "currency_type_symbol": "Bs.",
+        "purchase_unit_price": "0",
+        "unit_type_id": "NIU",
+        "sale_affectation_igv_type_id": "10",
+        "purchase_affectation_igv_type_id": "10",
+        "calculate_quantity": false,
+        "has_igv": true,
+        "is_set": false,
+        "aux_quantity": 1,
+        "presentation": null,
+        "warehouses": [],
+        "unit_price": "1870.96",
+        "sale_unit_price": "1870.96"
+      },
+      "currency_type_id": "VES",
+      "affectation_igv_type_id": "10",
+      "price_type_id": "01",
+      "system_isc_type_id": null,
+      "total_base_isc": "0",
+      "percentage_isc": "0",
+      "total_isc": "0",
+      "total_base_other_taxes": "0",
+      "percentage_other_taxes": "0",
+      "total_other_taxes": "0",
+      "total_plastic_bag_taxes": "0",
+      "total_discount": "0",
+      "total_charge": "0",
+      "attributes": [],
+      "charges": [],
+      "discounts": [],
+      "affectation_igv_type": {
+        "id": "10",
+        "description": "Gravado"
+      },
+      "quantity": "1",
+      "price_input": {
+        "amount": "1870.96",
+        "currency_type_id": "VES",
+        "includes_iva": true
+      },
+      "presentation": null,
+      "unit_price": "1870.96",
+      "unit_value": "1612.896551724138",
+      "total_value": "1612.896551724138",
+      "percentage_igv": "16",
+      "total_base_igv": "1612.896551724138",
+      "total_igv": "258.063448275862",
+      "total": "1870.96",
+      "total_taxes": "258.063448275862"
+    }
+  ],
+  "total_taxed": "1612.896551724138",
+  "total_taxes": "258.063448275862",
+  "total_igv": "258.063448275862",
+  "total_value": "1612.896551724138",
+  "subtotal": "1870.96",
+  "total": "1870.96",
+  "acciones": {
+    "formato_pdf": "ticket",
+    "auto_print": false,
+    "name_printer": "",
+    "client_public_ip": ""
+  },
+  "source_module": "VENDEYA",
+  "exchange_rate_source": "manual",
+  "exchange_rate_date": "2026-09-10",
+  "id": null,
+  "number": "#",
+  "payments": [
+    {
+      "payment_method_type_id": "102",
+      "currency_type_id": "USD",
+      "date_of_payment": "2026-09-10",
+      "payment_destination_id": "cash",
+      "exchange_rate": "935.48190000",
+      "original_amount": "2.00",
+      "tendered_amount": "2.06",
+      "payment": "1870.96",
+      "reference": null,
+      "exchange_rate_source": "manual",
+      "exchange_rate_date": "2026-09-10",
+      "operation_key": "ac4f796e-55c8-4b8f-be1b-e99fe2d01084"
+    }
+  ],
+  "expected_calculation": {
+    "version": 1,
+    "revision": "nv-regression",
+    "currency_type_id": "VES",
+    "exchange_rate_sale": "935.4819",
+    "igtf_enabled": true,
+    "igtf_rate": "3",
+    "totals": {
+      "total_taxed": {
+        "n": "46774",
+        "d": "29"
+      },
+      "total_exonerated": {
+        "n": "0",
+        "d": "1"
+      },
+      "total_igv": {
+        "n": "187096",
+        "d": "725"
+      },
+      "total_value": {
+        "n": "46774",
+        "d": "29"
+      },
+      "total_discount": {
+        "n": "0",
+        "d": "1"
+      },
+      "total_charge": {
+        "n": "0",
+        "d": "1"
+      },
+      "total_exportation": {
+        "n": "0",
+        "d": "1"
+      },
+      "total_other_taxes": {
+        "n": "0",
+        "d": "1"
+      },
+      "total": {
+        "n": "46774",
+        "d": "25"
+      }
+    },
+    "items": [
+      {
+        "item_id": "1",
+        "affectation_igv_type_id": "10",
+        "quantity": {
+          "n": "1",
+          "d": "1"
+        },
+        "unit_price": {
+          "n": "46774",
+          "d": "25"
+        },
+        "total_value": {
+          "n": "46774",
+          "d": "29"
+        },
+        "total_igv": {
+          "n": "187096",
+          "d": "725"
+        },
+        "total": {
+          "n": "46774",
+          "d": "25"
+        }
+      }
+    ],
+    "payments": [
+      {
+        "currency_type_id": "USD",
+        "exchange_rate": "935.48190000",
+        "original_amount": "2.00",
+        "payment": "1870.96",
+        "change": "0.00",
+        "tax_amount": "0.06",
+        "igtf_status": "subject",
+        "reused": false,
+        "payment_exact": {
+          "n": "46774",
+          "d": "25"
+        },
+        "payment_method_type_id": "102",
+        "payment_destination_id": "cash",
+        "cash_id": "9",
+        "change_disbursements": []
+      }
+    ],
+    "total_with_tax": "1927.09",
+    "total_with_tax_exact": {
+      "n": "2408861",
+      "d": "1250"
+    },
+    "settlement_adjustment_exact": {
+      "n": "3",
+      "d": "2500"
+    },
+    "balance": "0.00",
+    "balance_exact": {
+      "n": "0",
+      "d": "1"
+    },
+    "fee": []
+  }
+}

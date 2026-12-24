@@ -192,6 +192,8 @@ class ExactTenderConsumersTest extends TestCase
         DB::connection('tenant')->table('sale_notes')->insert(['id'=>1,'total'=>'5','total_payable'=>'5']);
         $data=['sale_note_id'=>1,'date_of_payment'=>'2026-10-19','payment_method_type_id'=>'01','payment_destination_id'=>'cash','payment'=>'1.004'];
         $rules=(new \App\Http\Requests\Tenant\SaleNotePaymentRequest())->rules();
+        self::assertTrue(\Illuminate\Support\Facades\Validator::make($data,$rules)->errors()->has('operation_key'));
+        $data['operation_key'] = (string) \Illuminate\Support\Str::uuid();
         self::assertTrue(\Illuminate\Support\Facades\Validator::make($data,$rules)->passes());
         foreach ([0.1,true,'0','-1','0.1234567890123','1000000000000000000'] as $input) {
             $validator=\Illuminate\Support\Facades\Validator::make(array_replace($data,['payment'=>$input]),$rules);

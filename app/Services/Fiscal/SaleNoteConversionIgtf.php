@@ -9,7 +9,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 
-/** Collects the tax at conversion while leaving the original non-fiscal receipts intact. */
+/** Legacy receipts only. New notes freeze the fiscal decision on the day of payment. */
 final class SaleNoteConversionIgtf
 {
     public static function collect(Document $invoice, array $noteIds, $confirmation): bool
@@ -26,6 +26,7 @@ final class SaleNoteConversionIgtf
             ->where('currency_type_id', 'USD')->orderBy('id')->lockForUpdate()->get();
         $bases = [];
         foreach ($sources as $source) {
+            if (isset($source->calculation_snapshot['sale_note_igtf'])) continue;
             $context = $source->payment_method_snapshot ?? [];
             $kind = $context['collection_kind'] ?? data_get($source->global_payment?->report_context, 'method.collection_kind');
             $cash = $kind === 'cash' || ($kind === null && $source->global_payment?->destination_type === Cash::class);

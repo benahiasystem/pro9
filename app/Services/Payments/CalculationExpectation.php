@@ -26,6 +26,19 @@ final class CalculationExpectation
             return $values;
         })->all();
         $receipts = $invoice ? $owner->payments()->whereNull('receipt_parent_id')->orderBy('id')->get() : $owner->payments()->orderBy('id')->get();
+        // A note keeps its commercial header. IGTF belongs to the receipts, not to the debt.
+        $total = D::readRequired($owner, 'total');
+        if (!$invoice) $total = $total->plus(\App\Services\Fiscal\SaleNoteIgtf::documentTax($receipts));
+        else {
+            // A conversion quote covers new money only. The prior tax has its own settled application.
+            foreach ($receipts as $receipt) {
+                if (!empty($receipt->payment_method_snapshot['receipt_origin']) && isset($receipt->calculation_snapshot['values']['document_tax'])) {
+                    $total = $total->minus(D::readRequired($receipt, 'document_tax'));
+                }
+            }
+        }
+        $payable = $total->isEqualTo(D::readRequired($owner, 'total'))
+            ? D::readRequired($owner, 'total_payable') : D::of(D::represent($total, 2));
         $payments = $receipts->map(function ($row) use ($invoice, $owner) {
             $reused = !empty($row->payment_method_snapshot['receipt_origin']);
             $change = $reused ? D::of(0) : D::of($row->calculation_snapshot['values']['received_change'] ?? $row->change ?? 0);
@@ -39,19 +52,19 @@ final class CalculationExpectation
                 'change_disbursements'=>$disbursements, 'currency_type_id'=>$row->currency_type_id, 'exchange_rate'=>$row->exchange_rate,
                 'original_amount'=>D::represent(D::readRequired($row,'original_amount'),2,true),
                 'payment'=>D::represent(D::readRequired($row,'payment')), 'payment_exact'=>D::fraction(D::readRequired($row,'payment')), 'change'=>D::represent($change,2,true),
-                'tax_amount'=>D::represent($invoice && !$reused ? D::readRequired($row,'tax_amount') : 0,2,true),
-                'igtf_status'=>$invoice && !$reused ? $row->igtf_status : 'not_applicable', 'reused'=>$reused];
+                'tax_amount'=>D::represent($invoice && !$reused ? D::readRequired($row,'tax_amount') : \App\Services\Fiscal\SaleNoteIgtf::tax($row),2,true),
+                'igtf_status'=>$invoice && !$reused ? $row->igtf_status : ($row->calculation_snapshot['sale_note_igtf']['decision']['igtf_status'] ?? 'not_applicable'), 'reused'=>$reused];
         })->all();
         $balance = $invoice ? $owner->exactBalance(true) : \App\Support\Exact\SaleNoteBalance::values($owner,true)['total_difference'];
         $fees = $owner->fee()->orderBy('id')->get()->map(fn ($row)=>['date'=>\Carbon\Carbon::parse($row->date)->format('Y-m-d'),
             'payment_method_type_id'=>(string)$row->payment_method_type_id, 'amount'=>D::represent(D::readRequired($row,'amount'),2,true)])->all();
         $company=\App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
         return ['version'=>1, 'revision'=>$inputs['expected_calculation']['revision'] ?? '', 'currency_type_id'=>$owner->currency_type_id,
-            'igtf_enabled'=>$invoice && (bool)$company->igtf_enabled,'igtf_rate'=>$company->igtf_rate,
+            'igtf_enabled'=>(bool)$company->igtf_enabled,'igtf_rate'=>$company->igtf_rate,
             'exchange_rate_sale'=>$owner->exchange_rate_sale, 'totals'=>$totals, 'items'=>$items, 'payments'=>$payments,
-            'total_with_tax'=>D::represent(D::readRequired($owner,'total_payable'),2,true),
-            'total_with_tax_exact'=>D::fraction(D::readRequired($owner,'total')),
-            'settlement_adjustment_exact'=>D::fraction(D::readRequired($owner,'total_payable')->minus(D::readRequired($owner,'total'))),
+            'total_with_tax'=>D::represent($payable,2,true),
+            'total_with_tax_exact'=>D::fraction($total),
+            'settlement_adjustment_exact'=>D::fraction($payable->minus($total)),
             'balance'=>D::represent(D::max(0,$balance),2,true), 'balance_exact'=>D::fraction(D::max(0,$balance)), 'fee'=>$fees];
     }
 

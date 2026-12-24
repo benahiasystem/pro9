@@ -1031,17 +1031,15 @@ test(file + ' preserves the gross mixed tenders and refreshes settlement when sw
     Object.defineProperty(ctx, name, {get: checkoutTenderSummary.computed[name].bind(ctx)})
   }
   ctx.fiscalQuoteRequest = fiscal.methods.fiscalQuoteRequest.bind(ctx)
-  ctx.syncLocalDocumentPayments = fiscal.methods.syncLocalDocumentPayments.bind(ctx)
   ctx.paymentReceiptDetail = checkoutTenderSummary.methods.paymentReceiptDetail.bind(ctx)
 
   for (const [kind, total, tax, change] of [
-    ['01', '2004.55', '54.55', '493.69'], ['80', '1950.00', '0.00', '549.93'], ['01', '2004.55', '54.55', '493.69'],
+    ['01', '2004.55', '54.55', '493.69'], ['80', '2004.55', '54.55', '493.69'], ['01', '2004.55', '54.55', '493.69'],
   ]) {
     const previous = ctx.form.document_type_id
     if (file === 'payment.vue') assert.equal(component.methods.selectDocumentType.call(ctx, kind), true)
     else if (previous !== kind) component.methods.handleFn113.call(ctx)
     assert.equal(ctx.form.document_type_id, kind)
-    if (previous !== kind) fiscal.watch.localDocumentType.call(ctx, kind, previous)
     const quote = fiscal.methods.refreshLocalQuote.call(ctx, payments)
     assert.equal(quote.total_with_tax, total)
     assert.equal(quote.tax_in_document_currency, tax)

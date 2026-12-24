@@ -201,7 +201,7 @@
     "src": "node_modules/element-ui/lib/theme-chalk/fonts/element-icons.woff"
   },
   "resources/js/app.css": {
-    "file": "assets/app-efaa27b8.css",
+    "file": "assets/app-3f981385.css",
     "src": "resources/js/app.css"
   },
   "resources/js/app.js": {
@@ -211,13 +211,13 @@
       "assets/tabler-icons-9920d986.ttf"
     ],
     "css": [
-      "assets/app-efaa27b8.css"
+      "assets/app-3f981385.css"
     ],
     "dynamicImports": [
       "_qz-tray-71ee6095.js",
       "_qz-tray-71ee6095.js"
     ],
-    "file": "assets/app-4054123d.js",
+    "file": "assets/app-300b0998.js",
     "imports": [
       "_vue-clipboard-4958bcc8.js",
       "_vue.esm-340a2d96.js",

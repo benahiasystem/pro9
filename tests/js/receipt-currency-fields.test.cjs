@@ -121,7 +121,7 @@ test('component template compiles', () => {
     for (const path of ['modules/Finance/Resources/assets/js/views/income/form.vue', 'resources/js/views/tenant/quotations/form.vue', 'resources/js/components/CommercialEditPayments.vue', 'resources/js/views/tenant/quotations/partials/payments.vue', 'modules/Sale/Resources/assets/js/views/technical-services/partials/payments.vue', 'modules/Sale/Resources/assets/js/views/contracts/form.vue', 'modules/Hotel/Resources/assets/js/views/rooms/Rent.vue', 'modules/Hotel/Resources/assets/js/views/rooms/AddProductToRoom.vue', 'resources/js/views/tenant/sale_notes/partials/payments.vue', 'resources/js/views/tenant/sale_notes/form.vue', 'resources/js/views/tenant/pos/partials/fast_payment.vue', 'resources/js/views/tenant/pos/partials/fast_payment_garage.vue', 'resources/js/views/tenant/pos/partials/payment.vue', 'resources/js/views/tenant/pos/partials/multiple_payment.vue', 'resources/js/views/tenant/pos/partials/multiple_payment_garage.vue']) {
         const view = compiler.parseComponent(fs.readFileSync(path,'utf8'))
         assert.deepEqual(compiler.compile(view.template.content).errors,[],path)
-        assert.match(view.template.content, /receipt-currency-fields/)
+        assert.match(view.template.content, path.includes('/tenant/pos/') ? /igtf-payment-fields/ : /receipt-currency-fields/)
     }
 })
 

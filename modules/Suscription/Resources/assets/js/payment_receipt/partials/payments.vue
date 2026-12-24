@@ -212,6 +212,7 @@
 import {deletable} from "@mixins/deletable";
 import ReceiptCurrencyFields from "@components/ReceiptCurrencyFields.vue";
 import {exactInput, exactAmount, exactValue, appliedReceiptAmount} from "@helpers/exchange-rate-math";
+import {newPaymentOperationKey} from '@helpers/payment-operation-key'
 import {paymentValidationMessage} from "@helpers/payment-classification";
 
 export default {
@@ -328,6 +329,7 @@ export default {
                 applied = appliedReceiptAmount(row, this.document.currency_type_id);
                 if (exactAmount(row.payment).compare(0) <= 0 || applied.compare(0) <= 0) throw new Error('Indique un cobro positivo y liquidable en céntimos.');
                 row.payment = applied.final(2);
+                if (!row.id && !row.operation_key) row.operation_key = newPaymentOperationKey();
             } catch (error) {
                 this.$message.error(error.message || 'Indique un importe y una tasa válidos.');
                 return;
@@ -342,6 +344,7 @@ export default {
             let form = {
                 id: this.records[index].id,
                 sale_note_id: this.documentId,
+                operation_key: row.operation_key,
                 date_of_payment: this.records[index].date_of_payment,
                 payment_method_type_id: this.records[index].payment_method_type_id,
                 payment_destination_id: this.records[index].payment_destination_id,

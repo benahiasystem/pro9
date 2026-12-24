@@ -73,7 +73,7 @@ export default {
         singleTenderedSymbol() { return this.singleTenderedCurrency === 'USD' ? '$' : this.singleTenderedCurrency === 'VES' ? 'Bs.' : this.currencyTypeActive?.symbol },
         // ######## INICIO RESUMEN LOCAL DE LIQUIDACION ########
         localInvoiceSettlement() {
-            return this.useLocalCalculations && this.form?.document_type_id === '01'
+            return this.useLocalCalculations && ['01','80'].includes(this.form?.document_type_id)
         },
         localQuoteReady() {
             return Boolean(this.igtfQuote && !this.igtfQuoteError && !this.igtfQuoteLoading)

@@ -7,7 +7,7 @@ import {totalTendered} from './tendered-receipt'
 
 // ######## INICIO CONSERVAR TOTAL ENTREGADO AL ABRIR PAGOS ########
 export function preserveDialogTender(rows, documentType) {
-    if (documentType !== '01') return
+    if (!['01', '80'].includes(documentType)) return
     for (const row of rows) {
         if (isRecordedReceipt(row) || row.tendered_amount == null || String(row.tendered_amount).trim() === '') continue
         // An existing gross amount drives the calculation when the fiscal fields mount.
@@ -51,7 +51,7 @@ export function suggestDialogReceipt(request, otherRows, context, kind, row, met
         if (!received) return null
         const amounts = {currency_type_id: currency, exchange_rate: rate, original_amount: received}
         amounts.payment = appliedReceiptAmount(amounts, request.currency_type_id).final(2)
-        if (kind !== '80') {
+        if (['01', '08', '80'].includes(kind)) {
             const decision = localPaymentDecision({...row, ...amounts}, context, context.methods, request.currency_type_id)
             if (decision.status === 'subject' && (!context.enabled || exactAmount(context.rate).compare(0) <= 0)) return null
             amounts.igtf_status = decision.status

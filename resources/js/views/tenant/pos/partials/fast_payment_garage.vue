@@ -138,7 +138,6 @@
                 @receipt-edited="userTouchedAmount = true" :payment="row" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision" :document-currency="form.currency_type_id"
                 :document-rate="form.exchange_rate_sale" :customer-id="form.customer_id" />
         </div>
-                    <receipt-currency-fields @received-edited="userTouchedAmount = true" @receipt-edited="userTouchedAmount = true" v-for="(row, currencyIndex) in form.payments" v-if="form.document_type_id === '80' && !['02','03'].includes(form.payment_condition_id) && !isRecordedReceipt(row)" :key="'currency-' + currencyIndex" :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
         <!-- Botón Pagar -->
         <div class="px-1 pt-1 pb-1">
             <el-button
@@ -845,7 +844,7 @@ export default {
                     return
                 }
             }
-            if (this.useLocalCalculations && this.form.document_type_id === '01') {
+            if (this.useLocalCalculations && ['01','80'].includes(this.form.document_type_id)) {
                 this.$set(row, 'tendered_amount', entered)
                 this.$set(row, '_tendered_edited', true)
             }

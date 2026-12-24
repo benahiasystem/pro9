@@ -82,7 +82,7 @@ test('only the standard POS dialog shows the header rate and both dialogs hide r
             assert.doesNotMatch(source, /Tasa VES por USD|dialogExchangeRate/)
         } else assert.match(source, /slot="title"[\s\S]*?Tasa VES por USD <strong>{{ dialogExchangeRate }}/)
         assert.match(source, /<igtf-payment-fields hide-rate-input/)
-        assert.match(source, /<receipt-currency-fields hide-rate-input hide-applied-amount/)
+        assert.doesNotMatch(source, /<receipt-currency-fields/)
         assert.match(source, /<el-tooltip v-else[\s\S]*?:content="'Importe aplicado: /)
         assert.match(source, /<tfoot[^>]*>[\s\S]*?<td><button[^>]*>\+ Agregar pago<\/button><\/td>[\s\S]*?<td colspan="2"><\/td>[\s\S]*?<td class="text-(?:start|end)" aria-live="polite">/)
         if (file === 'multiple_payment_garage.vue') {

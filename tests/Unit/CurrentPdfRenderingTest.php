@@ -1166,6 +1166,25 @@ class CurrentPdfRenderingTest extends TestCase
         return array_map(fn ($design) => [$design], ['default', 'modern-2027', 'marca_de_agua', 'Plantilla_personalizable']);
     }
 
+    public function test_a4_invoice_prints_the_recorded_due_date_only_for_credit(): void
+    {
+        $company = new Fluent(['name'=>'Empresa de prueba', 'number'=>'J234534534', 'trade_name'=>'Prueba', 'logo'=>null]);
+        $document = $this->documentFixture();
+        $document->number_full = 'FF01-00000012';
+        $document->items->first()->additional_information = [];
+        $due = Carbon::parse('2026-11-26');
+        foreach (self::invoice58Designs() as [$design]) {
+            foreach ([['01', $due, 0], ['02', $due, 1], ['03', $due, 1], ['02', null, 0]] as [$condition, $date, $count]) {
+                $document->payment_condition_id = $condition;
+                $document->payment_condition = new Fluent(['name'=>$condition === '01' ? 'Contado' : 'Crédito']);
+                $document->invoice->date_of_due = $date;
+                $html = (new Template())->pdf($design, 'invoice', $company, $document, 'a4');
+                self::assertSame($count, substr_count($html, 'FECHA VENC.'), "$design $condition");
+                self::assertSame($count, substr_count($html, '2026-11-26'), "$design $condition");
+            }
+        }
+    }
+
     // ######## INICIO DISEÑO DE FACTURAS EN TICKET ########
     /** @dataProvider invoice58Designs */
     public function test_invoice_ticket_design_keeps_demo_identity_and_two_column_items(string $design): void

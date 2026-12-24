@@ -18,6 +18,7 @@ class SaleNotePaymentRequest extends FormRequest
         return [
             // ######## INICIO CALCULOS EXACTOS SAB ########
             'id' => ['nullable','integer','min:1'],
+            'operation_key' => [Rule::requiredIf(!$id), 'nullable', 'uuid'],
             'sale_note_id' => ['required','integer','min:1',Rule::exists('tenant.sale_notes','id')],
             // ######## FIN CALCULOS EXACTOS SAB ########
             'date_of_payment' => [

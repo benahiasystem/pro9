@@ -136,6 +136,7 @@ class SaleNoteController extends Controller
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         // Cliente, productos y nota deben revertirse juntos si falla el cobro.
         DB::connection('tenant')->transaction(function () use ($request, $actions, &$print_result, $deferEffects) {
+            \App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
             if (!$request->input('id')) {
                 \App\Services\Payments\QuotationReceiptsRequired::assertPresent($request->input('quotation_id'), $request->input('payments', []));
             }
@@ -184,6 +185,7 @@ class SaleNoteController extends Controller
                 }
             }
 
+            \App\Services\Payments\CalculationExpectation::verify($this->sale_note->fresh(), $request->all());
             $this->setFilename();
             // El formato lo decide el cliente desde el payload (default a4).
             if (!$deferEffects) {

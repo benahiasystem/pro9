@@ -387,6 +387,8 @@ trait PaymentClassificationPersistenceCases
             'filesystems.disks.public'=>['driver'=>'local','root'=>sys_get_temp_dir()]]);
         $app->register(\Illuminate\View\ViewServiceProvider::class);
         $invoice=$invoice->fresh();
+        $db = $invoice->getConnection();
+        $before = $db->table('global_payments')->orderBy('id')->get()->toJson();
         $branch=\App\Models\Tenant\Establishment::findOrFail($invoice->establishment_id);
         $html=(new \App\CoreFacturalo\Template())->pdf($branch->template_pdf,'invoice',\App\Models\Tenant\Company::active(),$invoice,'a4');
         $text=preg_replace('/\s+/u',' ',html_entity_decode(strip_tags($html),ENT_QUOTES | ENT_HTML5,'UTF-8'));
@@ -398,6 +400,10 @@ trait PaymentClassificationPersistenceCases
         self::assertMatchesRegularExpression('/TOTAL A PAGAR:\s*Bs\.\s*232\.00/u',$text);
         $pdf=(new \App\CoreFacturalo\Facturalo())->createPdf($invoice,'invoice','a4','string');
         self::assertStringStartsWith('%PDF-',$pdf);
+        $print = new \Symfony\Component\Process\Process(['pdftotext','-layout','-','-']);
+        $printed = preg_replace('/\s+/u', ' ', $print->setInput($pdf)->mustRun()->getOutput());
+        self::assertMatchesRegularExpression('/FECHA VENC\.\s*:\s*2026-11-26/u', $printed, $label);
+        self::assertSame($before, $db->table('global_payments')->orderBy('id')->get()->toJson());
         if ($directory=getenv('SAB_CONVERSION_PDF_EVIDENCE_DIR')) file_put_contents($directory.'/'.$label.'.pdf',$pdf);
     }
 
@@ -1074,7 +1080,7 @@ trait PaymentClassificationPersistenceCases
         $bankVes=BankAccount::create(['bank_id'=>$bankId,'description'=>'Suscripción VES','number'=>'CLASSIC-VES','currency_type_id'=>'VES','initial_balance'=>'0']);
         $paymentController=new \App\Http\Controllers\Tenant\SaleNotePaymentController();
         $paymentRequest=new \App\Http\Requests\Tenant\SaleNotePaymentRequest();
-        $paymentRequest->merge(['sale_note_id'=>$db->table('sale_notes')->value('id'),'date_of_payment'=>'2026-10-01',
+        $paymentRequest->merge(['operation_key'=>(string)\Illuminate\Support\Str::uuid(),'sale_note_id'=>$db->table('sale_notes')->value('id'),'date_of_payment'=>'2026-10-01',
             'payment_method_type_id'=>'01','payment_destination_id'=>$bankVes->id,'currency_type_id'=>'USD',
             'original_amount'=>'23.20','exchange_rate'=>'10','payment'=>'232']);
         try { $paymentController->store($paymentRequest); self::fail('Se aceptó una cuenta VES para un cobro USD.'); }
@@ -2065,7 +2071,7 @@ trait PaymentClassificationPersistenceCases
             $db->table('sale_notes')->where('id',$note->id)->lockForUpdate()->first();
             for ($i=0;$i<2;$i++) {
                 $process=new \Symfony\Component\Process\Process([PHP_BINARY,dirname(__DIR__).'/Support/fiscal_payment_concurrency_worker.php']);
-                $process->setInput(json_encode(['connection'=>$db->getConfig(),'document_id'=>0,'operation'=>'sale-note-receipt','data'=>$payload,'pre_read'=>true],JSON_THROW_ON_ERROR));
+                $process->setInput(json_encode(['connection'=>$db->getConfig(),'document_id'=>0,'operation'=>'sale-note-receipt','data'=>$payload+['operation_key'=>(string)\Illuminate\Support\Str::uuid()],'pre_read'=>true],JSON_THROW_ON_ERROR));
                 $process->setTimeout(30); $process->start(); $workers[]=$process;
             }
             $deadline=microtime(true)+10; $control=$this->capsule->getConnection('control');
@@ -2078,8 +2084,10 @@ trait PaymentClassificationPersistenceCases
                 do {
                     $query=$control->selectOne('SELECT state AS "COMMAND", query AS "INFO" FROM pg_stat_activity WHERE pid = ?',[(int)$match[1]]);
                     $sql=strtolower($query->INFO ?? '');
-                    if (($query->COMMAND ?? null) === 'active' && str_contains($sql,'sale_notes') && str_contains($sql,'for update')) break;
-                    if (!$process->isRunning() || microtime(true)>$deadline) self::fail('El cobro no alcanzó el bloqueo de la nota: '.$process->getErrorOutput().$process->getOutput());
+                    // One worker locks the issuer before the note. The other waits for that issuer.
+                    if (($query->COMMAND ?? null) === 'active' && str_contains($sql,'for update')
+                        && (str_contains($sql,'sale_notes') || str_contains($sql,'companies'))) break;
+                    if (!$process->isRunning() || microtime(true)>$deadline) self::fail('El cobro no alcanzó el bloqueo del emisor o la nota: '.$process->getErrorOutput().$process->getOutput());
                     usleep(10000);
                 } while (true);
             }
@@ -11569,11 +11577,41 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(1,$db->table('global_payments')->count());
     }
 
-    private static function assertReceiptVisibility(string $format, string $html, string $text): void
+    private function assertPrintedSaleNoteTickets($note, array $expected): void
+    {
+        $db = $note->getConnection();
+        $snapshot = static fn () => [
+            $db->table('global_payments')->orderBy('id')->get()->toJson(),
+            $note->payments()->orderBy('id')->get()->map->getRawOriginal()->all(),
+        ];
+        $before = $snapshot();
+        $printer = new class extends \App\Http\Controllers\Tenant\SaleNoteController {
+            public string $bytes;
+            public function uploadFile($filename, $file_content, $file_type) { $this->bytes = $file_content; }
+        };
+        config(['tenant.enabled_template_ticket_80'=>true, 'tenant.pdf_template_footer'=>false]);
+        foreach (['ticket_58'=>56, 'ticket_80'=>76] as $format=>$width) {
+            $printer->createPdf($note->fresh(), $format);
+            $reader = new \setasign\Fpdi\Fpdi();
+            self::assertSame(1, $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($printer->bytes)), $format);
+            self::assertEqualsWithDelta($width, $reader->getTemplateSize($reader->importPage(1))['width'], .01, $format);
+            $extract = new \Symfony\Component\Process\Process(['pdftotext','-layout','-','-']);
+            $text = preg_replace('/\s+/u', ' ', $extract->setInput($printer->bytes)->mustRun()->getOutput());
+            foreach ($expected as $value) self::assertStringContainsStringIgnoringCase($value, $text, "$format $text");
+            self::assertSame($before, $snapshot(), $format);
+        }
+    }
+
+    private static function assertReceiptVisibility(string $format, string $html, string $text, string $type = 'invoice'): void
     {
         if (in_array($format, ['ticket', 'ticket_58', 'ticket_80'], true)) {
             self::assertStringNotContainsStringIgnoringCase('Pagos:', $html);
-            self::assertStringNotContainsString($text, $html);
+            // Thermal invoices omit individual receipts. Notes print each amount once in its own currency.
+            if ($type === 'sale_note') {
+                self::assertSame(1, substr_count($html, $text), "$type $format $text");
+            } else {
+                self::assertStringNotContainsString($text, $html);
+            }
         } else {
             self::assertStringContainsString($text, $html, $format);
         }
@@ -11654,8 +11692,8 @@ trait PaymentClassificationPersistenceCases
             ['Plantilla_personalizable','ticket_58'],['Plantilla_personalizable','ticket_80'],['modern-2027','a4'],
             ['modern-2027','ticket'],['modern-2027','ticket_58'],['modern-2027','ticket_80']] as [$template,$format]) {
             $html=(new \App\CoreFacturalo\Template())->pdf($template,'sale_note',\App\Models\Tenant\Company::active(),$printNote,$format,['is_preview'=>false]);
-            self::assertReceiptVisibility($format, $html, 'Recibido USD 5.00');
-            self::assertReceiptVisibility($format, $html, 'Aplicado VES 50.00');
+            self::assertReceiptVisibility($format, $html, 'Recibido USD 5.00', 'sale_note');
+            self::assertReceiptVisibility($format, $html, 'Aplicado VES 50.00', 'sale_note');
             self::assertStringNotContainsString('<h4>COTIZACIÓN</h4>',$html,$template.'/'.$format);
             self::assertStringContainsString('26-11-2026',$html,$template.'/'.$format);
             self::assertStringContainsString('26-12-2026',$html,$template.'/'.$format);
@@ -11663,7 +11701,7 @@ trait PaymentClassificationPersistenceCases
             $installmentHtml=(new \App\CoreFacturalo\Template())->pdf($template,'sale_note',\App\Models\Tenant\Company::active(),$printNote,$format,['is_preview'=>false]);
             self::assertStringContainsString('26-11-2026',$installmentHtml,$template.'/'.$format.' crédito con cuotas');
             self::assertStringContainsString('26-12-2026',$installmentHtml,$template.'/'.$format.' crédito con cuotas');
-            self::assertReceiptVisibility($format, $installmentHtml, 'Recibido USD 5.00');
+            self::assertReceiptVisibility($format, $installmentHtml, 'Recibido USD 5.00', 'sale_note');
             $printNote->payment_condition_id='02';
             if ($template==='modern-2027' && str_starts_with($format,'ticket')) {
                 self::assertStringNotContainsString('Recibido:</td>',$html);
@@ -11683,6 +11721,7 @@ trait PaymentClassificationPersistenceCases
         $productionPdf=(new \App\CoreFacturalo\Facturalo())->createPdf($printNote,'sale_note','ticket_58','string');
         self::assertStringStartsWith('%PDF-',$productionPdf);
         if ($dir=getenv('SAB_TICKET_EVIDENCE_DIR')) file_put_contents($dir.'/note-modern-production-58.pdf',$productionPdf);
+        $this->assertPrintedSaleNoteTickets($printNote, ['Recibido USD 5.00','Aplicado VES 50.00','26-11-2026','26-12-2026','SALDO: Bs. 182.00']);
         $sourceRow=$printNote->payments->first();
         $displayPayments=collect([$sourceRow]);
         foreach ([1,2] as $i) {
@@ -11989,8 +12028,8 @@ trait PaymentClassificationPersistenceCases
             }
             $html=(new \App\CoreFacturalo\Template())->pdf('modern-2027',$type,\App\Models\Tenant\Company::active(),$printDocument,'ticket_58',['is_preview'=>false]);
             foreach (['26-11-2026','26-12-2026'] as $text) self::assertStringContainsString($text,$html,$type);
-            self::assertReceiptVisibility('ticket_58', $html, 'Recibido USD 5.00');
-            self::assertReceiptVisibility('ticket_58', $html, 'Aplicado VES 50.00');
+            self::assertReceiptVisibility('ticket_58', $html, 'Recibido USD 5.00', $type);
+            self::assertReceiptVisibility('ticket_58', $html, 'Aplicado VES 50.00', $type);
             $pdf=new \Mpdf\Mpdf(['tempDir'=>sys_get_temp_dir(),'format'=>[56,300],'margin_top'=>0,'margin_right'=>1,'margin_bottom'=>0,'margin_left'=>1,'default_font'=>'arial']);
             $pdf->WriteHTML($html);
             $bytes=$pdf->Output('','S');
@@ -12804,6 +12843,7 @@ trait PaymentClassificationPersistenceCases
         self::assertStringContainsString('Recibido USD 30.00', $rendered);
         self::assertStringContainsString('Aplicado VES 232.00', $rendered);
         self::assertStringContainsString('Vuelto USD 6.80', $rendered);
+        $this->assertPrintedSaleNoteTickets($note, ['Recibido USD 30.00','Aplicado VES 232.00','Vuelto USD 6.80','SALDO: Bs. 0.00']);
         self::assertStringNotContainsString('VUELTO:', $rendered);
         foreach (['default'=>['a4','a5','ticket','ticket_50','ticket_58','ticket_80'],
                   'modern-2027'=>['a4','a5','ticket','ticket_58','ticket_80'],
@@ -12812,7 +12852,7 @@ trait PaymentClassificationPersistenceCases
                   ] as $template=>$formats) {
             foreach ($formats as $format) {
                 $html=(new \App\CoreFacturalo\Template())->pdf($template,'sale_note',\App\Models\Tenant\Company::active(),$note->fresh(),$format,['is_preview'=>false]);
-                self::assertReceiptVisibility($format, $html, 'Vuelto USD 6.80');
+                self::assertReceiptVisibility($format, $html, 'Vuelto USD 6.80', 'sale_note');
                 self::assertStringNotContainsString('VUELTO:',$html,"$template $format no mezcla monedas");
             }
         }
@@ -12909,7 +12949,7 @@ trait PaymentClassificationPersistenceCases
             'payments'=>array_map(fn ($row) => [
                 'date_of_payment'=>'2026-09-10', 'payment_destination_id'=>'cash', 'exchange_rate'=>'937.3539',
                 'currency_type_id'=>$row[0], 'payment_method_type_id'=>$row[0] === 'USD' ? '10' : '01',
-                'original_amount'=>$row[1], 'payment'=>$row[2],
+                'tendered_amount'=>$row[1], 'original_amount'=>$row[1], 'payment'=>$row[2],
             ], [['VES','600','600'], ['USD','0.71','665.52'], ['USD','1.29','1209.19'], ['VES','25.22','25.22']]),
         ]);
         $controller = $this->getMockBuilder(\App\Http\Controllers\Tenant\SaleNoteController::class)->onlyMethods(['createPdf'])->getMock();
@@ -12918,17 +12958,17 @@ trait PaymentClassificationPersistenceCases
         $note = \App\Models\Tenant\SaleNote::findOrFail($result['data']['id']);
         self::assertSame($createdFromPos, (bool)$note->created_from_pos);
         $receipt = $note->payments()->orderBy('id')->firstOrFail();
-        self::assertSame(['50.07','549.93'], [$receipt->original_amount, $receipt->change]);
+        self::assertSame(['106.31','493.69'], [$receipt->original_amount, $receipt->change]);
         self::assertTrue($note->exactValue('total_other_taxes')->isZero());
         self::assertSame('1950', $note->total_payable);
         $outflow = $receipt->change_disbursement_movement()->sole();
         self::assertSame(['income','600','0'], array_values(array_intersect_key(
             Movement::row($receipt->global_payment), array_flip(['direction','amount','tax']))));
-        self::assertSame(['egress','549.93','0'], array_values(array_intersect_key(
+        self::assertSame(['egress','493.69','0'], array_values(array_intersect_key(
             Movement::row($outflow), array_flip(['direction','amount','tax']))));
         self::assertSame($cash->id, $outflow->cash_session_id);
         $report = CashLedger::report($cash);
-        self::assertSame(['625.22','549.93','75.29'], array_values(array_intersect_key(
+        self::assertSame(['625.22','493.69','131.53'], array_values(array_intersect_key(
             $report['balances_by_currency']['VES'], array_flip(['income','egress','final_balance']))));
         self::assertSame('2', $report['balances_by_currency']['USD']['final_balance']);
 

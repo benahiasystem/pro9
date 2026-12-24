@@ -359,9 +359,9 @@ test('a changed document context invalidates a proposal before Vue flushes its w
     assert.equal(ctx.payment.igtf_status,'not_applicable');assert.equal(ctx.proposal,null);
 });
 
-test('payment entry lifecycle refreshes settings and excludes sale notes and credit notes', () => {
+test('payment entry lifecycle refreshes settings and includes sale notes and excludes credit notes', () => {
     const {load}=runtime(), mixin=load('resources/js/mixins/fiscal-payment-settings.js').default;
-    for(const type of ['01','08','07','80']) assert.equal(mixin.computed.fiscalPaymentsApplicable.call({form:{document_type_id:type}}),['01','08'].includes(type));
+    for(const type of ['01','08','07','80']) assert.equal(mixin.computed.fiscalPaymentsApplicable.call({form:{document_type_id:type}}),['01','08','80'].includes(type));
     let calls=0;const ctx={fiscalPaymentsApplicable:true,refreshIgtfSettings:()=>calls++};
     mixin.created.call(ctx);mixin.watch.showDialog.call(ctx,true);mixin.watch.is_payment.call(ctx,true);
     assert.equal(calls,3);
@@ -502,7 +502,7 @@ test(panelName + ' sale summary renders the configured IGTF and the quoted amoun
     instance.form.document_type_id = '80';
     await Vue.nextTick();
     assert.deepEqual(totals(), [...firstRows.slice(0, 2), ['Total Nota de venta', 'Bs. 30.00'],
-        ['IGTF (4.5%)', 'Bs. 0.00'], ['TOTAL A PAGAR', 'Bs. 30.00']]);
+        ['IGTF (4.5%)', 'Bs. 1.35'], ['TOTAL A PAGAR', 'Bs. 31.35']]);
     instance.$destroy();
 });
 

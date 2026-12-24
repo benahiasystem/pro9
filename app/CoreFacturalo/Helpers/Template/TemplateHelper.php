@@ -110,7 +110,12 @@ use Illuminate\Support\Str;
                     $hasKnownGross = $tender['tendered_original_amount'] !== null;
                     $label = !$hasKnownGross && \App\Support\Exact\Decimal::read($row, 'change')->isPositive() ? 'Neto recibido' : 'Recibido';
                     $received = $tender['tendered_original_amount'] ?? \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::read($row, 'original_amount'));
+                    $tax = \App\Services\Fiscal\SaleNoteIgtf::tax($row);
+                    if ($tax->isPositive()) {
+                        $received = \App\Support\Exact\Decimal::represent(\App\Support\Exact\Decimal::readRequired($row, 'total_tendered'));
+                    }
                     $display .= ' — '.$label.' '.$receivedCurrency.' '.$received;
+                    if ($tax->isPositive()) $display .= ' — IGTF '.$receivedCurrency.' '.\App\Support\Exact\Decimal::represent($tax);
                     $display .= ' — Aplicado '.$document->currency_type_id.' '.$applied;
                     if ($receivedCurrency !== $document->currency_type_id && $row->exchange_rate) $display .= ' — Tasa '.$row->exchange_rate;
                     if ($tender['received_change'] !== null && \App\Support\Exact\Decimal::of($tender['received_change'])->isPositive()) {

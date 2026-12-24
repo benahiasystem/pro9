@@ -46,9 +46,9 @@ for (const panel of ['payment', 'fast_payment', 'fast_payment_garage']) {
             instance.form.document_type_id = '80'
             instance.form.payments = [{payment: '0.01'}]
             instance.enter_amount = '0.0049999999999'
-            assert.equal(instance.singleAmountInvalid, false)
+            assert.equal(instance.singleAmountInvalid, true)
             await instance.enterAmount()
-            assert.equal(instance.form.payments[0].payment, '0.005')
+            assert.equal(instance.form.payments[0].payment, '0.01')
         } finally {
             instance.$destroy()
         }

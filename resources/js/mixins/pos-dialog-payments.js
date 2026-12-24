@@ -51,7 +51,7 @@ export default {
             }
         },
         shouldSuggestFullPayment(row, methodId) {
-            if (!this.useLocalCalculations || this.documentTypeId !== '01' || this.currencyTypeId !== 'VES' ||
+            if (!this.useLocalCalculations || !['01','80'].includes(this.documentTypeId) || this.currencyTypeId !== 'VES' ||
                 (this.paymentConditionId || '01') !== '01' || this.draftPayments.length !== 1 || isRecordedReceipt(row)) return false
 
             const method = this.receiptMethods.find(item => String(item.id) === String(methodId))
@@ -93,7 +93,7 @@ export default {
             if (changedMethod && !proposal) {
                 this.$set(row, 'payment', '0')
                 this.$set(row, 'original_amount', null)
-                if (this.documentTypeId !== '80') this.$set(row, 'tendered_amount', '')
+                this.$set(row, 'tendered_amount', '')
             }
             if (proposal) Object.entries(proposal).forEach(([key, value]) => this.$set(row, key, value))
         },

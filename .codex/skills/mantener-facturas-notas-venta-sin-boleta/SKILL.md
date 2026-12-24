@@ -63,3 +63,7 @@ Aplicar un único contrato funcional en todos los canales de venta: Facturas (`0
 - Retirar el selector comentado de Boleta del carrito de restaurante.
 
 - El diálogo de conversión de cotizaciones ofrece la Factura del catálogo permitido y la Nota de venta existente; no propone Boleta. Al cambiar de cliente conserva el tipo seleccionado si sigue disponible. Verificar ambos selectores, la serie y los cobros/cuotas con `quotation-conversion-receipts.test.cjs` y el flujo compilado.
+
+## IGTF en notas de venta
+
+Al recibir un pago o abono de una nota de venta (80), evaluar el IGTF según la fecha, el perfil SPE, la moneda y la intermediación del medio. Separar principal e IGTF en un único ingreso. Al facturar, reflejar el impuesto ya percibido con su tasa original sin volver a cobrarlo ni crear otro movimiento de caja. No presumir percepciones en notas históricas sin desglose.

@@ -92,6 +92,8 @@ class SaleNotePayment extends ModelTenant
     public function getRowResourceCashPayment()
     {
         $splitChange = $this->calculation_snapshot['cash_change_disbursement'] ?? false;
+        $tax = \App\Services\Fiscal\SaleNoteIgtf::tax($this);
+        $received = $splitChange || $tax->isPositive();
         return [
             'type' => 'sale_note',
             'type_transaction' => 'income',
@@ -100,11 +102,11 @@ class SaleNotePayment extends ModelTenant
             'number_full' => $this->associated_record_payment->number_full,
             'acquirer_name' => $this->associated_record_payment->customer->name,
             'acquirer_number' => $this->associated_record_payment->customer->number,
-            'currency_type_id' => $splitChange ? $this->currency_type_id : $this->associated_record_payment->currency_type_id,
+            'currency_type_id' => $received ? $this->currency_type_id : $this->associated_record_payment->currency_type_id,
             'document_type_description' => $this->associated_record_payment->getDocumentTypeDescription(),
             'payment_method_type_id' => $this->payment_method_type_id,
-            'payment' => $this->associated_record_payment->isVoidedOrRejected() ? 0 : ($splitChange
-                ? \App\Support\Exact\Decimal::represent($this->exactValue('tendered_original_amount')) : $this->payment),
+            'payment' => $this->associated_record_payment->isVoidedOrRejected() ? 0 : ($received
+                ? \App\Support\Exact\Decimal::represent($this->exactValue($splitChange ? 'tendered_original_amount' : 'original_amount')->plus($tax)) : $this->payment),
         ];
     }
 

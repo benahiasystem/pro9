@@ -330,7 +330,6 @@
                         :payment="row" :igtf-enabled="igtfEnabled" :settings-version="igtfSettings.revision" :document-currency="form.currency_type_id"
                         :document-rate="form.exchange_rate_sale" :customer-id="form.customer_id" />
                 </div>
-                    <receipt-currency-fields v-for="(row, currencyIndex) in form.payments" v-if="form.document_type_id === '80' && !['02','03'].includes(form.payment_condition_id) && !isRecordedReceipt(row)" :key="'currency-' + currencyIndex" :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" />
             </section>
 
             <!-- Datos adicionales -->
@@ -920,7 +919,7 @@ export default {
             const text = String(this.enter_amount ?? '').trim()
             if (text && !/^\d+(?:\.\d*)?$/.test(text)) return
             const entered = exactAmount(!text ? '0' : (text.endsWith('.') ? text.slice(0, -1) : text)).decimal()
-            if (this.useLocalCalculations && this.form.document_type_id === '01') {
+            if (this.useLocalCalculations && ['01','80'].includes(this.form.document_type_id)) {
                 this.$set(rows[0], 'tendered_amount', entered)
                 this.$set(rows[0], '_tendered_edited', true)
             }

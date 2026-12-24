@@ -44,7 +44,7 @@ Para sincronizar una compilación existente, ejecuta `npm run sync:sab` desde Be
 ### Preparar y revisar en develop
 
 1. Sigue [Actualizar BenahiaPOS en SAB local](#actualizar-benahiapos-en-sab-local). Guarda la revisión del código fuente en el repositorio de BenahiaPOS y anota qué versión de SAB necesita.
-2. Prueba el cliente conectado a SAB local. Para cambios de cobro revisa VES, USD, pagos mixtos, anulaciones y conversión de notas a factura. Comprueba que las notas de venta no cobren IGTF.
+2. Prueba el cliente conectado a SAB local. Para cambios de cobro revisa VES, USD, pagos mixtos, anulaciones y conversión de notas a factura. Al recibir un pago o abono de una nota de venta (80), evaluar el IGTF según la fecha, el perfil SPE, la moneda y la intermediación del medio. Separar principal e IGTF en un único ingreso. Al facturar, reflejar el impuesto ya percibido con su tasa original sin volver a cobrarlo ni crear otro movimiento de caja. No presumir percepciones en notas históricas sin desglose.
 3. Desde la raíz de Pro9, confirma la rama y revisa tanto los archivos nuevos como los cambios que ya estén preparados.
 
 ```bash

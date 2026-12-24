@@ -522,6 +522,10 @@ class ExactHttpAcceptanceTest extends TestCase
             $line=$note->items()->create(array_replace($input['items'][0],['quantity'=>'1','unit_price'=>'500']));
             $noteInput=['sale_note_id'=>$note->id,'date_of_payment'=>'2026-10-26','payment_method_type_id'=>'01',
                 'payment_destination_id'=>$usd->id,'payment'=>'100','currency_type_id'=>'USD','original_amount'=>'1','exchange_rate'=>'100'];
+            [$code,$body]=$get('/sale_note_payments',true,$noteInput);
+            self::assertSame(422,$code);
+            self::assertStringContainsString('operation_key', $body);
+            $noteInput['operation_key']=(string)\Illuminate\Support\Str::uuid();
             [$code,$body]=$get('/sale_note_payments',true,array_replace($noteInput,['payment_destination_id'=>$ves->id]));
             self::assertSame(422,$code,substr($body,0,1500));
             [$code,$body]=$get('/sale_note_payments',true,$noteInput);
@@ -1549,6 +1553,7 @@ class ExactHttpAcceptanceTest extends TestCase
                 'currency_type_id'=>'USD','bank_account_id'=>$usd->id,'cash_currency_type_id'=>null]);
             $receipt=['sale_note_id'=>$hotelNote->id,'date_of_payment'=>'2026-10-26','payment_method_type_id'=>'01',
                 'payment_destination_id'=>$usd->id,'payment'=>'232','currency_type_id'=>'USD','original_amount'=>'2.32','exchange_rate'=>'100'];
+            $receipt['operation_key']=(string)\Illuminate\Support\Str::uuid();
             [$status,$body]=$get('/sale_note_payments',true,$receipt);
             self::assertSame(200,$status,substr($body,0,1500));
             self::assertSame('PAID',$db->table('hotel_rents')->where('id',$creditRent)->value('payment_status'));

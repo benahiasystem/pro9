@@ -47,6 +47,9 @@ final class ConvertedReceipt
             Classification::error('source_sale_note_payment_id','El importe recibido o la tasa no coinciden con el cobro original.');
         }
         $global=$source->global_payment;
+        if (\App\Services\Fiscal\SaleNoteIgtf::tax($source)->isPositive() && (!$global || !Movement::row($global))) {
+            Classification::error('source_sale_note_payment_id', 'No se pudo comprobar el ingreso original del IGTF.');
+        }
         $previousOrigin=$source->payment_method_snapshot['receipt_origin'] ?? [];
         $destination=$global ? ($global->destination_type === Cash::class ? 'cash' : (string)$global->destination_id) : ($previousOrigin['destination_id'] ?? null);
         $destinationLabel=$global?->report_context['destination_label'] ?? ($previousOrigin['destination_label'] ?? null);
@@ -58,6 +61,11 @@ final class ConvertedReceipt
             ->where('payment_method_snapshot->receipt_origin->id',(string)$source->id)->whereNull('reversed_at')->lockForUpdate()->exists();
         if ($used) Classification::error('source_sale_note_payment_id','El cobro de origen ya fue aplicado a un comprobante.');
         return ['type'=>SaleNotePayment::class,'id'=>(string)$source->id,'sale_note_id'=>(string)$note->id,
+            ...(isset($source->calculation_snapshot['sale_note_igtf']) ? [
+                'applied_principal'=>D::fraction(D::readRequired($source,'payment')),
+                'sale_note_igtf'=>$source->calculation_snapshot['sale_note_igtf'],
+                'tax_values'=>array_intersect_key($source->calculation_snapshot['values'], array_flip(['tax_amount','tax_exact','tax_base_exact','document_tax'])),
+            ] : []),
             'reference'=>$source->reference,
             'destination_id'=>$destination, 'destination_label'=>$destinationLabel,
             'exchange_rate_source'=>$source->exchange_rate_source,
