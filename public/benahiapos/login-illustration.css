@@ -9,11 +9,10 @@
 
 /* Solo el encabezado del acceso de BPOS, en ambos temas. */
 .auth-wrapper-inner .hero-heading .auth-logo img:is([src*="/logo-oficial-horizontal.svg"], [src*="/logo-horizontal-light.svg"]) {
-  content: url("./images/bpos-logo.svg");
-  content: url("./images/bpos-logo.svg") / "BPOS";
   display: block;
   height: auto;
   aspect-ratio: 1668 / 692;
+  object-fit: contain;
 }
 
 .is-dark .auth-wrapper-inner .hero-heading .auth-logo a {
@@ -47,3 +46,35 @@
   padding: 23px 24px 0;
 }
 
+/* Separar el naranja del logo del color configurable de la barra. */
+.navbar-layout .navbar-navbar .navbar-navbar-inner .left .brand img {
+  width: 96px;
+  height: 38px;
+  object-fit: contain;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: white;
+}
+
+.mobile-navbar .navbar-brand .brand img {
+  object-fit: contain;
+}
+
+.is-dark .mobile-navbar .navbar-brand .brand img {
+  background: white;
+  border-radius: 5px;
+}
+
+.navbar-layout .navbar-navbar .navbar-navbar-inner .left {
+  min-width: 280px;
+}
+
+.navbar-layout .navbar-navbar .navbar-navbar-inner .left .brand {
+  flex-shrink: 0;
+}
+
+.navbar-layout .navbar-navbar .navbar-navbar-inner .left .title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
