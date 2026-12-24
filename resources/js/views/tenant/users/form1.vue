@@ -154,7 +154,7 @@
                 <div v-if="typeUser != 'integrator'" class="col-md-4">
                     <div :class="{ 'has-danger': errors.type }" class="form-group">
                         <label class="control-label">Perfil</label>
-                        <el-select v-model="form.type" :disabled="form.id === 1">
+                        <el-select v-model="form.type" @change="onProfileChange" :disabled="form.id === 1">
                             <el-option
                                 v-for="option in types"
                                 :key="option.type"
@@ -199,6 +199,14 @@
                 <div v-if="typeUser != 'integrator'" class="col-md-12">
                     <div class="form-comtrol">
                         <label class="control-label">Permisos Módulos</label>
+                        <el-button v-if="recordId && form.type === 'seller'" size="small" type="primary"
+                                   :disabled="loading" @click="applySellerDefaults">
+                            Aplicar permisos predeterminados
+                        </el-button>
+                        <p v-if="form.type === 'seller'" class="text-muted mt-2">
+                            {{ sellerDefaults.length ? 'Puede ajustar los permisos antes de guardar.' : 'Esta empresa no tiene permisos predeterminados disponibles para vendedores.' }}
+                        </p>
+                        <p v-if="errors.modules" class="text-danger">{{ errors.modules[0] }}</p>
                         <div class="form-group tree-container-admin">
                             <div class="row mb-2">
                                 <div class="col-md-12">
@@ -724,6 +732,7 @@ export default {
                 restaurant_pin:''
             },
             modules: [],
+            sellerDefaults: [],
             selectAllModules: false,
             ignoreSelectAllChange: false,
             datai: [],
@@ -766,6 +775,7 @@ export default {
     async created() {
         await this.$http.get(`/${this.resource}/tables`).then((response) => {
             this.modules = response.data.modules;
+            this.sellerDefaults = response.data.seller_defaults || [];
             this.accountingOptions = response.data.benahiacontable;
             this.establishments = response.data.establishments;
             this.zones = response.data.zones;
@@ -832,6 +842,20 @@ export default {
         },
         FixChildrenRight(currentObj, treeStatus) {
             this.FixChildrenGeneric(currentObj, treeStatus, 'treeRight')
+        },
+        onProfileChange(type) {
+            if (!this.recordId && type === 'seller') this.applySellerDefaults()
+        },
+        async applySellerDefaults() {
+            await this.$nextTick()
+            if (this.form.type !== 'seller') return
+            for (const tree of [this.$refs.treeLeft, this.$refs.treeRight]) {
+                if (!tree) continue
+                for (const key of this.sellerDefaults) {
+                    if (tree.getNode(key)) tree.setChecked(key, true, false)
+                }
+            }
+            this.updateSelectAllState()
         },
         FixChildrenGeneric(currentObj, treeStatus, treeRef) {
             if (currentObj !== undefined) {
@@ -1083,10 +1107,11 @@ export default {
                                 }
                             });
                         });
-                        setTimeout(() => {
+                        this.$nextTick(() => {
                             if (this.$refs.treeLeft) this.$refs.treeLeft.setCheckedKeys(preSelecteds);
                             if (this.$refs.treeRight) this.$refs.treeRight.setCheckedKeys(preSelecteds);
-                        }, 1000);
+                            this.updateSelectAllState();
+                        });
 
                     });
 
@@ -1100,6 +1125,8 @@ export default {
                     if (this.$refs.treeLeft) this.$refs.treeLeft.setCheckedKeys([]);
                     if (this.$refs.treeRight) this.$refs.treeRight.setCheckedKeys([]);
                     this.modules = response.data.modules;
+                    this.sellerDefaults = response.data.seller_defaults || [];
+                    this.onProfileChange(this.form.type);
                     this.establishments = response.data.establishments;
                     this.zones = response.data.zones;
                     this.types = response.data.types;

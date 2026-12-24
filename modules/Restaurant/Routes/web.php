@@ -177,7 +177,8 @@ Route::prefix('restaurant')->middleware(['auth','check.email.verified'])->group(
         Route::get('opening_cash_check/{user_id}', 'CashController@opening_cash_check');
         Route::post('cash', 'CashController@store');
         Route::post('cash_document', 'CashController@cash_document');
-        Route::get('close/{cash}', 'CashController@close');
+        Route::get('close/{cash}/preview', 'CashController@previewClose');
+        Route::post('close/{cash}', 'CashController@close');
         Route::get('report/{cash}', 'CashController@report');
         Route::get('report', 'CashController@report_general');
         Route::get('record/{cash}', 'CashController@record');

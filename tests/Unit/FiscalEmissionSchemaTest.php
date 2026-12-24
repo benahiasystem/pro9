@@ -235,6 +235,11 @@ class FiscalEmissionSchemaTest extends TestCase
         // The archived contract covers 4,320 columns. These additions were
         // explicitly reviewed after the archive was created.
         $additions=[
+            'cash'=>[
+                'closing_origin'=>['varchar(16)',true,false], 'closed_by'=>['bigint',true,false],
+                'closed_by_name'=>['varchar(255)',true,false], 'closing_reason'=>['text',true,false],
+            ],
+            'cash_currency_balances'=>['counted'=>['numeric(30,12)',true,false], 'difference'=>['numeric(30,12)',true,false]],
             'configurations'=>['sales_documents_ves'=>['boolean',false,false,'true'], 'benahiacontable_enabled'=>['boolean',false,false,'false']],
             'sale_notes'=>['issuer_rif'=>['varchar(20)',true,false]],
             'payment_method_types'=>['available_for_change'=>['boolean',false,false,'false']],
@@ -328,7 +333,7 @@ class FiscalEmissionSchemaTest extends TestCase
                 }
             }
         }
-        self::assertSame(53,$extraColumns);
+        self::assertSame(59,$extraColumns);
         $keys=\App\Database\SchemaInspector::foreignKeys($db);
         $extraKeys=[
             'sale_note_change_note_fk'=>['sale_note_id','sale_notes'],

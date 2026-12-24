@@ -1536,7 +1536,8 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('account',Movement::row($payment->global_payment->fresh())['method']['collection_kind']);
         self::assertSame('0',CashLedger::report($cash)['balances_by_currency']['USD']['final_balance']);
         self::assertSame('0',CashLedger::report($cash)['balances_by_currency']['VES']['final_balance']);
-        $controller->close($cash->id);
+        $zeroCount = ['VES'=>'0','USD'=>'0'];
+        $controller->close(new \Illuminate\Http\Request(['expected'=>$zeroCount, 'counted'=>$zeroCount]), $cash->id);
         self::assertFalse((bool)$cash->fresh()->state);
     }
     public function test_full_subscription_edit_preserves_existing_orders_and_status(): void
@@ -3184,12 +3185,49 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(['cash','cash'],array_column(array_column($report['rows'],'method'),'collection_kind'));
         self::assertSame(['04','13'],array_column(array_column($report['rows'],'method'),'id'));
         self::assertSame(2,$db->table('global_payments')->count());
-        self::assertTrue(CashLedger::close($cash)['success']);
+        self::assertTrue(CashLedger::close($cash, ['expected'=>['VES'=>'100','USD'=>'5'], 'counted'=>['VES'=>'100','USD'=>'5']])['success']);
         $db->table('payment_method_types')->where('collection_kind','cash')->update(['is_active'=>0]);
         $zero=Cash::create(['user_id'=>$input['user_id'],'state'=>true,'date_opening'=>'2026-10-27','time_opening'=>'09:00:00','beginning_balance'=>'0']);
         $db->transaction(fn()=>CashLedger::open($zero,[]));
         self::assertSame(2,$db->table('cash_currency_balances')->where('cash_id',$zero->id)->count());
         self::assertSame(0,$db->table('cash_transactions')->where('cash_id',$zero->id)->count());
+    }
+
+    public function test_concurrent_cash_counts_preserve_the_first_closing(): void
+    {
+        [$db,,$input] = $this->bootHkaFixture(false);
+        $cash = Cash::create(['user_id'=>$input['user_id'],'state'=>true,'date_opening'=>'2026-10-26',
+            'time_opening'=>'09:00:00','beginning_balance'=>'0']);
+        $db->transaction(fn()=>CashLedger::open($cash, []));
+        $zero = ['VES'=>'0','USD'=>'0'];
+        $process = new \Symfony\Component\Process\Process([PHP_BINARY,__DIR__.'/fiscal_payment_concurrency_worker.php']);
+        $process->setInput(json_encode(['connection'=>$db->getConfig(),'operation'=>'cash-count-close',
+            'data'=>['cash_id'=>$cash->id,'expected'=>$zero,'counted'=>$zero]],JSON_THROW_ON_ERROR));
+        $db->beginTransaction();
+        try {
+            $first = CashLedger::close($cash, ['expected'=>$zero,'counted'=>['VES'=>'1','USD'=>'0'],'reason'=>'Sobrante']);
+            $process->start();
+            $deadline = microtime(true) + 30;
+            $control = $this->capsule->getConnection('control');
+            do {
+                if (preg_match('/LOCK_TEST_CONNECTION=(\d+)/',$process->getErrorOutput(),$match)) {
+                    $query = $control->selectOne('SELECT wait_event_type, query FROM pg_stat_activity WHERE pid = ?',[(int)$match[1]]);
+                    if (($query->wait_event_type ?? '') === 'Lock' && preg_match('/cash.*for update/i',$query->query)) break;
+                }
+                if (!$process->isRunning() || microtime(true)>$deadline) {
+                    self::fail('El segundo cierre no esperó el bloqueo de caja. '.$process->getErrorOutput().$process->getOutput());
+                }
+                usleep(10000);
+            } while (true);
+            $db->commit();
+            self::assertSame(0,$process->wait(),$process->getErrorOutput());
+            $second = json_decode(substr($process->getOutput(),strlen("READY\n")),true,512,JSON_THROW_ON_ERROR);
+            self::assertTrue($second['already_closed']);
+            self::assertSame($first['reconciliation'],$second['reconciliation']);
+        } finally {
+            if ($db->transactionLevel()) $db->rollBack();
+            if ($process->isRunning()) $process->stop();
+        }
     }
 
     public function test_cash_opening_rechecks_concurrent_method_deactivation(): void
@@ -10872,7 +10910,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('Partida en arreglo',$arrayWeb[0]['items'][0]['description']);
         self::assertSame('Partida en arreglo',$arrayMobile[0]['items'][0]['description']);
         // ######## FIN MONEDA DEL MEDIO DE COBRO ########
-        $closed=CashLedger::close($cash);
+        $closed=CashLedger::close($cash, ['expected'=>['VES'=>'120','USD'=>'13'], 'counted'=>['VES'=>'120','USD'=>'13']]);
         self::assertSame($report['balances_by_currency'],$closed['balances_by_currency']);
         self::assertSame('120',$cash->fresh()->final_balance);
         foreach (['VES'=>['120','4'],'USD'=>['13','4']] as $currency=>[$physical,$count]) {

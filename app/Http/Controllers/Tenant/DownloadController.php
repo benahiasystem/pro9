@@ -36,6 +36,9 @@ class DownloadController extends Controller
         $document_type = $model;
         $model = "App\\Models\\Tenant\\".ucfirst($model);
         $document = $model::where('external_id', $external_id)->first();
+        if ($document instanceof \App\Models\Tenant\SaleNote && auth()->user()?->type === 'seller') {
+            abort_unless((string) $document->user_id === (string) auth()->id(), 403);
+        }
 
         if (!$document) throw new Exception("El código {$external_id} es inválido, no se encontró documento relacionado");
 
@@ -160,6 +163,9 @@ class DownloadController extends Controller
         $model = "App\\Models\\Tenant\\".ucfirst($model);
 
         $document = $model::where('external_id', $external_id)->first();
+        if ($document instanceof \App\Models\Tenant\SaleNote && auth()->user()?->type === 'seller') {
+            abort_unless((string) $document->user_id === (string) auth()->id(), 403);
+        }
 
         if (!$document) {
             throw new Exception("El código {$external_id} es inválido, no se encontro documento relacionado");

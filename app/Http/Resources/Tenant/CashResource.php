@@ -14,7 +14,8 @@ class CashResource extends JsonResource
      */
     public function toArray($request)
     {
-            $balances=\App\Services\Payments\CashLedger::report($this->resource)['balances_by_currency'];
+            $report=\App\Services\Payments\CashLedger::report($this->resource);
+            $balances = $report['balances_by_currency'];
             return [
                 'id' => $this->id,
                 'user_id' => $this->user_id,
@@ -27,6 +28,7 @@ class CashResource extends JsonResource
                 'closed' => "{$this->date_closed} {$this->time_closed}",
                 // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
                 'report_version' => 2,
+                'reconciliation' => $report['reconciliation'],
                 'balances_by_currency' => $balances,
                 // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
                 'beginning_balance' => $balances['VES']['beginning_balance'],

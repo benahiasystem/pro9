@@ -20,7 +20,8 @@ class CashCollection extends ResourceCollection
         return $this->collection->transform(function($row, $key) {
 
             // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
-            $balances=\App\Services\Payments\CashLedger::report($row->resource)['balances_by_currency'];
+            $report=\App\Services\Payments\CashLedger::report($row->resource);
+            $balances = $report['balances_by_currency'];
             // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
             return [
                 'id' => $row->id,
@@ -34,6 +35,7 @@ class CashCollection extends ResourceCollection
                 'closed' => "{$row->date_closed} {$row->time_closed}",
                 // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
                 'report_version' => 2,
+                'reconciliation' => $report['reconciliation'],
                 'balances_by_currency' => $balances,
                 // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
                 'beginning_balance' => $balances['VES']['beginning_balance'],

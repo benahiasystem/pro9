@@ -29,7 +29,6 @@ use App\CoreFacturalo\Helpers\Template\ReportHelper;
 use Modules\CashReport\Services\Builders\ProductsBuilder;
 use Modules\CashReport\Services\CashReportRenderer;
 use Carbon\Carbon;
-use Modules\Restaurant\Models\RestaurantTable;
 use App\Models\Tenant\CashDocumentPayment;
 
 
@@ -41,6 +40,7 @@ use App\Models\Tenant\CashDocumentPayment;
  */
 class CashController extends Controller
 {
+    use \App\Http\Controllers\Tenant\ClosesCash;
 
     use FinanceTrait;
 
@@ -119,7 +119,7 @@ class CashController extends Controller
      */
     public function opening_cash_check($user_id)
     {
-        $cash = Cash::where([['user_id', $user_id],['state', true]])->first();
+        $cash = Cash::whereTypeUser()->where([['user_id', $user_id],['state', true]])->first();
         return compact('cash');
     }
 
@@ -134,7 +134,7 @@ class CashController extends Controller
      */
     public function record($id)
     {
-        $record = new CashResource(Cash::findOrFail($id));
+        $record = new CashResource(Cash::whereTypeUser()->findOrFail($id));
 
         return $record;
     }
@@ -231,24 +231,7 @@ class CashController extends Controller
     }
 
 
-    /**
-     *
-     * Usado en:
-     * CashController - App
-     *
-     * @param  int $id
-     * @return array
-     */
-    public function close($id)
-    {
-        // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
-        $cash=Cash::findOrFail($id);
-        if (RestaurantTable::where('status','notavailable')->exists()) return [
-            'success'=>false,'message'=>'No se puede cerrar caja, existen mesas abiertas.',
-        ];
-        return \App\Services\Payments\CashLedger::close($cash);
-        // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-    }
+
 
     /**
      *
@@ -283,10 +266,13 @@ class CashController extends Controller
         }
 
         $isDocument = $request->document_id !== null;
-        $documentModel = $isDocument ? Document::class : SaleNote::class;
         $documentField = $isDocument ? 'document_id' : 'sale_note_id';
 
-        $document = $documentModel::findOrFail((int) $request->$documentField);
+        if ($isDocument && $request->sale_note_id !== null) {
+            \App\Services\Payments\Classification::error('sale_note_id', 'Indique un solo comprobante.');
+        }
+        $document = $isDocument ? Document::findOrFail($request->document_id)
+            : SaleNote::whereTypeUser()->findOrFail($request->sale_note_id);
 
         $existingCashDocument = null;
         if ($requireExisting) {
@@ -351,6 +337,7 @@ class CashController extends Controller
         return DB::connection('tenant')->transaction(function() use($id) {
             $cash=Cash::whereKey($id)->lockForUpdate()->firstOrFail();
             \App\Services\Payments\CashLedger::authorize($cash);
+            if ($cash->closing_origin) abort(409, 'El cierre de caja debe conservarse.');
             $receipts=\Modules\Finance\Models\GlobalPayment::where('cash_session_id',$id);
             if ((clone $receipts)->where('payment_type','!=',CashTransaction::class)->exists() || $cash->cash_documents()->exists()) return ['success'=>false,'message'=>'La caja tiene movimientos o documentos relacionados.'];
             $receipts->delete();
@@ -368,6 +355,7 @@ class CashController extends Controller
 
     public function report_general()
     {
+        \App\Services\Payments\CashLedger::authorizeReports();
         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
         $sessions=Cash::whereTypeUser()->whereDate('date_opening',date('Y-m-d'))->get();
         $classified_sessions=[];

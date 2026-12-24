@@ -36,13 +36,16 @@ class PaymentClassificationTest extends TestCase
             $t->integer('bank_account_id')->nullable();$t->string('commission_percentage')->nullable();$t->string('minimum_commission')->nullable();
             foreach(['is_cash','is_credit'] as $f)$t->boolean($f)->default(false);$t->boolean('is_active')->default(true);
         });
+        $schema->create('restaurant_tables', fn(Blueprint $t) => $t->string('status'));
         $schema->create('cash',function(Blueprint $t) {
+            $t->boolean('apply_restaurant')->default(false);
+            $t->string('closing_origin')->nullable();$t->integer('closed_by')->nullable();$t->string('closed_by_name')->nullable();$t->text('closing_reason')->nullable();
             $t->increments('id');$t->integer('user_id');$t->boolean('state')->default(true);
             $t->date('date_opening')->nullable();$t->string('time_opening')->nullable();$t->date('date_closed')->nullable();$t->string('time_closed')->nullable();
             foreach(['beginning_balance','income','final_balance'] as $f)$t->string($f)->default('0');$t->json('calculation_snapshot')->nullable();$t->timestamps();
         });
         $schema->create('cash_transactions',function(Blueprint $t) { $t->increments('id');$t->integer('cash_id');$t->string('payment_method_type_id');$t->string('currency_type_id')->nullable();$t->string('date');$t->string('description');$t->string('payment');$t->json('calculation_snapshot')->nullable(); });
-        $schema->create('cash_currency_balances',function(Blueprint $t) { $t->integer('cash_id');$t->string('currency_type_id');foreach(['beginning_balance','income','egress','final_balance'] as $f)$t->string($f)->default('0');$t->json('calculation_snapshot');$t->primary(['cash_id','currency_type_id']); });
+        $schema->create('cash_currency_balances',function(Blueprint $t) { $t->integer('cash_id');$t->string('currency_type_id');$t->string('counted')->nullable();$t->string('difference')->nullable();foreach(['beginning_balance','income','egress','final_balance'] as $f)$t->string($f)->default('0');$t->json('calculation_snapshot');$t->primary(['cash_id','currency_type_id']); });
         $schema->create('banks',function(Blueprint $t) {$t->increments('id');$t->string('description');});
         $schema->create('bank_accounts',function(Blueprint $t) {$t->increments('id');$t->integer('bank_id')->nullable();$t->string('number')->nullable();$t->string('description')->nullable();$t->string('currency_type_id');$t->integer('status')->default(1);});
         $schema->create('income',function(Blueprint $t) {$t->increments('id');$t->integer('user_id');$t->string('currency_type_id');$t->string('exchange_rate_sale')->default('1');$t->string('state_type_id')->default('05');$t->integer('number')->default(1);$t->date('date_of_issue')->default('2026-10-26');});
@@ -204,6 +207,76 @@ class PaymentClassificationTest extends TestCase
         self::assertSame('50',Movement::row($physical)['amount']);
     }
 
+    public function test_restaurant_import_does_not_invent_a_physical_count(): void
+    {
+        DB::connection('tenant')->transaction(function () {
+            $cash = $this->cash();
+            $cash->apply_restaurant = true;
+            $cash->save();
+            CashLedger::open($cash, []);
+            $closed = CashLedger::closeImport($cash);
+            self::assertSame('import', $closed['reconciliation']['origin']);
+            self::assertSame('Sin arqueo', $closed['reconciliation']['status']);
+            self::assertSame([], $closed['reconciliation']['amounts']);
+            self::assertFalse((bool) $cash->state);
+        });
+    }
+
+    public function test_all_manual_channels_require_a_count_and_keep_retries_on_the_original_turn(): void
+    {
+        $actor = (new \App\Models\Tenant\User())->forceFill(['id'=>1, 'type'=>'admin', 'name'=>'Ana']);
+        $this->actingAs($actor);
+        foreach ([
+            \App\Http\Controllers\Tenant\CashController::class,
+            \App\Http\Controllers\Tenant\Api\CashController::class,
+            \Modules\Restaurant\Http\Controllers\CashController::class,
+            \Modules\MobileApp\Http\Controllers\Api\CashController::class,
+        ] as $index => $controller) {
+            $cash = $this->cash();
+            DB::connection('tenant')->transaction(fn () => CashLedger::open($cash, []));
+            $uri = '/test/closing/'.$index;
+            \Illuminate\Support\Facades\Route::get($uri.'/{cash}/preview', [$controller, 'previewClose']);
+            \Illuminate\Support\Facades\Route::post($uri.'/{cash}', [$controller, 'close']);
+            $url = $uri.'/'.$cash->id;
+            $expected = $this->getJson($url.'/preview')->assertOk()->json('expected');
+            self::assertSame(['VES'=>'0','USD'=>'0'], $expected);
+            $this->postJson($url, ['origin'=>'import'])->assertStatus(422);
+            $request = ['expected'=>$expected, 'counted'=>['VES'=>'10','USD'=>'0'], 'reason'=>'Sobrante'];
+            $this->postJson($url, $request)->assertOk()->assertJsonPath('reconciliation.name', 'Ana');
+            $next = $this->cash();
+            $this->postJson($url, ['reason'=>'Otro'])->assertOk()->assertJsonPath('reconciliation.reason', 'Sobrante');
+            self::assertTrue((bool) $next->fresh()->state);
+            $next->delete();
+        }
+    }
+
+    public function test_manual_count_requires_both_currencies_reason_and_current_expected_balance(): void
+    {
+        $cash = $this->cash();
+        DB::connection('tenant')->transaction(fn () => CashLedger::open($cash, []));
+        $zero = ['VES'=>'0', 'USD'=>'0'];
+        foreach ([[], ['VES'=>'0'], ['VES'=>'', 'USD'=>'0'], ['VES'=>'-1','USD'=>'0'],
+            ['VES'=>'1','USD'=>'0'], $zero + ['EUR'=>'0']] as $counted) {
+            try {
+                CashLedger::close($cash, ['expected'=>$zero, 'counted'=>$counted, 'reason'=>'  ']);
+                self::fail('El conteo inválido no debe cerrar la caja');
+            } catch (ValidationException $error) {
+                self::assertTrue((bool) $cash->fresh()->state);
+            }
+        }
+        $this->receipt('01','25','VES',$cash->id);
+        try {
+            CashLedger::close($cash, ['expected'=>$zero, 'counted'=>$zero]);
+            self::fail('La vista previa ya no coincide');
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $error) {
+            self::assertTrue((bool) $cash->fresh()->state);
+        }
+        $updated = ['VES'=>'25', 'USD'=>'0'];
+        $closed = CashLedger::close($cash, ['expected'=>$updated, 'counted'=>$updated]);
+        self::assertSame('Cuadrada', $closed['reconciliation']['status']);
+        self::assertSame('0', $closed['reconciliation']['amounts']['USD']['counted']);
+    }
+
     public function test_qa_cash_close_is_persisted_once_and_excludes_bank_receipt(): void
     {
         $cash = $this->cash();
@@ -215,7 +288,12 @@ class PaymentClassificationTest extends TestCase
         $this->receipt('10', '2.50', 'USD', $cash->id);
         $this->receipt('11', '200', 'VES', $bank->id);
 
-        self::assertTrue(CashLedger::close($cash)['success']);
+        $input = ['expected'=>['VES'=>'125','USD'=>'7.5'], 'counted'=>['VES'=>'124.9','USD'=>'8'], 'reason'=>'Vuelto'];
+        $result = CashLedger::close($cash, $input);
+        self::assertTrue($result['success']);
+        self::assertSame('-0.1', $result['reconciliation']['amounts']['VES']['difference']);
+        self::assertSame('0.5', $result['reconciliation']['amounts']['USD']['difference']);
+        self::assertSame($result['reconciliation'], CashLedger::report($cash)['reconciliation']);
         $closed = $cash->fresh();
         self::assertFalse((bool) $closed->state);
         self::assertNotEmpty($closed->date_closed);
@@ -223,7 +301,7 @@ class PaymentClassificationTest extends TestCase
         $rows = $db->table('cash_currency_balances')->where('cash_id', $cash->id)->orderBy('currency_type_id')->get();
         self::assertSame(['USD' => '7.5', 'VES' => '125'], $rows->pluck('final_balance', 'currency_type_id')->all());
 
-        self::assertSame(['success' => true, 'message' => 'Caja cerrada'], CashLedger::close($cash));
+        self::assertSame($result['reconciliation'], CashLedger::close($cash, [])['reconciliation']);
         self::assertSame($closed->getRawOriginal(), $cash->fresh()->getRawOriginal());
         self::assertSame(json_encode($rows), json_encode($db->table('cash_currency_balances')->where('cash_id', $cash->id)->orderBy('currency_type_id')->get()));
     }

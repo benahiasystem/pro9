@@ -9,6 +9,7 @@ use App\Http\Resources\Tenant\UserResource;
 use App\Models\Tenant\Catalogs\DocumentType;
 use App\Models\Tenant\Establishment;
 use App\Models\Tenant\Module;
+use App\Services\SellerPermissions;
 use App\Models\Tenant\Series;
 use App\Models\Tenant\User;
 use App\Models\Tenant\Configuration;
@@ -26,6 +27,14 @@ use Modules\Accounting\Services\{MembershipService, SecurityService, TenantAccou
 
 class UserController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            abort_unless($request->user()?->isAdmin(), 403);
+            return $next($request);
+        })->except('records');
+    }
+
     public function index()
     {
         return view('tenant.users.index');
@@ -58,6 +67,7 @@ class UserController extends Controller
                 'id' => "{$module->id}-{$level->id}",
                 'description' => $level->description,
                 'module_id' => $level->module_id,
+                'value' => $level->value,
                 'is_parent' => false,
             ]);
         }
@@ -67,7 +77,8 @@ class UserController extends Controller
         return $module;
     }
 
-    public function tables() {
+    private function permissionCatalog()
+    {
         /** @var User $user */
         $user = User::find(1);
         $modulesTenant = $user->getCurrentModuleByTenant()
@@ -79,7 +90,7 @@ class UserController extends Controller
                              ->toArray();
 
 
-        $modules = Module::with(['levels' => function ($query) use ($levelsTenant) {
+        return Module::with(['levels' => function ($query) use ($levelsTenant) {
             $query->whereIn('id', $levelsTenant);
         }])
                          ->orderBy('order_menu')
@@ -89,6 +100,12 @@ class UserController extends Controller
                          ->each(function ($module) {
                              return $this->prepareModules($module);
                          });
+    }
+
+    public function tables()
+    {
+        $modules = $this->permissionCatalog();
+        $seller_defaults = SellerPermissions::defaults($modules);
         $establishments = Establishment::orderBy('description')->get();
         $documents = DocumentType::OnlyAvaibleDocuments()->get();
         $series = Series::FilterEstablishment()->FilterDocumentType()->get();
@@ -107,29 +124,30 @@ class UserController extends Controller
         $book = app(TenantAccountingAccess::class)->managedBook(auth('web')->user());
         $benahiacontable = $book ? ['book' => $book->name, 'roles' => array_keys(Permissions::all()), 'mfa_required' => SecurityService::mfaRequired()] : null;
 
-        return compact('modules', 'establishments', 'types', 'documents', 'series', 'config_permission_to_edit_cpe','zones', 'identity_document_types', 'config_regex_password_user', 'benahiacontable');
+        return compact('modules', 'seller_defaults', 'establishments', 'types', 'documents', 'series', 'config_permission_to_edit_cpe','zones', 'identity_document_types', 'config_regex_password_user', 'benahiacontable');
     }
 
-    public function regenerateToken(User $user){
-        $data = [
-            'api_token'=>$user->api_token,
-            'success'=>false,
-            'message' => 'No puedes cambiar el token'
-        ];
-        if(auth()->user()->isAdmin()){
-            $user->updateToken()->push();
-            $data['api_token']=$user->api_token;
-            $data['success']=true;
-            $data['message']='Token cambiado';
-
-        }
-        return $data;
+    public function regenerateToken(User $user)
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+        $user->updateToken()->push();
+        return ['success'=>true, 'message'=>'Token cambiado', 'api_token'=>$user->api_token];
     }
-
 
     public function store(UserRequest $request)
     {
+        abort_unless(auth()->user()?->isAdmin(), 403);
         $id = $request->input('id');
+
+        if ($request->input('type') === 'seller') {
+            $selection = $request->validate([
+                'modules' => ['required','array','min:1'],
+                'modules.*' => ['integer','distinct'],
+                'levels' => ['present','array'],
+                'levels.*' => ['integer','distinct'],
+            ]);
+            SellerPermissions::validateSelection($this->permissionCatalog(), $selection['modules'], $selection['levels']);
+        }
 
         if ($id) {
             $response = (new UserControlHelper)->exceedLimitUsersForUpdate();
@@ -333,6 +351,9 @@ class UserController extends Controller
 
     public function records()
     {
+        if (!auth()->user()?->isAdmin()) {
+            return ['data'=>User::withoutEagerLoads()->get(['id','name'])->map->only(['id','name'])];
+        }
         $records = User::all();
 
         return new UserCollection($records);

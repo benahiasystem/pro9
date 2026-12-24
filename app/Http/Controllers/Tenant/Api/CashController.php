@@ -16,6 +16,7 @@ use App\Models\Tenant\CashDocumentPayment;
 
 class CashController extends Controller
 {
+    use \App\Http\Controllers\Tenant\ClosesCash;
 
     /**
      * web service para recibo de documentos junto con caja
@@ -60,7 +61,7 @@ class CashController extends Controller
 
     public function opening_cash_check($cash_id)
     {
-        $cash = Cash::where([['id', $cash_id],['state', true]])->first();
+        $cash = Cash::whereTypeUser()->where([['id', $cash_id],['state', true]])->first();
 
         return [
             'success' => ($cash)?true:false,
@@ -74,7 +75,7 @@ class CashController extends Controller
 
     public function cash_available()
     {
-        $cash = Cash::where('state', true)
+        $cash = Cash::whereTypeUser()->where('state', true)
             ->with('user')
             ->get()
             ->map(function($cash) {
@@ -91,14 +92,7 @@ class CashController extends Controller
         ];
     }
 
-    public function close()
-    {
-        // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
-        $cash=Cash::where('user_id',auth()->id())->where('state',true)->first();
-        if (!$cash) return ['success'=>false,'message'=>'Caja no encontrada'];
-        return \App\Services\Payments\CashLedger::close($cash);
-        // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-    }
+
 
 }
 

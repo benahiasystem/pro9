@@ -76,7 +76,7 @@
                 })
 
             this.initForm()
-
+            this.$emit("ready")
         },
         computed: {
             disableUser() {

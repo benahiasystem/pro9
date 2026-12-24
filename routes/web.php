@@ -31,7 +31,7 @@ if ($hostname) {
         Route::get('/exchange_rate/ecommence/{date}', 'Tenant\Api\ServiceController@exchangeRateTest');
 
         Route::get('sale-notes/print/{external_id}/{format?}', 'Tenant\SaleNoteController@toPrint');
-        Route::get('sale-notes/ticket/{id}/{format?}', 'Tenant\SaleNoteController@toTicket');
+        Route::get('sale-notes/ticket/{id}/{format?}', 'Tenant\SaleNoteController@toTicket')->middleware(['auth','locked.tenant']);
         Route::get('purchases/print/{external_id}/{format?}', 'Tenant\PurchaseController@toPrint');
 
         Route::get('quotations/print/{external_id}/{format?}', 'Tenant\QuotationController@toPrint');
@@ -780,7 +780,8 @@ if ($hostname) {
 
             Route::post('cash', 'Tenant\CashController@store');
             Route::post('cash/cash_document', 'Tenant\CashController@cash_document');
-            Route::get('cash/close/{cash}', 'Tenant\CashController@close');
+            Route::get('cash/close/{cash}/preview', 'Tenant\CashController@previewClose');
+            Route::post('cash/close/{cash}', 'Tenant\CashController@close');
             Route::get('cash/report', 'Tenant\CashController@report_general');
 
             Route::get('cash/record/{cash}', 'Tenant\CashController@record');

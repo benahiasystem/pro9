@@ -17,6 +17,7 @@ use App\Http\Requests\Tenant\CashRequest;
 
 class CashController extends Controller
 {
+    use \App\Http\Controllers\Tenant\ClosesCash;
 
 
     /**
@@ -136,17 +137,7 @@ class CashController extends Controller
     }
 
 
-    /**
-     *
-     * Cerrar caja, usa método del proceso por web
-     *
-     * @param  int $id
-     * @return array
-     */
-    public function close($id)
-    {
-        return app(CashControllerWeb::class)->close($id);
-    }
+
 
 
     /**

@@ -494,65 +494,10 @@ class User extends Authenticatable
      *
      * @return $this
      */
-    public function setModuleAndLevelModule($modules= [],
-$modules_levels = []){
-        $user_array = [
-            'user_id' => $this->id,
-
-        ];
-        /*** Estableciendo los modulos */
-        /** @var array $module_array */
-        $module_array = $modules;
-
-        $work = DB::connection('tenant')
-                  ->table('module_user')
-                  ->where($user_array);
-
-        $deletes = $work
-            ->whereNotIn('module_id',
- $module_array)
-            ->delete();
-        $total_modules = count($module_array);
-        for ($i = 0; $i < $total_modules; $i++) {
-            $item = (int)$module_array[$i];
-            $module_ = $work
-                ->where([
-                            'module_id' => $item,
-
-                        ])->first();
-            if (empty($module_)) {
-                $user_array['module_id'] = $item;
-                $work->insert($user_array);
-            }
-        }
-        unset($user_array['module_id']);
-
-        $levels_array =$modules_levels;
-
-        $work =DB::connection('tenant')
-                 ->table('module_level_user')
-                 ->where($user_array)
-        ;
-        $deletes = $work->whereNotIn('module_level_id',
- $levels_array)
-                        ->delete();
-
-        $total_modules_levels = count($levels_array);
-
-        for ($i = 0; $i < $total_modules_levels; $i++) {
-            $item = (int)$levels_array[$i];
-
-
-            $module_ = $work
-                ->where([
-                            'module_level_id' => $item,
-
-                        ])->first();
-            if (empty($module_)) {
-                $user_array['module_level_id'] = $item;
-                $work->insert($user_array);
-            }
-        }
+    public function setModuleAndLevelModule($modules = [], $modules_levels = [])
+    {
+        $this->modules()->sync($modules);
+        $this->levels()->sync($modules_levels);
         return $this;
     }
 

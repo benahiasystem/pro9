@@ -32,14 +32,52 @@ use Modules\Dashboard\Models\DashboardLayout;
  */
 class DashboardController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            abort_if($request->user()?->type === 'seller', 403);
+            return $next($request);
+        })->except('index');
+    }
+
+    private function sellerHome($user)
+    {
+        $modules = $user->modules()->pluck('value')->all();
+        $levels = $user->levels()->pluck('value')->all();
+        $has = fn($module, $level) => in_array($module, $modules, true) && in_array($level, $levels, true);
+        $canCash = $has('finance', 'cash');
+        $canSell = $has('documents', 'pos');
+        $canNotes = $has('documents', 'sale_notes');
+        $open = ($canSell || $canCash) && \App\Models\Tenant\Cash::where('user_id', $user->id)->where('state', true)->exists();
+        $needsCash = $canSell && !$open && !$canCash;
+        $actions = [];
+        if ($canCash) {
+            $actions[] = ['title'=>$open ? 'Ver mi caja' : 'Abrir mi caja', 'icon'=>'cash-register',
+                'description'=>$open ? 'Consultar mi turno actual' : 'Registrar el efectivo inicial',
+                'url'=>route('tenant.cash.index', $open ? [] : ['open'=>1])];
+        }
+        if ($canSell && !$needsCash) {
+            $actions[] = ['title'=>'Nueva venta', 'icon'=>'shopping-cart',
+                'description'=>$open ? 'Ir al punto de venta' : 'Abrir la caja antes de vender',
+                'url'=>$open ? route('tenant.pos.index') : route('tenant.cash.index', ['open'=>1])];
+        }
+        if ($canNotes) {
+            $actions[] = ['title'=>'Ver mis notas', 'icon'=>'receipt',
+                'description'=>'Consultar las notas que registré', 'url'=>route('tenant.sale_notes.index')];
+        }
+        if (!in_array('dashboard', $modules, true)) {
+            if ($actions) return redirect()->to($actions[0]['url']);
+            if ($has('persons', 'clients')) return redirect()->route('tenant.persons.index', ['type'=>'customers']);
+            if ($has('documents', 'list_document')) return redirect()->route('tenant.documents.index');
+        }
+        return view('dashboard::seller', compact('actions', 'open', 'canCash', 'needsCash'));
+    }
+
     public function index()
     {
-        // dd('aqui');
-        if(auth()->user()->type != 'admin' && !auth()->user()->searchModule('dashboard')){
-            return redirect()->route('tenant.documents.index');
-        } elseif (auth()->user()->type == 'admin' && !auth()->user()->searchModule('dashboard')) {
-            return redirect()->route('tenant.documents.index');
-        }
+        $user = auth()->user();
+        if ($user->type === 'seller') return $this->sellerHome($user);
+        if (!$user->searchModule('dashboard')) return redirect()->route('tenant.documents.index');
 
         $company = Company::select('fiscal_environment')->first();
         $company_environment  = $company->fiscal_environment;

@@ -89,6 +89,7 @@ class CashReportRenderer
         }
 
         \App\Services\Payments\CashLedger::authorize($cash);
+        \App\Services\Payments\CashLedger::authorizeReports();
 
         $options = $this->normalizeOptions($report, $options);
         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########

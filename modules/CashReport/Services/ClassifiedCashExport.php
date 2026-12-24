@@ -24,6 +24,12 @@ class ClassifiedCashExport extends GeneralFormatExport implements WithEvents
                     $records[]=['id'=>$section.':'.$id.':'.$field,'value'=>D::represent($value),'calculation_snapshot'=>D::snapshot(['value'=>$value])];
                 }
             }
+            foreach ($data['reconciliation']['amounts'] ?? [] as $currency => $row) {
+                foreach (['expected','counted','difference'] as $field) {
+                    $records[] = ['id'=>"reconciliation:$currency:$field", 'value'=>$row[$field],
+                        'calculation_snapshot'=>D::snapshot(['value'=>$row[$field]])];
+                }
+            }
             foreach (($this->data['documents'] ?? []) as $line) {
                 $fields = ['quantity','unit_value','sub_total','total'];
                 if (isset($line['calculation_snapshot']['values']['line_total'])) $fields[] = 'line_total';

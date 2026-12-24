@@ -29,6 +29,7 @@ class SaleNotePaymentController extends Controller
 
     public function records($sale_note_id)
     {
+        SaleNote::withoutEagerLoads()->whereTypeUser()->findOrFail($sale_note_id);
         // ######## INICIO CALCULOS EXACTOS SAB ########
         $records = SaleNotePayment::with(['global_payment.destination'=>fn($relation)=>$relation->morphWith([
             \App\Models\Tenant\BankAccount::class=>['bank'],
@@ -51,7 +52,7 @@ class SaleNotePaymentController extends Controller
     {
         // ######## INICIO CALCULOS EXACTOS SAB ########
         return \App\Support\Exact\ReadSnapshot::run(DB::connection('tenant'), function () use ($sale_note_id) {
-        $sale_note = SaleNote::withoutEagerLoads()->findOrFail($sale_note_id);
+        $sale_note = SaleNote::withoutEagerLoads()->whereTypeUser()->findOrFail($sale_note_id);
         $values = \App\Support\Exact\SaleNoteBalance::values($sale_note);
         $totals = \App\Support\Exact\SaleNoteBalance::transport($values);
 
@@ -83,7 +84,7 @@ class SaleNotePaymentController extends Controller
         DB::connection('tenant')->transaction(function () use ($id, $request) {
             // ######## INICIO CALCULOS EXACTOS SAB ########
             \App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
-            $sale_note = SaleNote::withoutEagerLoads()->lockForUpdate()->findOrFail($request->sale_note_id);
+            $sale_note = SaleNote::withoutEagerLoads()->whereTypeUser()->lockForUpdate()->findOrFail($request->sale_note_id);
             if ($sale_note->document_id || $sale_note->isVoidedOrRejected()) {
                 \App\Services\Fiscal\FiscalAmounts::error('sale_note_id', 'La nota ya no admite cobros.');
             }
@@ -133,7 +134,7 @@ class SaleNotePaymentController extends Controller
             $this->saveFiles($record, $request, 'sale_notes');
             $this->createCashDocumentPayment($record, false);
 
-            $sale_note = SaleNote::lockForUpdate()->findOrFail($request->sale_note_id);
+            $sale_note = SaleNote::whereTypeUser()->lockForUpdate()->findOrFail($request->sale_note_id);
 
             // ######## INICIO CALCULOS EXACTOS SAB ########
             $values = \App\Support\Exact\SaleNoteBalance::values($sale_note, true);
@@ -175,7 +176,7 @@ class SaleNotePaymentController extends Controller
         // ######## INICIO CALCULOS EXACTOS SAB ########
         $sale_note_id = DB::connection('tenant')->transaction(function () use ($id) {
             $ownerId = SaleNotePayment::withoutEagerLoads()->findOrFail($id)->sale_note_id;
-            $sale_note = SaleNote::withoutEagerLoads()->lockForUpdate()->findOrFail($ownerId);
+            $sale_note = SaleNote::withoutEagerLoads()->whereTypeUser()->lockForUpdate()->findOrFail($ownerId);
             $item = $sale_note->payments()->whereKey($id)->lockForUpdate()->firstOrFail();
             $item->cashDocumentPayments()->delete();
             $item->delete();
@@ -198,7 +199,7 @@ class SaleNotePaymentController extends Controller
     {
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         DB::connection('tenant')->transaction(function () use ($sale_note_id) {
-            $sale_note = SaleNote::withoutEagerLoads()->lockForUpdate()->findOrFail($sale_note_id);
+            $sale_note = SaleNote::withoutEagerLoads()->whereTypeUser()->lockForUpdate()->findOrFail($sale_note_id);
             $values = \App\Support\Exact\SaleNoteBalance::values($sale_note, true);
             $sale_note->total_canceled = $values['total_difference']->isZero();
             $sale_note->save();

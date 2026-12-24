@@ -9,7 +9,8 @@ class CashRequest extends FormRequest
 {
     public function authorize()
     {
-        return true;
+        $user = $this->user();
+        return $user && ($user->type === 'admin' || $user->searchLevel('cash'));
     }
 
     public function rules()

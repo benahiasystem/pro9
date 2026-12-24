@@ -6,7 +6,7 @@ if ($hostname)
 {
     Route::domain($hostname->fqdn)->group(function () {
 
-        Route::prefix('cash')->group(function () {
+        Route::middleware(['auth:api', 'locked.tenant'])->prefix('cash')->group(function () {
             Route::get('general-report/{cash}/{format?}', 'Api\CashController@generalReport');
             Route::get('product-report/{cash}', 'Api\CashController@productReport');
             Route::get('income-egress-report/{cash}', 'Api\CashController@incomeEgressReport');
@@ -83,7 +83,8 @@ if ($hostname)
                 Route::get('record/{id}', 'Api\CashController@record');
                 Route::delete('{id}', 'Api\CashController@destroy');
                 Route::post('', 'Api\CashController@store');
-                Route::get('close/{cash}', 'Api\CashController@close');
+                Route::get('close/{cash}/preview', 'Api\CashController@previewClose');
+                Route::post('close/{cash}', 'Api\CashController@close');
                 Route::post('email', 'Api\CashController@email');
                 Route::post('store-cash-document', 'Api\CashController@storeCashDocument');
                 // Route::get('general-report/{cash}/{format?}', 'Api\CashController@generalReport');
