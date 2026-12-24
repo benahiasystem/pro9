@@ -581,7 +581,8 @@
 
                 $entry = ExactDecimal::sum([$document_payment, $sale_note_payment, $quotation_payment, $contract_payment, $bankLoan, $income_payment, $technical_service_payment]);
                 $refund_payment = $this->getSumPayment($row->global_destination, \App\Models\Tenant\DocumentNoteRefund::class, $requestCurrencyTipeId);
-                $change_payment = $this->getSumPayment($row->global_destination, \App\Models\Tenant\DocumentChangeDisbursement::class, $requestCurrencyTipeId);
+                $change_payment = $this->getSumPayment($row->global_destination, \App\Models\Tenant\DocumentChangeDisbursement::class, $requestCurrencyTipeId)
+                    ->plus($this->getSumPayment($row->global_destination, \App\Models\Tenant\SaleNoteChangeLine::class, $requestCurrencyTipeId));
                 $egress = ExactDecimal::sum([$refund_payment, $expense_payment, $purchase_payment, $bankLoanPayment, $change_payment]);
                 $initial_balance = $row->exactValue('initial_balance');
                 $transfer_beween_account = ExactDecimal::of($transfer_beween_account);
@@ -627,7 +628,7 @@
                 $document_payment = $this->getSumByPMT($row->document_payments, true);
                 $sale_note_payment = $this->getSumByPMT($row->sale_note_payments);
                 $sale_note_change = ExactDecimal::sum($row->sale_note_payments->map(function ($receipt) {
-                    if (!($receipt->calculation_snapshot['cash_change_disbursement'] ?? false)
+                    if (isset($receipt->calculation_snapshot['change_plan']) || !($receipt->calculation_snapshot['cash_change_disbursement'] ?? false)
                         || $receipt->associated_record_payment->isVoidedOrRejected()) {
                         return ExactDecimal::of(0);
                     }
@@ -647,6 +648,12 @@
                 if (\Illuminate\Support\Facades\Schema::connection('tenant')->hasTable('document_change_disbursements')) {
                     $changes = \App\Models\Tenant\DocumentChangeDisbursement::where('payment_method_type_id', $row->id)->whereNull('reversed_at')->get();
                     $change_payment = ExactDecimal::sum($changes->map(fn ($change) => ExactDecimal::convert($change->exactValue('original_amount'), $change->currency_type_id, 'VES', $change->exchange_rate)));
+                }
+                // The receipt already includes its gross cash. Charge distributed change only to its actual methods.
+                if (\Illuminate\Support\Facades\Schema::connection('tenant')->hasTable('sale_note_change_lines')) {
+                    $lines = \App\Models\Tenant\SaleNoteChangeLine::with('associated_record_payment')->where('payment_method_type_id', $row->id)->get();
+                    $sale_note_change = $sale_note_change->plus(ExactDecimal::sum($lines->map(fn ($line) =>
+                        ExactDecimal::convert($line->cash_received_amount, $line->currency_type_id, 'VES', $line->exchange_rate))));
                 }
                 $egress = $purchase_payment->plus($change_payment)->plus($sale_note_change);
                 $entry = ExactDecimal::sum([$document_payment,$sale_note_payment,$quotation_payment,$contract_payment,$income_payment,$technical_service_payment]);
@@ -688,6 +695,10 @@
         public function getSumByPMT($records, $include_credit_notes = false)
         {
             return ExactDecimal::sum($records->map(function ($row) use ($include_credit_notes) {
+                if ($row instanceof SaleNotePayment && isset($row->calculation_snapshot['change_plan'])) {
+                    if ($row->associated_record_payment->isVoidedOrRejected()) return ExactDecimal::of(0);
+                    return ExactDecimal::convert($row->exactValue('total_tendered'), $row->currency_type_id, 'VES', $row->exchange_rate);
+                }
                 if ($row instanceof DocumentPayment) {
                     if ($row->reversed_at) return ExactDecimal::of(0);
                     $received = ExactDecimal::of($row->cash_received_amount);

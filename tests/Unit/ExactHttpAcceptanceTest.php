@@ -9,6 +9,120 @@ class ExactHttpAcceptanceTest extends TestCase
 {
     public function test_production_kernel_routes_and_api_authentication_run_against_disposable_postgresql(): void
     {
+        $this->runHttpAcceptance();
+    }
+
+    public function test_web_sale_note_total_tendered_keeps_net_igtf_and_change(): void
+    {
+        $this->runHttpAcceptance(function ($db, callable $get, array $input) {
+            $db->table('cash')->insert(['user_id'=>$input['user_id'],'date_opening'=>'2026-10-19','time_opening'=>'12:00:00','state'=>true]);
+            $db->table('payment_method_types')->where('id','10')->update(['is_active'=>1]);
+            $noteSeries = $db->table('series')->where('document_type_id','80')->where('establishment_id',$input['establishment_id'])->value('id');
+            // A web sale note collects the tax inside the tender, including when the note is in VES.
+            $company = \App\Models\Tenant\Company::firstOrFail();
+            $company->forceFill(['igtf_enabled'=>true,'igtf_rate'=>'3'])->save();
+            \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
+            $cashNote = array_replace($input, ['id'=>null, 'series_id'=>$noteSeries, 'document_type_id'=>'80',
+                'prefix'=>'NV', 'currency_type_id'=>'VES', 'exchange_rate_sale'=>'100', 'payment_condition_id'=>'01',
+                'fee'=>[], 'payments'=>[['date_of_payment'=>'2026-10-26', 'payment_method_type_id'=>'10',
+                    'payment_destination_id'=>'cash', 'currency_type_id'=>'USD', 'exchange_rate'=>'100',
+                    'original_amount'=>'110', 'payment'=>'11000', 'tendered_amount'=>'110', 'quoted_tax_amount'=>'3']]]);
+            $cashNote['items'][0] = array_replace($cashNote['items'][0], ['quantity'=>'1','unit_price'=>'10000','affectation_igv_type_id'=>'20']);
+            $counts = static fn () => array_map(fn ($table) => $db->table($table)->count(),
+                ['sale_notes', 'sale_note_payments', 'global_payments']);
+            $beforeCash = $counts();
+            foreach ([['3','2.99'], ['4','3']] as [$rate, $quoted]) {
+                $db->table('companies')->update(['igtf_rate'=>$rate]);
+                $cashNote['payments'][0]['quoted_tax_amount'] = $quoted;
+                [$status,$body] = $get('/sale-notes',true,$cashNote);
+                self::assertSame(200,$status,substr($body,0,1500));
+                self::assertFalse(json_decode($body,true)['success'],$body);
+                self::assertStringContainsString('IGTF',$body,$body);
+                self::assertSame($beforeCash,$counts());
+            }
+            $db->table('companies')->update(['igtf_rate'=>'3']);
+            [$status,$body] = $get('/sale-notes',true,$cashNote);
+            self::assertSame(200,$status,substr($body,0,1500));
+            self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
+            $savedNote = \App\Models\Tenant\SaleNote::findOrFail(json_decode($body,true)['data']['id']);
+            $receipt = $savedNote->payments()->sole();
+            self::assertTrue($savedNote->exactValue('total')->isEqualTo('10000'));
+            self::assertTrue($receipt->exactValue('original_amount')->isEqualTo('100'));
+            self::assertTrue($receipt->exactValue('tax_amount')->isEqualTo('3'));
+            self::assertTrue($receipt->exactValue('received_change')->isEqualTo('7'));
+            self::assertTrue(\App\Support\Exact\SaleNoteBalance::values($savedNote)['total_difference']->isZero());
+            self::assertSame(array_map(fn ($n) => $n+1,$beforeCash),$counts());
+            $movement = \App\Services\Payments\Movement::row($receipt->global_payment);
+            self::assertTrue(\App\Support\Exact\Decimal::of($movement['amount'])->isEqualTo('103'));
+
+            // Mixed change must cover USD 7.00 without charging tax on the money returned.
+            $cashNote['payments'][0]['change_disbursements'] = [
+                ['payment_method_type_id'=>'10', 'amount'=>'2.00'],
+                ['payment_method_type_id'=>'01', 'amount'=>'499.00'],
+            ];
+            $balances = static function () {
+                $finance = new class { use \Modules\Finance\Traits\FinanceTrait; };
+                $methods = \App\Models\Tenant\PaymentMethodType::whereIn('id', ['01', '10'])->get();
+                return $finance->getRecordsByPaymentMethodTypes($methods)->keyBy('id')->map(fn ($record) =>
+                    \App\Support\Exact\Decimal::readRequired($record, 'balance'));
+            };
+            $initialBalances = $balances();
+            $beforeSplit = $counts();
+            [$status,$body] = $get('/sale-notes',true,$cashNote);
+            self::assertFalse(json_decode($body,true)['success'] ?? false, $body);
+            self::assertStringContainsString('vuelto', $body);
+            self::assertSame($beforeSplit, $counts());
+            $cashNote['payments'][0]['change_disbursements'][1]['amount'] = '500.00';
+            [$status,$body] = $get('/sale-notes',true,$cashNote);
+            self::assertSame(200,$status,$body);
+            self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
+            $split = \App\Models\Tenant\SaleNote::findOrFail(json_decode($body,true)['data']['id']);
+            $payment = $split->payments()->sole();
+            self::assertTrue($payment->exactValue('tax_amount')->isEqualTo('3'));
+            self::assertTrue(\App\Support\Exact\SaleNoteBalance::values($split)['total_difference']->isZero());
+            $income = \App\Services\Payments\Movement::row($payment->global_payment);
+            self::assertSame(['income','USD','110','3'], [$income['direction'],$income['currency_type_id'],$income['amount'],$income['tax']]);
+            $lines = $payment->change_disbursements()->orderBy('position')->get();
+            self::assertCount(2, $lines);
+            $outflows = $lines->map(fn ($line) => $line->global_payment);
+            foreach ($outflows as $index => $movement) {
+                $data = \App\Services\Payments\Movement::row($movement);
+                self::assertSame(['egress', $index ? 'VES' : 'USD', $index ? '500' : '2', '0', $income['cash_session_id']],
+                    [$data['direction'],$data['currency_type_id'],$data['amount'],$data['tax'],$data['cash_session_id']]);
+            }
+            self::assertSame($beforeSplit[2]+3, $counts()[2]);
+            $current = $balances();
+            self::assertTrue($current['10']->minus($initialBalances['10'])->isEqualTo('10800'));
+            self::assertTrue($current['01']->minus($initialBalances['01'])->isEqualTo('-500'));
+            self::assertSame('11000', $payment->getRowIncomeSummaryPayment()['payment_for_calculate']);
+            self::assertSame('-500', $lines[1]->getRowIncomeSummaryPayment()['payment_for_calculate']);
+            $db->transaction(fn () => $payment->delete());
+            foreach ($outflows as $outflow) self::assertNull(\App\Services\Payments\Movement::row($outflow->fresh()));
+            self::assertSame(0,$payment->change_disbursements()->count());
+
+            $account = \App\Models\Tenant\BankAccount::create(['bank_id'=>$db->table('banks')->value('id'),
+                'description'=>'Vuelto VES', 'number'=>'DEV-VES', 'currency_type_id'=>'VES', 'initial_balance'=>'0',
+                'status'=>1, 'establishment_id'=>$input['establishment_id']]);
+            $db->table('payment_method_types')->where('id','11')->update(['collection_kind'=>'account',
+                'currency_type_id'=>'VES','is_active'=>true,'available_for_change'=>true,'bank_account_id'=>$account->id]);
+            $cashNote['payments'][0]['change_disbursements'][1] = ['payment_method_type_id'=>'11','amount'=>'500.00','reference'=>'REF-1'];
+            [$status,$body] = $get('/sale-notes',true,$cashNote);
+            self::assertSame(200,$status,$body);
+            self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
+            $mixed = \App\Models\Tenant\SaleNote::findOrFail(json_decode($body,true)['data']['id']);
+            $bankLine = $mixed->payments()->sole()->change_disbursements()->where('position',1)->sole();
+            self::assertSame('REF-1',$bankLine->reference);
+            $bankMovement = \App\Services\Payments\Movement::row($bankLine->global_payment);
+            self::assertSame(['egress','account','500',(int)$account->id],
+                [$bankMovement['direction'],$bankMovement['method']['collection_kind'],$bankMovement['amount'],(int)$bankMovement['destination_id']]);
+            $mixed->state_type_id = '11';
+            $mixed->save();
+            self::assertNull(\App\Services\Payments\Movement::row($bankLine->global_payment->fresh()));
+        });
+    }
+
+    private function runHttpAcceptance(?callable $scenario = null): void
+    {
         if (getenv('SAB_POSTGRES_TESTS') !== '1') $this->markTestSkipped('Requiere PostgreSQL temporal aislado.');
         $vesDocumentsOnly = getenv('SAB_TEST_DOCUMENTS_VES_ONLY') === '1';
         $fixture=new class extends FiscalEmissionSchemaTest {
@@ -106,6 +220,10 @@ class ExactHttpAcceptanceTest extends TestCase
                 if ($body===false) throw new \RuntimeException($error);
                 return [$code,$body,$headers];
             };
+            if ($scenario) {
+                $scenario($db, $get, $input);
+                return;
+            }
             [$code,$body,$headers]=$get('/api/company');
             self::assertSame(200,$code,substr($body,0,3500));
             self::assertStringContainsString('Test fiscal',$body);

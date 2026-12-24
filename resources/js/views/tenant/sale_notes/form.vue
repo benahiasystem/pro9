@@ -1310,103 +1310,176 @@
                                 </div>
                                 <!-- descuentos -->
 
-                                <p
-                                    class="text-end"
-                                    v-if="form.total_exportation > 0"
-                                >
-                                    OP.EXPORTACIÓN: {{ currency_type.symbol }}
-                                    {{ form.total_exportation }}
-                                </p>
-                                <p
-                                    class="text-end"
-                                    v-if="form.total_free > 0"
-                                >
-                                    OP.GRATUITAS: {{ currency_type.symbol }}
-                                    {{ form.total_free }}
-                                </p>
-                                <p
-                                    class="text-end"
-                                    v-if="form.total_unaffected > 0"
-                                >
-                                    Total no sujeto: {{ currency_type.symbol }}
-                                    {{ form.total_unaffected }}
-                                </p>
-                                <p
-                                    class="text-end"
-                                    v-if="form.total_exonerated > 0"
-                                >
-                                    Total exento: {{ currency_type.symbol }}
-                                    {{ form.total_exonerated }}
-                                </p>
-                                <p
-                                    class="text-end"
-                                    v-if="form.total_taxed > 0"
-                                >
-                                    Base imponible: {{ currency_type.symbol }}
-                                    {{ displayUnitPrice(form, 'total_taxed') }}
-                                </p>
-                                <p class="text-end" v-if="form.total_igv > 0">
-                                    <!-- ########## INICIO CAMBIO IGV A IVA -->
-                                    IVA: {{ currency_type.symbol }}
-                                    <!-- ######### FIN CAMBIO IGV A IVA -->
-                                    {{ displayUnitPrice(form, 'total_igv') }}
-                                </p>
-                                <p
-                                    class="text-end"
-                                    v-if="form.total_discount > 0"
-                                >
-                                    DESCUENTOS TOTALES:
-                                    {{ currency_type.symbol }}
-                                    {{ form.total_discount }}
-                                </p>
+                                <template v-if="!creatingNote">
+                                    <p
+                                        class="text-end"
+                                        v-if="form.total_exportation > 0"
+                                    >
+                                        OP.EXPORTACIÓN: {{ currency_type.symbol }}
+                                        {{ form.total_exportation }}
+                                    </p>
+                                    <p
+                                        class="text-end"
+                                        v-if="form.total_free > 0"
+                                    >
+                                        OP.GRATUITAS: {{ currency_type.symbol }}
+                                        {{ form.total_free }}
+                                    </p>
+                                    <p
+                                        class="text-end"
+                                        v-if="form.total_unaffected > 0"
+                                    >
+                                        Total no sujeto: {{ currency_type.symbol }}
+                                        {{ form.total_unaffected }}
+                                    </p>
+                                    <p
+                                        class="text-end"
+                                        v-if="form.total_exonerated > 0"
+                                    >
+                                        Total exento: {{ currency_type.symbol }}
+                                        {{ form.total_exonerated }}
+                                    </p>
+                                    <p
+                                        class="text-end"
+                                        v-if="form.total_taxed > 0"
+                                    >
+                                        Base imponible: {{ currency_type.symbol }}
+                                        {{ displayUnitPrice(form, 'total_taxed') }}
+                                    </p>
+                                    <p class="text-end" v-if="form.total_igv > 0">
+                                        <!-- ########## INICIO CAMBIO IGV A IVA -->
+                                        IVA: {{ currency_type.symbol }}
+                                        <!-- ######### FIN CAMBIO IGV A IVA -->
+                                        {{ displayUnitPrice(form, 'total_igv') }}
+                                    </p>
+                                    <p
+                                        class="text-end"
+                                        v-if="form.total_discount > 0"
+                                    >
+                                        DESCUENTOS TOTALES:
+                                        {{ currency_type.symbol }}
+                                        {{ form.total_discount }}
+                                    </p>
 
-                                <div class="row mt-1" v-if="form.total > 0">
-                                    <div class="col-8 col-md-10 float-end mt-1">
-                                        <label class="float-end control-label"
-                                            >OTROS CARGOS:
-                                        </label>
-                                    </div>
-                                    <div class="col-4 col-md-2 float-end">
-                                        <div class="form-group">
-                                            <table>
-                                                <tr>
-                                                    <td>
-                                                        {{
-                                                            currency_type.symbol
-                                                        }}
-                                                    </td>
-                                                    <td>
-                                                        <el-input-number
-                                                            v-model="
-                                                                total_global_charge
-                                                            "
-                                                            :disabled="
-                                                                config.active_allowance_charge ==
-                                                                true
-                                                                    ? true
-                                                                    : false
-                                                            "
-                                                            :min="0"
-                                                            class="input-custom ml-2"
-                                                            controls-position="right"
-                                                            @change="
-                                                                calculateTotal
-                                                            "
-                                                        >
-                                                        </el-input-number>
-                                                    </td>
-                                                </tr>
-                                            </table>
+                                    <div class="row mt-1" v-if="form.total > 0">
+                                        <div class="col-8 col-md-10 float-end mt-1">
+                                            <label class="float-end control-label"
+                                                >OTROS CARGOS:
+                                            </label>
+                                        </div>
+                                        <div class="col-4 col-md-2 float-end">
+                                            <div class="form-group">
+                                                <table>
+                                                    <tr>
+                                                        <td>
+                                                            {{
+                                                                currency_type.symbol
+                                                            }}
+                                                        </td>
+                                                        <td>
+                                                            <el-input-number
+                                                                v-model="
+                                                                    total_global_charge
+                                                                "
+                                                                :disabled="
+                                                                    config.active_allowance_charge ==
+                                                                    true
+                                                                        ? true
+                                                                        : false
+                                                                "
+                                                                :min="0"
+                                                                class="input-custom ml-2"
+                                                                controls-position="right"
+                                                                @change="
+                                                                    calculateTotal
+                                                                "
+                                                            >
+                                                            </el-input-number>
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
 
-                                <h3 class="text-end" v-if="form.total > 0">
-                                    <b>TOTAL A PAGAR: </b
-                                    >{{ currency_type.symbol }} {{ form.total }}
-                                </h3>
-                                <h5 class="text-end" v-if="form.total > 0">
-                                    CONDICIÓN DE PAGO:
+                                    <h3 class="text-end" v-if="form.total > 0">
+                                        <b>TOTAL A PAGAR: </b
+                                        >{{ currency_type.symbol }} {{ form.total }}
+                                    </h3>
+                                </template>
+                            </div>
+                            <div :class="creatingNote ? 'col-lg-7 col-12 ms-auto' : 'col-md-12'">
+                                <table v-if="creatingNote && form.total > 0" class="table table-sm text-end note-totals" aria-label="Totales de la nota de venta">
+                                    <tbody>
+                                        <tr v-if="form.total_exportation > 0">
+                                            <td>Exportación (IVA 0 %):</td>
+                                            <td>{{ currency_type.symbol }} {{ form.total_exportation }}</td>
+                                        </tr>
+                                        <tr v-if="form.total_free > 0">
+                                            <td>Op. gratuitas:</td>
+                                            <td>{{ currency_type.symbol }} {{ form.total_free }}</td>
+                                        </tr>
+                                        <tr v-if="form.total_unaffected > 0">
+                                            <td>Total no sujeto:</td>
+                                            <td>{{ currency_type.symbol }} {{ form.total_unaffected }}</td>
+                                        </tr>
+                                        <tr v-if="form.total_exonerated > 0">
+                                            <td>Total exento:</td>
+                                            <td>{{ currency_type.symbol }} {{ form.total_exonerated }}</td>
+                                        </tr>
+                                        <tr v-if="form.total_taxed > 0">
+                                            <td>Base imponible:</td>
+                                            <td>{{ currency_type.symbol }} {{ displayUnitPrice(form, 'total_taxed') }}</td>
+                                        </tr>
+                                        <tr v-if="form.total_igv > 0">
+                                            <td>IVA:</td>
+                                            <td>{{ currency_type.symbol }} {{ displayUnitPrice(form, 'total_igv') }}</td>
+                                        </tr>
+                                        <tr v-if="form.total_discount > 0">
+                                            <td>Descuentos totales:</td>
+                                            <td>{{ currency_type.symbol }} {{ form.total_discount }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Otros cargos:</td>
+                                            <td>
+                                                {{ currency_type.symbol }}
+                                                <el-input-number v-model="total_global_charge" style="width: 173px; max-width: 100%" :disabled="config.active_allowance_charge == true"
+                                                    :min="0" class="input-custom" controls-position="right" @change="calculateTotal" />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Total de la venta:</strong></td>
+                                            <td>{{ currency_type.symbol }} {{ form.total }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>IGTF:</strong></td>
+                                            <td><template v-if="noteTotals">{{ currency_type.symbol }} {{ noteTotals.igtf }}</template><template v-else>—</template></td>
+                                        </tr>
+                                        <tr class="note-total-due">
+                                            <td><strong>Total a pagar:</strong></td>
+                                            <td><template v-if="noteTotals">{{ currency_type.symbol }} {{ noteTotals.payable }}</template><template v-else>—</template></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Vuelto:</strong></td>
+                                            <td>
+                                                <span v-if="noteTotals">{{ noteTotals.change }} {{ form.currency_type_id }} ⇄ {{ noteTotals.equivalent }}</span>
+                                                <span v-else>—</span>
+                                            <span v-for="entry in noteChangeReceipts" :key="entry.row.draftKey || entry.index"
+                                                      :class="{ 'd-block': noteChangeReceipts.length > 1 }">
+                                                    <small v-if="noteChangeReceipts.length > 1">Pago {{ entry.index + 1 }}: {{ entry.payment.change }} {{ entry.payment.currency_type_id }}</small>
+                                                    <change-disbursement-selector
+                                                        :receipt="entry.payment" :lines="entry.row.change_disbursements || null"
+                                                        :methods="payment_method_types" :destinations="payment_destinations"
+                                                        :establishment-id="form.establishment_id" :disabled="loading_submit"
+                                                        @apply="$set(entry.row, 'change_disbursements', $event)"
+                                                        @clear="$delete(entry.row, 'change_disbursements')" />
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <h5 v-if="form.total > 0" :class="creatingNote ? 'note-payment-condition mb-0' : 'text-end'">
+                                    <span>CONDICIÓN DE PAGO:</span>
                                     <el-select
                                         v-model="
                                             form.payment_condition_id
@@ -1679,13 +1752,22 @@
                                             v-if="
                                                 !is_receivable
                                             "
-                                            class="commercial-payment-section mt-4"
+                                            class="mt-4"
+                                            :class="creatingNote ? 'note-payment' : 'commercial-payment-section'"
                                         >
-                                            <h4>Pagos</h4>
-                                            <div class="table-responsive">
+                                            <h4 v-if="!creatingNote">Pagos</h4>
+                                            <div class="table-responsive" :class="{ payment: creatingNote }">
 <table
-                                                class="text-start table commercial-payment-table" aria-label="Pagos de la nota de venta"
+                                                class="text-start table commercial-payment-table" :class="{ 'payment-method': creatingNote }" aria-label="Pagos de la nota de venta"
                                             >
+                                                <colgroup v-if="creatingNote">
+                                                    <col v-if="showLoadVoucher" style="width: 55px">
+                                                    <col style="width: 180px">
+                                                    <col v-if="enabled_payments">
+                                                    <col v-if="enabled_payments">
+                                                    <col v-if="enabled_payments">
+                                                    <col v-if="enabled_payments" style="width: 40px">
+                                                </colgroup>
                                                 <thead>
                                                     <tr>
                                                         <template
@@ -1918,8 +2000,26 @@
                                                             </td>
                                                             <td>
                                                                 <span v-if="isRecordedReceipt(row)">{{ row.payment }} {{ form.currency_type_id }}</span>
-                                            <receipt-currency-fields principal-input :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" direct-receipt @received-edited="markDraftPaymentEdited" />
-                                            <sale-note-igtf :row="row" :methods="payment_method_types" :rows="form.payments" :currency="form.currency_type_id" :rate="form.exchange_rate_sale" :due="form.total_payable || form.total" />
+                                                                <el-popover v-if="creatingNote && !isRecordedReceipt(row)" placement="top" trigger="hover"
+                                                                            :disabled="!noteTender || !noteTender.rows || !noteTender.rows[index]">
+                                                                    <div v-if="noteTender && noteTender.rows && noteTender.rows[index]" class="text-start">
+                                                                        <div>Aplicado {{ form.currency_type_id }} {{ noteTender.rows[index].payment }}</div>
+                                                                        <div>IGTF {{ row.currency_type_id }} {{ noteTender.rows[index].tax_amount }}</div>
+                                                                        <div>Vuelto {{ row.currency_type_id }} {{ noteTender.rows[index].change }}</div>
+                                                                        <div v-if="noteTender.adjustment !== '0.00'">
+                                                                            Ajuste de liquidación {{ form.currency_type_id }} {{ noteTender.adjustment }}
+                                                                        </div>
+                                                                        <div>Total con IGTF <strong>{{ form.currency_type_id }} {{ noteTender.totalToCollect }}</strong></div>
+                                                                        <div v-for="(amount, currency) in noteTender.quote.received_by_currency" :key="currency">
+                                                                            Total a cobrar <strong>{{ currency }} {{ amount }}</strong>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div slot="reference">
+                                                                        <receipt-currency-fields compact hide-applied-amount :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" direct-receipt @received-edited="markDraftPaymentEdited" />
+                                                                    </div>
+                                                                </el-popover>
+                                                                <receipt-currency-fields v-else principal-input :row="row" :methods="payment_method_types" :document-currency="form.currency_type_id" :document-rate="form.exchange_rate_sale" direct-receipt @received-edited="markDraftPaymentEdited" />
+                                                                <sale-note-igtf v-if="!creatingNote" :row="row" :methods="payment_method_types" :rows="form.payments" :currency="form.currency_type_id" :rate="form.exchange_rate_sale" :due="form.total_payable || form.total" />
                                                             </td>
 
                                                             <td
@@ -1946,32 +2046,33 @@
                                                         <td
                                                             :colspan="(showLoadVoucher ? 1 : 0) + (enabled_payments ? 5 : 1)"
                                                         >
-                                                            <label
-                                                                class="control-label"
-                                                            >
-                                                                <a
-                                                                    class=""
-                                                                    href="#"
-                                                                    @click.prevent="
-                                                                        clickAddPayment
-                                                                    "
-                                                                    ><i
-                                                                        class="fa fa-plus font-weight-bold text-info"
-                                                                    ></i>
-                                                                    <span
-                                                                        >Agregar
-                                                                        pago</span
-                                                                    ></a
-                                                                >
-                                                            </label>
+                                                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                                                <label class="control-label">
+                                                                    <a href="#" @click.prevent="clickAddPayment">
+                                                                        <i class="fa fa-plus font-weight-bold text-info"></i>
+                                                                        <span>Agregar pago</span>
+                                                                    </a>
+                                                                </label>
+                                                                <div v-if="creatingNote" class="note-payment-progress" aria-live="polite">
+                                                                    <span>Pagado <strong>{{ paymentDisplay(draftPaymentSummary.paid) }}</strong></span>
+                                                                    <span aria-hidden="true">·</span>
+                                                                    <span class="text-danger">Falta <strong>{{ paymentDisplay(draftPaymentSummary.missing) }}</strong></span>
+                                                                </div>
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                 </tbody>
                                             </table>
                                             </div>
                                             <div class="text-end" aria-live="polite">
-                                                <span>Pagado <strong>{{ draftPaymentSummary.paid }}</strong></span>
-                                                <span class="ms-2 text-danger">Falta <strong>{{ draftPaymentSummary.missing }}</strong></span>
+                                                <div v-if="noteTender && noteTender.error" class="text-danger" role="alert">
+                                                    {{ noteTender.error }}
+                                                    <button v-if="tenderError" type="button" class="btn btn-link" @click="refreshTenderContext">Reintentar</button>
+                                                </div>
+                                                <template v-if="!creatingNote">
+                                                    <span>Pagado <strong>{{ draftPaymentSummary.paid }}</strong></span>
+                                                    <span class="ms-2 text-danger">Falta <strong>{{ draftPaymentSummary.missing }}</strong></span>
+                                                </template>
                                             </div>
                                         </div>
                             </div>
@@ -2215,11 +2316,13 @@ import { editableRowItems } from "@mixins/editable-row-items";
 import ItemSearchQuickSale from "@components/items/ItemSearchQuickSale.vue";
 import PackItemDescription from "@components/items/PackItemDescription.vue";
 import ConsignedForm from './partials/consigned.vue';
+import ChangeDisbursementSelector from '../documents/partials/change_disbursement.vue';
 import SaleNoteIgtf from '@components/SaleNoteIgtf.vue';
 import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue';
 import {paymentValidationMessage, defaultCashForCurrency, isRecordedReceipt} from '@helpers/payment-classification';
 
 // ######## INICIO SECCION COMPARTIDA DE PAGOS ########
+import saleNoteTender from '../../../mixins/sale-note-tender'
 import commercialDraftPayments from '@mixins/commercial-draft-payments'
 
 // ######## FIN SECCION COMPARTIDA DE PAGOS ########
@@ -2227,7 +2330,7 @@ export default {
     props: ["id", "typeUser", "configuration", "authUser"],
     components: {
         SaleNotesFormItem,
-        SaleNoteIgtf, ReceiptCurrencyFields,
+        ChangeDisbursementSelector, SaleNoteIgtf, ReceiptCurrencyFields,
         PersonForm,
         SaleNotesOptions,
         CustomFieldsRenderer,
@@ -2238,7 +2341,7 @@ export default {
         ConsignedForm
     },
     draftPaymentTarget: "total_payable",
-    mixins: [commercialDraftPayments, functions, exchangeRate, editableRowItems, fnItemSearchQuickSale],
+    mixins: [commercialDraftPayments, saleNoteTender, functions, exchangeRate, editableRowItems, fnItemSearchQuickSale],
     computed: {
         // ######## INICIO MONEDA DOCUMENTAL DE VENTAS ########
         documentCurrencies() {
@@ -2249,6 +2352,7 @@ export default {
             return hasNamedSeries(this.series);
         },
         receiptAppliedAmounts() {
+            if (this.noteTender) return this.noteTender.quote?.balance
             return JSON.stringify((this.form?.payments || []).map(row => row.payment));
         },
         getCurrentLogo() {
@@ -2524,6 +2628,9 @@ export default {
             }
         },
 
+        paymentDisplay(value) {
+            return value.replace(/\B(?=(\d{3})+\.)/g, ',');
+        },
         changePaymentCondition() {
             if (!Array.isArray(this.form.fee)) this.form.fee = [];
             if (this.form.payment_condition_id === "01") {
@@ -2901,6 +3008,10 @@ export default {
             this.calculateFee();
         },
         calculateFee() {
+            if (this.noteTender) {
+                if (this.noteTender.quote) suggestInstallments({...this.form, payments: []}, this.noteTender.quote.balance_exact);
+                return;
+            }
             suggestInstallments(this.form);
         },
         clickCancel(index) {
@@ -2985,6 +3096,8 @@ export default {
                 total_igv_free: 0,
                 total: 0,
                 total_payable: 0,
+                // Vue 2 must observe replacement of the exact totals after each recalculation.
+                calculation_snapshot: null,
                 settlement_adjustment: 0,
                 operation_type_id: null,
                 items: [],
@@ -3274,6 +3387,7 @@ export default {
             });
         },
         async submit() {
+            if (this.loading_submit) return;
             if (this.config.affect_all_documents) {
                 this.form.terms_condition = this.config.terms_condition_sale;
             }
@@ -3291,7 +3405,9 @@ export default {
                 }
             }
 
+            const tender = this.noteTender;
             let validate = await this.validate_payments();
+            if (validate.message) return this.$message.error(validate.message);
             if (
                 validate.error_by_item > 0
             ) {
@@ -3323,8 +3439,10 @@ export default {
                 );
             }
 
+            if (this.loading_submit || this._isDestroyed) return;
+            if (tender !== this.noteTender) return this.$message.error('El cobro cambió. Revise los importes.');
             this.loading_submit = true;
-            this.$http
+            return this.$http
                 .post(`/${this.resource}`, paymentConditionPayload({...this.form, payments: validate.inputs, preserve_existing_payments: Boolean(this.form.id)}))
                 .then(async response => {
                     if (response.data.success) {
@@ -3342,6 +3460,7 @@ export default {
                         this.isUpdate();
                     } else {
                         this.$message.error(response.data.message);
+                        if (this.noteTender) this.refreshTenderContext();
                     }
                 })
                 .catch(error => {
@@ -3349,6 +3468,7 @@ export default {
                         this.errors = error.response.data?.errors || error.response.data || {};
                         const message = paymentValidationMessage(error.response.data);
                         if (message) this.$message.error(message);
+                        if (this.noteTender) this.refreshTenderContext();
                         if (this.errors.customer_id) {
                             this.$message.error(this.errors.customer_id[0]);
                             delete this.errors.customer_id;
@@ -3374,6 +3494,7 @@ export default {
             return prepareCommercialPayments(exactValue(this.form, 'total_payable'), rows);
         },
         draftSummaryRows() {
+            if (this.noteTender) return [{payment: this.noteTender.paid?.fraction() ?? null}];
             const rows = this.form.payments.filter(row => !row.draftKey || row.original_amount !== '');
             try {
                 return this.prepareDraftSaleNotePayments(rows).payments.map(row =>
@@ -3383,6 +3504,18 @@ export default {
             }
         },
         validate_payments() {
+            const tender = this.noteTender;
+            if (tender) {
+                if (tender.error) return {error_by_item: 1, message: tender.error};
+                if (this.form.payment_condition_id === '01' && exactAmount(tender.quote.balance_exact).compare(0) > 0) {
+                    return {error_by_item: 1, message: 'El total entregado no cubre la venta y el IGTF.'};
+                }
+                try {
+                    return {error_by_item: 0, acum_total: tender.paid, inputs: this.noteChangeInputs(tender)};
+                } catch (error) {
+                    return {error_by_item: 1, message: error.message};
+                }
+            }
             try {
                 const prepared = this.prepareDraftSaleNotePayments(this.draftPaymentPayload());
                 return {error_by_item: 0, acum_total: prepared.total, inputs: prepared.inputs};
@@ -3571,3 +3704,51 @@ export default {
 <!-- ######## FIN MIGRACIÓN MONEDA VENEZUELA ######## -->
 
 <style scoped src="@components/commercial-payment-section.css"></style>
+
+<style scoped>
+.invoice table.note-totals {
+    width: 55%;
+    margin-left: auto;
+    table-layout: auto;
+}
+.note-totals td:first-child {
+    text-align: left;
+}
+.invoice table.note-totals .note-total-due > td {
+    border-top: 1px solid #e5e5e5 !important;
+    font-size: 20px;
+    font-weight: 700;
+}
+.note-total-due td:first-child {
+    white-space: nowrap;
+}
+@media (max-width: 767px) {
+    .invoice table.note-totals { width: 100%; }
+}
+.note-payment-condition {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e5e5e5;
+    font-size: inherit;
+    font-weight: normal;
+}
+.note-payment .commercial-payment-table {
+    width: 100%;
+    table-layout: fixed !important;
+}
+.note-payment th {
+    border-bottom: none !important;
+}
+.note-payment .control-label span {
+    color: #777;
+}
+.note-payment-progress {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+}
+</style>

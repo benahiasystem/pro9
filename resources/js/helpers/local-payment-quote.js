@@ -162,7 +162,7 @@ export function localPaymentQuote(request, context, methods, kind = '01') {
     const fiscalAllocation = kind !== '80' || request.payments.some(row => row.tendered_amount != null ||
         methods.some(method => String(method.id) === String(row.payment_method_type_id) &&
             method.currency_type_id === 'USD' && method.collection_kind === 'cash'))
-    const payable = D(exactInput(String(request.principal_due)))
+    const payable = D(request.principal_due_exact ?? exactInput(String(request.principal_due)))
     if (payable.compare(0) < 0) throw new Error('El saldo no puede ser negativo.')
     if (!fiscalAllocation && payable.compare(payable.final(2)) !== 0) throw new Error('El importe liquidable debe expresarse en céntimos.')
     const rows = request.payments.map(row => normalize(row, request, context, methods, fiscalAllocation))

@@ -1,12 +1,12 @@
 <template>
-    <div v-if="!isRecordedReceipt(row) && (methodCurrency || serverErrors.length)" class="mt-2">
+    <div v-if="!isRecordedReceipt(row) && (methodCurrency || serverErrors.length)" :class="{ 'mt-2': !compact }">
         <!-- ######## INICIO CAMPOS DE COBRO SIMPLIFICADOS ######## -->
         <!-- La moneda del cobro procede del método seleccionado. -->
         <!-- ######## FIN CAMPOS DE COBRO SIMPLIFICADOS ######## -->
         <!-- ######## INICIO CAPTURA DIRECTA DE COTIZACIONES ######## -->
         <template v-if="directReceipt && methodCurrency">
             <el-input :value="row.original_amount" :aria-label="(principalInput ? 'Principal en ' : 'Total entregado en ') + methodCurrency" @input="changeReceived">
-                <template slot="append">{{ methodCurrency }}</template>
+                <template v-if="!compact" slot="append">{{ methodCurrency }}</template>
             </el-input>
             <small v-if="settledReceived" class="d-block">Se liquidará {{ settledReceived }} {{ methodCurrency }}.</small>
         </template>
@@ -25,7 +25,7 @@
             <el-input :value="row.exchange_rate" @input="changeRate" />
         </template>
         <!-- ######## INICIO EQUIVALENTE DE COTIZACIONES ######## -->
-        <small v-if="directReceipt && methodCurrency && methodCurrency !== documentCurrency && row.payment" class="d-block">
+        <small v-if="directReceipt && !hideAppliedAmount && methodCurrency && methodCurrency !== documentCurrency && row.payment" class="d-block">
             Importe aplicado: {{ row.payment }} {{ documentCurrency }}
         </small>
         <!-- ######## FIN EQUIVALENTE DE COTIZACIONES ######## -->
@@ -52,6 +52,7 @@ export default {
         // ######## INICIO CAPTURA DIRECTA DE COTIZACIONES ########
         directReceipt: Boolean,
         principalInput: Boolean,
+        compact: Boolean,
         // ######## FIN CAPTURA DIRECTA DE COTIZACIONES ########
     },
     data: () => ({error: '', lastApplied: null}),

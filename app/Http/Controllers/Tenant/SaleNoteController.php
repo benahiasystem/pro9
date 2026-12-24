@@ -1585,6 +1585,10 @@ class SaleNoteController extends Controller
         foreach ($payments as $payment) {
             $quotationSource = !empty($payment['source_quotation_payment_id']) || (!empty($payment['quotation_id']) && !empty($payment['id']));
             $technicalSource = !empty($payment['source_technical_service_payment_id']) || (!empty($payment['technical_service_id']) && !empty($payment['id']));
+            if (isset($payment['change_disbursements']) && ($isUpdate || $quotationSource || $technicalSource
+                || !isset($payment['tendered_amount']) || !is_array($payment['change_disbursements']))) {
+                \App\Services\Payments\Classification::error('change_disbursements', 'Seleccione los métodos de vuelto de un cobro nuevo.');
+            }
             if ($quotationSource && $technicalSource) {
                 \App\Services\Payments\Classification::error('payments', 'Seleccione un único cobro de origen.');
             }
@@ -1619,6 +1623,10 @@ class SaleNoteController extends Controller
         $cashMethods=$activeMethods->where('collection_kind','cash')->keys()->map(fn($id)=>(string)$id)->all();
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         $payments = array_values($payments);
+        $selections = [];
+        foreach ($payments as $index => $payment) {
+            if (isset($payment['change_disbursements'])) $selections[$index] = $payment['change_disbursements'];
+        }
         if ($activeMethods->where('currency_type_id', 'USD')->where('collection_kind', 'cash')->isNotEmpty()
             || collect($payments)->contains(fn ($row) => isset($row['tendered_amount']))) {
             $payments = \App\Services\Fiscal\SaleNoteIgtf::prepare($sale_note, $payments, $activeMethods,
@@ -1657,7 +1665,13 @@ class SaleNoteController extends Controller
         // ######## FIN MONEDA DEL MEDIO DE COBRO ########
         // ######## FIN CALCULOS EXACTOS SAB ########
 
-        foreach ($payments as $row) {
+        foreach ($payments as $index => $row) {
+            $plan = null;
+            if (isset($selections[$index])) {
+                $plan = \App\Services\Payments\SaleNoteChange::plan($sale_note, $row, $selections[$index]);
+                $row['calculation_snapshot']['cash_change_disbursement'] = true;
+                $row['calculation_snapshot']['change_plan'] = $plan['calculation_snapshot'];
+            }
 
             // ######## INICIO CALCULOS EXACTOS SAB ########
             $record_payment = $sale_note->payments()->make($row);
@@ -1668,7 +1682,9 @@ class SaleNoteController extends Controller
             // ######## FIN CALCULOS EXACTOS SAB ########
 
             \App\Services\Payments\ReceiptDestination::attach($record_payment, $row, $lockedMethods);
-            if ($record_payment->calculation_snapshot['cash_change_disbursement'] ?? false) {
+            if ($plan) {
+                \App\Services\Payments\SaleNoteChange::register($record_payment, $plan);
+            } elseif ($record_payment->calculation_snapshot['cash_change_disbursement'] ?? false) {
                 $outflow = (new \App\Models\Tenant\SaleNoteChangeDisbursement())->newFromBuilder($record_payment->getAttributes());
                 $outflow->setRelation('associated_record_payment', $sale_note);
                 \App\Services\Payments\ReceiptDestination::attach($outflow, ['payment_destination_id'=>'cash'], $lockedMethods);

@@ -12919,17 +12919,34 @@ trait PaymentClassificationPersistenceCases
         $another=\App\Models\Tenant\SaleNote::create($controller->mergeData(array_replace($saleInput,[
             'currency_type_id'=>'VES','exchange_rate_sale'=>'3'])));
         foreach ($input['items'] as $line) $another->items()->create($line);
+        // A closing USD receipt settles the VES balance at the nearest USD cent.
+        $controller->savePayments($another,[[
+            'payment'=>'300','original_amount'=>'100','currency_type_id'=>'USD','exchange_rate'=>'3',
+            'payment_method_type_id'=>'10','payment_destination_id'=>'cash','date_of_payment'=>'2026-10-26',
+        ]]);
+        $closing=$another->payments()->sole();
+        self::assertTrue($closing->exactValue('original_amount')->isEqualTo('77.33'));
+        self::assertTrue($closing->exactValue('received_change')->isEqualTo('22.67'));
+        self::assertTrue($closing->exactValue('payment_adjustment')->isEqualTo('0.01'));
+        self::assertTrue($closing->exactValue('payment')->isEqualTo('232'));
+        self::assertSame('77.33',Movement::row($closing->global_payment)['amount']);
+
+        // The reverse conversion has no USD closing receipt. A VES change of
+        // 68.03 USD × 3.333 cannot be disbursed in whole VES cents.
+        $invalid=\App\Models\Tenant\SaleNote::create($controller->mergeData(array_replace($saleInput,[
+            'exchange_rate_sale'=>'3.333'])));
+        foreach ($input['items'] as $line) $invalid->items()->create($line);
         try {
-            $controller->savePayments($another,[[
-                'payment'=>'300','original_amount'=>'100','currency_type_id'=>'USD','exchange_rate'=>'3',
-                'payment_method_type_id'=>'10','payment_destination_id'=>'cash','date_of_payment'=>'2026-10-26',
+            $controller->savePayments($invalid,[[
+                'payment'=>'300.03','original_amount'=>'1000','tendered_amount'=>'1000','currency_type_id'=>'VES','exchange_rate'=>'3.333',
+                'payment_method_type_id'=>'01','payment_destination_id'=>'cash','date_of_payment'=>'2026-10-26',
             ]]);
-            self::fail('El vuelto no expresable en céntimos de USD debe rechazarse.');
+            self::fail('El vuelto no expresable en céntimos de VES debe rechazarse.');
         } catch (\Illuminate\Validation\ValidationException $error) {
             self::assertArrayHasKey('payments',$error->errors());
         }
-        self::assertSame(0,$another->payments()->count());
-        self::assertSame(2,$db->table('global_payments')->count());
+        self::assertSame(0,$invalid->payments()->count());
+        self::assertSame(3,$db->table('global_payments')->count());
         self::assertSame('52800',CashLedger::report($cash)['balances_by_currency']['VES']['final_balance']);
     }
     // ######## FIN MONEDA DEL MEDIO DE COBRO ########
