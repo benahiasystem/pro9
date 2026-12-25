@@ -1,6 +1,6 @@
 ---
 name: migrar-venezuela-moneda
-description: Mantener VES/USD, símbolos y conversiones de SAB, distinguiendo moneda documental, recibida y aplicada. Usar al modificar currency_type_id, tipos de cambio, POS, caja, cobros, finanzas o reportes monetarios, incluida la retirada de PEN/VED.
+description: Mantener VES/USD, símbolos y conversiones de SAB, distinguiendo moneda documental, recibida y aplicada. Usar al modificar currency_type_id, tasas de venta BCV o manuales, tipos de cambio, POS, caja, cobros, finanzas o reportes monetarios, incluida la retirada de PEN/VED.
 ---
 
 # Migrar moneda venezolana
@@ -21,6 +21,15 @@ En Garage, cuando la venta exige VES, no sustituirlo por otra moneda si falta en
 
 Aplicar [cálculos exactos](../mantener-calculos-exactos-sab/SKILL.md). Para instalaciones nuevas esta instrucción sustituye las precisiones de dos/cuatro/seis decimales y redondeos intermedios descritos anteriormente: operar con fracciones exactas, conservar snapshots y representar hasta 12 posiciones; tasas con ocho exactas. Dos decimales sólo en liquidación/presentación que lo requiera. Precio unitario PDF configurable de 2 a 12, con dos por defecto. No convertir tenants ni recalcular históricos. Consultar el informe de cálculos para el estado real de adopción por consumidor.
 
+
+## Tasa de venta por empresa
+
+- En Configuración → Avanzado → Tasa de cambio (`configurations/partials/sales_rate.vue`), ofrecer Dólar BCV por defecto (`bcv_usd`), Euro BCV (`bcv_eur`) y manual (`manual`). Antes de guardar, mostrar la fuente y el valor de la opción seleccionada sin modificar la configuración vigente. Validar tasas positivas de hasta ocho decimales.
+- Aplicar esta política sólo a ventas. Euro BCV usa la cifra publicada para el euro como multiplicador de los precios USD en Bs. Mantener el precio y el cobro en USD intactos. El catálogo sigue siendo VES/USD.
+- Resolver con `SalesExchangeRateService` y `BcvClient`. Mantener configuración, versión, historial y reservas aislados por tenant según la migración `2026_12_24_140000_add_sales_exchange_rates.php`. Si falla el BCV, advertir y mostrar la última tasa disponible de esa referencia con su fecha. Sin historial, sólo el administrador o quien tenga `permission_set_temporary_sales_rate` puede registrar una tasa temporal para todas las cajas de la empresa hasta recuperar el servicio. Conservar el modo BCV y bloquear la conversión sin tasa válida.
+- En facturación y POS normal, rápido y Garage, consultar al abrir incluso con carrito vacío (`mixins/sales-rate.js` y `helpers/pos-exchange-rate.js`). Descartar tasas de carritos vacíos restaurados y respuestas tardías. Reservar al agregar el primer producto con `sales_rate_claim_id`. Mantener la tasa de las partidas para esa fecha aunque cambie la configuración. Al iniciar otra venta, consultar de nuevo.
+- Al facturar una cotización o nota de venta, revisar `InvoiceSourcePrices` y `SalesBalance`. Aplicar la tasa vigente al facturar sobre el saldo pendiente. Conservar los abonos con sus tasas originales y respetar íntegramente las ventas pagadas.
+- Verificar `tests/Unit/SalesExchangeRateTest.php` y ejecutar `node --test tests/js/{sales-rate,pos-currency-restored-rate,pos-exchange-rate,quotation-conversion-receipts}.test.cjs`. Tras compilar, probar las tres opciones en facturación y POS con un producto USD sin impuestos ni descuentos. Comparar el total en Bs. con cantidad × precio USD × tasa, comprobar el precio USD y restaurar la configuración inicial.
 
 ## Contrato
 
@@ -295,7 +304,7 @@ Las entradas API de Factura y Nota de venta rechazan VES/USD inexistente o inact
 
 En POS, pago rápido y Garage, iniciar la tasa documental sin valor y bloquear conversiones, cambios de cantidades y apertura de pagos hasta obtener una tasa válida. Permitir reintentar si falla la consulta; conservar la tasa válida de un borrador y no dejar que respuestas tardías o antiguas sustituyan otra edición. Una tasa 1 explícita sigue siendo válida: en borradores antiguos no es posible distinguirla de un valor provisional heredado. Verificar `pos-exchange-rate.test.cjs` y el flujo visual tras compilar.
 
-La consulta inicial de tasa no debe bloquear la restauración del borrador del POS: si ya contiene tasa válida, conservarla aunque la consulta siga pendiente; si carece de tasa, iniciar una consulta ligada al formulario restaurado y bloquear cálculos hasta resolverla. Probar ambas situaciones en las tres variantes.
+La consulta inicial de tasa no debe bloquear la restauración del borrador del POS: si contiene partidas y una tasa válida de la misma fecha, conservarla aunque la consulta siga pendiente; si carece de tasa, iniciar una consulta ligada al formulario restaurado y bloquear cálculos hasta resolverla. Probar ambas situaciones en las tres variantes.
 
 El botón de reintento de tasa debe estar disponible también mientras una consulta sigue pendiente y para tasas inválidas; una respuesta anterior no puede sustituir el resultado de la consulta más reciente.
 
