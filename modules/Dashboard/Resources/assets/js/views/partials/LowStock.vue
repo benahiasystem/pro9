@@ -25,6 +25,7 @@ import { readOriginal, originalDecimal } from "../../../../../../../resources/js
 export default {
   name: "LowStock",
   props: {
+    batchData: { type: Object, default: null },
     filters: { type: Object, default: () => ({}) },
   },
   data() {
@@ -38,6 +39,7 @@ export default {
     this.fetchData();
   },
   watch: {
+    batchData: "fetchData",
     filters: {
       deep: true,
       handler() {
@@ -55,9 +57,8 @@ export default {
       const version = ++this.fetchVersion; this.loading = true; this.fetchFailed = false;
       this.items = []; this.total = null;
       try {
-        const response = await this.$http.get("/dashboard/low-stock", {params: {...(this.filters || {})}});
+        const data = this.batchData || (await this.$http.get("/dashboard/low-stock", {params: {...(this.filters || {})}})).data;
         if (version !== this.fetchVersion) return;
-        const data = response.data;
         this.items = data.items || []; this.total = Number.isInteger(data.total) && data.total >= 0 ? data.total : null;
       } catch (_) {
         if (version === this.fetchVersion) this.fetchFailed = true;

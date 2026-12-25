@@ -2932,64 +2932,70 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
 </script>
 
 <script>
-    // Función para cambiar establecimiento desde el sidebar
-    function changeSidebarEstablishment(establishmentId) {
-        const payload = {
-            establishment_id: establishmentId
-        };
+    // El origen separa empresas y el identificador separa usuarios del mismo navegador.
+    const branchSyncKey = 'sab.sidebar.branch.{{ (int) auth()->id() }}';
+    const branchSelectors = () => document.querySelectorAll('#sidebar-establishment-selector, #dropdown-establishment-selector');
+    let confirmedBranch = {{ (int) auth()->user()->establishment_id }};
 
-        const selector = document.getElementById('sidebar-establishment-selector');
-        if (selector) {
-            selector.disabled = true;
+    function applySidebarBranch(value) {
+        const id = Number(value);
+        const selectors = Array.from(branchSelectors());
+        if (!Number.isSafeInteger(id) || id <= 0 || !selectors.some(select =>
+            Array.from(select.options).some(option => option.value === String(id)))) return;
+
+        confirmedBranch = id;
+        selectors.forEach(select => { select.value = String(id); });
+        const app = document.getElementById('main-wrapper')?.__vue__;
+        app?.$eventHub?.$emit('establishmentChanged', id);
+    }
+
+    const branchChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(branchSyncKey) : null;
+    if (branchChannel) {
+        branchChannel.onmessage = event => applySidebarBranch(event.data);
+    } else {
+        window.addEventListener('storage', event => {
+            if (event.key === branchSyncKey && event.newValue) applySidebarBranch(event.newValue);
+        });
+    }
+
+    async function changeSidebarEstablishment(establishmentId) {
+        const selectors = branchSelectors();
+        selectors.forEach(select => { select.disabled = true; });
+        const app = document.getElementById('main-wrapper')?.__vue__;
+        let data;
+        try {
+            const response = await fetch('/establishments/change-user-establishment', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({ establishment_id: establishmentId })
+            });
+            data = await response.json();
+            if (!response.ok || !data.success) throw new Error('Cambio rechazado');
+        } catch (error) {
+            selectors.forEach(select => { select.value = String(confirmedBranch); });
+            app?.$message?.({ type: 'error', message: 'Error al cambiar establecimiento' });
+            return;
+        } finally {
+            selectors.forEach(select => { select.disabled = false; });
         }
 
-        fetch('/establishments/change-user-establishment', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-            },
-            body: JSON.stringify(payload)
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                const mainWrapper = document.getElementById('main-wrapper');
-                if (mainWrapper && mainWrapper.__vue__) {
-                    const vueInstance = mainWrapper.__vue__;
-
-                    if (vueInstance.$message) {
-                        vueInstance.$message({
-                            type: 'success',
-                            message: data.message
-                        });
-                    }
-
-                    if (vueInstance.$eventHub) {
-                        vueInstance.$eventHub.$emit('establishmentChanged', establishmentId);
-                    }
-                }
-
-                if (selector) {
-                    selector.disabled = false;
-                }
+        // Solo la pestaña que guardó el cambio lo publica.
+        if (branchChannel) {
+            branchChannel.postMessage(establishmentId);
+        } else {
+            try {
+                localStorage.setItem(branchSyncKey, establishmentId);
+                localStorage.removeItem(branchSyncKey);
+            } catch (error) {
+                console.warn('No se pudo sincronizar la sucursal entre pestañas', error);
             }
-        })
-        .catch(error => {
-            console.error('Error al cambiar establecimiento:', error);
-
-            const mainWrapper = document.getElementById('main-wrapper');
-            if (mainWrapper && mainWrapper.__vue__ && mainWrapper.__vue__.$message) {
-                mainWrapper.__vue__.$message({
-                    type: 'error',
-                    message: 'Error al cambiar establecimiento'
-                });
-            }
-
-            if (selector) {
-                selector.disabled = false;
-            }
-        });
+        }
+        applySidebarBranch(establishmentId);
+        app?.$message?.({ type: 'success', message: data.message });
     }
 
     document.addEventListener('DOMContentLoaded', function() {

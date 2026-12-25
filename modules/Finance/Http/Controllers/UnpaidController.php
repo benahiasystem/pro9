@@ -57,58 +57,51 @@ class UnpaidController extends Controller
     public function index()
     {
         $configuration = Configuration::getPublicConfig();
-        return view('finance::unpaid.index',compact('configuration'));
+        $establishments = $this->establishments();
+        return view('finance::unpaid.index', compact('configuration', 'establishments'));
+    }
+
+    private function establishments()
+    {
+        return Establishment::filterDataForTables()->get()
+            ->map(fn($row) => ['id'=>$row->id, 'name'=>$row->description]);
+    }
+
+    public function customers(Request $request)
+    {
+        return \Modules\Finance\Helpers\OutstandingPartySearch::find($request, 'customers');
     }
 
     public function filter()
     {
-        $customer_temp = Person::whereType('customers')->orderBy('name')->get()->transform(function($row) {
-            return [
-                'id' => $row->id,
-                'description' => $row->number.' - '.$row->name,
-                'name' => $row->name,
-                'number' => $row->number,
-                'identity_document_type_id' => $row->identity_document_type_id,
-            ];
-        });
-        $customer= [];
-        $customer[]=[
-            'id' => null,
-            'description' => 'Todos',
-            'name' => 'Todos',
-            'number' => '',
-            'identity_document_type_id' => '',
-        ];
-        $customers = array_merge($customer,$customer_temp->toArray());
-
-        $establishments = DashboardView::getEstablishments();
-
-        $users = User::query()->whereIn('type', ['admin', 'seller'])->get();
-
+        $users = User::query()->whereIn('type', ['admin', 'seller'])->toBase()->get(['id','name']);
 
         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
         // A historical document may reference a method that is now inactive or reclassified.
         $payment_method_types = PaymentMethodType::orderBy('description')->get();
         // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-        $web_platforms = WebPlatform::all();
+        $web_platforms = WebPlatform::query()->get(['id','name']);
 
-        return compact('customers', 'establishments', 'users', 'payment_method_types','web_platforms');
+        $catalogs = compact('users', 'payment_method_types', 'web_platforms');
+        if (request()->boolean('remote_customers')) return $catalogs;
+
+        // Older clients still initialize the branch and the local selector from /filter.
+        $customers = Person::whereType('customers')->toBase()->orderBy('name')
+            ->get(['id', 'name', 'number', 'identity_document_type_id'])
+            ->map(fn($row) => (array)$row + ['description'=>$row->number.' - '.$row->name])
+            ->prepend(['id'=>null, 'name'=>'Todos', 'description'=>'Todos', 'number'=>'', 'identity_document_type_id'=>'']);
+        return $catalogs + ['customers'=>$customers, 'establishments'=>$this->establishments()];
     }
 
     public function records(Request $request)
     {
         // ######## INICIO CALCULOS EXACTOS SAB ########
         $request->validate(['page'=>'sometimes|integer|min:1','limit'=>'sometimes|integer|between:1,500']);
-        return \App\Support\Exact\ReadSnapshot::run(DB::connection('tenant'),function () use ($request) {
-            $records = DashboardView::getUnpaidFilterUser($request->all())->sortBy('delay_payment');
-            $summary = \App\Support\Exact\OutstandingSummary::summarize($records);
-            $page = $records->paginate((int)$request->input('limit', min(500,max(1,(int)config('tenant.items_per_page',50)))),
-                (int)$request->input('page',1), ['path'=>$request->url()]);
-            // Configuration and server-calculated arrears belong to the same report cut.
-            $raw = DB::connection('tenant')->table('configurations')->value('finances');
-            return (new UnpaidCollection($page))->additional(['summary'=>$summary,
-                'configuration'=>$raw ? \App\Support\Exact\JsonDecimals::decode($raw) : ['apply_arrears'=>false,'arrears_amount'=>'0']]);
-        });
+        $limit = (int)$request->input('limit', min(500, max(1, (int)config('tenant.items_per_page', 50))));
+        [$page, $summary, $configuration] = \App\Support\Exact\Receivables::page(
+            $request->all(), $limit, (int)$request->input('page', 1), $request->url()
+        );
+        return (new UnpaidCollection($page))->additional(compact('summary', 'configuration'));
         // ######## FIN CALCULOS EXACTOS SAB ########
 
     }

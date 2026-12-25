@@ -140,6 +140,55 @@ final class DashboardSalesPostgresTest extends \PHPUnit\Framework\TestCase
                 'exchange_rate_sale'=>$rate],fn($v)=>$v!==null)),JSON_THROW_ON_ERROR)]);
     }
 
+    public function test_dashboard_matches_both_finance_pages_for_the_same_scope(): void
+    {
+        [$db,,$input] = $this->invoice();
+        $id = $this->purchase($db,$input,'10',null,'VES','1',1);
+        $this->purchase($db,$input,'1/3',null,'USD','3',2);
+        $db->table('purchase_payments')->insert(['purchase_id'=>$id,'date_of_payment'=>'2026-09-10',
+            'payment_method_type_id'=>'01','payment'=>D::represent('1/3'),'calculation_snapshot'=>json_encode(D::snapshot(['payment'=>'1/3']))]);
+        $base = $this->filters($input);
+        foreach ([[], ['period'=>'last_week'], ['period'=>'all','establishment_id'=>0],
+            ['date_start'=>'2026-09-11'], ['establishment_id'=>$input['establishment_id']+1]] as $change) {
+            $filters = $change + $base;
+            $dashboard = (new DashboardData())->widgetKpis($filters);
+            if ($filters['period'] === 'last_week') $filters['period'] = 'between_dates';
+            if (!$filters['establishment_id']) {
+                $filters += ['withBankLoan'=>1, 'stablishmentTopaidAll'=>true, 'stablishmentUnpaidAll'=>true];
+            }
+            [, $receivable] = \App\Support\Exact\Receivables::page($filters, 1, 1, '/');
+            $payable = \App\Support\Exact\Payables::page($filters, 1, 1)['summary'];
+            foreach (['accounts_receivable'=>$receivable,'accounts_payable'=>$payable] as $key=>$summary) {
+                self::assertTrue(D::readRequired($dashboard,$key)->isEqualTo(D::readRequired($summary,'consolidated_balance_ves')), $key);
+            }
+            if (!$change) {
+                self::assertTrue(D::readRequired($dashboard,'accounts_receivable')->isPositive());
+                self::assertTrue(D::readRequired($dashboard,'accounts_payable')->isEqualTo('3197/300'));
+            }
+        }
+    }
+
+    public function test_payables_page_preserves_supplier_fractions_and_historical_currency(): void
+    {
+        [$db,,$input] = $this->invoice();
+        $db->table('persons')->where('id',$input['customer_id'])->update(['type'=>'suppliers','name'=>'Suministros Mérida']);
+        $controller = new \Modules\Finance\Http\Controllers\ToPayController();
+        $suppliers = $controller->suppliers(new \Illuminate\Http\Request(['search'=>'merida']));
+        self::assertContains($input['customer_id'], $suppliers->pluck('id')->all());
+        $id = $this->purchase($db,$input,'10',null,'VES','1',1);
+        $this->purchase($db,$input,'1/3',null,'USD','3',2);
+        $db->table('purchase_payments')->insert(['purchase_id'=>$id,'date_of_payment'=>'2026-09-10',
+            'payment_method_type_id'=>'01','payment'=>D::represent('1/3'),'calculation_snapshot'=>json_encode(D::snapshot(['payment'=>'1/3']))]);
+        $filters = ['supplier_id'=>$input['customer_id'],'withBankLoan'=>1];
+        $first = \App\Support\Exact\Payables::page($filters, 1, 1);
+        $second = \App\Support\Exact\Payables::page($filters, 1, 2);
+        self::assertSame(2, $first['meta']['total']);
+        self::assertSame($first['summary'], $second['summary']);
+        self::assertTrue(D::readRequired($first['records'][0], 'total_to_pay')->isEqualTo('29/3'));
+        self::assertSame('0.33', $second['records'][0]['total_to_pay']);
+        self::assertTrue(D::readRequired($second['summary'], 'consolidated_balance_ves')->isEqualTo('3197/300'));
+    }
+
     public function test_purchases_convert_each_total_and_payment_fraction_once(): void
     {
         [$db,,$input]=$this->invoice();

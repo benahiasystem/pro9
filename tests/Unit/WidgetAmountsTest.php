@@ -88,6 +88,7 @@ final class WidgetAmountsTest extends \PHPUnit\Framework\TestCase
         self::assertCount(20,$sources);$actual=$sources[$key]->resolve($context,[])->toArray();
         if ($expected===null) self::assertNull($actual['totals']['current']);
         else self::assertTrue(D::readRequired($actual['totals'],'current')->isEqualTo($expected),$key.' used a rounded projection as its original total');
+        if ($key==='finanzas.por_cobrar') self::assertTrue(D::readRequired($actual['meta'],'accounts_payable')->isEqualTo('0.005'));
         if ($key==='ventas.ventas_totales') self::assertTrue(D::readRequired($actual['totals'],'delta')->isEqualTo('200/3'));
         if ($key==='ventas.periodo') self::assertNull($actual['series'][1]['data_fractions'][1]);
         if ($key==='clientes.top') self::assertSame(['n'=>'1','d'=>'200'],$actual['breakdown']['values_fractions'][0]);
@@ -138,7 +139,7 @@ final class WidgetAmountsTest extends \PHPUnit\Framework\TestCase
 
     private static function payload(): array
     {
-        $keys=['monthly_sales','average_ticket','accounts_receivable','net_utility'];
+        $keys=['monthly_sales','average_ticket','accounts_receivable','accounts_payable','net_utility'];
         $current=array_fill_keys($keys,'0.005');$previous=array_fill_keys($keys,'0.003');
         $global=DashboardSales::numericProjection($current)+['trend'=>['labels'=>['Anterior','Actual'],
             'calculation_snapshots'=>[D::snapshot($previous),D::snapshot($current)]]];

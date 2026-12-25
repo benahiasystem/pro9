@@ -56,7 +56,9 @@ window.$eventHub = Vue.prototype.$eventHub
 
 // Tenant app: only tenant components here
 import './tenant-components'
+import { syncOutstanding } from './helpers/outstanding-sync'
 if (Vue.prototype.$http) {
+    syncOutstanding(Vue.prototype.$http, window.$eventHub, document.querySelector('meta[name="sab-outstanding-user"]')?.content)
     Vue.prototype.$http.interceptors.response.use(
         response => response,
         error => {

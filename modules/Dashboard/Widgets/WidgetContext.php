@@ -77,7 +77,7 @@ class WidgetContext
     public function globalData()
     {
         return $this->remember('global_data', function () {
-            return (new DashboardData())->globalData($this->filters);
+            return (new DashboardData())->widgetKpis($this->filters);
         });
     }
 

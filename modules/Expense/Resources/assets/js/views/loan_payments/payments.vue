@@ -302,7 +302,6 @@ export default {
                 .then(response => {
                     this.records = response.data.data
                 });
-            this.$eventHub.$emit('reloadDataToPay')
 
         },
         clickAddRow() {
@@ -361,6 +360,7 @@ export default {
                         this.$message.success(response.data.message);
                         this.getData();
                         // this.initexpenseTypes()
+                        this.$eventHub.$emit('reloadDataToPay')
                         this.$eventHub.$emit('reloadData')
                         this.showAddButton = true;
                     } else {
@@ -383,6 +383,7 @@ export default {
         clickDelete(id) {
             this.destroy(`/${this.resource}/${id}`).then(() => {
                     this.getData()
+                    this.$eventHub.$emit('reloadDataToPay')
                     this.$eventHub.$emit('reloadData')
                 }
             )

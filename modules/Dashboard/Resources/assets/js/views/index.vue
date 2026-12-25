@@ -177,9 +177,9 @@
           class="card mb-0 row-new bg-transparent dashboard-cards mt-0"
         ></widget-grid>
 
-        <div v-if="showLegacyDashboard" class="card mb-0 row-new bg-transparent dashboard-cards mt-0">
+        <div v-if="showLegacyDashboard && filtersReady" class="card mb-0 row-new bg-transparent dashboard-cards mt-0">
 
-            <RowTop :company="company" :utilities="utilities" :filters="form"></RowTop>
+            <RowTop ref="balanceKpis" :company="company" :utilities="utilities" :filters="form"></RowTop>
 
             <div class="row mx-0 px-1">
                 <div class="col-xl-12 card-dashboard-section">
@@ -296,7 +296,7 @@
                         <month-goal></month-goal>
                     </div>
                     <div class="col-12 col-md-6 mb-2" :class="configuration.dashboard_products ? 'col-xl-4' : 'col-xl-6'">
-                        <debtors :filters="form"></debtors>
+                        <debtors ref="balanceDebtors" :filters="form"></debtors>
                     </div>
                     <template v-if="configuration.dashboard_products">
                         <div class="col-12 col-md-6 col-xl-4 mb-2">
@@ -903,6 +903,7 @@ export default {
     this.filtersReady = true;
 
     this.$eventHub.$on('establishmentChanged', this.updateEstablishment);
+    this.$eventHub.$on('outstandingChanged', this.refreshBalances);
 
     await this.loadAll();
     await this.filterItems();
@@ -912,6 +913,8 @@ export default {
         this.initDashboardThemeColors();
     },
     beforeDestroy() {
+        this.$eventHub.$off('establishmentChanged', this.updateEstablishment);
+        this.$eventHub.$off('outstandingChanged', this.refreshBalances);
         if (this.welcomeObserver) {
             this.welcomeObserver.disconnect();
             this.welcomeObserver = null;
@@ -1367,10 +1370,16 @@ export default {
 
       return current ? current.id : this.establishments[0].id;
     },
+    refreshBalances(register, collection) {
+      if (!this.showLegacyDashboard) return this.widgetStore.refresh(register(), collection);
+      this.$refs.balanceKpis?.onFetchData(register());
+      this.$refs.balanceDebtors?.fetchData(register());
+      this.loadAll();
+    },
     updateEstablishment(establishmentId) {
-      console.log('Cambiando a sucursal ID:', establishmentId);
-
-      this.form.establishment_id = establishmentId;
+      const branch = this.establishments.find(row => String(row.id) === String(establishmentId));
+      if (!branch || branch.id === this.form.establishment_id) return;
+      this.form.establishment_id = branch.id;
 
       this.loadAll();
     },
@@ -1410,17 +1419,18 @@ export default {
       window.open(`/reports/no_paid/${type}/?${query}`, "_blank");
     },
     initForm() {
+      const today = moment();
       this.form = {
         item_id: null,
         establishment_id: null,
         enabled_expense: true,
         enabled_move_item: false,
         enabled_transaction_customer: false,
-        period: "last_week",
-        date_start: moment().startOf("isoWeek").format("YYYY-MM-DD"),
-        date_end: moment().endOf("isoWeek").format("YYYY-MM-DD"),
-        month_start: moment().format("YYYY-MM"),
-        month_end: moment().format("YYYY-MM"),
+        period: "between_dates",
+        date_start: today.clone().startOf("month").format("YYYY-MM-DD"),
+        date_end: today.clone().endOf("month").format("YYYY-MM-DD"),
+        month_start: today.format("YYYY-MM"),
+        month_end: today.format("YYYY-MM"),
         customer_id: null,
       };
     },
@@ -1465,12 +1475,13 @@ export default {
       if (!this.showLegacyDashboard) {
         return;
       }
-      this.loadData();
-      // this.loadUnpaid();
-      this.loadDataAditional();
-      this.loadDataUtilities();
-      //this.loadCustomer();
-      this.loadCompany();
+      const general = this.showLegacyCards && this.configuration.dashboard_general;
+      if (this.configuration.dashboard_sales || general) this.loadData();
+      if (this.configuration.dashboard_products || (this.showLegacyCards && this.configuration.dashboard_clients)) {
+        this.loadDataAditional();
+      }
+      if (general) this.loadDataUtilities();
+      if (!this.company) this.loadCompany();
       this.changeStock();
     },
     changeStock() {

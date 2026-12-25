@@ -52,6 +52,7 @@
         window.vc_visual.active_skin = @json($vc_compact_sidebar->skin->filename ?? null);
     </script>
 
+    <meta name="sab-outstanding-user" content="{{ auth()->id() }}">
     @vite(['resources/js/app.js'])
 
     <link rel="preconnect" href="https://fonts.gstatic.com">

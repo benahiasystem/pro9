@@ -14,7 +14,7 @@ class DashboardTopKpiVisualContractTest extends TestCase
         );
 
         self::assertNotFalse($source);
-        self::assertSame(4, substr_count($source, 'Bs. {{'));
+        self::assertSame(5, substr_count($source, 'Bs. {{'));
         self::assertSame(4, substr_count($source, 'class="kpi-amount font-weight-bold m-0"'));
         self::assertStringContainsString('.kpi-row .card-kpi {', $source);
         self::assertStringContainsString('min-height: 96px;', $source);

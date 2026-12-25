@@ -51,6 +51,9 @@ class ExactPayablesTest extends TestCase
         auth()->setUser((new User())->forceFill(['id'=>1,'type'=>'seller','establishment_id'=>1]));
         $records=collect(iterator_to_array(Payables::dataset(['user'=>2,'stablishmentTopaidAll'=>true,'establishment_id'=>2])));
         self::assertEqualsCanonicalizing(['purchase:1','expense:1'],$records->pluck('report_key')->all());
+        $page = Payables::page(['user'=>2,'stablishmentTopaidAll'=>true,'establishment_id'=>2], 50, 1);
+        self::assertSame($records->all(), $page['records']);
+        self::assertSame('50', $page['summary']['VES_balance']);
         $all=collect(iterator_to_array(Payables::dataset([],true)));
         self::assertEqualsCanonicalizing(['purchase:1','expense:1'],$all->pluck('report_key')->all());
         $view=(new \Modules\Finance\Exports\ToPayAllExport())->view();
@@ -74,6 +77,9 @@ class ExactPayablesTest extends TestCase
             'id'=>$id,'user_id'=>$owner,'establishment_id'=>$branch,'bank_id'=>1,'bank_account_id'=>1,'state_type_id'=>'01',
             'date_of_issue'=>'2026-10-17','number'=>$id,'total'=>'10','currency_type_id'=>'VES','exchange_rate_sale'=>'1']);
         auth()->setUser((new User())->forceFill(['id'=>1,'type'=>'seller','establishment_id'=>1]));
+        $page = (new ToPayController())->records(new Request(['establishment_id'=>0]));
+        self::assertSame(['bank_loans:1'], array_column($page['records'], 'report_key'));
+        self::assertSame('10', $page['summary']['VES_balance']);
         self::assertSame(['bank_loans:1'],collect(iterator_to_array(Payables::dataset(['withBankLoan'=>true,'user'=>2,'stablishmentTopaidAll'=>true])))->pluck('report_key')->all());
     }
 
@@ -87,6 +93,7 @@ class ExactPayablesTest extends TestCase
         self::assertSame('1/300', (string)Decimal::readRequired($row, 'exact_balance'));
         self::assertSame('-1/300', (string)Decimal::readRequired($row, 'settlement_adjustment'));
         self::assertSame(0, Payables::summary([$row])['count']);
+        self::assertSame([], Payables::page([], 50, 1)['records']);
     }
 
     public function test_payment_fractions_reversals_batches_and_page_totals_are_consistent(): void
@@ -110,6 +117,40 @@ class ExactPayablesTest extends TestCase
         self::assertSame('250500', $response['summary']['VES_balance']);
         self::assertSame('10', $response['summary']['USD_balance']);
         self::assertSame('250530', $response['summary']['consolidated_balance_ves']);
+        $expected = $dataset->filter(fn($row) => Decimal::readRequired($row, 'total_to_pay')->isPositive());
+        $summary = Payables::summary($expected);
+        foreach ([1, 2, 11, 12] as $number) {
+            $result = Payables::page([], 50, $number);
+            self::assertSame($expected->paginate(50, $number)->items(), $result['records']);
+            self::assertSame($summary, $result['summary']);
+            self::assertSame(502, $result['meta']['total']);
+        }
+        DB::connection('tenant')->table('expense_payments')->insert(['expense_id'=>1,'payment'=>'10','date_of_payment'=>'2026-10-18']);
+        $updated = Payables::page([], 50, 11);
+        self::assertSame(501, $updated['meta']['total']);
+        self::assertSame('0', $updated['summary']['USD_balance']);
+    }
+
+    public function test_payable_catalogs_only_expose_selector_fields_and_search_beyond_first_hundred(): void
+    {
+        $db = DB::connection('tenant');
+        Schema::connection('tenant')->create('establishments', fn($t)=>[$t->increments('id'),$t->string('description')]);
+        Schema::connection('tenant')->table('persons', fn($t)=>[$t->string('type')->default('suppliers'),$t->string('number')->nullable()]);
+        foreach (range(1, 110) as $id) {
+            $db->table('persons')->insert(['name'=>sprintf('Proveedor %03d', $id), 'number'=>'J'.$id]);
+        }
+        $db->table('persons')->insert(['type'=>'customers','name'=>'Cliente','number'=>'J110']);
+        $controller = new ToPayController();
+        request()->merge(['remote_suppliers'=>1]);
+        $catalogs = $controller->filter();
+        self::assertArrayNotHasKey('suppliers', $catalogs);
+        self::assertSame(0, $catalogs['establishments']->first()['id']);
+        self::assertSame(['id'=>1, 'name'=>'Operador'], (array)$catalogs['users']->last());
+        self::assertCount(30, $controller->suppliers(new Request()));
+        foreach (['J110', 'proveedor 110'] as $search) {
+            $results = $controller->suppliers(new Request(['search'=>$search]));
+            self::assertSame(['Proveedor 110'], $results->pluck('name')->all());
+        }
     }
 }
 // ######## FIN CALCULOS EXACTOS SAB ########
