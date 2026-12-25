@@ -300,7 +300,7 @@
                                         <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
                                     </label>
                                     <el-input
-                                        v-model="form.exchange_rate_sale"
+                                        v-model="form.exchange_rate_sale" readonly
                                     ></el-input>
                                     <small
                                         class="form-control-feedback"
@@ -545,7 +545,7 @@
                                         <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
                                     </label>
                                     <el-input
-                                        v-model="form.exchange_rate_sale"
+                                        v-model="form.exchange_rate_sale" readonly
                                     ></el-input>
                                     <small
                                         class="form-control-feedback"
@@ -2326,6 +2326,7 @@ import saleNoteTender from '../../../mixins/sale-note-tender'
 import commercialDraftPayments from '@mixins/commercial-draft-payments'
 
 // ######## FIN SECCION COMPARTIDA DE PAGOS ########
+import {salesRate} from '../../../mixins/sales-rate'
 export default {
     props: ["id", "typeUser", "configuration", "authUser"],
     components: {
@@ -2341,7 +2342,7 @@ export default {
         ConsignedForm
     },
     draftPaymentTarget: "total_payable",
-    mixins: [commercialDraftPayments, saleNoteTender, functions, exchangeRate, editableRowItems, fnItemSearchQuickSale],
+    mixins: [commercialDraftPayments, saleNoteTender, functions, exchangeRate, salesRate, editableRowItems, fnItemSearchQuickSale],
     computed: {
         // ######## INICIO MONEDA DOCUMENTAL DE VENTAS ########
         documentCurrencies() {
@@ -3387,6 +3388,7 @@ export default {
             });
         },
         async submit() {
+            if (this.ensureSalesRateForSubmit && !await this.ensureSalesRateForSubmit()) return
             if (this.loading_submit) return;
             if (this.config.affect_all_documents) {
                 this.form.terms_condition = this.config.terms_condition_sale;

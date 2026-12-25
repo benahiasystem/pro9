@@ -290,6 +290,11 @@
                             </div>
                         </div>
 
+                        <div class="col-md-4 mt-1" v-if="typeUser === 'admin'">
+                            <el-checkbox v-model="form.permission_set_temporary_sales_rate">
+                                Registrar tasa de cambio temporal
+                            </el-checkbox>
+                        </div>
                         <div class="col-md-4 mt-3" v-if="form.type === 'admin'">
                             <div class="form-comtrol">
 
@@ -729,6 +734,7 @@ export default {
                 recreate_documents: false,
 
                 permission_edit_item_prices: true,
+                permission_set_temporary_sales_rate: false,
                 restaurant_pin:''
             },
             modules: [],
@@ -983,6 +989,7 @@ export default {
                 default_document_types: [],
 
                 permission_edit_item_prices: true,
+                permission_set_temporary_sales_rate: false,
                 restaurant_pin:'',
             };
         },

@@ -245,6 +245,9 @@ class UserController extends Controller
                 $user->annular_purchase = $request->input('annular_purchase');
                 $user->delete_purchase = $request->input('delete_purchase');
                 $user->permission_edit_item_prices = $request->permission_edit_item_prices;
+                if (auth()->user()->isAdmin() && $request->has('permission_set_temporary_sales_rate')) {
+                    $user->permission_set_temporary_sales_rate = $request->boolean('permission_set_temporary_sales_rate');
+                }
 
                 if($user->isDirty('password')) $user->last_password_update = date('Y-m-d H:i:s');
 

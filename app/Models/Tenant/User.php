@@ -252,6 +252,7 @@ class User extends Authenticatable
         'multiple_default_document_types'=>'bool',
         'is_multi_user' => 'boolean',
         'permission_edit_item_prices' => 'boolean',
+        'permission_set_temporary_sales_rate' => 'boolean',
         'from_guest_register' => 'boolean',
         'pinned_items' => 'array',
         'menu_order' => 'array',

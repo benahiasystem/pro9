@@ -5491,6 +5491,95 @@ trait PaymentClassificationPersistenceCases
         self::assertStringNotContainsString('0.33',$voidHtml);
     }
 
+    public function test_sales_rate_invoice_keeps_reserved_rate_and_rejects_replay(): void
+    {
+        [$db, $app, $input]=$this->bootHkaFixture();
+        $db->table('companies')->update(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>false]);
+        $db->table('configurations')->update(['auto_send_hka'=>false,'sales_rate_mode'=>'manual','sales_rate_version'=>1]);
+        $db->table('sales_exchange_rates')->insert(['mode'=>'manual','origin'=>'manual','rate'=>'116',
+            'version'=>1,'rate_date'=>'2026-09-10','created_at'=>now()]);
+        $rates=app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+        $rate=$rates->resolve($input['date_of_issue'], $input['user_id']);
+        $input['sales_rate_claim_id']=$rate['claim'];
+        $input['exchange_rate_sale']='116';
+        $input['items'][0]['price_input']=['amount'=>'1','currency_type_id'=>'USD','includes_iva'=>true];
+        $rates->configure('manual','130',1,$input['user_id']);
+        $doc=(new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
+        self::assertSame($rate['claim'],$doc->sales_rate_claim_id);
+        self::assertTrue($doc->exactValue('total')->isEqualTo('232'));
+        self::assertTrue($doc->exactBalance()->isZero());
+        try {
+            (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input);
+            self::fail('Se reutilizó una reserva consumida.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            self::assertArrayHasKey('exchange_rate_sale',$e->errors());
+        }
+        self::assertSame(1,$db->table('documents')->count());
+    }
+
+    public static function salesRatePayments(): array
+    {
+        return [
+            'sin abono'=>['0','1300','1300'],
+            'abono parcial'=>['5','1250','650'],
+            'pagada'=>['10','1200','0'],
+        ];
+    }
+
+    /** @dataProvider salesRatePayments */
+    public function test_sales_rate_reprices_only_unpaid_quotation_balance(string $paid, string $total, string $balance): void
+    {
+        [$db,$app,$input]=$this->bootHkaFixture(false);
+        $db->table('companies')->update(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>false]);
+        $db->table('configurations')->update(['auto_send_hka'=>false,'sales_rate_mode'=>'manual',
+            'sales_manual_rate'=>'130','sales_rate_version'=>1]);
+        $db->table('sales_exchange_rates')->insert(['mode'=>'manual','origin'=>'manual','rate'=>'130',
+            'version'=>1,'rate_date'=>'2026-09-10','created_at'=>now()]);
+        $input['exchange_rate_sale']='120';
+        $input['payment_condition_id']=$balance === '0' ? '01' : '02';
+        $input['invoice']['date_of_due']='2026-11-26';
+        $input['fee']=$balance === '0' ? [] : [['date'=>'2026-11-26','currency_type_id'=>'VES','amount'=>$balance]];
+        $input['items'][0]['unit_price']='600';
+        $input['items'][0]['price_input']=['amount'=>'5','currency_type_id'=>'USD','includes_iva'=>true];
+        $id=$db->table('quotations')->insertGetId([
+            'user_id'=>$input['user_id'],'external_id'=>(string)\Illuminate\Support\Str::uuid(),
+            'establishment_id'=>$input['establishment_id'],'establishment'=>json_encode($input['establishment']),
+            'fiscal_environment'=>'demo','state_type_id'=>'05','prefix'=>'COT','date_of_issue'=>'2026-09-10','time_of_issue'=>'09:00:00',
+            'customer_id'=>$input['customer_id'],'customer'=>json_encode($input['customer']),
+            'currency_type_id'=>'VES','exchange_rate_sale'=>'120','total'=>'1200',
+        ]);
+        $quotation=\App\Models\Tenant\Quotation::withoutEagerLoads()->findOrFail($id);
+        $quotation->items()->create($input['items'][0]);
+        $copied=(new \App\Http\Controllers\Tenant\QuotationController())->duplicate(
+            \Illuminate\Http\Request::create('/quotations/duplicate','POST',['id'=>$id]));
+        $copy=\App\Models\Tenant\Quotation::withoutEagerLoads()->findOrFail($copied['data']['id']);
+        self::assertNotNull($copy->sales_rate_claim_id);
+        self::assertTrue($copy->exactValue('total')->isEqualTo(1300));
+        self::assertTrue($quotation->fresh()->exactValue('total')->isEqualTo(1200));
+        $input['quotation_id']=$id;
+        $input['payments']=[];
+        if ($paid !== '0') {
+            $bank=BankAccount::create(['bank_id'=>$db->table('banks')->value('id'),'description'=>'USD',
+                'number'=>'RATE-TEST','currency_type_id'=>'USD','initial_balance'=>'0']);
+            $db->table('payment_method_types')->where('id','13')->update(['is_active'=>1,'bank_account_id'=>$bank->id]);
+            $request=\Modules\Sale\Http\Requests\QuotationPaymentRequest::create('/', 'POST', [
+                'quotation_id'=>$id,'date_of_payment'=>'2026-09-10','payment_method_type_id'=>'13',
+                'payment_destination_id'=>$bank->id,'payment'=>$paid === '5' ? '600' : '1200','currency_type_id'=>'USD','original_amount'=>$paid,'exchange_rate'=>'120',
+            ]);
+            self::assertTrue((new \Modules\Sale\Http\Controllers\QuotationPaymentController())->store($request)['success']);
+            $source=\Modules\Sale\Models\QuotationPayment::where('quotation_id',$id)->firstOrFail();
+            $input['payments']=[\App\Http\Resources\Tenant\QuotationResource::getTransformPayments(collect([$source]))->first()];
+        }
+        $preview=\App\Services\Fiscal\InvoiceSourcePrices::preview($input);
+        self::assertSame($total,$preview['total']);
+        self::assertSame($balance,$preview['balance']);
+        $input['source_price_confirmation']=$preview['confirmation'];
+        $document=(new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
+        self::assertTrue($document->exactBalance()->isEqualTo($balance));
+        self::assertTrue($document->exactValue('total')->isEqualTo($total));
+        self::assertSame($paid === '0' ? 0 : 1,$db->table('global_payments')->count());
+    }
+
     /** @dataProvider fiscalChannelModes */
     public function test_quotation_receipt_can_be_applied_to_an_invoice_without_a_second_movement(string $fiscalMode): void
     {
@@ -6127,6 +6216,9 @@ trait PaymentClassificationPersistenceCases
                 $process->setTimeout(45);$process->start();$workers[]=$process;
             }
             $deadline=microtime(true)+15;$control=$this->capsule->getConnection('control');
+            // Facturalo locks the company before the source note. The first worker waits
+            // on our note, while its competitor waits on that worker's company lock.
+            $waiting = [];
             foreach ($workers as $process) {
                 while (!str_contains($process->getOutput(),"READY\n")) {
                     if (!$process->isRunning() || microtime(true)>$deadline) self::fail('No se inició la conversión concurrente. '.$process->getErrorOutput());
@@ -6134,13 +6226,19 @@ trait PaymentClassificationPersistenceCases
                 }
                 self::assertSame(1,preg_match('/LOCK_TEST_CONNECTION=(\d+)/',$process->getErrorOutput(),$match));
                 do {
-                    $query=$control->selectOne('SELECT state AS "COMMAND", query AS "INFO" FROM pg_stat_activity WHERE pid = ?',[(int)$match[1]]);
+                    $query=$control->selectOne('SELECT state AS "COMMAND", query AS "INFO", wait_event_type FROM pg_stat_activity WHERE pid = ?',[(int)$match[1]]);
                     $sql=strtolower($query->INFO ?? '');
-                    if (($query->COMMAND ?? null)==='active' && str_contains($sql,'sale_notes') && str_contains($sql,'for update')) break;
-                    if (!$process->isRunning() || microtime(true)>$deadline) self::fail('No alcanzó el bloqueo de la nota. '.$process->getErrorOutput().$process->getOutput());
+                    if (($query->COMMAND ?? null)==='active' && $query->wait_event_type === 'Lock'
+                        && str_contains($sql,'for update') && preg_match('/from "(sale_notes|companies)"/', $sql, $table)) {
+                        $waiting[] = $table[1];
+                        break;
+                    }
+                    if (!$process->isRunning() || microtime(true)>$deadline) self::fail('No alcanzó el bloqueo de conversión. '.$process->getErrorOutput().$process->getOutput());
                     usleep(10000);
                 } while (true);
             }
+            sort($waiting);
+            self::assertSame(['companies','sale_notes'], $waiting);
             $db->commit();
             $accepted=$rejected=0;
             foreach ($workers as $process) {

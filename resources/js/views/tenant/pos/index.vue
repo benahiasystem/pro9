@@ -155,7 +155,7 @@
         <!-- ######## INICIO TASA DOCUMENTAL EN BARRA POS ######## -->
         <div class="pos-toolbar__currency">
             <div class="exchange-currency">
-                <span>Tasa VES por USD <strong>{{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }}</strong></span>
+                <span>{{ salesRateLabel }} · Bs. <strong>{{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }}</strong></span>
                 <button v-if="currency_types.length && posRateUnavailable" type="button" class="btn btn-sm btn-default" @click="changeExchangeRate">Actualizar tasa</button>
                 <button v-if="canChangeDocumentCurrency" type="button" class="btn btn-sm btn-default" @click="selectCurrencyType">
                     Cambiar moneda · {{ form.currency_type_id === 'VES' ? 'Bs.' : '$' }}
@@ -1486,6 +1486,7 @@ import ItemUnitTypes from "./partials/item_unit_types.vue";
 import VariationsModal from "./partials/variations_modal.vue";
 import { mapState, mapActions } from "vuex/dist/vuex.mjs";
 
+import {salesRate} from '../../../mixins/sales-rate'
 export default {
     props: [
         "configuration2",
@@ -1507,7 +1508,7 @@ export default {
         Keypress,
         TableItems
     },
-    mixins: [functions, exchangeRate, posLocalQuantity, posCartAdditions],
+    mixins: [functions, exchangeRate, salesRate, posLocalQuantity, posCartAdditions],
 
     data() {
         return {
@@ -2038,7 +2039,7 @@ export default {
                 this.form = restorePosDraftRate(withoutDraftRetentions(form_pos), currentRate);
                 const previousDate = this.form.date_of_issue;
                 this.initDateTimeIssue();
-                if (previousDate !== this.form.date_of_issue) {
+                if (previousDate !== this.form.date_of_issue || (this.prepareSalesRate && this.form.items?.length && !this.form.sales_rate_claim_id)) {
                     this.form.exchange_rate_sale = null;
                     if ((this.form.items || []).length) this.posCurrencyRepriceRequired = true;
                 }
@@ -2743,7 +2744,10 @@ export default {
                 saleNote: exactAmount(_.round(reading.total / reading.weight, 6)).fraction(),
             };
         },
-        clickAddItem(item, index, input = false, scaleReading) {
+        clickAddItem(item, index, input = false, scaleReading, rateReady = false) {
+            if (!rateReady && !input && !item.variations_count && !this.form.items.length && this.prepareSalesRate) {
+                return this.prepareSalesRate().then(ready => ready ? this.clickAddItem(item, index, input, scaleReading, true) : false)
+            }
             if (!ensurePosRate(this)) return;
             if (input) {
                 if (this.form.items[index] === item) return this.updateLocalPosQuantity(item, index);

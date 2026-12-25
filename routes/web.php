@@ -144,6 +144,12 @@ if ($hostname) {
             Route::get('configurations/getFormats', 'Tenant\ConfigurationController@getFormats');
             Route::get('configurations/preprinted/getFormats', 'Tenant\ConfigurationController@getPreprintedFormats');
             Route::get('configurations/create', 'Tenant\ConfigurationController@create')->name('tenant.configurations.create');
+            // ######## INICIO TASAS COMERCIALES ########
+            Route::get('configurations/sales-rate', 'Tenant\SalesExchangeRateController@show');
+            Route::put('configurations/sales-rate', 'Tenant\SalesExchangeRateController@update');
+            Route::post('sales-rates/resolve', 'Tenant\SalesExchangeRateController@resolve')->middleware('throttle:180,1');
+            Route::post('sales-rates/temporary', 'Tenant\SalesExchangeRateController@temporary');
+            // ######## FIN TASAS COMERCIALES ########
             Route::get('configurations/record', 'Tenant\ConfigurationController@record');
             Route::post('configurations', 'Tenant\ConfigurationController@store');
             Route::post('configurations/price-display-decimals', 'Tenant\ConfigurationController@storePriceDisplayDecimals');

@@ -1235,6 +1235,7 @@
                                 </div>
                             </div>
                         </div>
+                        <sales-rate />
                         <div class="col-md-6 pb-3">
                             <div class="card-body h-100">
                                 <div class="d-flex flex-column header-card">
@@ -3354,6 +3355,7 @@ import PrintConfig from '../../../../../modules/Restaurant/Resources/assets/js/v
 import { benahiaPrinter } from '@mixins/benahiaPrinter';
 
 
+import SalesRate from './partials/sales_rate.vue'
 export default {
     props: [
         'typeUser',
@@ -3361,6 +3363,7 @@ export default {
         'canDeleteTestDocuments',
     ],
     components: {
+        SalesRate,
         TermsCondition,
         TermsConditionSale,
         AllowanceCharge,

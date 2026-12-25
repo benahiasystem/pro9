@@ -403,6 +403,9 @@ class SaleNoteController extends Controller
                 \App\Services\Payments\QuotationReceiptsRequired::assertPresent($inputs['quotation_id'] ?? null, $inputs['payments'] ?? []);
             }
             // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
+            $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+            if ($previousNote?->sales_rate_claim_id) $inputs['exchange_rate_sale'] = $previousNote->exchange_rate_sale;
+            $claim = $isUpdate ? null : $rates->apply($inputs, empty($inputs['quotation_id']) && empty($inputs['order_note_id']));
             $data = $this->mergeData($inputs, $isUpdate);
 
             // Preserve server-owned pack composition when an existing line is edited.
@@ -431,6 +434,7 @@ class SaleNoteController extends Controller
             unset($row);
 
             $this->sale_note =  SaleNote::query()->updateOrCreate(['id' => $inputs['id']], $data);
+            $rates->link($this->sale_note, $claim);
 
             // ######## INICIO CALCULOS EXACTOS SAB ########
             \App\Support\Exact\CommercialCalculation::defer($this->sale_note, function () use ($data) {
@@ -545,7 +549,8 @@ class SaleNoteController extends Controller
         }
         catch(Exception $e)
         {
-            if ($e instanceof \App\Services\Payments\CalculationChanged) {
+            if ($e instanceof \App\Services\Payments\CalculationChanged ||
+                ($e instanceof \Illuminate\Validation\ValidationException && isset($e->errors()['exchange_rate_sale']))) {
                 DB::connection('tenant')->rollBack();
                 throw $e;
             }
@@ -1822,30 +1827,36 @@ class SaleNoteController extends Controller
      */
     public function duplicate(Request $request)
     {
-        // return $request->id;
-        $obj = SaleNote::whereTypeUser()->findOrFail($request->id);
-        $this->sale_note = $obj->replicate();
-        $this->sale_note->external_id = Str::uuid()->toString();
-        $this->sale_note->state_type_id = '01' ;
-        $this->sale_note->number = '#' ;
-        $this->sale_note->unique_filename = null;
-        $this->sale_note->date_of_issue = now()->toDateTimeString();
-        $this->sale_note->due_date = now()->toDateTimeString();
-        $this->sale_note->time_of_issue = now()->toTimeString();
+        $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+        $reference = $rates->reserveDuplicate(SaleNote::whereTypeUser()->findOrFail($request->id));
+        DB::connection('tenant')->transaction(function () use ($request, $rates, $reference) {
+            $obj = SaleNote::whereTypeUser()->lockForUpdate()->findOrFail($request->id);
+            $this->sale_note = $obj->replicate(['sales_rate_claim_id']);
+            $this->sale_note->external_id = Str::uuid()->toString();
+            $this->sale_note->state_type_id = '01' ;
+            $this->sale_note->number = '#' ;
+            $this->sale_note->unique_filename = null;
+            $this->sale_note->date_of_issue = now()->toDateTimeString();
+            $this->sale_note->due_date = now()->toDateTimeString();
+            $this->sale_note->time_of_issue = now()->toTimeString();
 
-        $this->sale_note->changed = false;
-        $this->sale_note->document_id = null;
+            $this->sale_note->changed = false;
+            $this->sale_note->document_id = null;
 
-        $this->sale_note->save();
+            $rates->applyDuplicate($this->sale_note, $reference);
+            $this->sale_note->save();
 
-        foreach($obj->items as $row)
-        {
-            $new = $row->replicate();
-            $new->sale_note_id = $this->sale_note->id;
-            $new->save();
-        }
+            foreach($obj->items as $row)
+            {
+                $new = $row->replicate();
+                $new->sale_note_id = $this->sale_note->id;
+                if ($reference) $rates->restoreDuplicateInputs($new);
+                $new->save();
+            }
 
-        $this->setFilename();
+            $this->sale_note->refresh();
+            $this->setFilename();
+        });
 
         return [
             'success' => true,

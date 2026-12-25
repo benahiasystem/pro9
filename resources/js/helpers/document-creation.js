@@ -1,4 +1,4 @@
-import {exactAmount, exactSum, exactValue, allocateExact} from './exchange-rate-math'
+import {rateMultiply, exactAmount, exactSum, exactValue, allocateExact} from './exchange-rate-math'
 import {isRecordedReceipt} from './payment-classification'
 
 // UI creation flows never carry received retentions, including restored drafts.
@@ -78,6 +78,29 @@ export function suggestInstallments(form, target = null) {
     } catch (error) {
         // While typing an incomplete decimal, keep the last valid suggestions.
     }
+}
+
+// Recalculate only untouched suggestions on a copy of the confirmed invoice.
+export function confirmedCollection(form, total, rate) {
+    const payments = (form.payments || []).map(row => {
+        if (isRecordedReceipt(row)) return row
+        const copy = {...row}
+        if (row.currency_type_id === 'USD' && row.original_amount != null && form.currency_type_id === 'VES') {
+            copy.payment = rateMultiply(row.original_amount, rate, 2)
+        }
+        if (suggestedPayments.has(row)) suggestedPayments.set(copy, suggestedPayments.get(row))
+        if (editedPayments.has(row)) editedPayments.add(copy)
+        return copy
+    })
+    const fee = (form.fee || []).map(row => {
+        const copy = {...row}
+        if (suggestedInstallments.has(row)) suggestedInstallments.set(copy, suggestedInstallments.get(row))
+        return copy
+    })
+    const confirmed = {...form, payments, fee, total, total_payable: total}
+    if (form.payment_condition_id === '01') suggestRemainingPayment(confirmed, payments, {refreshSuggested:true})
+    else suggestInstallments(confirmed, total)
+    return confirmed
 }
 
 export function markPaymentEdited(payment) {

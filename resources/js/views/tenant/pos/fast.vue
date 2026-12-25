@@ -92,7 +92,7 @@
             <div class="col-md-4">
                 <div class="right-wrapper">
                     <h2 class="text-sm pr-5" style="font-size: 14px;">
-                        T/C {{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }} <button v-if="currency_types.length && posRateUnavailable" type="button" class="btn btn-sm btn-default" @click="changeExchangeRate">Actualizar tasa</button>
+                        {{ salesRateLabel }} · Bs. {{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }} <button v-if="currency_types.length && posRateUnavailable" type="button" class="btn btn-sm btn-default" @click="changeExchangeRate">Actualizar tasa</button>
                     </h2>
                     <h2 class="text-sm  pull-right" style="font-size: 14px;">{{ user.name }}</h2>
                 </div>
@@ -850,6 +850,7 @@ import ItemUnitTypes from "./partials/item_unit_types.vue";
 import VariationsModal from "./partials/variations_modal.vue";
 import { mapState, mapActions } from "vuex/dist/vuex.mjs";
 
+import {salesRate} from '../../../mixins/sales-rate'
 export default {
     props: ["configuration2", "configuration", "companyEnvironment", "businessTurns", "typeUser", "isPrint"],
     components: {
@@ -864,7 +865,7 @@ export default {
         Keypress,
         TableItems
     },
-    mixins: [functions, exchangeRate, posLocalQuantity],
+    mixins: [functions, exchangeRate, salesRate, posLocalQuantity],
 
     data() {
         return {
@@ -1168,7 +1169,7 @@ export default {
                 this.form = restorePosDraftRate(withoutDraftRetentions(form_pos), currentRate);
                 const previousDate = this.form.date_of_issue;
                 this.initDateTimeIssue();
-                if (previousDate !== this.form.date_of_issue) {
+                if (previousDate !== this.form.date_of_issue || (this.prepareSalesRate && this.form.items?.length && !this.form.sales_rate_claim_id)) {
                     this.form.exchange_rate_sale = null;
                     if ((this.form.items || []).length) this.posCurrencyRepriceRequired = true;
                 }
@@ -1593,7 +1594,17 @@ export default {
             this.form.customer_id = null;
             this.setFormPosLocalStorage();
         },
-        async clickAddItem(item, index, input = false) {
+        async clickAddItem(item, index, input = false, rateReady = false) {
+            if (!rateReady && !input && !item.variations_count && !this.form.items.length && this.prepareSalesRate) {
+                const cart = this.form
+                const add = async () => {
+                    if (cart !== this.form || this._isDestroyed) return false
+                    if (!cart.items.length && !await this.prepareSalesRate()) return false
+                    return this.clickAddItem(item, index, input, true)
+                }
+                this._pendingFirstLine = (this._pendingFirstLine || Promise.resolve()).then(add, add)
+                return this._pendingFirstLine
+            }
             if (!ensurePosRate(this)) return;
             if (input && this.form.items[index] === item && this.updateLocalPosQuantity) return this.updateLocalPosQuantity(item,index);
             // El padre con variaciones no es vendible: se elige una variación en el modal
@@ -1605,6 +1616,7 @@ export default {
 
             this.loading = true;
             let exchangeRateSale = this.form.exchange_rate_sale;
+            const cartAtSelection = this.form;
 
             // console.log(item.unit_type_id)
             // console.log(exist_item)
@@ -1626,7 +1638,8 @@ export default {
                         item.item_id,
                         posRequiredStock(this.form.items,item,exactInput(String(exist_item.item.aux_quantity)),exist_item)
                     );
-                    if (!response.success) {
+                    if (this.form !== cartAtSelection || this._isDestroyed) return false;
+                if (!response.success) {
                         item.item.aux_quantity = item.quantity;
                         this.loading = false;
                         return this.$message.error(response.message);
@@ -1638,7 +1651,8 @@ export default {
                     const incremented = incrementPosLine(exist_item, '1');
                     const quantity = exactValue(incremented, 'quantity').fraction();
                     response = await this.getStatusStock(item.item_id, posRequiredStock(this.form.items, item, quantity, exist_item));
-                    if (!response.success) {
+                    if (this.form !== cartAtSelection || this._isDestroyed) return false;
+                if (!response.success) {
                         this.loading = false;
                         return this.$message.error(response.message);
                     }
@@ -1669,6 +1683,7 @@ export default {
                     item.item_id,
                     posRequiredStock(this.form.items,item,'1')
                 );
+                if (this.form !== cartAtSelection || this._isDestroyed) return false;
                 if (!response.success) {
                     this.loading = false;
                     return this.$message.error(response.message);

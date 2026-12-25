@@ -2,6 +2,7 @@
 
 namespace App\Services\Fiscal;
 
+use App\Services\ExchangeRates\{SalesBalance, SalesExchangeRateService};
 use App\Database\IntegerTransport;
 use App\Models\Tenant\{Document, Quotation, SaleNote};
 use App\Services\{ExportInvoicePolicy, SalesDocumentCurrency};
@@ -68,7 +69,8 @@ final class InvoiceSourcePrices
         }
         $linesByItem = $lines->groupBy('item_id');
         $containsUsd = false;
-        foreach ($input['items'] as &$row) {
+        $owners = [];
+        foreach ($input['items'] as $position => &$row) {
             $mode = $row['source_price_mode'] ?? null;
             if ($mode !== null && !in_array($mode, ['manual', 'source'], true)) {
                 FiscalAmounts::error('items.source_price_mode', 'Indique un modo de precio válido.');
@@ -112,21 +114,68 @@ final class InvoiceSourcePrices
             }
             if ($prices->count() !== 1 || $prices->first()['currency_type_id'] !== 'USD') continue;
             $row['price_input'] = $prices->first();
+            $owners[$position] = $matches->map(fn ($line) => (string)($line->sale_note_id ?? $line->quotation_id))
+                ->unique()->values()->all();
             $containsUsd = $containsUsd || $row['price_input']['currency_type_id'] === 'USD';
         }
         unset($row);
-        if (!$containsUsd) return [$input, null];
+        $salesOrigin = $sources && ($saleNotes || !empty($input['quotation_id']));
+        $commercialEnabled = $salesOrigin && self::usesSalesRates((new Document())->getConnection());
+        if (!$containsUsd && !$commercialEnabled) return [$input, null];
 
         $date = $input['date_of_issue'];
-        $rate = ExchangeRateMath::rate(app(TenantExchangeRateService::class)->exchange($date)['sale']);
+        // ######## INICIO TASAS COMERCIALES ########
+        $received = D::of(0);
+        $receipts = [];
+        $document = new Document($input);
+        foreach ($input['payments'] ?? [] as $payment) {
+            if ($origin = ConvertedReceipt::resolve($document, $payment)) {
+                $received = $received->plus(D::inputRational($payment['payment'], 'payments'));
+                $owner = $origin['sale_note_id'] ?? $origin['quotation_id'] ?? null;
+                if ($owner) $receipts[$owner][] = $payment;
+            }
+        }
+        $allocations = [];
+        $commercial = null;
+        $settled = false;
+        if ($salesOrigin) {
+            $original = ExchangeRateMath::rate($sources[0]->exchange_rate_sale);
+            $settled = true;
+            foreach ($sources as $source) {
+                $payable = $source instanceof SaleNote ? \App\Support\Exact\SaleNoteBalance::payable($source) : null;
+                $allocation = new SalesBalance(D::read($source, 'total'), $original, $receipts[$source->id] ?? [], $payable);
+                $allocations[$source->id] = $allocation;
+                $settled = $settled && $allocation->settled();
+            }
+            if ($settled) {
+                $commercial = ['rate'=>$original, 'date'=>$sources[0]->date_of_issue->format('Y-m-d'),
+                    'source'=>'original', 'warning'=>false];
+            } elseif ($commercialEnabled) {
+                $commercial = app(SalesExchangeRateService::class)->resolve($date, null, false);
+                if (empty($commercial['rate'])) SalesExchangeRateService::invalid('Registre una tasa temporal de ventas antes de convertir.');
+            }
+        }
+        $rate = $commercial['rate'] ?? ExchangeRateMath::rate(app(TenantExchangeRateService::class)->exchange($date)['sale']);
         $input['exchange_rate_sale'] = $rate;
-        $input['exchange_rate_date'] = $date;
-        $input['exchange_rate_source'] = 'bcv';
+        $input['exchange_rate_date'] = $commercial['date'] ?? $date;
+        $input['exchange_rate_source'] = $commercial['source'] ?? 'bcv';
+        if ($commercial && !empty($input['source_price_confirmation'])) {
+            SalesExchangeRateService::applyToPayments($input, $rate, $commercial['source'], $commercial['date']);
+        }
+        // ######## FIN TASAS COMERCIALES ########
 
         $export = ExportInvoicePolicy::isExport(ExportInvoicePolicy::operation($input));
-        foreach ($input['items'] as &$row) {
+        foreach ($input['items'] as $position => &$row) {
             $row['currency_type_id'] = 'VES';
             $row['exchange_rate_sale'] = $rate;
+            if ($receipts && isset($owners[$position]) && !$settled) {
+                $ids = $owners[$position];
+                if (count($ids) !== 1) {
+                    FiscalAmounts::error('items', 'Para conservar los abonos, facture las partidas de estas notas sin agrupar.');
+                }
+                $allocation = $allocations[$ids[0]];
+                $row['price_input'] = $allocation->reprice($row['price_input'], $rate, true);
+            }
             // DocumentInput transports the charge factor. Match that operand in the preview.
             foreach ($row['charges'] ?? [] as $index => $charge) {
                 if (isset($charge['factor'])) unset($row['charges'][$index]['percentage']);
@@ -145,17 +194,13 @@ final class InvoiceSourcePrices
                 ->multipliedBy(D::input($tax['percentage'] ?? null, 'taxes.percentage'))->dividedBy(100);
         }, $input['taxes'] ?? []));
         $total = $values['total_value']->plus($values['total_igv'])->plus($otherTaxes)->minus($advance);
-        $received = D::of(0);
-        foreach ($input['payments'] ?? [] as $payment) {
-            if (ConvertedReceipt::resolve($document, $payment)) {
-                $received = $received->plus(D::inputRational($payment['payment'], 'payments'));
-            }
-        }
-        $balance = $total->minus($received);
+        // Compare receipts against the collectible amount, keeping the exact total for the signature.
+        $balance = ($commercial ? D::of(D::represent($total, 2)) : $total)->minus($received);
         if ($balance->isNegative()) {
             FiscalAmounts::error('payments', 'Los abonos superan el nuevo total por Bs. '.D::format($balance->abs(), 2).'.');
         }
         $confirmation = [
+            'reference'=>$commercial,
             'date' => $date,
             'rate' => $rate,
             'customer' => (string) $input['customer_id'],
@@ -173,6 +218,7 @@ final class InvoiceSourcePrices
         ];
         return [$input, [
             'rate' => $rate,
+            'reference'=>$commercial,
             'source_total' => $sources ? D::format(D::sum(array_map(fn ($source) => D::read($source, 'total'), $sources)), 2) : null,
             'total' => D::represent($total, 2),
             'applied' => D::represent($received, 2),
@@ -182,9 +228,22 @@ final class InvoiceSourcePrices
         ]];
     }
 
+    private static function usesSalesRates($db): bool
+    {
+        return $db->getSchemaBuilder()->hasTable('sales_exchange_rates')
+            && ($db->table('configurations')->value('sales_rate_version') || $db->table('sales_exchange_rates')->exists()
+                || (app()->bound('request') && request()->is('documents', 'documents/source-price-preview')));
+    }
+
     public static function preview(array $input): ?array
     {
         SalesDocumentCurrency::validate($input['currency_type_id'] ?? null);
+        // No BCV network request while the source documents and receipts are locked.
+        $db = (new Document())->getConnection();
+        if ((!empty($input['quotation_id']) || !empty($input['sale_note_id']) || !empty($input['sale_notes_relateds']))
+            && self::usesSalesRates($db)) {
+            app(SalesExchangeRateService::class)->warm($input['date_of_issue']);
+        }
         return (new Document())->getConnection()->transaction(function () use ($input) {
             $input = PrepaymentReference::prepare($input);
             $notes = SaleNoteReceiptsRequired::lockOwners($input);

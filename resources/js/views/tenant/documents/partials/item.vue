@@ -1111,6 +1111,7 @@ import { checkPermissionEditPrices } from "@mixins/check-permission-edit-prices"
 import WeightedAverageCost from "@components/items/WeightedAverageCost.vue";
 
 export default {
+    inject: {prepareSalesRate: {default: null}},
     name: "DocumentPartialItem",
     props: [
         "recordItem",
@@ -2354,6 +2355,7 @@ export default {
             );
         },
         async clickAddItem() {
+            if (this.prepareSalesRate && !await this.prepareSalesRate()) return false
             if (this.isExportation && this.form.item.unit_type_id === 'SERV') {
                 this.$message.error('La exportación de servicios todavía no está habilitada.');
                 return false;

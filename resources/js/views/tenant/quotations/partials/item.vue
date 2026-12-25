@@ -942,6 +942,7 @@ import { checkPermissionEditPrices } from "@mixins/check-permission-edit-prices"
 import HistorySalesForm from "../../../../../../modules/Pos/Resources/assets/js/views/history/sales.vue";
 
 export default {
+    inject: {prepareSalesRate: {default: null}},
     props: [
         "recordItem",
         "showDialog",
@@ -1720,6 +1721,7 @@ export default {
             this.total_item = null;
         },
         async clickAddItem() {
+            if (this.prepareSalesRate && !await this.prepareSalesRate()) return false
             if (!resolveSelectableAffectationType(this.form.affectation_igv_type_id, this.affectation_igv_types)) {
                 this.$message.error('Seleccione una afectación de IVA vigente: Gravado o Exento.');
                 return false;

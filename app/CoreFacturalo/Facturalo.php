@@ -193,6 +193,12 @@ class Facturalo
                 $inputs=\App\Services\Fiscal\DeliveryOrderInvoiceInventory::prepare($inputs);
                 $inputs=\App\Services\Fiscal\SaleNoteInvoiceInventory::prepare($inputs,$sourceNotes);
                 // ######## INICIO MONEDA DOCUMENTAL DE VENTAS ########
+                // ######## INICIO TASAS COMERCIALES ########
+                $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+                $isConversion = $sourceNotes || !empty($inputs['quotation_id']) || !empty($inputs['technical_service_id'])
+                    || !empty($inputs['order_note_id']) || !empty($inputs['_validated_dispatch_ids']);
+                $salesClaim = $isConversion ? null : $rates->apply($inputs, $this->webDocuments);
+                // ######## FIN TASAS COMERCIALES ########
                 [$inputs, $sourcePrices] = \App\Services\Fiscal\InvoiceSourcePrices::prepare($inputs, $sourceNotes);
                 if ($sourcePrices && !hash_equals($sourcePrices['confirmation'], (string) ($inputs['source_price_confirmation'] ?? ''))) {
                     \App\Services\Fiscal\FiscalAmounts::error('source_price_confirmation', 'Consulte y confirme el nuevo total en bolívares antes de facturar.');
@@ -200,6 +206,7 @@ class Facturalo
                 // ######## FIN MONEDA DOCUMENTAL DE VENTAS ########
                 $document = Document::create($inputs);
                 // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
+                $rates->link($document, $salesClaim);
                 \App\Services\Payments\SaleNoteReceiptsRequired::attach($sourceNotes, $document->id);
                 // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
                 $document->invoice()->create($inputs['invoice']);
@@ -1226,6 +1233,11 @@ class Facturalo
                 }
                 $inputs['payments'] = [];
                 $inputs['exchange_rate_sale'] = \App\Services\ExchangeRates\ExchangeRateMath::rate($inputs['exchange_rate_sale'], 'exchange_rate_sale');
+                if ($document->sales_rate_claim_id) {
+                    $inputs['exchange_rate_sale'] = $document->exchange_rate_sale;
+                    $inputs['exchange_rate_source'] = $document->exchange_rate_source;
+                    $inputs['exchange_rate_date'] = $document->exchange_rate_date;
+                }
                 $document->fill($inputs);
                 $document->save();
                 $exchangeRateChanged = $document->wasChanged('exchange_rate_sale');

@@ -174,8 +174,8 @@
                                     </el-tooltip>
                                     <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
                                 </label>
-                                <el-input v-model="form.exchange_rate_sale"></el-input>
-                                <!-- <el-input :disabled="isUpdate" v-model="form.exchange_rate_sale"></el-input> -->
+                                <el-input v-model="form.exchange_rate_sale" readonly></el-input>
+                                <!-- <el-input :disabled="isUpdate" v-model="form.exchange_rate_sale" readonly></el-input> -->
                                 <small v-if="errors.exchange_rate_sale"
                                        class="form-control-feedback"
                                        v-text="errors.exchange_rate_sale[0]"></small>
@@ -1022,6 +1022,7 @@ import moment from 'moment'
 import {mapActions, mapState} from "vuex/dist/vuex.mjs";
 import Keypress from "vue-keypress";
 
+import {salesRate} from '../../../mixins/sales-rate'
 export default {
     name: 'DocumentGenerate',
     props: [
@@ -1042,7 +1043,7 @@ export default {
         // ######### FIN SIN DETRACCIONES E ISC
         DocumentTransportForm
     },
-    mixins: [fiscalPaymentSettings, functions, exchangeRate, benahiaPrinter, invoicePrepayments],
+    mixins: [fiscalPaymentSettings, functions, exchangeRate, salesRate, benahiaPrinter, invoicePrepayments],
     data() {
         return {
             datEmision: {
@@ -2398,6 +2399,7 @@ export default {
 
         },
         async submit() {
+            if (this.ensureSalesRateForSubmit && !await this.ensureSalesRateForSubmit()) return
             if (this.form.show_terms_condition) {
                 this.form.terms_condition = this.config.terms_condition_sale;
             }

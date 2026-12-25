@@ -273,10 +273,26 @@ class FiscalEmissionSchemaTest extends TestCase
                 'created_at'=>['timestamp',true,false], 'updated_at'=>['timestamp',true,false],
             ],
         ];
+        $additions['configurations'] += [
+            'sales_rate_mode'=>['varchar(12)',false,false,'bcv_usd'], 'sales_manual_rate'=>['numeric(18,8)',true,false],
+            'sales_rate_version'=>['bigint',false,false,'0'], 'sales_rate_retry_at'=>['timestamp',true,false],
+        ];
+        $additions['users']['permission_set_temporary_sales_rate']=['boolean',false,false,'false'];
+        foreach (['documents','quotations','sale_notes'] as $table) $additions[$table]['sales_rate_claim_id']=['uuid',true,false];
+        $additions['sales_exchange_rates']=[
+            'id'=>['bigint',false,true], 'mode'=>['varchar(12)',false,false], 'origin'=>['varchar(16)',false,false],
+            'rate'=>['numeric(18,8)',false,false], 'rate_date'=>['date',false,false], 'version'=>['bigint',false,false],
+            'user_id'=>['bigint',true,false], 'created_at'=>['timestamp',false,false],
+        ];
+        $additions['sales_rate_claims']=[
+            'id'=>['uuid',false,false], 'rate_id'=>['bigint',false,false], 'user_id'=>['bigint',false,false],
+            'source'=>['varchar(24)',false,false], 'issue_date'=>['date',false,false],
+            'created_at'=>['timestamp',false,false], 'used_at'=>['timestamp',true,false],
+        ];
         $normalize=static fn(string $type): string=>str_replace(
             ['timestamp(0) without time zone','timestamp without time zone','time(0) without time zone','time without time zone'],
             ['timestamp','timestamp','time','time'],$type);
-        $newTables = ['sale_note_change_lines', 'document_change_disbursements', 'sellnow_sales'];
+        $newTables = ['sales_rate_claims', 'sales_exchange_rates', 'sale_note_change_lines', 'document_change_disbursements', 'sellnow_sales'];
         $expectedTables=array_merge(array_column($contract['tables'],'table'),$newTables);sort($expectedTables);
         self::assertSame($expectedTables,\App\Database\SchemaInspector::tables($db));$columns=0;$defaults=[];
         foreach ($contract['tables'] as $table) {
@@ -333,9 +349,10 @@ class FiscalEmissionSchemaTest extends TestCase
                 }
             }
         }
-        self::assertSame(59,$extraColumns);
+        self::assertSame(82,$extraColumns);
         $keys=\App\Database\SchemaInspector::foreignKeys($db);
         $extraKeys=[
+            'sales_rate_claim_fk'=>['rate_id','sales_exchange_rates'],
             'sale_note_change_note_fk'=>['sale_note_id','sale_notes'],
             'sale_note_change_payment_fk'=>['sale_note_payment_id','sale_note_payments'],
             'sale_note_change_method_fk'=>['payment_method_type_id','payment_method_types'],
@@ -349,7 +366,7 @@ class FiscalEmissionSchemaTest extends TestCase
         self::assertCount($contract['foreign_keys'],array_filter($keys,static fn($key)=>!isset($extraKeys[$key->name])));
         foreach ($extraKeys as $name=>[$column,$target]) {
             $extra=array_values(array_filter($keys,static fn($key)=>$key->name===$name));self::assertCount(1,$extra,$name);
-            $key=$extra[0];self::assertSame(str_starts_with($name,'sale_note_change_') ? 'sale_note_change_lines' : 'document_change_disbursements',$key->table);
+            $key=$extra[0];self::assertSame($name === 'sales_rate_claim_fk' ? 'sales_rate_claims' : (str_starts_with($name,'sale_note_change_') ? 'sale_note_change_lines' : 'document_change_disbursements'),$key->table);
             self::assertSame($column,$key->column);self::assertSame($target,$key->reference_table);
             self::assertSame('id',$key->reference_column);self::assertSame($name === 'sale_note_change_payment_fk' ? 'c' : 'r',$key->delete_action);self::assertSame('a',$key->update_action);
         }
