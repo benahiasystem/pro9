@@ -3,6 +3,7 @@
 /** Reject SQL incompatible with PostgreSQL in executable first-party PHP strings, preserving historical reports. */
 declare(strict_types=1);
 $root=dirname(__DIR__);$errors=[];$files=0;
+$withoutAccounting=getenv('SAB_FISCAL_EXCLUDE_ACCOUNTING')==='1';
 $patterns=[
     '/\bUPDATE\s+[`"\w.]+(?:\s+(?:AS\s+)?\w+)?\s+(?:LEFT\s+|RIGHT\s+|INNER\s+)?JOIN\b/i',
     '/\b(?:SHOW\s+(?:FULL\s+)?TABLES|SHOW\s+COLUMNS|SHOW\s+INDEX|SHOW\s+CREATE\s+TABLE|FOREIGN_KEY_CHECKS|AUTO_INCREMENT|ENGINE\s*=)\b/i',
@@ -17,6 +18,7 @@ foreach (['app','modules','config','database/migrations','database/seeders'] as 
     $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$directory,FilesystemIterator::SKIP_DOTS));
     foreach ($iterator as $file) {
         if ($file->getExtension()!=='php' || str_contains($file->getPathname(),'/Templates/')) continue;
+        if ($withoutAccounting && str_starts_with($file->getPathname(), $root.'/modules/Accounting/')) continue;
         $files++;
         foreach (token_get_all(file_get_contents($file->getPathname())) as $token) {
             if (!is_array($token) || !in_array($token[0],[T_CONSTANT_ENCAPSED_STRING,T_ENCAPSED_AND_WHITESPACE],true)) continue;
@@ -30,9 +32,19 @@ preg_match_all("/'driver'\\s*=>\\s*'([^']+)'/", $database, $drivers);
 foreach (array_diff($drivers[1], ['pgsql', 'sqlite']) as $driver) {
     $errors[] = 'Motor incompatible en la configuración: '.$driver.'.';
 }
-if (count(glob($root.'/database/migrations/tenant/*.php'))!==352
-    || !is_file($root.'/database/migrations/tenant/2026_11_19_120000_remove_legacy_nrus.php')) {
-    $errors[]='Se esperan 348 migraciones de creación, la de claves foráneas y la de retirada de NRUS.';
+$tenant=$root.'/database/migrations/tenant/';
+$creations=glob($tenant.'*_create_*_table.php');
+$remaining=array_map('basename',array_values(array_diff(glob($tenant.'*.php'),$creations)));
+if (count($creations)!==348 || $remaining!==[
+    '2026_08_17_000999_add_tenant_foreign_keys.php',
+    '2026_11_19_120000_remove_legacy_nrus.php',
+    '2026_12_04_120000_add_benahiacontable_enabled_to_configurations.php',
+    '2026_12_04_120100_add_issuer_rif_to_sale_notes.php',
+    '2026_12_24_120000_add_cash_reconciliation.php',
+    '2026_12_24_130000_create_sale_note_change_lines.php',
+    '2026_12_24_140000_add_sales_exchange_rates.php',
+]) {
+    $errors[]='El inventario tenant requiere 348 creaciones, las claves foráneas y las seis migraciones posteriores.';
 }
 foreach ($errors as $error) fwrite(STDERR,$error.PHP_EOL);
 fwrite($errors?STDERR:STDOUT,json_encode(['files'=>$files,'errors'=>count($errors)],JSON_THROW_ON_ERROR).PHP_EOL);

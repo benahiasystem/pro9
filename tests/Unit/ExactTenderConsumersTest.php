@@ -141,6 +141,7 @@ class ExactTenderConsumersTest extends TestCase
             array_fill(0,30,['payment'=>'1','payment_method_type_id'=>'01']));
         self::assertSame(1,$methodQueries);
         $db->table('sale_notes')->where('id',1)->update(['total_canceled'=>false]);
+        $this->actingAs((new \App\Models\Tenant\User())->forceFill(['id'=>1,'type'=>'seller']));
         $writes=0;
         $db->listen(function ($query) use (&$writes) { if (preg_match('/^(insert|update|delete)/i',$query->sql)) $writes++; });
         $result=(new \App\Http\Controllers\Tenant\SaleNotePaymentController())->document(1);

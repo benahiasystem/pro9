@@ -50,7 +50,7 @@ class TenantMigrationDataSeederTest extends TestCase
         self::assertCount(348, $createMigrations);
         self::assertCount(1, $foreignKeyMigrations);
         self::assertFileExists(database_path('migrations/tenant/2026_11_19_120000_remove_legacy_nrus.php'));
-        self::assertCount(350, glob(database_path('migrations/tenant/*.php')) ?: []);
+        self::assertCount(355, glob(database_path('migrations/tenant/*.php')) ?: []);
         self::assertSame([], glob(database_path('migrations/tenant/*_migrate_*.php')) ?: []);
 
         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########

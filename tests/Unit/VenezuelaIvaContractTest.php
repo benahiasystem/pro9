@@ -225,7 +225,10 @@ class VenezuelaIvaContractTest extends TestCase
 
         self::assertStringContainsString(':percentage-igv="percentage_igv"', $garage);
         self::assertSame(1, substr_count($payment, 'IVA ({{ ivaPercentageLabel }}%)'));
-        self::assertStringContainsString("money(checkoutValue(form, 'total_igv'))", $payment);
+        self::assertStringContainsString("checkoutSummaryAmount('total_igv')", $payment);
+        $summary = (string) file_get_contents(resource_path('js/mixins/payment-settlement-summary.js'));
+        self::assertStringContainsString('const value = this.checkoutValue(this.form, field)', $summary);
+        self::assertStringContainsString("this.displayUnitPrice(this.form.document_type_id === '01' ? value.fraction() : value)", $summary);
         self::assertStringNotContainsString('Number(form.total_igv).toFixed(2)', $payment);
         self::assertStringNotContainsString('total_plastic_bag_taxes', $payment);
         self::assertStringContainsString('exactAmount(rate).times(100).decimal()', $payment);
