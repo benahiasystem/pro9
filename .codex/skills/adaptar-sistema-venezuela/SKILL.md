@@ -35,15 +35,15 @@ description: Coordinar y documentar SAB para instalaciones nuevas en Venezuela, 
 ## Migraciones consolidadas
 
 1. Usar `reconstruir-migraciones-tenant` al modificar el esquema inicial; comparar instalaciones temporales completas, sin copiar un tenant real.
-2. Mantener una migración por cada tabla de aplicación y excluir la tabla técnica `migrations`.
-3. Crear todas las tablas sin claves foráneas y agregarlas en una migración final para evitar errores de orden o ciclos.
+2. En el tramo base consolidado, mantener una migración por cada tabla de aplicación y excluir la tabla técnica `migrations`.
+3. Crear las tablas de ese tramo sin claves foráneas y agregarlas al final del tramo para evitar errores de orden o ciclos.
 4. Conservar comentarios, tipos, defaults, índices, motores y collations mediante el DDL efectivo de PostgreSQL.
 5. Cargar los catálogos vigentes mediante `TenantMigrationDataSeeder`, antes de `TenancyMockDataSeeder`. No transformar registros existentes ni conservar estados transitorios de módulos.
 6. No conservar referencias a migraciones incrementales retiradas; los contratos deben localizar la migración consolidada por nombre de tabla.
 
 ## Instalación nueva
 
-Crear las tablas una sola vez y agregar sus claves en `000999_add_tenant_foreign_keys`. No ejecutar modificaciones sobre bases reales. Validar en bases temporales creación, datos iniciales, todas las claves foráneas, rollback y repetición idéntica. Las funciones de auditoría futura, aislamiento y bloqueo de ambiente siguen vigentes.
+Crear las tablas base una sola vez y agregar sus claves en `000999_add_tenant_foreign_keys`. Conservar después las [migraciones posteriores y su orden](../reconstruir-migraciones-tenant/SKILL.md#orden-posterior-al-consolidado), incluidas las claves propias de las nuevas tablas. No ejecutar modificaciones sobre bases reales. Validar en bases temporales creación, datos iniciales, todas las claves foráneas, rollback y repetición idéntica. Las funciones de auditoría futura, aislamiento y bloqueo de ambiente siguen vigentes.
 
 ## Alta y primer acceso de un tenant
 
