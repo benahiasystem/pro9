@@ -34,7 +34,7 @@
                                     <div class="col-md-2" >
                                         <div class="form-group">
                                             <label class="control-label">Usuario</label>
-                                            <el-select v-model="form.user">
+                                            <el-select v-model="form.user" @change="loadToPay()">
                                                 <el-option v-for="option in users" :key="option.id" :value="option.id" :label="option.name"></el-option>
                                             </el-select>
                                         </div>
@@ -43,7 +43,7 @@
                                     <div class="col-md-2">
                                         <div class="form-group">
                                             <label class="control-label">Sucursal</label>
-                                            <el-select v-model="form.establishment_id">
+                                            <el-select v-model="form.establishment_id" @change="loadToPay()">
                                                 <el-option v-for="option in establishments" :key="option.id" :value="option.id" :label="option.name"></el-option>
                                             </el-select>
                                         </div>
@@ -69,7 +69,7 @@
                                     <template v-if="form.period === 'between_months'">
                                         <div class="col-md-3">
                                             <label class="control-label">Mes al</label>
-                                            <el-date-picker v-model="form.month_end" type="month"
+                                            <el-date-picker v-model="form.month_end" type="month" @change="loadToPay()"
                                                             :picker-options="pickerOptionsMonths"
                                                             value-format="yyyy-MM" format="MM/yyyy" :clearable="false"></el-date-picker>
                                         </div>
@@ -85,7 +85,7 @@
                                     <template v-if="form.period === 'between_dates'">
                                         <div class="col-md-3 form-modern">
                                             <label class="control-label">Fecha al</label>
-                                            <el-date-picker v-model="form.date_end" type="date"
+                                            <el-date-picker v-model="form.date_end" type="date" @change="loadToPay()"
                                                             :picker-options="pickerOptionsDates"
                                                             value-format="yyyy-MM-dd" format="dd/MM/yyyy" :clearable="false"></el-date-picker>
                                         </div>
@@ -97,18 +97,23 @@
                                             filterable
                                             clearable
                                             v-model="form.supplier_id"
-                                            placeholder="Seleccionar proveedor"
+                                            remote
+                                            :remote-method="searchSuppliers"
+                                            :loading="loadingSuppliers"
+                                            @visible-change="openSupplierSearch"
+                                            @change="changeSupplier"
+                                            placeholder="Todos · Buscar por nombre o documento"
                                             >
                                             <el-option
-                                                v-for="item in suppliers"
+                                                v-for="item in supplierOptions"
                                                 :key="item.id"
-                                                :label="item.name"
+                                                :label="item.number ? item.number + ' - ' + item.name : item.name"
                                                 :value="item.id"
                                             ></el-option>
                                         </el-select>
                                     </div>
                                     <div class="col-md-8" style="margin-top:29px">
-                                        <el-button type="primary" @click="loadToPay" class="mb-2 me-2">
+                                        <el-button type="primary" @click="loadToPay()" :loading="loading" class="mb-2 me-2">
                                             <i class="fa fa-search me-2"></i>
                                             Buscar
                                         </el-button>
@@ -185,7 +190,7 @@
                                         </el-badge>
                                     </div>
                                 </div>
-                                <div class="col-md-12 position-relative">
+                                <div class="col-md-12 position-relative" v-loading="loading">
                                 <div class="scroll-shadow shadow-left" v-show="showLeftShadow"></div>
                                 <div class="scroll-shadow shadow-right" v-show="showRightShadow"></div>
                                 <div class="table-responsive" ref="scrollContainer">
@@ -250,30 +255,19 @@
                                                     <small v-if="hasSettlementAdjustment(row)" class="d-block">Liquidable: {{ row.total_payable }} · Ajuste: {{ settlementAdjustmentText(row) }}</small>
                                                 </td>
                                                 <td class="text-end">
-                                                    <template v-if="row.type === 'purchase'">
                                                     <button
                                                         type="button"
                                                         style="min-width: 41px"
                                                         class="btn waves-effect waves-light btn-xs btn-info m-1__2"
-                                                        @click.prevent="clickPurchasePayment(row.id)"
+                                                        @click.prevent="openPayments(row)"
                                                     >Pagos</button>
-                                                    </template>
-                                                    <template v-else>
-                                                    <button
-                                                        type="button"
-                                                        style="min-width: 41px"
-                                                        class="btn waves-effect waves-light btn-xs btn-info m-1__2"
-                                                        @click.prevent="clickExpensePayment(row.id)"
-                                                    >Pagos</button>
-                                                    </template>
-
                                                 </td>
                                             </tr>
                                         </template>
                                     </tbody>
                                 </table>
                                 <!-- ######## INICIO CALCULOS EXACTOS SAB ######## -->
-                                <el-pagination :current-page="pagination.current_page" :page-size="pagination.per_page" :total="pagination.total" layout="prev, pager, next, total" @current-change="loadToPay" />
+                                <el-pagination :current-page.sync="pagination.current_page" :page-size="pagination.per_page" :total="pagination.total" layout="prev, pager, next, total" @current-change="loadToPay" />
                                 <!-- ######## FIN CALCULOS EXACTOS SAB ######## -->
                                 </div>
                                 </div>
@@ -284,17 +278,12 @@
                 </div>
             </div>
 
-            <purchase-payments
-                :showDialog.sync="showDialogPurchasePayments"
-                :purchaseId="recordId"
-                :external="true"
-                ></purchase-payments>
-
-            <expense-payments
-                :showDialog.sync="showDialogExpensePayments"
-                :expenseId="recordId"
-                :external="true"
-                ></expense-payments>
+            <purchase-payments v-if="paymentType === 'purchase'" :key="'purchase:' + recordId"
+                :showDialog.sync="showPayments" :purchaseId="recordId" :external="true" />
+            <expense-payments v-if="paymentType === 'expense'" :key="'expense:' + recordId"
+                :showDialog.sync="showPayments" :expenseId="recordId" :external="true" />
+            <loan-payments v-if="paymentType === 'bank_loans'" :key="'bank_loans:' + recordId"
+                :showDialog.sync="showPayments" :expenseId="recordId" :external="true" />
 
         </div>
     </div>
@@ -305,11 +294,12 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
 
     import ExpensePayments from "@viewsModuleExpense/expense_payments/payments.vue";
     import PurchasePayments from "@viewsModulePurchase/purchase_payments/payments.vue";
-    import DataTable from '../../components/DataTableWithoutPaging.vue'
+    import LoanPayments from "@viewsModuleExpense/loan_payments/payments.vue";
     import queryString from "query-string";
 
     export default {
-        components: {ExpensePayments, PurchasePayments, DataTable},
+        props: ["activeEstablishmentId"],
+        components: {ExpensePayments, PurchasePayments, LoanPayments},
         data() {
             return {
                 isVisible: false,
@@ -317,6 +307,14 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
                 users: [],
                 form: {},
                 suppliers: [],
+                selectedSupplier: null,
+                supplierSearchOpen: false,
+                loadingSuppliers: false,
+                supplierSequence: 0,
+                filtersLoaded: false,
+                filtersLoading: false,
+                recordsSequence: 0,
+                loading: false,
                 recordId: null,
                 records:[],
                 summary: {},
@@ -334,25 +332,35 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
                         return this.form.month_start > time
                     }
                 },
-                showDialogPurchasePayments: false,
-                showDialogExpensePayments: false,
+                paymentType: null,
+                showPayments: false,
                 showLeftShadow: false,
                 showRightShadow: false,
             }
         },
-        async created() {
-
-            this.$eventHub.$on("reloadDataToPay", () => {
-                this.loadToPay();
-            });
-
-            await this.initForm()
-            await this.filter()
-            await this.changePeriod()
-
+        created() {
+            this.$eventHub.$on("establishmentChanged", this.updateEstablishment);
+            this.$eventHub.$on("outstandingChanged", this.refreshBalances);
+            this.$eventHub.$on("reloadDataToPay", this.reloadPage);
+            this.initForm();
+            this.changePeriod();
+        },
+        beforeDestroy() {
+            this.$eventHub.$off("establishmentChanged", this.updateEstablishment);
+            this.$eventHub.$off("outstandingChanged", this.refreshBalances);
+            this.$eventHub.$off("reloadDataToPay", this.reloadPage);
+            this.recordsSequence++;
+            this.supplierSequence++;
+            this.recordsRequest?.abort();
+            this.supplierRequest?.abort();
+            this.$refs.scrollContainer?.removeEventListener('scroll', this.checkScrollShadows);
         },
         computed: {
-
+            supplierOptions() {
+                const selected = this.selectedSupplier;
+                return !this.supplierSearchOpen && selected && !this.suppliers.some(item => item.id === selected.id)
+                    ? [selected, ...this.suppliers] : this.suppliers;
+            },
             // ######## INICIO CALCULOS EXACTOS SAB ########
             getCurrentBalance() { return this.summary.VES_balance ?? '0'; },
             getCurrentBalanceUsd() { return this.summary.USD_balance ?? '0'; },
@@ -361,7 +369,7 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
             getTotalAmountUnpaidUsd() { return this.summary.USD_total ?? '0'; },
             // ######## FIN CALCULOS EXACTOS SAB ########
             canExportResults() {
-                return this.getTotalRowsUnpaid > 0;
+                return !this.loading && this.getTotalRowsUnpaid > 0;
             }
         },
         async mounted() {
@@ -396,6 +404,7 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
             },
             toggleInformation(){
                 this.isVisible = !this.isVisible;
+                if (this.isVisible && !this.filtersLoaded && !this.filtersLoading) this.filter();
             },
             clickDownloadPaymentMethod() {
                 if (!this.canExportResults) {
@@ -403,13 +412,19 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
                 }
 
                 let query = queryString.stringify({
-                    ...this.form
+                    ...this.reportFilters()
                 });
                 window.open(`/${this.resource}/report-payment-method-days/?${query}`, "_blank");
             },
+            updateEstablishment(id) {
+                const branch = Number(id);
+                if (!Number.isInteger(branch) || branch <= 0 || branch === this.form.establishment_id) return;
+                this.form.establishment_id = branch;
+                return this.loadToPay();
+            },
             initForm() {
                 this.form = {
-                    establishment_id: null,
+                    establishment_id: this.activeEstablishmentId || 0,
                     period: 'between_dates',
                     date_start: moment().format('YYYY-MM-DD'),
                     date_end: moment().format('YYYY-MM-DD'),
@@ -419,31 +434,102 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
                     user: null,
                 };
             },
-            filter() {
-                this.$http.get(`/${this.resource}/filter`, this.form).then(response => {
-                    this.establishments = response.data.establishments;
-                    this.suppliers = response.data.suppliers;
-                    this.users = response.data.users;
-                    this.form.establishment_id = this.establishments.length > 0 ? this.establishments[0].id : null;
+            async filter() {
+                this.filtersLoading = true;
+                try {
+                    const {data} = await this.$http.get(`/${this.resource}/filter`, {params: {remote_suppliers: 1}});
+                    this.establishments = data.establishments;
+                    this.users = data.users;
+                    this.filtersLoaded = true;
+                } catch {
+                    this.$message.error("No se pudieron cargar los filtros. Vuelve a abrirlos para reintentar.");
+                } finally {
+                    this.filtersLoading = false;
+                }
+            },
+            openSupplierSearch(open) {
+                this.supplierSearchOpen = open;
+                if (open) return this.searchSuppliers("");
+                this.supplierSequence++;
+                this.supplierRequest?.abort();
+                this.loadingSuppliers = false;
+            },
+            async searchSuppliers(search) {
+                const sequence = ++this.supplierSequence;
+                this.supplierRequest?.abort();
+                this.supplierRequest = typeof AbortController === 'undefined' ? null : new AbortController();
+                this.loadingSuppliers = true;
+                try {
+                    const {data} = await this.$http.get(`/${this.resource}/suppliers`, {
+                        params: {search}, signal: this.supplierRequest?.signal
+                    });
+                    if (sequence === this.supplierSequence) this.suppliers = data;
+                } catch {
+                    if (sequence !== this.supplierSequence) return;
+                    this.suppliers = [];
+                    this.$message.error("No se pudieron consultar los proveedores.");
+                } finally {
+                    if (sequence === this.supplierSequence) this.loadingSuppliers = false;
+                }
+            },
+            changeSupplier(id) {
+                this.selectedSupplier = this.suppliers.find(item => item.id === id) || null;
+                return this.loadToPay();
+            },
+            reportFilters() {
+                // GET exports receive the branch as a string. Keep the same scope as the JSON listing.
+                return this.form.establishment_id === 0
+                    ? {...this.form, withBankLoan: 1, stablishmentTopaidAll: 1} : {...this.form};
+            },
+            refreshBalances(register) {
+                const ready = register();
+                const request = this.loadToPay(this.pagination.current_page, ready);
+                this.balanceRequest = request;
+                request.finally(() => {
+                    if (this.balanceRequest === request) this.balanceRequest = null;
                 });
             },
-            // ######## INICIO CALCULOS EXACTOS SAB ########
-            loadToPay(page = 1) {
-                const currentPage = Number.isInteger(page) ? page : 1;
-                return this.$http.post(`/${this.resource}/records`, {...this.form, page: currentPage, per_page: this.pagination.per_page}).then(response => {
-                    this.records = response.data.records;
-                    this.summary = response.data.summary;
-                    this.pagination = response.data.meta;
-                });
+            reloadPage() {
+                if (this.balanceRequest) return this.balanceRequest;
+                return this.loadToPay(this.pagination.current_page);
             },
-            // ######## FIN CALCULOS EXACTOS SAB ########
-            clickPurchasePayment(recordId) {
-                this.recordId = recordId;
-                this.showDialogPurchasePayments = true;
+            async loadToPay(page = 1, ready = null) {
+                const sequence = ++this.recordsSequence;
+                this.recordsRequest?.abort();
+                this.recordsRequest = typeof AbortController === 'undefined' ? null : new AbortController();
+                if (!ready) this.loading = true;
+                try {
+                    const {data} = await this.$http.post(`/${this.resource}/records`, {
+                        ...this.reportFilters(), page, per_page: this.pagination.per_page
+                    }, {signal: this.recordsRequest?.signal});
+                    if (sequence !== this.recordsSequence) return;
+                    const last = Math.max(1, Math.ceil(data.meta.total / data.meta.per_page));
+                    if (page > last) return await this.loadToPay(last, ready);
+                    if (ready && !await ready()) return;
+                    if (sequence !== this.recordsSequence) return;
+                    this.records = data.records;
+                    this.summary = data.summary;
+                    this.pagination = data.meta;
+                } catch {
+                    if (sequence !== this.recordsSequence) return;
+                    if (ready) {
+                        await ready();
+                        if (sequence === this.recordsSequence) this.$message.error("No se pudieron actualizar los saldos.");
+                        return;
+                    }
+                    this.records = [];
+                    this.summary = {};
+                    this.pagination = {current_page: 1, per_page: this.pagination.per_page, total: 0};
+                    this.$message.error("No se pudieron cargar las cuentas por pagar.");
+                } finally {
+                    if (ready) ready();
+                    if (sequence === this.recordsSequence) this.loading = false;
+                }
             },
-            clickExpensePayment(recordId) {
-                this.recordId = recordId;
-                this.showDialogExpensePayments = true;
+            openPayments(row) {
+                this.paymentType = row.type;
+                this.recordId = row.id;
+                this.$nextTick(() => { this.showPayments = true; });
             },
             clickDownloadDispatch(download) {
                 window.open(download, "_blank");
@@ -454,7 +540,7 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
                 }
 
                 let query = queryString.stringify({
-                    ...this.form
+                    ...this.reportFilters()
                 });
 
                 if(type == 'pdf'){
@@ -498,6 +584,7 @@ import {exactValue} from '../../../../../../../resources/js/helpers/exchange-rat
                     this.form.date_start = moment().startOf('month').format('YYYY-MM-DD');
                     this.form.date_end = moment().endOf('month').format('YYYY-MM-DD');
                 }
+                return this.loadToPay();
             },
 
         }

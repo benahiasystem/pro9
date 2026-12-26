@@ -1536,7 +1536,8 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('account',Movement::row($payment->global_payment->fresh())['method']['collection_kind']);
         self::assertSame('0',CashLedger::report($cash)['balances_by_currency']['USD']['final_balance']);
         self::assertSame('0',CashLedger::report($cash)['balances_by_currency']['VES']['final_balance']);
-        $controller->close($cash->id);
+        $zeroCount = ['VES'=>'0','USD'=>'0'];
+        $controller->close(new \Illuminate\Http\Request(['expected'=>$zeroCount, 'counted'=>$zeroCount]), $cash->id);
         self::assertFalse((bool)$cash->fresh()->state);
     }
     public function test_full_subscription_edit_preserves_existing_orders_and_status(): void
@@ -3184,12 +3185,49 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(['cash','cash'],array_column(array_column($report['rows'],'method'),'collection_kind'));
         self::assertSame(['04','13'],array_column(array_column($report['rows'],'method'),'id'));
         self::assertSame(2,$db->table('global_payments')->count());
-        self::assertTrue(CashLedger::close($cash)['success']);
+        self::assertTrue(CashLedger::close($cash, ['expected'=>['VES'=>'100','USD'=>'5'], 'counted'=>['VES'=>'100','USD'=>'5']])['success']);
         $db->table('payment_method_types')->where('collection_kind','cash')->update(['is_active'=>0]);
         $zero=Cash::create(['user_id'=>$input['user_id'],'state'=>true,'date_opening'=>'2026-10-27','time_opening'=>'09:00:00','beginning_balance'=>'0']);
         $db->transaction(fn()=>CashLedger::open($zero,[]));
         self::assertSame(2,$db->table('cash_currency_balances')->where('cash_id',$zero->id)->count());
         self::assertSame(0,$db->table('cash_transactions')->where('cash_id',$zero->id)->count());
+    }
+
+    public function test_concurrent_cash_counts_preserve_the_first_closing(): void
+    {
+        [$db,,$input] = $this->bootHkaFixture(false);
+        $cash = Cash::create(['user_id'=>$input['user_id'],'state'=>true,'date_opening'=>'2026-10-26',
+            'time_opening'=>'09:00:00','beginning_balance'=>'0']);
+        $db->transaction(fn()=>CashLedger::open($cash, []));
+        $zero = ['VES'=>'0','USD'=>'0'];
+        $process = new \Symfony\Component\Process\Process([PHP_BINARY,__DIR__.'/fiscal_payment_concurrency_worker.php']);
+        $process->setInput(json_encode(['connection'=>$db->getConfig(),'operation'=>'cash-count-close',
+            'data'=>['cash_id'=>$cash->id,'expected'=>$zero,'counted'=>$zero]],JSON_THROW_ON_ERROR));
+        $db->beginTransaction();
+        try {
+            $first = CashLedger::close($cash, ['expected'=>$zero,'counted'=>['VES'=>'1','USD'=>'0'],'reason'=>'Sobrante']);
+            $process->start();
+            $deadline = microtime(true) + 30;
+            $control = $this->capsule->getConnection('control');
+            do {
+                if (preg_match('/LOCK_TEST_CONNECTION=(\d+)/',$process->getErrorOutput(),$match)) {
+                    $query = $control->selectOne('SELECT wait_event_type, query FROM pg_stat_activity WHERE pid = ?',[(int)$match[1]]);
+                    if (($query->wait_event_type ?? '') === 'Lock' && preg_match('/cash.*for update/i',$query->query)) break;
+                }
+                if (!$process->isRunning() || microtime(true)>$deadline) {
+                    self::fail('El segundo cierre no esperó el bloqueo de caja. '.$process->getErrorOutput().$process->getOutput());
+                }
+                usleep(10000);
+            } while (true);
+            $db->commit();
+            self::assertSame(0,$process->wait(),$process->getErrorOutput());
+            $second = json_decode(substr($process->getOutput(),strlen("READY\n")),true,512,JSON_THROW_ON_ERROR);
+            self::assertTrue($second['already_closed']);
+            self::assertSame($first['reconciliation'],$second['reconciliation']);
+        } finally {
+            if ($db->transactionLevel()) $db->rollBack();
+            if ($process->isRunning()) $process->stop();
+        }
     }
 
     public function test_cash_opening_rechecks_concurrent_method_deactivation(): void
@@ -5453,6 +5491,95 @@ trait PaymentClassificationPersistenceCases
         self::assertStringNotContainsString('0.33',$voidHtml);
     }
 
+    public function test_sales_rate_invoice_keeps_reserved_rate_and_rejects_replay(): void
+    {
+        [$db, $app, $input]=$this->bootHkaFixture();
+        $db->table('companies')->update(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>false]);
+        $db->table('configurations')->update(['auto_send_hka'=>false,'sales_rate_mode'=>'manual','sales_rate_version'=>1]);
+        $db->table('sales_exchange_rates')->insert(['mode'=>'manual','origin'=>'manual','rate'=>'116',
+            'version'=>1,'rate_date'=>'2026-09-10','created_at'=>now()]);
+        $rates=app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+        $rate=$rates->resolve($input['date_of_issue'], $input['user_id']);
+        $input['sales_rate_claim_id']=$rate['claim'];
+        $input['exchange_rate_sale']='116';
+        $input['items'][0]['price_input']=['amount'=>'1','currency_type_id'=>'USD','includes_iva'=>true];
+        $rates->configure('manual','130',1,$input['user_id']);
+        $doc=(new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
+        self::assertSame($rate['claim'],$doc->sales_rate_claim_id);
+        self::assertTrue($doc->exactValue('total')->isEqualTo('232'));
+        self::assertTrue($doc->exactBalance()->isZero());
+        try {
+            (new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input);
+            self::fail('Se reutilizó una reserva consumida.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            self::assertArrayHasKey('exchange_rate_sale',$e->errors());
+        }
+        self::assertSame(1,$db->table('documents')->count());
+    }
+
+    public static function salesRatePayments(): array
+    {
+        return [
+            'sin abono'=>['0','1300','1300'],
+            'abono parcial'=>['5','1250','650'],
+            'pagada'=>['10','1200','0'],
+        ];
+    }
+
+    /** @dataProvider salesRatePayments */
+    public function test_sales_rate_reprices_only_unpaid_quotation_balance(string $paid, string $total, string $balance): void
+    {
+        [$db,$app,$input]=$this->bootHkaFixture(false);
+        $db->table('companies')->update(['fiscal_emission_mode'=>'free_form','igtf_enabled'=>false]);
+        $db->table('configurations')->update(['auto_send_hka'=>false,'sales_rate_mode'=>'manual',
+            'sales_manual_rate'=>'130','sales_rate_version'=>1]);
+        $db->table('sales_exchange_rates')->insert(['mode'=>'manual','origin'=>'manual','rate'=>'130',
+            'version'=>1,'rate_date'=>'2026-09-10','created_at'=>now()]);
+        $input['exchange_rate_sale']='120';
+        $input['payment_condition_id']=$balance === '0' ? '01' : '02';
+        $input['invoice']['date_of_due']='2026-11-26';
+        $input['fee']=$balance === '0' ? [] : [['date'=>'2026-11-26','currency_type_id'=>'VES','amount'=>$balance]];
+        $input['items'][0]['unit_price']='600';
+        $input['items'][0]['price_input']=['amount'=>'5','currency_type_id'=>'USD','includes_iva'=>true];
+        $id=$db->table('quotations')->insertGetId([
+            'user_id'=>$input['user_id'],'external_id'=>(string)\Illuminate\Support\Str::uuid(),
+            'establishment_id'=>$input['establishment_id'],'establishment'=>json_encode($input['establishment']),
+            'fiscal_environment'=>'demo','state_type_id'=>'05','prefix'=>'COT','date_of_issue'=>'2026-09-10','time_of_issue'=>'09:00:00',
+            'customer_id'=>$input['customer_id'],'customer'=>json_encode($input['customer']),
+            'currency_type_id'=>'VES','exchange_rate_sale'=>'120','total'=>'1200',
+        ]);
+        $quotation=\App\Models\Tenant\Quotation::withoutEagerLoads()->findOrFail($id);
+        $quotation->items()->create($input['items'][0]);
+        $copied=(new \App\Http\Controllers\Tenant\QuotationController())->duplicate(
+            \Illuminate\Http\Request::create('/quotations/duplicate','POST',['id'=>$id]));
+        $copy=\App\Models\Tenant\Quotation::withoutEagerLoads()->findOrFail($copied['data']['id']);
+        self::assertNotNull($copy->sales_rate_claim_id);
+        self::assertTrue($copy->exactValue('total')->isEqualTo(1300));
+        self::assertTrue($quotation->fresh()->exactValue('total')->isEqualTo(1200));
+        $input['quotation_id']=$id;
+        $input['payments']=[];
+        if ($paid !== '0') {
+            $bank=BankAccount::create(['bank_id'=>$db->table('banks')->value('id'),'description'=>'USD',
+                'number'=>'RATE-TEST','currency_type_id'=>'USD','initial_balance'=>'0']);
+            $db->table('payment_method_types')->where('id','13')->update(['is_active'=>1,'bank_account_id'=>$bank->id]);
+            $request=\Modules\Sale\Http\Requests\QuotationPaymentRequest::create('/', 'POST', [
+                'quotation_id'=>$id,'date_of_payment'=>'2026-09-10','payment_method_type_id'=>'13',
+                'payment_destination_id'=>$bank->id,'payment'=>$paid === '5' ? '600' : '1200','currency_type_id'=>'USD','original_amount'=>$paid,'exchange_rate'=>'120',
+            ]);
+            self::assertTrue((new \Modules\Sale\Http\Controllers\QuotationPaymentController())->store($request)['success']);
+            $source=\Modules\Sale\Models\QuotationPayment::where('quotation_id',$id)->firstOrFail();
+            $input['payments']=[\App\Http\Resources\Tenant\QuotationResource::getTransformPayments(collect([$source]))->first()];
+        }
+        $preview=\App\Services\Fiscal\InvoiceSourcePrices::preview($input);
+        self::assertSame($total,$preview['total']);
+        self::assertSame($balance,$preview['balance']);
+        $input['source_price_confirmation']=$preview['confirmation'];
+        $document=(new \App\CoreFacturalo\Facturalo())->forWebDocuments()->save($input)->getDocument()->fresh();
+        self::assertTrue($document->exactBalance()->isEqualTo($balance));
+        self::assertTrue($document->exactValue('total')->isEqualTo($total));
+        self::assertSame($paid === '0' ? 0 : 1,$db->table('global_payments')->count());
+    }
+
     /** @dataProvider fiscalChannelModes */
     public function test_quotation_receipt_can_be_applied_to_an_invoice_without_a_second_movement(string $fiscalMode): void
     {
@@ -6089,6 +6216,9 @@ trait PaymentClassificationPersistenceCases
                 $process->setTimeout(45);$process->start();$workers[]=$process;
             }
             $deadline=microtime(true)+15;$control=$this->capsule->getConnection('control');
+            // Facturalo locks the company before the source note. The first worker waits
+            // on our note, while its competitor waits on that worker's company lock.
+            $waiting = [];
             foreach ($workers as $process) {
                 while (!str_contains($process->getOutput(),"READY\n")) {
                     if (!$process->isRunning() || microtime(true)>$deadline) self::fail('No se inició la conversión concurrente. '.$process->getErrorOutput());
@@ -6096,13 +6226,19 @@ trait PaymentClassificationPersistenceCases
                 }
                 self::assertSame(1,preg_match('/LOCK_TEST_CONNECTION=(\d+)/',$process->getErrorOutput(),$match));
                 do {
-                    $query=$control->selectOne('SELECT state AS "COMMAND", query AS "INFO" FROM pg_stat_activity WHERE pid = ?',[(int)$match[1]]);
+                    $query=$control->selectOne('SELECT state AS "COMMAND", query AS "INFO", wait_event_type FROM pg_stat_activity WHERE pid = ?',[(int)$match[1]]);
                     $sql=strtolower($query->INFO ?? '');
-                    if (($query->COMMAND ?? null)==='active' && str_contains($sql,'sale_notes') && str_contains($sql,'for update')) break;
-                    if (!$process->isRunning() || microtime(true)>$deadline) self::fail('No alcanzó el bloqueo de la nota. '.$process->getErrorOutput().$process->getOutput());
+                    if (($query->COMMAND ?? null)==='active' && $query->wait_event_type === 'Lock'
+                        && str_contains($sql,'for update') && preg_match('/from "(sale_notes|companies)"/', $sql, $table)) {
+                        $waiting[] = $table[1];
+                        break;
+                    }
+                    if (!$process->isRunning() || microtime(true)>$deadline) self::fail('No alcanzó el bloqueo de conversión. '.$process->getErrorOutput().$process->getOutput());
                     usleep(10000);
                 } while (true);
             }
+            sort($waiting);
+            self::assertSame(['companies','sale_notes'], $waiting);
             $db->commit();
             $accepted=$rejected=0;
             foreach ($workers as $process) {
@@ -8713,7 +8849,7 @@ trait PaymentClassificationPersistenceCases
         $data=['customer'=>['telefono'=>'04121234567','direccion'=>'Caracas','identity_document_type_id'=>'1','numero_documento'=>'12345678'],
             'purchase'=>['datos_del_cliente_o_receptor'=>['codigo_tipo_documento_identidad'=>'1','numero_documento'=>'12345678']],
             'items'=>[['description'=>'Producto QA','cantidad'=>'0.333333333333','unit_type_id'=>'UND']],
-            'precio_culqi'=>'0.90','producto'=>'Pedido QA'];
+            'order_total'=>'0.90','producto'=>'Pedido QA'];
         $failed=$restaurant->paymentCash(\Illuminate\Http\Request::create('/', 'POST',$data));
         self::assertTrue($failed['success'],json_encode($failed));
         self::assertFalse($failed['email_sent']);
@@ -8778,7 +8914,7 @@ trait PaymentClassificationPersistenceCases
         self::assertFalse($storeResult['order']->purchase->pago_anticipado);
         self::assertSame('0',$storeResult['order']->purchase->totales->total_otros_impuestos);
         self::assertObjectNotHasProperty('source_module',$storeResult['order']->purchase);
-        $tampered=$data; $tampered['precio_culqi']='0.01';
+        $tampered=$data; $tampered['order_total']='0.01';
         $rejected=$store->paymentCash(\Illuminate\Http\Request::create('/', 'POST',$tampered));
         self::assertFalse($rejected['success']);
         self::assertSame(3,$db->table('orders')->count());
@@ -8820,18 +8956,18 @@ trait PaymentClassificationPersistenceCases
         $admin->method('getUserAdmin')->willReturn((object)['information_contact_name'=>'QA','information_contact_email'=>'qa@example.test','information_contact_phone'=>'000']);
         $app->instance(\App\Services\UserAdminService::class,$admin);
         $pending=$mailer->messages[1]->document;
-        $html=view('tenant.templates.email.culqui_payment',['document'=>$pending])->render();
+        $html=view('tenant.templates.email.order_confirmation',['document'=>$pending])->render();
         self::assertStringContainsString('pago está pendiente de confirmación',$html);
         self::assertStringNotContainsString('Gracias por su pago.',$html);
         self::assertStringContainsString('0.333333333333',$html);
         self::assertStringContainsString('0.90',$html);
-        $pendingMail=(new \App\Mail\Tenant\CulqiEmail($pending))->build();
+        $pendingMail=(new \App\Mail\Tenant\OrderConfirmationEmail($pending))->build();
         self::assertSame('Confirmación de pedido',$pendingMail->subject);
         $paid=clone $pending; $paid->payment_confirmed=true; $paid->currency_label='PEN'; $paid->total='1.23';
-        $paidHtml=view('tenant.templates.email.culqui_payment',['document'=>$paid])->render();
+        $paidHtml=view('tenant.templates.email.order_confirmation',['document'=>$paid])->render();
         self::assertStringContainsString('Gracias por su pago.',$paidHtml);
         self::assertMatchesRegularExpression('/PEN\s+1\.23/',$paidHtml);
-        self::assertSame('Constancia - Nuevo pago desde Ecommerce',(new \App\Mail\Tenant\CulqiEmail($paid))->build()->subject);
+        self::assertSame('Constancia - Nuevo pago desde Ecommerce',(new \App\Mail\Tenant\OrderConfirmationEmail($paid))->build()->subject);
         \Illuminate\Support\Facades\Mail::clearResolvedInstance('mail.manager');
         \Illuminate\Support\Facades\Log::clearResolvedInstance('log');
     }
@@ -9052,7 +9188,7 @@ trait PaymentClassificationPersistenceCases
                 $payload=['customer'=>['telefono'=>'04121234567','direccion'=>'Caracas','identity_document_type_id'=>'1','numero_documento'=>'12345678'],
                     'purchase'=>['datos_del_cliente_o_receptor'=>['codigo_tipo_documento_identidad'=>'1','numero_documento'=>'12345678']],
                     'items'=>[['id'=>$itemId,'cantidad'=>'1']], 'delivery'=>['mode'=>'pickup'],
-                    'shipping_address'=>'Recojo en tienda','is_guest'=>!$perCustomer,'precio_culqi'=>'1.80','discount_coupon_code'=>'LAST'];
+                    'shipping_address'=>'Recojo en tienda','is_guest'=>!$perCustomer,'order_total'=>'1.80','discount_coupon_code'=>'LAST'];
                 if ($index===1) $payload['discount_coupon_id']=$coupon;
                 $worker=new \Symfony\Component\Process\Process([PHP_BINARY,dirname(__DIR__).'/Support/fiscal_payment_concurrency_worker.php']);
                 $worker->setInput(json_encode(['connection'=>$db->getConfig(),'operation'=>'store-coupon-order',
@@ -9223,7 +9359,7 @@ trait PaymentClassificationPersistenceCases
             $request=\Illuminate\Http\Request::create('/ecommerce/payment_cash','POST',[
                 'customer'=>$customer,'purchase'=>$purchase,'items'=>[['id'=>$item->id,'cantidad'=>'3']],
                 'delivery'=>['mode'=>'pickup'],'shipping_address'=>'Recojo en tienda',
-                'is_guest'=>true,'precio_culqi'=>'38.00','discount_coupon_code'=>'QA5']);
+                'is_guest'=>true,'order_total'=>'38.00','discount_coupon_code'=>'QA5']);
             $response=$controller->paymentCash($request);
             self::assertTrue($response['success'],json_encode($response));
             $order=$response['order']->fresh();
@@ -10872,7 +11008,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('Partida en arreglo',$arrayWeb[0]['items'][0]['description']);
         self::assertSame('Partida en arreglo',$arrayMobile[0]['items'][0]['description']);
         // ######## FIN MONEDA DEL MEDIO DE COBRO ########
-        $closed=CashLedger::close($cash);
+        $closed=CashLedger::close($cash, ['expected'=>['VES'=>'120','USD'=>'13'], 'counted'=>['VES'=>'120','USD'=>'13']]);
         self::assertSame($report['balances_by_currency'],$closed['balances_by_currency']);
         self::assertSame('120',$cash->fresh()->final_balance);
         foreach (['VES'=>['120','4'],'USD'=>['13','4']] as $currency=>[$physical,$count]) {
@@ -12919,17 +13055,34 @@ trait PaymentClassificationPersistenceCases
         $another=\App\Models\Tenant\SaleNote::create($controller->mergeData(array_replace($saleInput,[
             'currency_type_id'=>'VES','exchange_rate_sale'=>'3'])));
         foreach ($input['items'] as $line) $another->items()->create($line);
+        // A closing USD receipt settles the VES balance at the nearest USD cent.
+        $controller->savePayments($another,[[
+            'payment'=>'300','original_amount'=>'100','currency_type_id'=>'USD','exchange_rate'=>'3',
+            'payment_method_type_id'=>'10','payment_destination_id'=>'cash','date_of_payment'=>'2026-10-26',
+        ]]);
+        $closing=$another->payments()->sole();
+        self::assertTrue($closing->exactValue('original_amount')->isEqualTo('77.33'));
+        self::assertTrue($closing->exactValue('received_change')->isEqualTo('22.67'));
+        self::assertTrue($closing->exactValue('payment_adjustment')->isEqualTo('0.01'));
+        self::assertTrue($closing->exactValue('payment')->isEqualTo('232'));
+        self::assertSame('77.33',Movement::row($closing->global_payment)['amount']);
+
+        // The reverse conversion has no USD closing receipt. A VES change of
+        // 68.03 USD × 3.333 cannot be disbursed in whole VES cents.
+        $invalid=\App\Models\Tenant\SaleNote::create($controller->mergeData(array_replace($saleInput,[
+            'exchange_rate_sale'=>'3.333'])));
+        foreach ($input['items'] as $line) $invalid->items()->create($line);
         try {
-            $controller->savePayments($another,[[
-                'payment'=>'300','original_amount'=>'100','currency_type_id'=>'USD','exchange_rate'=>'3',
-                'payment_method_type_id'=>'10','payment_destination_id'=>'cash','date_of_payment'=>'2026-10-26',
+            $controller->savePayments($invalid,[[
+                'payment'=>'300.03','original_amount'=>'1000','tendered_amount'=>'1000','currency_type_id'=>'VES','exchange_rate'=>'3.333',
+                'payment_method_type_id'=>'01','payment_destination_id'=>'cash','date_of_payment'=>'2026-10-26',
             ]]);
-            self::fail('El vuelto no expresable en céntimos de USD debe rechazarse.');
+            self::fail('El vuelto no expresable en céntimos de VES debe rechazarse.');
         } catch (\Illuminate\Validation\ValidationException $error) {
             self::assertArrayHasKey('payments',$error->errors());
         }
-        self::assertSame(0,$another->payments()->count());
-        self::assertSame(2,$db->table('global_payments')->count());
+        self::assertSame(0,$invalid->payments()->count());
+        self::assertSame(3,$db->table('global_payments')->count());
         self::assertSame('52800',CashLedger::report($cash)['balances_by_currency']['VES']['final_balance']);
     }
     // ######## FIN MONEDA DEL MEDIO DE COBRO ########

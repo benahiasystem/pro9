@@ -75,40 +75,39 @@
                     ></small>
                   </div>
                 </div>
-                <div class="col-12">
+                <div v-if="!editTexts" class="col-12">
+                  <el-button native-type="button" :disabled="!recordReady" @click="editTexts = true">
+                    Editar términos, privacidad y sobre nosotros
+                  </el-button>
+                </div>
+                <div class="col-12" v-if="editTexts">
                   <div class="form-group editor-resizable">
                       <label class="control-label">Términos y Condiciones</label>
-                      <vue-ckeditor
-                        :editors="editors"
-                        type="classic"
+                      <deferred-classic-editor
                         :config="editorConfig"
                         v-model="form.terms_conditions"
                       />
-                      <div class="resize-handle" @mousedown="startResize"></div>
+                      <div class="resize-handle" @pointerdown="startResize"></div>
                   </div>
                 </div>
-                <div class="col-12">
+                <div class="col-12" v-if="editTexts">
                   <div class="form-group editor-resizable">
                       <label class="control-label">Política de Privacidad</label>
-                      <vue-ckeditor
-                        :editors="editors"
-                        type="classic"
+                      <deferred-classic-editor
                         :config="editorConfig"
                         v-model="form.privacy_policy"
                       />
-                      <div class="resize-handle" @mousedown="startResize"></div>
+                      <div class="resize-handle" @pointerdown="startResize"></div>
                   </div>
                 </div>
-                <div class="col-12">
+                <div class="col-12" v-if="editTexts">
                   <div class="form-group editor-resizable">
                       <label class="control-label">Sobre Nosotros</label>
-                      <vue-ckeditor
-                        :editors="editors"
-                        type="classic"
+                      <deferred-classic-editor
                         :config="editorConfig"
                         v-model="form.about_us"
                       />
-                      <div class="resize-handle" @mousedown="startResize"></div>
+                      <div class="resize-handle" @pointerdown="startResize"></div>
                   </div>
                 </div>
               </div>
@@ -670,6 +669,7 @@
     position: relative;
 }
 .resize-handle {
+    touch-action: none;
     height: 10px;
     cursor: ns-resize;
     background: #eee;
@@ -692,16 +692,15 @@
 }
 </style>
 <script>
+import { trackPointer } from '@helpers/pointer-drag.mjs';
 import ConfigurationLinks from '../configuration_links/index.vue';
 import PaymentGateways from '../payment_gateways/index.vue';
 import DeliveryZones from '../configuration_delivery_zones/index.vue';
-import 'ckeditor5/ckeditor5.css';
-import ClassicEditor from '@ckeditor/ckeditor5-build-classic';
+import DeferredClassicEditor from '@components/DeferredClassicEditor.vue';
 import DigitalCoupon from '../configuration_digital_coupon/index.vue';
 import DiscountCampaigns from '../configuration_discount_campaigns/index.vue';
 import PickupBranches from '../configuration_pickup_branches/index.vue';
 import BannerSettingsManager from '@views/configurations/BannerSettingsManager.vue';
-import CKEditor from 'vue-ckeditor5';
 import TablerIconPicker from '../../components/TablerIconPicker.vue';
 export default {
   components: {
@@ -713,7 +712,7 @@ export default {
     DeliveryZones,
     PickupBranches,
     BannerSettingsManager,
-    'vue-ckeditor': CKEditor.component
+    DeferredClassicEditor
   },
   computed: {
     campaignConfigured() {
@@ -763,9 +762,8 @@ export default {
       trust_badges_saving: false,
       fiscal_environments: [],
       products_per_page_options: [8, 12, 16, 24, 32, 40],
-      editors: {
-          classic: ClassicEditor
-      },
+      recordReady: false,
+      editTexts: false,
       editorConfig: {
           licenseKey: 'GPL',
           toolbar: [
@@ -780,7 +778,6 @@ export default {
               'sourceEditing'
           ]
       },
-      isResizing: false,
     };
   },
   async created() {
@@ -849,6 +846,7 @@ export default {
       } else {
         this.initForm();
       }
+      this.recordReady = true;
     });
   },
   methods: {
@@ -991,23 +989,14 @@ export default {
       }
     },
     startResize(e) {
-      this.isResizing = true
-
-      const editor = e.target.previousElementSibling.querySelector('.ck-editor__editable')
-
-      const onMouseMove = (event) => {
-        if (!this.isResizing) return
-        editor.style.height = event.clientY - editor.getBoundingClientRect().top + 'px'
-      }
-
-      const onMouseUp = () => {
-        this.isResizing = false
-        document.removeEventListener('mousemove', onMouseMove)
-        document.removeEventListener('mouseup', onMouseUp)
-      }
-
-      document.addEventListener('mousemove', onMouseMove)
-      document.addEventListener('mouseup', onMouseUp)
+      if (!e.isPrimary || e.button !== 0) return
+      const editor = e.currentTarget.parentElement.querySelector('.ck-editor__editable')
+      if (!editor) return
+      e.preventDefault()
+      const height = editor.getBoundingClientRect().height
+      trackPointer(e, event => {
+        editor.style.height = Math.max(150, height + event.clientY - e.clientY) + 'px'
+      })
     },
     initForm() {
       this.errors = {};

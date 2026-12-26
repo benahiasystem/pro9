@@ -163,7 +163,7 @@
                         {{-- El reporte de detracciones no forma parte de la navegación. --}}
                         {{-- ######### FIN ELIMINAR DETRACCIONES DE REPORTES --}}
                         <li>
-                            <a href="{{route('tenant.reports.sales_consolidated.index')}}">Consolidado de items</a>
+                            <a href="{{route('tenant.reports.sales_consolidated.index')}}">Consolidado de ventas por producto</a>
                         </li>
                         
                         <li>

@@ -41,6 +41,15 @@ use Modules\FullSuscription\Http\Resources\SuscriptionPlansCollection;
             ];
         }
 
+        public function pendingRecords()
+        {
+            $orders = SuscriptionOrder::where('type', SuscriptionOrder::TYPE_SUSCRIPTION_ORDER)
+                ->whereIn('status', ['pending', 'rejected', 'expired'])
+                ->latest('date_of_issue');
+
+            return new SuscriptionOrderCollection($orders->paginate(config('tenant.items_per_page')));
+        }
+
         public function Records(Request $request)
         {
             $orders = SuscriptionOrder::query();

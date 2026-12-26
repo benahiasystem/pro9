@@ -24,12 +24,12 @@ test('el pedido usa el total confirmado del servidor y permite cancelar',async()
             swal:async options=>{dialogs.push(options);return {value:confirmed}},console}
         const run=loadMethod('paymentCash',globals)
         const ctx={allowPurchase:true,showPaymentLoading(){},hidePaymentLoading(){},getHeaderConfig(){return {}},
-            getFormPaymentCash:async()=>({precio_culqi:1,items:[{id:1}]}),saveContactDataUser(){},showPurchaseSuccess(){}}
+            getFormPaymentCash:async()=>({order_total:1,items:[{id:1}]}),saveContactDataUser(){},showPurchaseSuccess(){}}
         await run.call(ctx)
         assert.equal(calls.length,confirmed ? 2 : 1)
         assert.equal(calls[0].url,'/ecommerce/checkout/preview')
         assert.match(dialogs[0].text,/9007199254740993\.01/)
-        if (confirmed) assert.equal(calls[1].payload.precio_culqi,'9007199254740993.01')
+        if (confirmed) assert.equal(calls[1].payload.order_total,'9007199254740993.01')
     }
 })
 

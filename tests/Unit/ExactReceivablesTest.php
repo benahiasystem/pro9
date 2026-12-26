@@ -93,6 +93,9 @@ class ExactReceivablesTest extends TestCase
         self::assertSame('30',$row['guarantee_amount']);
         self::assertSame('0.246913578024',$row['arrears']);
         self::assertSame('205',$row['balance_ves_equivalent']);
+        [$page, $summary] = Receivables::page([], 50, 1, '/');
+        self::assertSame([$row], $page->items());
+        self::assertSame('205', $summary['VES_balance']);
     }
 
     public function test_batches_summary_pagination_currencies_and_thirds_use_the_same_exact_rows(): void
@@ -114,7 +117,41 @@ class ExactReceivablesTest extends TestCase
         $response = (new UnpaidController())->records(new Request(['page'=>2,'limit'=>50]))->response()->getData(true);
         self::assertCount(50,$response['data']);self::assertSame(503,$response['meta']['total']);
         self::assertSame($summary,$response['summary']);
+        [$crossBatch, $totals] = Receivables::page([], 499, 2, '/');
+        self::assertSame(array_slice(iterator_to_array($rows), 499), $crossBatch->items());
+        self::assertSame($summary, $totals);
         self::assertSame(503,count(array_unique(array_column(iterator_to_array($rows),'report_key'))));
+    }
+
+    public function test_pages_match_full_report_across_sources_delays_fractions_and_new_payments(): void
+    {
+        $db = DB::connection('tenant');
+        foreach ([1=>'2026-10-01', 2=>'2026-10-17', 3=>'2026-10-20'] as $id=>$due) {
+            $db->table('documents')->insert(['id'=>$id,'total'=>'20','total_payable'=>'20']);
+            $db->table('invoices')->insert(['document_id'=>$id,'date_of_due'=>$due]);
+            $db->table('sale_notes')->insert(['id'=>$id,'total'=>'0.33','currency_type_id'=>'USD','due_date'=>$due,
+                'calculation_snapshot'=>json_encode(D::snapshot(['total'=>'1/3']))]);
+        }
+        $db->table('document_payments')->insert(['document_id'=>2,'payment'=>'20']);
+        $db->table('items')->insert(['id'=>1,'web_platform_id'=>1]);
+        $db->table('web_platforms')->insert(['id'=>1,'name'=>'Web']);
+        $db->table('document_items')->insert(['document_id'=>3,'item_id'=>1]);
+        $report = Receivables::dataset([])->sortBy('delay_payment');
+        $expected = iterator_to_array($report);
+        self::assertSame(['document:3','sale_note:3','sale_note:2','document:1','sale_note:1'], array_column($expected,'report_key'));
+        $summary = OutstandingSummary::summarize($report);
+        self::assertSame('1', $summary['USD_balance']);
+        foreach ([1,2,3,4] as $number) {
+            [$page, $actual] = Receivables::page([], 2, $number, '/');
+            self::assertSame(array_slice($expected, ($number-1)*2, 2), $page->items());
+            self::assertSame($summary, $actual);
+            self::assertSame(5, $page->total());
+        }
+        $db->table('document_payments')->insert(['document_id'=>3,'payment'=>'20']);
+        [$page, $actual] = Receivables::page([], 2, 1, '/');
+        self::assertSame(4, $page->total());
+        self::assertSame('20', $actual['VES_balance']);
+        self::assertSame('sale_note:3', $page->items()[0]['report_key']);
     }
 
     public function test_positive_fraction_smaller_than_storage_projection_is_not_filtered_out(): void

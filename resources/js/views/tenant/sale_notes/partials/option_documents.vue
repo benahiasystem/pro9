@@ -298,6 +298,8 @@ import { hasNamedSeries } from '@helpers/document-series';
     // ######## FIN MONEDA VENEZUELA HOTEL ########
     import {normalizeInvoiceLots, resolveIdLoteSelected, validateItemsLots} from '../../../../helpers/invoice-lots'
 
+    import {resolveSalesRate} from '../../../../mixins/sales-rate'
+    import {confirmInvoiceSourcePrice} from '../../../../helpers/confirm-invoice-source-price'
     export default {
         components: {DocumentOptions, ListRestrictItems, IgtfPaymentFields},
         mixins: [
@@ -641,9 +643,11 @@ import { hasNamedSeries } from '@helpers/document-series';
                 if (!this.ensureItemsLotsForSubmit()) return;
                 this.loading_submit = true;
 
-                await postInvoiceWithSaleNoteIgtf(this, `/${this.resource_documents}`, {
+                const approved = await confirmInvoiceSourcePrice(this, {
                     ...this.document, fee: this.document.payment_condition_id === '02' ? this.document.fee : [],
-                }).then( async (response) => {
+                }, resolveSalesRate)
+                if (!approved) { this.loading_submit = false; return }
+                await postInvoiceWithSaleNoteIgtf(this, '/' + this.resource_documents, approved).then( async (response) => {
                         if (!response) return;
                         if (response.data.success) {
                             this.documentNewId = response.data.data.id;

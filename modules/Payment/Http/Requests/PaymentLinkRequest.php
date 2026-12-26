@@ -12,7 +12,7 @@ class PaymentLinkRequest extends FormRequest
 
     public function authorize()
     {
-        return true;
+        return !$this->filled('id') || $this->user()->isAdmin();
     }
 
     public function rules()

@@ -410,7 +410,7 @@ class PaymentOrderController extends Controller
     }
         public function returnStatusOrder(string $status) : bool
         {
-            // Izipay, Culqi y MercadoPago
+            // Izipay y MercadoPago
             return match($status) {
                 'venta_exitosa' => true,
                 'operacion_denegada' => false,

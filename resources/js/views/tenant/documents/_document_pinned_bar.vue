@@ -66,7 +66,7 @@
                         <div class="ifb-resize-handle"
                              :class="{ 'ifb-resize-handle--active': resizingIdx === idx }"
                              title="Arrastra para cambiar el ancho"
-                             @mousedown.prevent="onResizeStart($event, idx)"></div>
+                             @pointerdown.prevent="onResizeStart($event, idx)"></div>
                     </div>
                 </div>
             </draggable>
@@ -122,6 +122,7 @@
 </template>
 
 <script>
+import { trackPointer } from '@helpers/pointer-drag.mjs';
 import draggable from 'vuedraggable';
 import '../items/_pinned_bar.scss';
 import {
@@ -349,6 +350,7 @@ export default {
         /* ─── Resize por borde derecho ─── */
 
         onResizeStart(event, idx) {
+            if (!event.isPrimary || event.button !== 0) return;
             const cell = this.$refs.pinCells && this.$refs.pinCells[idx];
             if (!cell) return;
             const container = cell.parentElement;
@@ -364,8 +366,7 @@ export default {
                 startWidth: this.draftPins[idx].width,
                 colWidth,
             };
-            window.addEventListener('mousemove', this.onResizeMove);
-            window.addEventListener('mouseup', this.onResizeEnd);
+            trackPointer(event, this.onResizeMove, this.onResizeEnd);
         },
         onResizeMove(event) {
             if (!this.resizeState) return;
@@ -379,13 +380,7 @@ export default {
         onResizeEnd() {
             this.resizingIdx = null;
             this.resizeState = null;
-            window.removeEventListener('mousemove', this.onResizeMove);
-            window.removeEventListener('mouseup', this.onResizeEnd);
         },
-    },
-    beforeDestroy() {
-        window.removeEventListener('mousemove', this.onResizeMove);
-        window.removeEventListener('mouseup', this.onResizeEnd);
     },
 };
 </script>

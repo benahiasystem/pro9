@@ -1,0 +1,10 @@
+// Estilos compartidos por las vistas de la aplicación tenant.
+.el-select-dropdown__item.hover {
+    background-color: #e6e9ee;
+}
+
+.dropdown-menu.show {
+    display: block;
+    max-height: 140px;
+    overflow-y: auto;
+}

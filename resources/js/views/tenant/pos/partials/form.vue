@@ -357,6 +357,7 @@ import {exactAmount} from "@helpers/exchange-rate-math";
                     this.form.purchase_affectation_igv_type_id = (this.affectation_igv_types.length > 0)?this.affectation_igv_types[0].id:null
                     this.$store.commit('setConfiguration', response.data.configuration)
                 })
+            this.$emit('catalogs-ready')
         },
         methods: {
             ...mapActions(['loadConfiguration']),

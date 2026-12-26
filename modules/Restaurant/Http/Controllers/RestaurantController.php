@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Validator;
 use stdClass;
 use Illuminate\Support\Str;
 use App\Http\Controllers\Tenant\EmailController;
-use App\Mail\Tenant\CulqiEmail;
+use App\Mail\Tenant\OrderConfirmationEmail;
 use Modules\Restaurant\Models\RestaurantConfiguration;
 use Modules\Restaurant\Models\RestaurantNote;
 use Modules\Restaurant\Models\RestaurantTable;
@@ -567,7 +567,7 @@ class RestaurantController extends Controller
                     'customer' =>  $request->customer,
                     'shipping_address' => 'direccion 1',
                     'items' =>  $request->items,
-                    'total' => $request->precio_culqi,
+                    'total' => $request->order_total,
                     'reference_payment' => 'efectivo',
                     'status_order_id' => 1,
                     'purchase' => $request->purchase,
@@ -585,7 +585,6 @@ class RestaurantController extends Controller
 
                 $emailSent = $this->paymentCashEmail($customer_email, $document);
 
-                //Mail::to($customer_email)->send(new CulqiEmail($document));
                 return [
                     'success' => true,
                     'email_sent' => $emailSent,
@@ -606,7 +605,7 @@ class RestaurantController extends Controller
     {
         try {
             $email = $customer_email;
-            $mailable = new CulqiEmail($document);
+            $mailable = new OrderConfirmationEmail($document);
             $id = (int) $document->id;
             $model = __FILE__.";;".__LINE__;
             $sent = EmailController::SendMail($email, $mailable, $id, $model);

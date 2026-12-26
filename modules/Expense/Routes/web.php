@@ -20,7 +20,7 @@ if($current_hostname) {
              * expenses/report/excel
              */
 
-            Route::prefix('expenses')->group(function () {
+            Route::prefix('expenses')->middleware('tenant.access:purchases.purchases_expenses')->group(function () {
 
                 Route::get('', 'ExpenseController@index')->name('tenant.expenses.index');
                 Route::get('columns', 'ExpenseController@columns');
@@ -78,7 +78,7 @@ if($current_hostname) {
                 Route::delete('/{expense_payment}', 'BankLoanPaymentController@destroy');
             });
 
-            Route::prefix('expense-payments')->group(function () {
+            Route::prefix('expense-payments')->middleware('tenant.access:purchases.purchases_expenses')->group(function () {
 
                 Route::get('/records/{expense_id}', 'ExpensePaymentController@records');
                 Route::get('/expense/{expense_id}', 'ExpensePaymentController@expense');

@@ -44,7 +44,7 @@ App\Models\Tenant\Document::observe(App\Observers\DocumentObserver::class);
 (new Modules\Inventory\Providers\InventoryVoidedServiceProvider($app))->boot();
 $manager->getConnection('tenant')->getPdo();
 // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
-if (in_array($input['operation'] ?? '', ['store-order-receipt','store-coupon-order','subscription-edit','cash-document-link','cash-opening','bank-currency-edit','currency-deactivate','method-reclassify','method-activate','method-deactivate','quotation-receipt','quotation-apply-note','quotation-conversion-preflight','technical-apply-note','technical-receipt','sale-note-receipt','sale-note-batch','sale-note-delete','sale-note-reuse-invoice','document-receipt','receipt-attach'], true)) {
+if (in_array($input['operation'] ?? '', ['store-order-receipt','store-coupon-order','subscription-edit','cash-document-link','cash-count-close','cash-opening','bank-currency-edit','currency-deactivate','method-reclassify','method-activate','method-deactivate','quotation-receipt','quotation-apply-note','quotation-conversion-preflight','technical-apply-note','technical-receipt','sale-note-receipt','sale-note-batch','sale-note-delete','sale-note-reuse-invoice','document-receipt','receipt-attach'], true)) {
     $connectionId=$manager->getConnection('tenant')->selectOne('SELECT pg_backend_pid() AS id')->id;
     fwrite(STDERR,"LOCK_TEST_CONNECTION={$connectionId}\n");
 }
@@ -108,6 +108,12 @@ try {
             return ['success'=>true];
         });
         fwrite(STDOUT,json_encode($output,JSON_THROW_ON_ERROR));exit(0);
+    }
+    if (($input['operation'] ?? '') === 'cash-count-close') {
+        $cash = \App\Models\Tenant\Cash::findOrFail($input['data']['cash_id']);
+        $output = \App\Services\Payments\CashLedger::close($cash, $input['data']);
+        fwrite(STDOUT, json_encode($output, JSON_THROW_ON_ERROR));
+        exit(0);
     }
     if (($input['operation'] ?? '') === 'cash-opening') {
         $output=\DB::connection('tenant')->transaction(function () use ($input) {

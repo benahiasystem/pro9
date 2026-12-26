@@ -2654,7 +2654,7 @@
     },
     {
       "table": "configuration_ecommerce",
-      "columns": 46,
+      "columns": 44,
       "migration": "database/migrations/tenant/2026_08_17_000064_create_configuration_ecommerce_table.php",
       "type_map": {
         "id": "bigint",
@@ -2674,8 +2674,6 @@
         "tag_support": "text",
         "tag_dollar": "text",
         "tag_shipping": "text",
-        "token_public_culqui": "text",
-        "token_private_culqui": "text",
         "title_one_customised_link": "text",
         "title_two_customised_link": "text",
         "title_three_customised_link": "text",
@@ -2786,16 +2784,6 @@
           "default": null
         },
         "tag_shipping": {
-          "nullable": true,
-          "sequence": false,
-          "default": null
-        },
-        "token_public_culqui": {
-          "nullable": true,
-          "sequence": false,
-          "default": null
-        },
-        "token_private_culqui": {
           "nullable": true,
           "sequence": false,
           "default": null
@@ -7766,7 +7754,7 @@
     },
     {
       "table": "payment_configurations",
-      "columns": 21,
+      "columns": 16,
       "migration": "database/migrations/tenant/2026_08_17_000132_create_payment_configurations_table.php",
       "type_map": {
         "id": "bigint",
@@ -7777,13 +7765,8 @@
         "enabled_mp": "boolean",
         "access_token_mp": "varchar(255)",
         "public_key_mp": "varchar(255)",
-        "publickey_culqi": "text",
-        "privatekey_culqi": "text",
-        "enabled_culqi": "boolean",
         "enabled_izipay": "boolean",
         "default_payment_for_payment_links": "char(2)",
-        "idrsa_culqi": "text",
-        "rsa_culqi": "text",
         "username_izipay": "varchar(255)",
         "password_izipay": "varchar(255)",
         "publickey_izipay": "varchar(255)",
@@ -7832,37 +7815,12 @@
           "sequence": false,
           "default": null
         },
-        "publickey_culqi": {
-          "nullable": true,
-          "sequence": false,
-          "default": null
-        },
-        "privatekey_culqi": {
-          "nullable": true,
-          "sequence": false,
-          "default": null
-        },
-        "enabled_culqi": {
-          "nullable": false,
-          "sequence": false,
-          "default": "0"
-        },
         "enabled_izipay": {
           "nullable": false,
           "sequence": false,
           "default": "0"
         },
         "default_payment_for_payment_links": {
-          "nullable": true,
-          "sequence": false,
-          "default": null
-        },
-        "idrsa_culqi": {
-          "nullable": true,
-          "sequence": false,
-          "default": null
-        },
-        "rsa_culqi": {
           "nullable": true,
           "sequence": false,
           "default": null
@@ -29036,7 +28994,7 @@
     }
   ],
   "foreign_keys": 544,
-  "column_count": 4320,
+  "column_count": 4313,
   "provenance": {
     "archived_revision": "552b587c7c808200196dba588f5583174652d569",
     "engine_under_test": "pgsql",

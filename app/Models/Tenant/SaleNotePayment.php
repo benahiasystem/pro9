@@ -45,6 +45,11 @@ class SaleNotePayment extends ModelTenant
         return $this->morphOne(GlobalPayment::class, 'payment');
     }
 
+    public function change_disbursements()
+    {
+        return $this->hasMany(SaleNoteChangeLine::class, 'sale_note_payment_id');
+    }
+
     public function change_disbursement_movement()
     {
         return $this->hasOne(GlobalPayment::class, 'payment_id')
@@ -239,6 +244,16 @@ class SaleNotePayment extends ModelTenant
      */
     public function getRowIncomeSummaryPayment()
     {
+        if (isset($this->calculation_snapshot['change_plan'])) {
+            $row = $this->getRowResourceCashPayment();
+            $gross = \App\Support\Exact\Decimal::convert($row['payment'], $this->currency_type_id, 'VES', $this->exchange_rate);
+            return $row + [
+                'date_time_of_issue'=>$row['date_of_issue'].' '.$this->associated_record_payment->time_of_issue,
+                'payment_method_type_description'=>$this->payment_method_snapshot['description'],
+                'total'=>$this->associated_record_payment->total, 'change'=>0,
+                'payment_for_calculate'=>\App\Support\Exact\Decimal::represent($gross),
+            ];
+        }
         $total = 0;
         $change = 0;
         $payment = 0;

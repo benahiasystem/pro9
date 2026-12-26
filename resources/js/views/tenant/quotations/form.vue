@@ -185,7 +185,7 @@
                                     <div v-if="currency_types.length > 1" class="col-12 col-sm-5 ms-sm-auto">
                                         <div class="form-group" :class="{'has-danger': errors.exchange_rate_sale}">
                                             <label for="quotation-exchange-rate" class="control-label">Tasa VES por USD</label>
-                                            <el-input id="quotation-exchange-rate" v-model="form.exchange_rate_sale" inputmode="decimal" />
+                                            <el-input id="quotation-exchange-rate" v-model="form.exchange_rate_sale" readonly inputmode="decimal" />
                                             <small v-if="errors.exchange_rate_sale" class="form-control-feedback"
                                                 v-text="errors.exchange_rate_sale[0]"></small>
                                         </div>
@@ -1473,7 +1473,7 @@ import { normalizeExchangeRate, exactAmount, exactInput } from "../../../helpers
 
 import TermsCondition from "./partials/terms_condition.vue";
 import QuotationFormItem from "./partials/item.vue";
-import PersonForm from "../persons/form.vue";
+import deferredDialog from "@components/deferredDialog";
 import QuotationOptions from "../quotations/partials/options.vue";
 import {
     functions,
@@ -1495,6 +1495,9 @@ import CustomFieldsRenderer from '@viewsModuleCustomField/custom_fields/custom_f
 import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
 import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment-classification'
 
+import {salesRate} from '../../../mixins/sales-rate'
+const PersonForm = deferredDialog(() => import("../persons/form.vue"));
+
 export default {
     props: ["typeUser", "saleOpportunityId", "resourceId", "configuration", "authUser"],
     components: {
@@ -1508,7 +1511,7 @@ export default {
         PackItemDescription,
         CustomFieldsRenderer
     },
-    mixins: [functions, exchangeRate, editableRowItems, fnItemSearchQuickSale],
+    mixins: [functions, exchangeRate, salesRate, editableRowItems, fnItemSearchQuickSale],
     data() {
         return {
             editPerson: false,
@@ -2288,6 +2291,7 @@ export default {
             };
         },
         async submit() {
+            if (this.ensureSalesRateForSubmit && !await this.ensureSalesRateForSubmit()) return
 
             // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
             if (this.payment_condition === '02' && !this.form.payment_method_type_id) {

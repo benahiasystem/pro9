@@ -51,12 +51,4 @@ class FixedAssetItem extends ModelTenant
     {
         return $this->belongsTo(AffectationIgvType::class, 'purchase_affectation_igv_type_id');
     }
-
-    public function scopeWhereTypeUser($query)
-    {
-        $user = auth()->user();
-        return ($user->type == 'seller') ? $this->scopeWhereWarehouse($query) : null;
-    }
-
-
 }

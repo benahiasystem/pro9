@@ -1,0 +1,1 @@
+function e(i){const r=String(i??"").trim(),t=r.replace(/\D/g,"");if(!t)return null;if(t.startsWith("58"))return t;if(r.startsWith("+"))return null;const n=t.replace(/^0+/,"");return n?`58${n}`:null}export{e as w};

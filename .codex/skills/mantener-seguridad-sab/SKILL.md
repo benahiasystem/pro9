@@ -1,6 +1,6 @@
 ---
 name: mantener-seguridad-sab
-description: Mantener los controles de seguridad de SAB al crear o modificar autorización tenant, MultiUser, administración ecommerce, pedidos y pagos, archivos públicos, impresión y webhooks. Usar también para remediar o revisar los hallazgos de la auditoría de seguridad de SAB.
+description: Mantener los controles de seguridad de SAB al crear o modificar autorización tenant, permisos e inicio del vendedor, MultiUser, administración ecommerce, pedidos y pagos, archivos públicos, impresión y webhooks. Usar también para remediar o revisar los hallazgos de la auditoría de seguridad de SAB.
 ---
 
 # Seguridad de SAB en cambios futuros
@@ -39,7 +39,7 @@ Puntos históricos: MultiUserController::changeClient, AutoLoginHelper::getMulti
 ## Pedidos, precios y pagos — 008, 009, 010
 
 - El servidor calcula total, impuestos, descuentos, envío y moneda desde catálogo y reglas autorizadas. Recalcular precios de líneas sin recalcular total sigue dejando control al navegador.
-- No uses precio_culqi, total_discount ni otro total del cliente como importe autorizado. El formulario puede enviarlos para comparación, nunca para decidir el cobro.
+- No uses order_total, total_discount ni otro total del cliente como importe autorizado. El formulario puede enviarlos para comparación, nunca para decidir el cobro.
 - Valida existencia, disponibilidad y cantidades de todas las líneas; no devuelvas sin validar una línea cuyo producto no exista.
 - Verifica propietario o capacidad guest antes de aplicar cupones o cambiar referencias documentales.
 - Aplicación de descuento y registro de uso deben ser atómicos e idempotentes por pedido/cupón. Restringe repeticiones/concurrencia en la base cuando corresponda.
@@ -53,7 +53,7 @@ El Excel de pagos del listado de comprobantes escribe identificadores, nombres, 
 
 ## Claves, uploads, HTML y documentos — 005, 006, 007, 012
 
-- Mantén las claves privadas QZ en servidor. El certificado público es compartible; el material privado no debe entregarse al navegador. Un servicio de firma necesita autorización y alcance de mensaje, no firma arbitraria.
+- Mantén las claves privadas QZ en servidor. El certificado público es compartible; el material privado no debe entregarse al navegador. Un servicio de firma necesita autorización y alcance de mensaje, no firma arbitraria. Aplicar los perfiles y límites de [impresión del POS](../mantener-impresion-pos-sab/SKILL.md).
 - Las cargas administrativas requieren permiso. Aísla almacenamiento por tenant y genera nombres en backend: public/defaults/default_image.* compartido permite sobrescritura entre empresas.
 - Decodifica/recodifica imágenes raster y valida extensión/MIME/tamaño. image/* admite SVG; no lo trates como prueba de ausencia de scripts.
 - Para SVG o HTML enriquecido requerido por negocio, usa sanitización especializada con allowlist y entrega segura. Un SVG en img y una navegación directa tienen comportamientos distintos; prueba el contexto real.
@@ -128,3 +128,10 @@ Los endpoints `documents/{note}/refunds` y `adjustments` resuelven modelos en co
 - Los catálogos de vendedores usados por facturas, notas de venta y cotizaciones, incluidos los diálogos de conversión, no deben devolver `api_token` ni `password`. Conservar los demás campos y la selección de vendedores. Esta protección acotada no corrige automáticamente `UserResource`, `UserCollection` ni otros endpoints fuera de estos catálogos; mantener su hallazgo en la auditoría. No registrar valores de credenciales en evidencias.
 
 En `ProcessGlobalPaymentReport`, resolver el website y seleccionar el tenant antes de consultar o modificar la bandeja; si esa selección falla, propagar la excepción sin escribir en la conexión tenant anterior. Probar el aislamiento con un website inexistente y una bandeja previa.
+
+## Permisos e inicio del vendedor
+
+- En [SellerPermissions](../../../app/Services/SellerPermissions.php) y [form1.vue](../../../resources/js/views/tenant/users/form1.vue), sugerir al alta `dashboard`, los niveles disponibles `pos`, `cash`, `clients` y `sale_notes` y sus padres. Al editar, aplicar la plantilla sólo a petición del operador. Unir las selecciones sin duplicados ni pérdida de extras. Cancelar conserva la cuenta. Validar en servidor al menos un módulo, pertenencia al catálogo de la empresa y cada nivel bajo un módulo seleccionado.
+- Para `seller`, [DashboardController](../../../modules/Dashboard/Http/Controllers/DashboardController.php) permite sólo `index` y responde 403 en las demás acciones. Combinar `finance/cash`, `documents/pos` y `documents/sale_notes` con el turno abierto del propio usuario. Sin turno, «Nueva venta» abre caja si tiene permiso y se oculta si carece de él. Sin `dashboard`, redirigir a la primera acción permitida en orden de caja, venta y notas, después a clientes o listado de documentos si corresponde.
+- En [SaleNoteController](../../../app/Http/Controllers/Tenant/SaleNoteController.php) limitar las notas del vendedor por creador (`user_id`), incluso en accesos por ID. Asignar la venta a otro vendedor no transfiere el acceso. Para reportes de caja exigir además turno propio, nivel `cash` y `available_cash_report_seller`. Distinguir esa autorización del [cierre de caja](../mantener-arqueo-caja-sab/SKILL.md).
+- Verificar `SellerWorkspaceTest` y `tests/js/seller-cash-reconciliation.test.cjs`. Repetir la plantilla dos veces y probar con dos vendedores de distinta asignación y dos empresas aisladas según la [guía](../../../docs/arqueo_y_vendedor_sab.md).

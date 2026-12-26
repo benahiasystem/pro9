@@ -107,6 +107,11 @@ class Handler extends ExceptionHandler
 
         if($exception instanceof AuthorizationException)
         {
+            if ($request->isMethod('GET') && !$request->is('api/*') && !$request->ajax()
+                && !$request->expectsJson() && $request->prefers(['application/json', 'text/html']) === 'text/html') {
+                return response()->view('errors.403', [], 403);
+            }
+
             return $this->errorResponse('No posee permisos para ejecutar esta acción', 403, $exception);
         }
 

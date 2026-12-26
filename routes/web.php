@@ -51,7 +51,7 @@ if ($hostname) {
         Route::get('/exchange_rate/ecommence/{date}', 'Tenant\Api\ServiceController@exchangeRateTest');
 
         Route::get('sale-notes/print/{external_id}/{format?}', 'Tenant\SaleNoteController@toPrint')->middleware(app()->isProduction() ? ['auth', 'locked.tenant'] : []);
-        Route::get('sale-notes/ticket/{id}/{format?}', 'Tenant\SaleNoteController@toTicket')->middleware(app()->isProduction() ? ['auth', 'locked.tenant'] : []);
+        Route::get('sale-notes/ticket/{id}/{format?}', 'Tenant\SaleNoteController@toTicket')->middleware(['auth', 'locked.tenant']);
         Route::get('purchases/print/{external_id}/{format?}', 'Tenant\PurchaseController@toPrint')->middleware(app()->isProduction() ? ['auth', 'locked.tenant'] : []);
 
         Route::get('quotations/print/{external_id}/{format?}', 'Tenant\QuotationController@toPrint')->middleware(app()->isProduction() ? ['auth', 'locked.tenant'] : []);
@@ -164,6 +164,12 @@ if ($hostname) {
             Route::get('configurations/getFormats', 'Tenant\ConfigurationController@getFormats');
             Route::get('configurations/preprinted/getFormats', 'Tenant\ConfigurationController@getPreprintedFormats');
             Route::get('configurations/create', 'Tenant\ConfigurationController@create')->name('tenant.configurations.create');
+            // ######## INICIO TASAS COMERCIALES ########
+            Route::get('configurations/sales-rate', 'Tenant\SalesExchangeRateController@show');
+            Route::put('configurations/sales-rate', 'Tenant\SalesExchangeRateController@update');
+            Route::post('sales-rates/resolve', 'Tenant\SalesExchangeRateController@resolve')->middleware('throttle:180,1');
+            Route::post('sales-rates/temporary', 'Tenant\SalesExchangeRateController@temporary');
+            // ######## FIN TASAS COMERCIALES ########
             Route::get('configurations/record', 'Tenant\ConfigurationController@record');
             Route::post('configurations', 'Tenant\ConfigurationController@store');
             Route::post('configurations/price-display-decimals', 'Tenant\ConfigurationController@storePriceDisplayDecimals');
@@ -190,12 +196,12 @@ if ($hostname) {
             Route::post('configurations/saveColumnsConfig', 'Tenant\ConfigurationController@saveColumnsConfig');
             Route::get('configurations/getColumnsConfig', 'Tenant\ConfigurationController@getColumnsConfig');
             Route::get('configurations/tables', 'Tenant\ConfigurationController@tables');
-            Route::get('configurations/visual_defaults', 'Tenant\ConfigurationController@visualDefaults')->name('visual_defaults');
+            Route::get('configurations/visual_defaults', 'Tenant\ConfigurationController@visualDefaults')->middleware('tenant.access:configuration.configuration_visual')->name('visual_defaults');
             Route::get('configurations/visual/get_menu', 'Tenant\ConfigurationController@visualGetMenu')->name('visual_get_menu');
             Route::post('configurations/visual/set_menu', 'Tenant\ConfigurationController@visualSetMenu')->name('visual_set_menu');
-            Route::post('configurations/visual_settings', 'Tenant\ConfigurationController@visualSettings')->name('visual-settings');
-            Route::post('configurations/visual/upload_skin', 'Tenant\ConfigurationController@visualUploadSkin')->name('visual_upload_skin');
-            Route::post('configurations/visual/delete_skin', 'Tenant\ConfigurationController@visualDeleteSkin')->name('visual_delete_skin');
+            Route::post('configurations/visual_settings', 'Tenant\ConfigurationController@visualSettings')->middleware('tenant.access:configuration.configuration_visual')->name('visual-settings');
+            Route::post('configurations/visual/upload_skin', 'Tenant\ConfigurationController@visualUploadSkin')->middleware('tenant.access:configuration.configuration_visual')->name('visual_upload_skin');
+            Route::post('configurations/visual/delete_skin', 'Tenant\ConfigurationController@visualDeleteSkin')->middleware('tenant.access:configuration.configuration_visual')->name('visual_delete_skin');
             Route::get('configurations/public-search', 'Tenant\ConfigurationController@getPublicSearchBackground')->name('tenant.public_search.background.record');
             Route::post('configurations/public-search', 'Tenant\ConfigurationController@storePublicSearchBackground')->name('tenant.public_search.background.update');
             Route::get('configurations/pdf_templates', 'Tenant\ConfigurationController@pdfTemplates')->name('tenant.advanced.pdf_templates');
@@ -651,39 +657,34 @@ if ($hostname) {
             Route::delete('tribute_concept_types/{id}', 'Tenant\TributeConceptTypeController@destroy');
 
             //purchases
-            Route::get('purchases', 'Tenant\PurchaseController@index')->name('tenant.purchases.index');
-            Route::get('purchases/columns', 'Tenant\PurchaseController@columns');
-            Route::get('purchases/records', 'Tenant\PurchaseController@records');
-            Route::get('purchases/create/{purchase_order_id?}', 'Tenant\PurchaseController@create')->name('tenant.purchases.create');
-            Route::get('purchases/tables', 'Tenant\PurchaseController@tables');
-            Route::get('purchases/table/{table}', 'Tenant\PurchaseController@table');
-            Route::post('purchases', 'Tenant\PurchaseController@store');
-            Route::post('purchases/update', 'Tenant\PurchaseController@update');
-            Route::get('purchases/record/{document}', 'Tenant\PurchaseController@record');
-            Route::get('purchases/edit/{id}', 'Tenant\PurchaseController@edit');
-            Route::get('purchases/anular/{id}', 'Tenant\PurchaseController@anular');
-            Route::post('purchases/guide/{purchase}', 'Tenant\PurchaseController@processGuides');
-            Route::post('purchases/guide-file/upload', 'Tenant\PurchaseController@uploadAttached');
-            Route::post('purchases/guide-file/upload', 'Tenant\PurchaseController@uploadAttached');
-            Route::get('purchases/guides-file/download-file/{purchase}/{filename}', 'Tenant\PurchaseController@downloadGuide');
-            Route::post('purchases/save_guide/{purchase}', 'Tenant\PurchaseController@processGuides');
-            Route::get('purchases/delete/{id}', 'Tenant\PurchaseController@delete');
-            Route::post('purchases/import', 'Tenant\PurchaseController@import');
-            // Route::get('purchases/print/{external_id}/{format?}', 'Tenant\PurchaseController@toPrint')->middleware(['auth', 'locked.tenant']);
-            Route::get('purchases/search-items', 'Tenant\PurchaseController@searchItems');
-            Route::get('purchases/search/item/{item}', 'Tenant\PurchaseController@searchItemById');
-            Route::post('purchases/search/purchase_order','Tenant\PurchaseController@searchPurchaseOrder');
-            // Route::get('purchases/item_resource/{id}', 'Tenant\PurchaseController@itemResource');
+            Route::middleware('tenant.access:purchases.purchases_list,purchases.purchases_create')->group(function () {
+                Route::get('purchases/create/{purchase_order_id?}', 'Tenant\PurchaseController@create')->name('tenant.purchases.create');
+                Route::get('purchases/tables', 'Tenant\PurchaseController@tables');
+                Route::get('purchases/table/{table}', 'Tenant\PurchaseController@table');
+                Route::post('purchases', 'Tenant\PurchaseController@store');
+                Route::get('purchases/search-items', 'Tenant\PurchaseController@searchItems');
+                Route::get('purchases/search/item/{item}', 'Tenant\PurchaseController@searchItemById');
+                Route::post('purchases/search/purchase_order','Tenant\PurchaseController@searchPurchaseOrder');
+                Route::get('purchases/item/tables', 'Tenant\PurchaseController@item_tables');
+            });
 
-            // Route::get('documents/send/{document}', 'Tenant\DocumentController@send');
-            // Route::post('documents/email', 'Tenant\DocumentController@email');
-            // Route::get('documents/note/{document}', 'Tenant\NoteController@create');
-            Route::get('purchases/item/tables', 'Tenant\PurchaseController@item_tables');
-            // Route::get('documents/table/{table}', 'Tenant\DocumentController@table');
+            Route::middleware('tenant.access:purchases.purchases_list')->group(function () {
+                Route::get('purchases', 'Tenant\PurchaseController@index')->name('tenant.purchases.index');
+                Route::get('purchases/columns', 'Tenant\PurchaseController@columns');
+                Route::get('purchases/records', 'Tenant\PurchaseController@records');
+                Route::post('purchases/update', 'Tenant\PurchaseController@update');
+                Route::get('purchases/record/{document}', 'Tenant\PurchaseController@record');
+                Route::get('purchases/edit/{id}', 'Tenant\PurchaseController@edit');
+                Route::get('purchases/anular/{id}', 'Tenant\PurchaseController@anular');
+                Route::post('purchases/guide/{purchase}', 'Tenant\PurchaseController@processGuides');
+                Route::post('purchases/guide-file/upload', 'Tenant\PurchaseController@uploadAttached');
+                Route::get('purchases/guides-file/download-file/{purchase}/{filename}', 'Tenant\PurchaseController@downloadGuide');
+                Route::post('purchases/save_guide/{purchase}', 'Tenant\PurchaseController@processGuides');
+                Route::get('purchases/delete/{id}', 'Tenant\PurchaseController@delete');
+                Route::post('purchases/import', 'Tenant\PurchaseController@import');
+                Route::delete('purchases/destroy_purchase_item/{purchase_item}', 'Tenant\PurchaseController@destroy_purchase_item');
+            });
 
-            // ######## INICIO CONTROLADOR DE PARTIDAS DE COMPRA ########
-            Route::delete('purchases/destroy_purchase_item/{purchase_item}', 'Tenant\PurchaseController@destroy_purchase_item');
-            // ######## FIN CONTROLADOR DE PARTIDAS DE COMPRA ########
 
             //quotations
             Route::get('quotations', 'Tenant\QuotationController@index')->name('tenant.quotations.index')->middleware('redirect.level');
@@ -800,7 +801,8 @@ if ($hostname) {
 
             Route::post('cash', 'Tenant\CashController@store');
             Route::post('cash/cash_document', 'Tenant\CashController@cash_document');
-            Route::get('cash/close/{cash}', 'Tenant\CashController@close');
+            Route::get('cash/close/{cash}/preview', 'Tenant\CashController@previewClose');
+            Route::post('cash/close/{cash}', 'Tenant\CashController@close');
             Route::get('cash/report', 'Tenant\CashController@report_general');
 
             Route::get('cash/record/{cash}', 'Tenant\CashController@record');
@@ -871,7 +873,6 @@ if ($hostname) {
             Route::get('cuenta/payment_records', 'Tenant\AccountController@paymentRecords');
             Route::get('cuenta/tables', 'Tenant\AccountController@tables');
             Route::post('cuenta/update_plan', 'Tenant\AccountController@updatePlan');
-            Route::post('cuenta/payment_culqui', 'Tenant\AccountController@paymentCulqui')->name('tenant.account.payment_culqui');
             Route::get('cuenta/plan_change/tables', 'Tenant\AccountController@planChangeTables');
             Route::post('cuenta/plan_change/order', 'Tenant\AccountController@createPlanChangeOrder');
 
@@ -888,16 +889,16 @@ if ($hostname) {
             Route::post('extra_info/items', 'Tenant\ExtraInfoController@getExtraDataForItems');
 
             //liquidacion de compra
-            Route::get('purchase-settlements', 'Tenant\PurchaseSettlementController@index')->name('tenant.purchase-settlements.index')->middleware('redirect.level');
-            Route::get('purchase-settlements/columns', 'Tenant\PurchaseSettlementController@columns');
-            Route::get('purchase-settlements/records', 'Tenant\PurchaseSettlementController@records');
-
-            Route::get('purchase-settlements/create/{order_id?}', 'Tenant\PurchaseSettlementController@create')->name('tenant.purchase-settlements.create')->middleware('redirect.level');
-
-            Route::post('purchase-settlements', 'Tenant\PurchaseSettlementController@store');
-            Route::get('purchase-settlements/tables', 'Tenant\PurchaseSettlementController@tables');
-            Route::get('purchase-settlements/table/{table}', 'Tenant\PurchaseSettlementController@table');
-            Route::get('purchase-settlements/record/{document}', 'Tenant\PurchaseSettlementController@record');
+            Route::middleware('tenant.access:advanced.advanced_purchase_settlements')->group(function () {
+                Route::get('purchase-settlements', 'Tenant\PurchaseSettlementController@index')->name('tenant.purchase-settlements.index')->middleware('redirect.level');
+                Route::get('purchase-settlements/columns', 'Tenant\PurchaseSettlementController@columns');
+                Route::get('purchase-settlements/records', 'Tenant\PurchaseSettlementController@records');
+                Route::get('purchase-settlements/create/{order_id?}', 'Tenant\PurchaseSettlementController@create')->name('tenant.purchase-settlements.create')->middleware('redirect.level');
+                Route::post('purchase-settlements', 'Tenant\PurchaseSettlementController@store');
+                Route::get('purchase-settlements/tables', 'Tenant\PurchaseSettlementController@tables');
+                Route::get('purchase-settlements/table/{table}', 'Tenant\PurchaseSettlementController@table');
+                Route::get('purchase-settlements/record/{document}', 'Tenant\PurchaseSettlementController@record');
+            });
 
             //Almacen de columnas por usuario
             Route::post('validate_columns','Tenant\SettingController@getColumnsToDatatable');
@@ -956,11 +957,6 @@ if ($hostname) {
             Route::get('{uuid}', 'System\PaymentOrderPublicController@show')->name('payment.public.show');
             Route::get('{uuid}/success', 'System\PaymentOrderPublicController@success')->name('payment.public.success');
             Route::get('{uuid}/checkout-config', 'System\PaymentOrderPublicController@enabledCheckout');
-
-            Route::prefix('{uuid}/culqi')->group(function () {
-                Route::get('record', 'System\PaymentOrderPublicController@culqiRecord');
-                Route::post('charge', 'System\PaymentOrderPublicController@culqiCharge');
-            });
 
             Route::prefix('{uuid}/izipay')->group(function () {
                 Route::get('record', 'System\PaymentOrderPublicController@izipayRecord');

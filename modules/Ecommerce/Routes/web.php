@@ -49,7 +49,6 @@ Route::middleware(['check.permission', 'locked.tenant','check.email.verified'])-
     Route::get('google-maps-script', 'EcommerceController@getGoogleMapsScript')->name('google_maps_script');
     Route::get('get-location-cascade', 'EcommerceController@getLocationCascade')->name('get_location_cascade');
 
-    Route::post('culqi', 'CulqiController@payment')->name('tenant_ecommerce_culqui');
     Route::post('izipay/payment', 'EcommerceController@paymentIzipay')->name('tenant_ecommerce_izipay');
     Route::post('izipay/transaction', 'EcommerceController@transactionIzipay')->name('tenant_ecommerce_izipay_transaction');
     Route::post('mercadopago/payment', 'EcommerceController@paymentMercadoPago')->name('tenant_ecommerce_mp');
@@ -81,7 +80,7 @@ Route::middleware(['check.permission', 'locked.tenant','check.email.verified'])-
     Route::get('configuration', 'ConfigurationController@index')->middleware(['auth', 'redirect.module'])->name('tenant_ecommerce_configuration');
     Route::post('configuration', 'ConfigurationController@store_configuration');
     Route::post('configuration_delivery', 'ConfigurationController@store_configuration_delivery');
-    Route::post('configuration_culqui', 'ConfigurationController@store_configuration_culqui');
+    Route::post('payment_preferences', 'ConfigurationController@store_payment_preferences');
     Route::post('configuration_paypal', 'ConfigurationController@store_configuration_paypal');
     Route::post('configuration_social', 'ConfigurationController@store_configuration_social');
     Route::post('configuration_color', 'ConfigurationController@store_configuration_color');

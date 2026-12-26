@@ -69,6 +69,7 @@ class UserResource extends JsonResource {
                 return $row->getDataMultipleDocumentType();
             }),
             'permission_edit_item_prices' => $this->permission_edit_item_prices,
+            'permission_set_temporary_sales_rate' => (bool)$this->permission_set_temporary_sales_rate,
             'restaurant_pin' => $this->restaurant_pin,
             'restaurant_role_id' => $this->restaurant_role_id,
         ];

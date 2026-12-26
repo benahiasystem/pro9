@@ -295,6 +295,21 @@ function mainContext(extra={}) {
  for(const [key,method]of Object.entries(source.computed||{}))Object.defineProperty(ctx,key,{get:()=>method.call(ctx)})
  return {ctx,source,file}
 }
+test('dashboard starts with the full current month before the first request',()=>{
+ const moment=require('moment'), previousNow=moment.now
+ try {
+  const {ctx}=mainContext()
+  for(const [month,last] of [['2028-02','29'],['2026-12','31'],['2027-01','31']]){
+   moment.now=()=>new Date(month+'-15T12:00:00').getTime()
+   ctx.initForm()
+   assert.equal(ctx.form.period,'between_dates')
+   assert.equal(ctx.form.date_start,month+'-01')
+   assert.equal(ctx.form.date_end,month+'-'+last)
+   assert.equal(ctx.form.month_start,month)
+   assert.equal(ctx.form.month_end,month)
+  }
+ } finally { moment.now=previousNow }
+})
 function collectionCard(value='0.008') {
  return {totals:{total:'999',total_payment:'999',total_to_pay:'999',calculation_snapshot:{version:1,values:{total:exactAmount(value).fraction(),total_payment:exactAmount('0.004').fraction(),total_to_pay:exactAmount('0.004').fraction()}}},
   graph:{labels:['Pagado','Pendiente'],datasets:[{label:'Cobros',data:[999,999],calculation_snapshot:{version:1,values:{paid:exactAmount('0.004').fraction(),pending:exactAmount('0.004').fraction()}}}]}}
@@ -353,4 +368,93 @@ test('Chart.js purchase lines retain usable colors without an optional installed
  assert.equal(source.methods.getCSSVariable('--primary-color'),'#2447e8')
  const themed=component('resources/js/components/graph/src/GraphLine.vue',()=>({getPropertyValue:name=>name==='--primary'?'#abcdef':''}))
  assert.equal(themed.methods.getCSSVariable('--primary-color'),'#abcdef')
+})
+
+test('dashboard displays both original balances without compacting or rounding to cents',()=>{
+ const d=dataset()
+ d.meta={calculation_snapshot:{version:1,values:{accounts_payable:exactAmount('9007199254740993.005').fraction()}}}
+ const ctx=renderer('renderers/KpiRenderer',{dataset:d,period:'date'})
+ assert.equal(ctx.valueStr,'Bs. 0.004')
+ assert.equal(ctx.payableStr,'Bs. 9007199254740993.005')
+})
+
+test('custom cards reuse the batch without requesting their endpoints again',async()=>{
+ for(const name of ['MonthGoal','LowStock','Debtors']){
+  const {ctx}=classic(name,{batchData:classicDto('0.005')})
+  await ctx.fetchData()
+  assert.equal(ctx.fetchFailed,false,name)
+  assert.equal(ctx.loading,false)
+  if(name==='MonthGoal') assert.equal(exactAmount(ctx.goal).compare('0.005'),0)
+  else assert.equal(ctx.items.length,1)
+ }
+})
+
+test('sidebar branch changes select the numeric dashboard option only once',()=>{
+ const {ctx}=mainContext({establishments:[{id:1,name:'Centro'},{id:2,name:'Norte'}],form:{establishment_id:1}})
+ let loads=0
+ ctx.loadAll=()=>loads++
+ ctx.updateEstablishment('2')
+ assert.equal(ctx.form.establishment_id,2)
+ ctx.updateEstablishment(2)
+ ctx.updateEstablishment('99')
+ assert.equal(ctx.form.establishment_id,2)
+ assert.equal(loads,1)
+})
+
+test('background balances wait for publication and preserve unchanged chart references',async()=>{
+ const Vue=require('vue'),previous=Vue.prototype.$http
+ const {widgetStore,dataKey}=load(path.resolve('modules/Dashboard/Resources/assets/js/widgets/store.js'))
+ const chart={source:'ventas.ventas_totales',options:{}},balance={source:'finanzas.por_cobrar',options:{}}
+ let amount='75',release
+ const gate=new Promise(resolve=>{release=resolve})
+ Vue.prototype.$http={post:async()=>({data:{data:{[dataKey(chart)]:{value:'696'},[dataKey(balance)]:{value:amount}}}})}
+ try {
+  widgetStore.state.layout=[chart,balance]
+  await widgetStore.refresh()
+  const original=widgetStore.dataset(chart)
+  amount='55'
+  const pending=widgetStore.refresh(()=>gate)
+  await new Promise(setImmediate)
+  assert.equal(widgetStore.dataset(balance).value,'75')
+  assert.equal(widgetStore.isLoading(balance),false)
+  release(true)
+  await pending
+  assert.equal(widgetStore.dataset(balance).value,'55')
+  assert.equal(widgetStore.dataset(chart),original)
+ } finally {Vue.prototype.$http=previous}
+})
+
+test('collections publish the balance before chart work and respect a later filter change', async()=>{
+ const Vue=require('vue'),previous=Vue.prototype.$http
+ const exports={},frames=[]
+ const file=path.resolve('modules/Dashboard/Resources/assets/js/widgets/store.js')
+ const code=babel.transformSync(fs.readFileSync(file,'utf8'),{configFile:false,babelrc:false,plugins:['@babel/plugin-transform-modules-commonjs']}).code
+ vm.runInNewContext(code,{exports,setTimeout:fn=>frames.push(fn),require:name=>name==='vue'?Vue:load(registryFile)})
+ const {widgetStore}=exports
+ const [balance,chart,stock]=['finanzas.por_cobrar','finanzas.medios_pago','inventario.stock_bajo'].map(source=>({source,options:{}}))
+ const calls=[]
+ let amount='696'
+ Vue.prototype.$http={post:async(url,body)=>{
+  calls.push(body.widgets.map(w=>w.source))
+  return {data:{data:Object.fromEntries(body.widgets.map(w=>[w.key,{value:amount}]))}}
+ }}
+ try {
+  widgetStore.state.layout=[balance,chart,stock]
+  await widgetStore.refresh()
+  const original=widgetStore.dataset(stock)
+  amount='664'
+  const pending=widgetStore.refresh(()=>Promise.resolve(true),true)
+  await new Promise(setImmediate)
+  assert.equal(widgetStore.dataset(balance).value,'664')
+  assert.equal(widgetStore.dataset(chart).value,'696')
+  assert.deepEqual(Array.from(calls[1]),[balance.source,chart.source])
+  assert.equal(widgetStore.dataset(stock),original)
+  amount='232'
+  await widgetStore.setFilters({establishment_id:2})
+  assert.equal(frames.length,1)
+  frames.shift()()
+  await pending
+  assert.equal(widgetStore.dataset(chart).value,'232')
+  assert.equal(widgetStore.dataset(balance).value,'232')
+ } finally {Vue.prototype.$http=previous}
 })

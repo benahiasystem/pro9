@@ -71,7 +71,7 @@
                                         </el-tooltip>
                                         <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
                                     </label>
-                                    <el-input v-model="form.exchange_rate_sale"></el-input>
+                                    <el-input v-model="form.exchange_rate_sale" readonly></el-input>
                                     <small class="form-control-feedback" v-if="errors.exchange_rate_sale"
                                            v-text="errors.exchange_rate_sale[0]"></small>
                                 </div>
@@ -1088,7 +1088,7 @@ export default {
         },
         async changeDateOfIssue() {
             this.form.date_of_due = this.form.date_of_issue
-            await this.searchExchangeRateByDate(this.form.date_of_issue).then(response => {
+            if (!this.form.exchange_rate_sale) await this.searchExchangeRateByDate(this.form.date_of_issue).then(response => {
                 this.form.exchange_rate_sale = response
             })
             await this.getPercentageIgv();

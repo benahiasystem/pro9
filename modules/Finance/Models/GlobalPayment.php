@@ -157,9 +157,18 @@
         }
 
         // ######## INICIO DESEMBOLSOS DE VUELTO ########
+        private function saleNoteChangeTypes($query): array
+        {
+            $types = [\App\Models\Tenant\SaleNoteChangeDisbursement::class];
+            if ($query->getModel()->getConnection()->getSchemaBuilder()->hasTable('sale_note_change_lines')) {
+                $types[] = \App\Models\Tenant\SaleNoteChangeLine::class;
+            }
+            return $types;
+        }
+
         private function includeCashChangeDisbursements($query)
         {
-            $query->orWhere(fn ($q) => $q->whereCashDestination()->whereHasMorph('payment', [\App\Models\Tenant\SaleNoteChangeDisbursement::class],
+            $query->orWhere(fn ($q) => $q->whereCashDestination()->whereHasMorph('payment', $this->saleNoteChangeTypes($query),
                 fn ($r) => $r->whereCashPaymentMethodType()->whereHas('associated_record_payment', fn ($note) => $note->whereStateTypeAccepted())));
             if (!$query->getModel()->getConnection()->getSchemaBuilder()->hasTable('document_change_disbursements')) return $query;
             return $query->orWhere(fn ($q) => $q->whereCashDestination()->whereHasMorph('payment', [\App\Models\Tenant\DocumentChangeDisbursement::class],
@@ -370,6 +379,7 @@
                 \App\Models\Tenant\DocumentNoteRefund::class => 'note_refund',
                 \App\Models\Tenant\DocumentChangeDisbursement::class => 'change_disbursement',
                 \App\Models\Tenant\SaleNoteChangeDisbursement::class => 'change_disbursement',
+                \App\Models\Tenant\SaleNoteChangeLine::class => 'change_disbursement',
                 DocumentPayment::class => 'document',
                 SaleNotePayment::class => 'sale_note',
                 PurchasePayment::class => 'purchase',
@@ -581,7 +591,7 @@
                     $q->whereHas('document', fn ($d) => $d->whereTypeUser((array)$params));
                 });
             }
-            $query->orWhereHasMorph('payment', [\App\Models\Tenant\SaleNoteChangeDisbursement::class], function ($q) use ($params) {
+            $query->orWhereHasMorph('payment', $this->saleNoteChangeTypes($query), function ($q) use ($params) {
                 if ($params->date_start) $q->where('date_of_payment','>=',$params->date_start);
                 if ($params->date_end) $q->where('date_of_payment','<=',$params->date_end);
                 $q->whereHas('associated_record_payment', fn ($note) => $note->whereStateTypeAccepted()->whereTypeUser((array)$params));

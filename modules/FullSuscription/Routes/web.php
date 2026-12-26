@@ -7,9 +7,9 @@
 
     if ($current_hostname) {
         Route::domain($current_hostname->fqdn)
-            ->middleware(['redirect.level'])
+            ->middleware(['auth', 'redirect.level'])
             ->group(function () {
-                Route::middleware(['auth', 'locked.tenant', 'check.email.verified'])
+                Route::middleware(['locked.tenant', 'check.email.verified'])
                     ->prefix('full-suscription')
                     ->group(function () {
 
@@ -18,7 +18,7 @@
                         | /full-suscription/payment-reminders
                         |------------------------------------------------------
                         */
-                        Route::prefix('payment-reminders')->group(function () {
+                        Route::prefix('payment-reminders')->middleware('tenant.access:suscription_app.suscription_app_payment_reminders')->group(function () {
                             Route::get('/', 'PaymentRemindersFullSuscriptionController@index')
                                 ->name('tenant.full_suscription.payment-reminders.index');
                             Route::get('/records', 'PaymentRemindersFullSuscriptionController@records');
@@ -33,9 +33,10 @@
                         | /full-suscription/pending-payments
                         |------------------------------------------------------
                         */
-                        Route::prefix('pending-payments')->group(function () {
+                        Route::prefix('pending-payments')->middleware('tenant.access:suscription_app.suscription_app_pending_payments')->group(function () {
                             Route::get('/', 'PendingPaymentFullSuscriptionController@index')
                                 ->name('tenant.full_suscription.pending-payments.index');
+                            Route::get('/records', 'PaymentReceiptFullSuscriptionController@pendingRecords');
                             Route::get('/tables', 'PendingPaymentFullSuscriptionController@tables');
                             Route::get('/get-message', 'PendingPaymentFullSuscriptionController@getMessage');
                             Route::post('/save-message', 'PendingPaymentFullSuscriptionController@saveMessage');
@@ -45,7 +46,7 @@
                             Route::post('/{id}/change-status-orders', 'PendingPaymentFullSuscriptionController@changeStatusOrders');
                             Route::get('/order/{external_id}', 'PendingPaymentFullSuscriptionController@viewOrder')
                                 ->name('tenant.full_suscription.pending-payments.view-order')
-                                ->withoutMiddleware(['auth', 'locked.tenant', 'check.email.verified', 'redirect.level']);
+                                ->withoutMiddleware(['auth', 'locked.tenant', 'check.email.verified', 'redirect.level', 'tenant.access:suscription_app.suscription_app_pending_payments']);
                         });
 
                         /*
@@ -53,7 +54,7 @@
                         | /full-suscription/receipts
                         |------------------------------------------------------
                         */
-                        Route::prefix('receipts')->group(function () {
+                        Route::prefix('receipts')->middleware('tenant.access:suscription_app.suscription_app_payments')->group(function () {
                             Route::get('/', 'PaymentReceiptFullSuscriptionController@index')
                                 ->name('tenant.full_suscription.receipts.index');
                             Route::get('/records', 'PaymentReceiptFullSuscriptionController@Records');
@@ -64,13 +65,13 @@
 
                     });
 
-                Route::middleware(['auth', 'locked.tenant','check.email.verified'])
+                Route::middleware(['locked.tenant','check.email.verified'])
                     ->prefix('full_suscription')
                     ->group(function () {
                         /**
                          * full_suscription/client
                          */
-                        Route::prefix('client')->group(function () {
+                        Route::prefix('client')->middleware('tenant.access:suscription_app.suscription_app_client')->group(function () {
                             Route::get('/', 'ClientFullSuscriptionController@index')->name('tenant.fullsuscription.client.index');
                             Route::get('/childrens', 'ClientFullSuscriptionController@indexChildren')->name('tenant.fullsuscription.client_children.index');
                             Route::post('/', 'ClientFullSuscriptionController@store');
@@ -86,7 +87,7 @@
                         /**
                          * full_suscription/service
                          */
-                        Route::prefix('service')->group(function () {
+                        Route::prefix('service')->middleware('tenant.access:suscription_app.suscription_app_service')->group(function () {
                             Route::get('/', 'ServiceFullSuscriptionController@index')
                                 ->name('tenant.fullsuscription.service.index')
                                 ->middleware(['redirect.level']);
@@ -103,7 +104,7 @@
                         /**
                          * full_suscription/plans
                          */
-                        Route::prefix('plans')->group(function () {
+                        Route::prefix('plans')->middleware('tenant.access:suscription_app.suscription_app_plans')->group(function () {
                             Route::get('/', 'PlansFullSuscriptionController@index')
                                 ->name('tenant.fullsuscription.plans.index')
                                 ->middleware(['redirect.level']);
@@ -114,10 +115,10 @@
                             Route::post('/tables', 'PlansFullSuscriptionController@Tables');
                             Route::post('/record', 'PlansFullSuscriptionController@Record');
                             Route::post('create-suscription', 'PlansFullSuscriptionController@createSuscription' )
-                                ->withoutMiddleware(['auth', 'locked.tenant', 'check.email.verified', 'redirect.level']);
+                                ->withoutMiddleware(['auth', 'locked.tenant', 'check.email.verified', 'redirect.level', 'tenant.access:suscription_app.suscription_app_plans']);
                             Route::get('/{plan_id}', 'PlansFullSuscriptionController@plan_view_client')
                                 ->name('tenant.suscription.plans.client')
-                                ->withoutMiddleware(['auth', 'locked.tenant', 'check.email.verified', 'redirect.level']);
+                                ->withoutMiddleware(['auth', 'locked.tenant', 'check.email.verified', 'redirect.level', 'tenant.access:suscription_app.suscription_app_plans']);
 
 
                             Route::post('/{id}/status', 'PlansFullSuscriptionController@updateStatus');
@@ -128,7 +129,7 @@
                         /**
                          * full_suscription/payments
                          */
-                        Route::prefix('payments')->group(function () {
+                        Route::prefix('payments')->middleware('tenant.access:suscription_app.suscription_app_payments')->group(function () {
 
                             Route::get('/', 'PaymentsFullSuscriptionController@index')
                                 ->name('tenant.fullsuscription.payments.index')
@@ -148,14 +149,15 @@
                         /**
                          * full_suscription/payment_receipt
                          */
-                        Route::prefix('payment_receipt')->group(function () {
+                        Route::prefix('payment_receipt')->middleware('tenant.access:suscription_app.suscription_app_payments')->group(function () {
                             Route::get('/', 'PaymentReceiptFullSuscriptionController@index')
                                 ->name('tenant.fullsuscription.payment_receipt.index');
 
                         });
 
 
-                        Route::post('CommonData', 'FullSuscriptionController@Tables');
+                        Route::post('CommonData', 'FullSuscriptionController@Tables')
+                            ->middleware('tenant.access:suscription_app.suscription_app_client,suscription_app.suscription_app_plans,suscription_app.suscription_app_service,suscription_app.suscription_app_payments');
                     });
             });
     }

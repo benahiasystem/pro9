@@ -126,6 +126,22 @@ class ClassifiedCashWorkbookTest extends TestCase
                 'rows'=>[], 'show_detail'=>false,
             ],
         ];
+        $payload['classified']['reconciliation'] = [
+            'status'=>'Con diferencias', 'origin'=>'manual', 'reason'=>'Error de vuelto',
+            'name'=>'Ana', 'date'=>'2026-10-26', 'time'=>'18:00',
+            'amounts'=>[
+                'VES'=>['expected'=>'120','counted'=>'119.9','difference'=>'-0.1','status'=>'Faltante'],
+                'USD'=>['expected'=>'13','counted'=>'15','difference'=>'2','status'=>'Sobrante'],
+            ],
+        ];
+        $payload['header']['printed_at'] = '2026-10-26';
+        $payload['header']['establishment_address'] = 'Sede';
+        foreach (['classified_a4', 'classified_ticket'] as $template) {
+            $html = view('cashreport::reports.'.$template, $payload)->render();
+            foreach (['Faltante','Sobrante','Error de vuelto','119.9','-0.1','Responsable: Ana'] as $text) {
+                self::assertStringContainsString($text, $html);
+            }
+        }
         $export=(new ClassifiedCashExport())->view_name('cashreport::reports.classified_excel')->data($payload);
         $path=tempnam(sys_get_temp_dir(),'sab-cash-xlsx-');
         try {
@@ -134,7 +150,7 @@ class ClassifiedCashWorkbookTest extends TestCase
             self::assertContains('Fracciones exactas',$book->getSheetNames());
             $rows=$book->getSheet(0)->toArray(null,true,false,false);
             $flat=array_map('strval',array_merge(...$rows));
-            foreach (['Bs.','USD','120.00','13.00','Cuenta USD'] as $value) self::assertContains($value,$flat);
+            foreach (['Bs.','USD','120.00','13.00','Cuenta USD','119.9','-0.1','Motivo: Error de vuelto'] as $value) self::assertContains($value,$flat);
             self::assertNotEmpty(array_filter($flat, fn($value)=>str_contains($value,'Efectivo VES') && str_contains($value,'Efectivo')));
             self::assertNotEmpty(array_filter($flat, fn($value)=>str_contains($value,'Bancario USD') && str_contains($value,'Bancario / electrónico')));
             $book->disconnectWorksheets();

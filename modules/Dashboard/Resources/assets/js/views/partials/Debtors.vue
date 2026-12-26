@@ -95,6 +95,7 @@ import { readOriginal, originalToken, sumOriginal, originalText } from "../../..
 export default {
   name: "Debtors",
   props: {
+    batchData: { type: Object, default: null },
     filters: { type: Object, default: () => ({}) },
   },
   data() {
@@ -142,6 +143,7 @@ export default {
     this.fetchData();
   },
   watch: {
+    batchData: "fetchData",
     filters: {
       deep: true,
       handler() {
@@ -153,16 +155,20 @@ export default {
     debtTotal(row) { return readOriginal(row, 'total_to_pay'); },
     urgentAmount(row) { return originalToken(row.urgent_amount_exact); },
     originalBalance(row) { return originalToken(row.original_balance_exact); },
-    async fetchData() {
-      const version = ++this.fetchVersion; this.loading = true; this.fetchFailed = false;
-      this.items = []; this.total = null; this.count = null;
+    async fetchData(ready = null) {
+      const version = ++this.fetchVersion;
+      if (!ready) {
+        this.loading = true; this.fetchFailed = false;
+        this.items = []; this.total = null; this.count = null;
+      }
       try {
-        const response = await this.$http.get("/dashboard/debtors", {params: {...(this.filters || {})}});
+        const data = this.batchData || (await this.$http.get("/dashboard/debtors", {params: {...(this.filters || {})}})).data;
+        if (ready && !await ready()) return;
         if (version !== this.fetchVersion) return;
-        const data = response.data;
         this.items = (data.items || []).map(row => ({...row, open: false}));
         this.total = readOriginal(data, 'total'); this.count = Number.isInteger(data.count) && data.count >= 0 ? data.count : null;
       } catch (_) {
+        if (ready && !await ready()) return;
         if (version === this.fetchVersion) this.fetchFailed = true;
       } finally {
         if (version === this.fetchVersion) this.loading = false;

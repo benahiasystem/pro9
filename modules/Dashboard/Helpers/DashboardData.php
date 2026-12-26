@@ -6,7 +6,7 @@
 namespace Modules\Dashboard\Helpers;
 
 use App\Models\Tenant\Document;
-use App\Support\Exact\{Decimal as D, ReadSnapshot, DashboardSales, DashboardTotals, Receivables, OutstandingSummary};
+use App\Support\Exact\{Decimal as D, ReadSnapshot, DashboardSales, DashboardTotals, Receivables, Payables};
 use App\Models\Tenant\Configuration;
 use App\Models\Tenant\DocumentPayment;
 use App\Models\Tenant\SaleNote;
@@ -108,6 +108,12 @@ class DashboardData
         });
     }
 
+    public function widgetKpis(array $request): array
+    {
+        return ReadSnapshot::run((new Document)->getConnection(),
+            fn () => $this->monthlyKpis(6, $this->resolveFilters($request)));
+    }
+
     private function monthlyKpis($months = 6, array $filters = [])
     {
         $months_es=['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Set','Oct','Nov','Dic'];
@@ -133,7 +139,20 @@ class DashboardData
             }
             $trend['calculation_snapshots'][]=$current['calculation_snapshot'];
         }
-        return array_merge($current,['trend'=>$trend]);
+        // Los gráficos conservan sus intervalos. El saldo «Todo» abarca el historial completo.
+        $branch = $filters['establishment_id'] ?? null;
+        $scope = ['period'=>$filters['date_start'] ? 'between_dates' : 'all',
+            'date_start'=>$filters['date_start'], 'date_end'=>$filters['date_end'],
+            'establishment_id'=>$branch, 'stablishmentTopaidAll'=>empty($branch), 'withBankLoan'=>empty($branch)];
+        $balances = ['accounts_payable'=>D::readRequired(Payables::summaryForFilters($scope), 'consolidated_balance_ves')];
+        if ($scope['period'] === 'all') {
+            $scope['stablishmentUnpaidAll'] = empty($branch);
+            $balances['accounts_receivable'] = D::readRequired(Receivables::summaryForFilters($scope), 'consolidated_balance_ves');
+        }
+        $projection = DashboardSales::numericProjection($balances);
+        $current['calculation_snapshot']['values'] = array_replace($current['calculation_snapshot']['values'], $projection['calculation_snapshot']['values']);
+        unset($projection['calculation_snapshot']);
+        return array_replace($current, $projection, ['trend'=>$trend]);
     }
 
     /**
@@ -188,7 +207,7 @@ class DashboardData
                 ->whereIn('document_type_id',['01','08'])->count())->plus(DashboardSales::notes($establishment_id,$date_start,$date_end)->count());
             $filters=['period'=>'between_dates','date_start'=>$date_start,'date_end'=>$date_end,
                 'establishment_id'=>$establishment_id,'stablishmentUnpaidAll'=>empty($establishment_id)];
-            $receivables=OutstandingSummary::summarize(Receivables::dataset($filters));
+            $receivables=Receivables::summaryForFilters($filters);
             $utility=(new DashboardUtility())->calculateUtilityTotals($establishment_id,$date_start,$date_end,true,null)['totals'];
             $values=['monthly_sales'=>$sales,'average_ticket'=>$count->isPositive() ? $sales->dividedBy($count) : D::of(0),
                 'accounts_receivable'=>D::readRequired($receivables,'consolidated_balance_ves'),
@@ -324,8 +343,11 @@ class DashboardData
             }
             $labels=$income=$egress=[];
             foreach ($buckets as $bucket) {
-                $kpis=$this->kpisForRange($bucket['start'],$bucket['end'],$filters['establishment_id']);
-                $labels[]=$bucket['label']; $income[]=D::readRequired($kpis,'income'); $egress[]=D::readRequired($kpis,'egress');
+                $branch = $filters['establishment_id'];
+                $labels[] = $bucket['label'];
+                $income[] = DashboardSales::range($branch, $bucket['start'], $bucket['end'])['total'];
+                $utility = (new DashboardUtility())->calculateUtilityTotals($branch, $bucket['start'], $bucket['end'], true, null);
+                $egress[] = D::readRequired($utility['totals'], 'total_egress');
             }
             $in=\App\Support\Exact\DashboardSeries::project($income); $out=\App\Support\Exact\DashboardSeries::project($egress);
             return ['labels'=>$labels,'income'=>$in['data'],'egress'=>$out['data'],

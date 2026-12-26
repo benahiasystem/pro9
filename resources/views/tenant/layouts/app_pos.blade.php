@@ -26,7 +26,7 @@
     {{--<link rel="dns-prefetch" href="https://fonts.gstatic.com">--}}
     {{--<link href="https://fonts.googleapis.com/css?family=Nunito" rel="stylesheet" type="text/css">--}}
 
-    @vite(['resources/js/app.js', 'resources/sass/style.scss', 'resources/sass/auth.scss'])
+    @include('tenant.layouts.partials.vite')
 
     <!-- Styles -->
     <link href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700,800|Shadows+Into+Light" rel="stylesheet" type="text/css">
@@ -108,13 +108,16 @@
     <script src="{{ asset('porto-light/vendor/nanoscroller/nanoscroller.js')}}"></script>
     <script src="{{ asset('porto-light/vendor/magnific-popup/jquery.magnific-popup.js')}}"></script>
     <script src="{{ asset('porto-light/vendor/jquery-placeholder/jquery-placeholder.js')}}"></script>
-    <script src="{{ asset('porto-light/vendor/select2/js/select2.js') }}"></script>
-    <script src="{{ asset('porto-light/vendor/datatables/media/js/jquery.dataTables.min.js')}}"></script>
-    <script src="{{ asset('porto-light/vendor/datatables/media/js/dataTables.bootstrap4.min.js')}}"></script>
+    {{-- El catálogo de POS usa controles Vue y gestos nativos. --}}
+    @empty($posCatalogLayout)
+        <script src="{{ asset('porto-light/vendor/select2/js/select2.js') }}"></script>
+        <script src="{{ asset('porto-light/vendor/datatables/media/js/jquery.dataTables.min.js')}}"></script>
+        <script src="{{ asset('porto-light/vendor/datatables/media/js/dataTables.bootstrap4.min.js')}}"></script>
 
-    {{-- Specific Page Vendor --}}
-    <script src="{{asset('porto-light/vendor/jquery-ui/jquery-ui.js')}}"></script>
-    <script src="{{asset('porto-light/vendor/jqueryui-touch-punch/jqueryui-touch-punch.js')}}"></script>
+        {{-- Specific Page Vendor --}}
+        <script src="{{asset('porto-light/vendor/jquery-ui/jquery-ui.js')}}"></script>
+        <script src="{{asset('porto-light/vendor/jqueryui-touch-punch/jqueryui-touch-punch.js')}}"></script>
+    @endempty
     <!--<script src="{{asset('porto-light/vendor/select2/js/select2.js')}}"></script>-->
 
     <script src="{{asset('porto-light/vendor/jquery-loading/dist/jquery.loading.js')}}"></script>

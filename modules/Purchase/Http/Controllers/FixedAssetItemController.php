@@ -11,6 +11,7 @@ use App\Models\Tenant\User;
 use App\Models\Tenant\Configuration;
 use App\Models\Tenant\ItemUnitType;
 use Exception;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Modules\Purchase\Http\Requests\FixedAssetItemRequest;
 use Modules\Purchase\Models\FixedAssetItem;
@@ -19,8 +20,16 @@ use Modules\Purchase\Http\Resources\FixedAssetItemResource;
 
 class FixedAssetItemController extends Controller
 {
+    private function authorizeItemList(): void
+    {
+        $user = auth()->user();
+        throw_unless($user->isAdmin() || $user->searchLevel('purchases_fixed_assets_items'), AuthorizationException::class);
+    }
+
     public function index()
     {
+        $this->authorizeItemList();
+
         return view('purchase::fixed_asset_items.index');
     }
   
@@ -34,6 +43,7 @@ class FixedAssetItemController extends Controller
 
     public function records(Request $request)
     {
+        $this->authorizeItemList();
         $records = $this->getRecords($request);
 
         return new FixedAssetItemCollection($records->paginate(config('tenant.items_per_page')));
@@ -42,15 +52,18 @@ class FixedAssetItemController extends Controller
 
     public function getRecords($request){
 
-        $records = FixedAssetItem::whereTypeUser()->where($request->column, 'like', "%{$request->value}%");
+        $records = FixedAssetItem::where($request->column, 'like', "%{$request->value}%");
 
         return $records->orderBy('description');
 
     }
 
-    public function create()
+    public function create($id = null)
     {
-        return view('tenant.items.form');
+        throw_unless(auth()->user()->isAdmin(), AuthorizationException::class);
+        $recordId = $id === null ? null : FixedAssetItem::findOrFail($id)->getKey();
+
+        return view('purchase::fixed_asset_items.index', ['openForm' => true, 'recordId' => $recordId]);
     }
 
     public function tables()
@@ -86,6 +99,7 @@ class FixedAssetItemController extends Controller
 
     public function destroy($id)
     {
+        throw_unless(auth()->user()->isAdmin(), AuthorizationException::class);
         try {
 
             $item = FixedAssetItem::findOrFail($id);

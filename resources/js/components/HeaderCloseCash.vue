@@ -62,10 +62,12 @@
                 Cerrar caja
             </span>
         </a>
+        <cash-reconciliation ref="closing" :resource="resource" />
     </li>
 </template>
 
 <script>
+import CashReconciliation from '@components/CashReconciliation.vue'
 // ######## INICIO: compartir la consulta entre las dos variantes del encabezado.
 let openingCashRequest = null;
 let openingCashRefresh = null;
@@ -93,6 +95,7 @@ function requestOpeningCash(http, refresh = false) {
 // ######## FIN
 
 export default {
+    components: { CashReconciliation },
     props: {
         variant: {
             type: String,
@@ -137,73 +140,14 @@ export default {
         refreshOpeningCash() {
             return this.fetchOpeningCash(true);
         },
-        onCashClosed() {
+        onCashClosed(id) {
+            if (id && this.cash && String(this.cash.id) !== String(id)) return;
             this.cashRequestVersion++;
             this.cash = null;
         },
         // ######## FIN
         clickCloseCash() {
-            if (!this.cash || this.loading) {
-                return;
-            }
-
-            const h = this.$createElement;
-            this.$msgbox({
-                title: "Cerrar caja chica POS",
-                type: "warning",
-                message: h("p", null, [
-                    h(
-                        "p",
-                        { style: "text-align: justify; font-size:15px" },
-                        "¿Está seguro de cerrar la caja?"
-                    ),
-                ]),
-                showCancelButton: true,
-                confirmButtonText: "Cerrar caja",
-                cancelButtonText: "Cancelar",
-                beforeClose: (action, instance, done) => {
-                    if (action === "confirm") {
-                        this.closeCash(instance, done);
-                    } else {
-                        done();
-                    }
-                },
-            }).catch(() => {});
-        },
-        closeCash(instance, done) {
-            instance.confirmButtonLoading = true;
-            instance.confirmButtonText = "Cerrando caja...";
-            this.loading = true;
-
-            this.$http
-                .get(`/${this.resource}/close/${this.cash.id}`)
-                .then((response) => {
-                    if (response.data.success) {
-                        this.$message.success(response.data.message);
-                        this.onCashClosed();
-                        this.$eventHub.$emit("closeCash");
-                        this.$eventHub.$emit("reloadData");
-                    } else {
-                        this.$message.warning(
-                            response.data.message || "No se pudo cerrar la caja."
-                        );
-                    }
-                })
-                .catch((error) => {
-                    const message =
-                        error.response &&
-                        error.response.data &&
-                        error.response.data.message
-                            ? error.response.data.message
-                            : "Ocurrió un error al cerrar la caja.";
-                    this.$message.error(message);
-                })
-                .then(() => {
-                    instance.confirmButtonLoading = false;
-                    instance.confirmButtonText = "Cerrar caja";
-                    this.loading = false;
-                    done();
-                });
+            if (this.cash) this.$refs.closing.open(this.cash.id)
         },
     },
 };

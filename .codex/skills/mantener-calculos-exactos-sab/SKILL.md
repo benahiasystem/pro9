@@ -1,6 +1,6 @@
 ---
 name: mantener-calculos-exactos-sab
-description: Mantener la aritmética decimal exacta, snapshots, almacenamiento y presentación de SAB al modificar precios, cantidades, impuestos, descuentos, cobros, inventario, conversiones, saldos, PDFs o reportes.
+description: Mantener la aritmética decimal exacta, snapshots, almacenamiento y presentación de SAB al modificar precios, cantidades, impuestos, descuentos, cobros, inventario, conversiones, saldos, PDFs, consolidado de ventas por producto o reportes.
 ---
 
 # Cálculos exactos de SAB
@@ -115,11 +115,23 @@ Aplicar el [contrato de cálculo](references/contrato.md) al modificar operacion
 - JSON persistido: recuperar sus tokens decimales antes de operar, también en descuentos/cargos antiguos sin fracción propia. `SaleNoteConversionLines` conserva los tipos de contenedor del contrato; la decodificación nativa sólo identifica objetos/listas, nunca proporciona operandos numéricos. No reconstruye precisión que PostgreSQL o un productor anterior ya hayan perdido.
 - Decisión vigente para órdenes centrales: después de enviar un intento de cobro, bloquear ediciones monetarias y otro intento mientras siga pendiente o incierto. Conciliar primero con el proveedor; la cotización congelada por sí sola no implementa ese ciclo.
 
+## POS rápido y diálogo de cobro
+
+En [fast_payment.vue](../../../resources/js/views/tenant/pos/partials/fast_payment.vue) abrir con `paymentState` de la venta actual y copiar los cobros para evitar que cancelar modifique la venta. Mantener el destino mientras el catálogo esté pendiente. Evitar ciclos entre la clasificación del método y los observadores de pagos. Ignorar respuestas de otra venta y enfocar tras `$nextTick` sólo si el campo sigue presente y editable. Verificar `pos-hka-email.test.cjs`, `pos-checkout-summary.test.cjs` y `pos-cart-summary.test.cjs`. Para el envío del ticket aplicar [impresión del POS](../mantener-impresion-pos-sab/SKILL.md).
+
+## Consolidado de ventas por producto y detalle
+
+- En [DataTableSalesConsolidated](../../../modules/Report/Resources/assets/js/components/DataTableSalesConsolidated.vue) abrir Productos por defecto. Al cambiar de vista volver a la primera página y reutilizar los filtros aplicados para detalle, diálogo y exportaciones. Evitar duplicar listas y descartar respuestas tardías. Conservar la diferencia entre creador y vendedor asignado y el [filtro sin serie](../mantener-numeracion-fiscal-venezuela-sab/SKILL.md).
+- En [ReportSaleConsolidatedController](../../../modules/Report/Http/Controllers/ReportSaleConsolidatedController.php) validar el rango por `date_of_issue` y admitir tipos `01`, `07`, `08` y `80`. Excluir anulados. Sustituir una nota convertida sólo si su `document_id` corresponde a una factura vigente visible con esos mismos filtros. Preservar la consulta paginada anterior para peticiones sin `view`.
+- En [SalesConsolidated](../../../app/Support/Exact/SalesConsolidated.php) conservar la identidad por origen e ID y agrupar por producto y unidad. Sumar líneas históricas y ajustes de cabecera, sin recalcular con precios de catálogo. Para USD exigir tasa positiva de la operación. Aplicar el signo del crédito a importes y componentes. Sólo las devoluciones físicas reducen unidades, usando `inventory_quantity` cuando existe. Los ajustes de precio y débitos no añaden cantidades. Evitar inventar promedios o porcentajes con denominador cero.
+- [SalesReportProjection](../../../app/Support/Exact/SalesReportProjection.php) concilia los céntimos visibles antes de paginar. Mantener separados los indicadores del período (`period`), el resumen de filas de página (`summary`) y la suma visible de esa página (`page_total`). Mostrar diferencias de redondeo sin crear impuestos ni alterar las fracciones originales.
+- Comparar ambas vistas con PDF, tickets de 58 y 80 mm, XLSX y procesamiento en cola. Respetar los filtros y el conjunto completo de la vista exportada. En Excel conservar identificadores largos como texto, moneda original y hoja de fracciones sin fórmulas. Verificar `ExactSalesConsolidatedTest`, `ExactConsolidatedConsumersTest`, `ExactReportTicketRenderingTest` y `node --test tests/js/sales-consolidated-filters.test.cjs`.
+
 ## Verificación
 
 Los PDF locales de cotización usan `pdf.partials.quotation_receipt` para presentar el importe aplicado y, si difiere la moneda, el importe recibido y la tasa guardados. Priorizar el nombre del snapshot; no inventar moneda o tasa en pagos sin esos datos. La revisión visual A4 y su alcance están en [clasificación de medios de pago](../../../informes/clasificacion_medios_pago_caja.md).
 
-En la integración multimoneda de cobros, `ReceiptAmounts` conserva el importe recibido y calcula el principal aplicado con la tasa VES/USD. En notas de venta el vuelto se convierte a la moneda recibida y se rechaza si no puede expresarse en céntimos; el snapshot conserva principal neto, importe entregado y vuelto. `Movement` reporta el principal recibido. Comprobar saldos y reportes por canal antes de afirmar que el flujo está completo.
+En la integración multimoneda de cobros, `ReceiptAmounts` conserva el importe recibido y calcula el principal aplicado con la tasa VES/USD. En notas de venta el vuelto se convierte a la moneda recibida y se rechaza si no puede expresarse en céntimos; el snapshot conserva principal neto, importe entregado y vuelto. En notas con `cash_change_disbursement`, `Movement` usa el principal entregado antes del vuelto y registra la salida aparte según el [contrato de vuelto](../migrar-venezuela-moneda/SKILL.md#vuelto-de-notas-de-venta). En ambos casos separar el IGTF del principal. Comprobar saldos y reportes por canal antes de afirmar que el flujo está completo.
 
 Al aplicar un cobro de cotización o servicio técnico a una nota o factura, `CommercialSourceReceipt` conserva su principal y fracciones originales y registra una aplicación documental sin otro ingreso. La aplicación de nota no vuelve a imputar el vuelto ya liquidado. Las pruebas PostgreSQL verifican importes en USD/VES, reutilización encadenada y que dos solicitudes concurrentes sólo aplican una vez el cobro.
 

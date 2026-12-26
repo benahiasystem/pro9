@@ -586,6 +586,7 @@
 </template>
 
 <script>
+import {resolveSalesRate} from '../../../../mixins/sales-rate'
 import { confirmInvoiceSourcePrice } from '@helpers/confirm-invoice-source-price';
 import { hasNamedSeries } from '@helpers/document-series';
 import {suggestRemainingPayment, suggestInstallments} from '@helpers/document-creation'
@@ -995,7 +996,7 @@ export default {
                 fee: condition === '01' ? [] : this.document.fee,
             };
             // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-            const confirmedPayload = await confirmInvoiceSourcePrice(this, payload);
+            const confirmedPayload = await confirmInvoiceSourcePrice(this, payload, resolveSalesRate);
             if (!confirmedPayload) {
                 this.loading_submit = false;
                 return;

@@ -8,3 +8,20 @@ for(let view of ['index','fast','garage'])test(view+' recalcula al adoptar una t
 for(let view of ['index','fast','garage'])test(view+' restaura la marca de recálculo y no la pierde hasta guardar correctamente',()=>{const {ctx,savedDraft}=fixture(view,'4','4');savedDraft.currency_type_id='VES';savedDraft._pos_currency_reprice_required=true;savedDraft.items=[calculateRowItem({item:{id:1,unit_price:'10',currency_type_id:'USD'},affectation_igv_type_id:'20',quantity:'1',discounts:[],charges:[]},'VES','2')];savedDraft.payments[0].payment='2.00';ctx.getFormPosLocalStorage();assert.equal(ctx.posCurrencyRepriceRequired,true);ctx.initCurrencyType();ctx.draftRestored=true;assert.equal(ctx.form.items[0].total,'40');assert.equal(ctx.form._pos_currency_reprice_required,undefined);assert.equal(ctx.isPaymentCurrencyBlocked(),false)});
 for(let view of ['index','fast','garage'])test(view+' renueva tasa y recalcula si el borrador cambia de fecha',async()=>{const {ctx,savedDraft,answers,saves}=fixture(view,'30','40');savedDraft.date_of_issue='2026-11-20';savedDraft.currency_type_id='VES';savedDraft.items=[calculateRowItem({item:{id:1,unit_price:'10',currency_type_id:'USD'},affectation_igv_type_id:'20',quantity:'1',discounts:[],charges:[]},'VES','30')];savedDraft.payments[0].payment='2.00';ctx.getFormPosLocalStorage();ctx.initCurrencyType();ctx.draftRestored=true;assert.equal(ctx.form.date_of_issue,'2026-11-21');assert.equal(ctx.form.exchange_rate_sale,null);assert.equal(ctx.isPaymentCurrencyBlocked(),true);assert.equal(answers.length,1);assert.equal(saves.length,0);answers[0]('40');await new Promise(r=>setImmediate(r));assert.equal(ctx.form.items[0].total,'400');assert.equal(ctx.form.payments[0].payment,'2.00');assert.equal(ctx.isPaymentCurrencyBlocked(),false);assert.equal(saves.length,1)});
 for(let view of ['index','fast','garage'])test(view+' mantiene bloqueo si no obtiene la tasa de la nueva fecha',async()=>{const {ctx,savedDraft,answers,saves}=fixture(view,'30','40');savedDraft.date_of_issue='2026-11-20';ctx.getFormPosLocalStorage();ctx.initCurrencyType();ctx.draftRestored=true;answers[0]('invalida');await new Promise(r=>setImmediate(r));assert.equal(ctx.form.exchange_rate_sale,null);assert.equal(ctx.posCurrencyRepriceRequired,true);assert.equal(ctx.form._pos_currency_reprice_required,true);assert.equal(ctx.isPaymentCurrencyBlocked(),true);assert.equal(saves.length,0)});
+
+for (const view of ['index','fast','garage']) test(view+' consulta la tasa vigente al abrir un carrito vacío del mismo día', async()=>{
+    const {ctx,savedDraft,answers}=fixture(view,'100','105')
+    Object.assign(savedDraft,{currency_type_id:'VES',items:[],payments:[],sales_rate_claim_id:'old',
+        _salesRateDate:savedDraft.date_of_issue,exchange_rate_source:'manual',exchange_rate_date:savedDraft.date_of_issue})
+    ctx.getFormPosLocalStorage()
+    assert.equal(ctx.form.exchange_rate_sale,null)
+    assert.equal(ctx.form.sales_rate_claim_id,undefined)
+    assert.equal(ctx.form.exchange_rate_source,undefined)
+    assert.equal(ctx.posRatePending,true)
+    assert.equal(answers.length,1)
+    answers[0]('120.12345678')
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(ctx.form.exchange_rate_sale,'120.12345678')
+    assert.equal(ctx.posRatePending,false)
+    assert.equal(ctx.form.items.length,0)
+})

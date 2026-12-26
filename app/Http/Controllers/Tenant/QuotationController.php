@@ -327,7 +327,10 @@ class QuotationController extends Controller
             $data = $this->mergeData($request);
             $data['terms_condition'] = $this->getTermsCondition();
 
+            $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+            $claim = $rates->apply($data, true);
             $this->quotation = Quotation::create($data);
+            $rates->link($this->quotation, $claim);
 
             // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
             if ($data['items']) {
@@ -366,6 +369,9 @@ class QuotationController extends Controller
             $this->quotation = Quotation::withoutEagerLoads()->lockForUpdate()->findOrFail($request['id']);
             $previousCurrency = $this->quotation->currency_type_id;
             // ######## FIN MONEDA DEL MEDIO DE COBRO ########
+            if ($this->quotation->sales_rate_claim_id) {
+                $request->merge(['exchange_rate_sale'=>$this->quotation->exchange_rate_sale]);
+            }
             $this->quotation->fill($request->all());
             $this->quotation->customer = PersonInput::set($request['customer_id'], isset($request['customer_address_id']) ? $request['customer_address_id'] : null);
             $this->syncExistingPayments($this->quotation, $request['payments'], $previousCurrency, $request['items'], $request->boolean('preserve_existing_payments'));
@@ -399,9 +405,12 @@ class QuotationController extends Controller
     public function duplicate(Request $request)
     {
         // ######## INICIO CALCULOS EXACTOS SAB ########
-        DB::connection('tenant')->transaction(function () use ($request) {
+        $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+        $reference = $rates->reserveDuplicate(Quotation::withoutEagerLoads()->findOrFail($request->id));
+        DB::connection('tenant')->transaction(function () use ($request, $rates, $reference) {
             $obj = Quotation::withoutEagerLoads()->lockForUpdate()->findOrFail($request->id);
-            $this->quotation = $obj->replicate();
+            $this->quotation = $obj->replicate(['sales_rate_claim_id']);
+            $rates->applyDuplicate($this->quotation, $reference);
             $this->quotation->external_id = Str::uuid()->toString();
             $this->quotation->state_type_id = '01';
             $this->quotation->prepayments = [];
@@ -410,13 +419,14 @@ class QuotationController extends Controller
                 fn ($row) => !in_array(data_get($row, 'discount_type_id'), ['04','05'], true)));
             $this->quotation->save();
 
-            \App\Support\Exact\CommercialCalculation::defer($this->quotation, function () use ($obj) {
+            \App\Support\Exact\CommercialCalculation::defer($this->quotation, function () use ($obj, $rates, $reference) {
                 foreach ($obj->items()->withoutEagerLoads()->lockForUpdate()->get() as $row) {
                     $new = $row->replicate();
                     $new->quotation_id = $this->quotation->id;
+                    $repriced = $reference && $rates->restoreDuplicateInputs($new);
                     $new->save();
                     $snapshot = $row->calculation_snapshot;
-                    if ($snapshot) {
+                    if ($snapshot && !$repriced) {
                         $new->setExactValues(array_intersect_key($snapshot['values'], array_flip(\App\Support\Exact\Persistence::columns($new))));
                         $new->calculation_snapshot = $snapshot;
                         $new->saveQuietly();

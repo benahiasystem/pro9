@@ -40,6 +40,7 @@
                     <button
                         type="button"
                         class="btn btn-custom btn-sm  mt-2 me-2"
+                        v-if="availableReportForSeller"
                         @click.prevent="clickDownloadGeneral()"
                     >
                         <i class="fas fa-shopping-cart"></i> Reporte general
@@ -93,7 +94,11 @@
                         <td class="text-end"><template v-if="row.balances_by_currency">Bs. {{ row.balances_by_currency.VES.final_balance }}<br>USD {{ row.balances_by_currency.USD.final_balance }}</template><template v-else>{{ row.final_balance }}</template></td>
                         <!-- <td>{{ row.income }}</td>
                         <td>{{ row.expense }}</td> -->
-                        <td>{{ row.state_description }}</td>
+                        <td>{{ row.state_description }}
+                            <div v-if="!row.state && row.reconciliation">
+                                <span class="badge" :class="row.reconciliation.status === 'Cuadrada' ? 'bg-success' : row.reconciliation.status === 'Con diferencias' ? 'bg-danger' : 'bg-secondary'">{{ row.reconciliation.status }}</span>
+                            </div>
+                        </td>
                         <td class="text-end">
                             <button
                                 v-if="availableReportForSeller"
@@ -133,6 +138,7 @@
                             <button
                                 type="button"
                                 class="btn waves-effect waves-light btn-xs btn-info me-1"
+                                v-if="availableReportForSeller"
                                 @click.prevent="clickOptions(row.id)"
                             >
                                 C. Electrónico
@@ -143,6 +149,7 @@
             </div>
         </div>
         <cash-form
+            @ready="openFromDashboard"
             :showDialog.sync="showDialog"
             :typeUser="typeUser"
             :recordId="recordId"
@@ -158,6 +165,7 @@
             :recordId="recordId"
             :cashLabel="cashLabel"
         ></cash-reports>
+        <cash-reconciliation ref="closing" :resource="resource" @closed="open_cash = true" />
     </div>
 </template>
 <style>
@@ -174,6 +182,7 @@
 }
 </style>
 <script>
+import CashReconciliation from '@components/CashReconciliation.vue'
 import DataTable from "../../../components/DataTable.vue";
 import { deletable } from "../../../mixins/deletable";
 import CashForm from "./form.vue";
@@ -182,7 +191,7 @@ import CashReports from "./partials/reports.vue";
 
 export default {
     mixins: [deletable],
-    components: { DataTable, CashForm, CashOptions, CashReports },
+    components: { CashReconciliation, DataTable, CashForm, CashOptions, CashReports },
     props: ["typeUser", "configuration"],
     data() {
         return {
@@ -215,6 +224,12 @@ export default {
         }
     },
     methods: {
+        openFromDashboard() {
+            if (new URLSearchParams(window.location.search).get('open') === '1') {
+                this.clearUrlParameters()
+                this.clickCreate()
+            }
+        },
         checkRedirectReason() {
             const urlParams = new URLSearchParams(window.location.search);
             const redirectReason = urlParams.get('redirect_reason');
@@ -282,57 +297,7 @@ export default {
             this.showDialog = true;
         },
         clickCloseCash(recordId) {
-            this.recordId = recordId;
-            const h = this.$createElement;
-            this.$msgbox({
-                title: "Cerrar caja chica POS",
-                type: "warning",
-                message: h("p", null, [
-                    h(
-                        "p",
-                        { style: "text-align: justify; font-size:15px" },
-                        "¿Está seguro de cerrar la caja?"
-                    )
-                ]),
-
-                showCancelButton: true,
-                confirmButtonText: "Cerrar",
-                cancelButtonText: "Cancelar",
-                beforeClose: (action, instance, done) => {
-                    if (action === "confirm") {
-                        this.createRegister(instance, done);
-                    } else {
-                        done();
-                    }
-                }
-            })
-                .then(action => {})
-                .catch(action => {});
-        },
-        createRegister(instance, done) {
-            instance.confirmButtonLoading = true;
-            instance.confirmButtonText = "Cerrando caja...";
-
-            this.$http
-                .get(`/${this.resource}/close/${this.recordId}`)
-                .then(response => {
-                    if (response.data.success) {
-                        this.$eventHub.$emit("reloadData");
-                        this.open_cash = true;
-                        this.$message.success(response.data.message);
-                    } else {
-                        console.log(response);
-                        this.$message.success(response.data.message);
-                    }
-                })
-                .catch(error => {
-                    console.log(error);
-                })
-                .then(() => {
-                    instance.confirmButtonLoading = false;
-                    instance.confirmButtonText = "Iniciar prueba";
-                    done();
-                });
+            this.$refs.closing.open(recordId)
         },
         clickOpenPos() {
             window.open("/pos");

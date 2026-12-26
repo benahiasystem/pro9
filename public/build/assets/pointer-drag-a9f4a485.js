@@ -1,0 +1,1 @@
+function d(c,p,s=()=>{}){const{currentTarget:t,pointerId:n}=c;t.setPointerCapture(n);const r=e=>{e.pointerId===n&&p(e)},o=["pointerup","pointercancel","lostpointercapture"],i=e=>{e.pointerId===n&&(t.removeEventListener("pointermove",r),o.forEach(a=>t.removeEventListener(a,i)),s())};t.addEventListener("pointermove",r),o.forEach(e=>t.addEventListener(e,i))}export{d as t};

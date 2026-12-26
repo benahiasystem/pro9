@@ -8,7 +8,7 @@ use Illuminate\Routing\Controller;
 use Modules\Finance\Models\GlobalPayment;
 use App\Models\Tenant\Cash;
 use App\Models\Tenant\User;
-use App\Http\Resources\Tenant\UserCollection;
+use Modules\Finance\Helpers\OutstandingPartySearch;
 use App\Models\Tenant\BankAccount;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Models\Tenant\Company;
@@ -39,49 +39,28 @@ class ToPayController extends Controller
     }
 
 
-    public function filter(){
-
-        $supplier_temp = Person::whereType('suppliers')->orderBy('name')->take(100)->get()->transform(function($row) {
-            return [
-                'id' => $row->id,
-                'description' => $row->number.' - '.$row->name,
-                'name' => $row->name,
-                'number' => $row->number,
-                'identity_document_type_id' => $row->identity_document_type_id,
-            ];
-        });
-        $supplier= [];
-        $supplier[]=[
-            'id' => null,
-            'description' => 'Todos',
-            'name' => 'Todos',
-            'number' => '',
-            'identity_document_type_id' => '',
-        ];
-        $suppliers = array_merge($supplier,$supplier_temp->toArray());
-
-        $query_users = User::all();
-        if(auth()->user()->type === 'admin') {
-            $newUser = new User(['id' => 0, 'name' => 'Seleccionar Todos']);
-            $query_users = $query_users->add($newUser)->sortBy('id');
-        }
-        $users = new UserCollection($query_users);
-        $establishments= [];
-        $establishments[] = [
-            'id' => 0,
-            'name' => 'Todos',
-        ];
-        $establishments = collect($establishments);
-        Establishment::all()->transform(function($row)  use(&$establishments){
-            $establishments[]  = [
-                'id' => $row->id,
-                'name' => $row->description
-            ]; }
-        );
-
-        return compact('suppliers', 'establishments', 'users');
+    public function suppliers(Request $request)
+    {
+        return OutstandingPartySearch::find($request, 'suppliers');
     }
 
+    public function filter()
+    {
+        $users = User::query()->toBase()->orderBy('id')->get(['id','name']);
+        if (auth()->user()->type === 'admin') $users->prepend(['id'=>0, 'name'=>'Seleccionar Todos']);
+        $establishments = Establishment::filterDataForTables()->get()
+            ->map(fn($row) => ['id'=>$row->id, 'name'=>$row->description])
+            ->prepend(['id'=>0, 'name'=>'Todos']);
+        $catalogs = compact('users', 'establishments');
+        if (request()->boolean('remote_suppliers')) return $catalogs;
+
+        // Compatibility with the local selector in older clients.
+        $suppliers = Person::whereType('suppliers')->toBase()->orderBy('name')->limit(100)
+            ->get(['id','name','number','identity_document_type_id'])
+            ->map(fn($row) => (array)$row + ['description'=>$row->number.' - '.$row->name])
+            ->prepend(['id'=>null, 'name'=>'Todos', 'description'=>'Todos', 'number'=>'', 'identity_document_type_id'=>'']);
+        return $catalogs + compact('suppliers');
+    }
 
     /**
      * @param \Illuminate\Http\Request $request
@@ -98,11 +77,7 @@ class ToPayController extends Controller
 
         // ######## INICIO CALCULOS EXACTOS SAB ########
         $request->validate(['page'=>'sometimes|integer|min:1', 'per_page'=>'sometimes|integer|between:1,500']);
-        $dataset = ToPay::getToPay($data)->filter(fn($row)=>Decimal::readRequired($row, 'total_to_pay')->isPositive());
-        $summary = Payables::summary($dataset);
-        $page = $dataset->paginate((int)$request->input('per_page', 50), (int)$request->input('page', 1));
-        return ['records'=>$page->items(), 'summary'=>$summary,
-            'meta'=>['current_page'=>$page->currentPage(), 'per_page'=>$page->perPage(), 'total'=>$page->total()]];
+        return Payables::page($data, (int)$request->input('per_page', 50), (int)$request->input('page', 1));
         // ######## FIN CALCULOS EXACTOS SAB ########
     }
 

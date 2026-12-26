@@ -2,7 +2,6 @@
 <template>
     <div>
         <tenant-checkout-izipay @submit="submitChild" :isTenant="true" :form="_form" :disabled="disabled" v-if="type === 'izipay' && up" />
-        <tenant-checkout-culqi @submit="submitChild" :isTenant="true" :form="_form" :disabled="disabled" v-else-if="type === 'culqi' && up" />
         <tenant-checkout-mercadopago @submit="submitChild" :isTenant="true" :form="_form" :disabled="disabled" v-else-if="type === 'mercadopago' && up" />
     </div>
 
@@ -31,8 +30,7 @@
  *  form: {
  *    amount: 0,
  *    currency: 'VES',
- *    order_id: '',   -> Unicamente para Izipay o Culqi (order)
- *    description: '', -> Unicamente para Culqi
+ *    order_id: '',   -> Unicamente para Izipay (order)
  *    customer: {
  *      name: '',
  *      email: '',
@@ -79,15 +77,6 @@ export default {
                             phoneNumber: this.customer.phone,
                         }
                     },
-                }
-            } else if (this.type === 'culqi') {
-                return {
-                    amount: this.form.amount,
-                    _customer: this.form.customer,
-                    currency: this.form.currency,
-                    title: this.form.description,
-                    email: this.customer.email,
-                    order: this.form.order_id
                 }
             } else if (this.type === 'mercadopago') {
                 return {

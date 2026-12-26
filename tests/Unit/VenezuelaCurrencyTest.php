@@ -108,28 +108,6 @@ class VenezuelaCurrencyTest extends TestCase
     }
 
     /** @test */
-    public function culqi_rejects_ves_before_creating_a_charge(): void
-    {
-        foreach ([
-            app_path('Http/Controllers/Tenant/AccountController.php'),
-            base_path('modules/Ecommerce/Http/Controllers/CulqiController.php'),
-        ] as $path) {
-            $source = (string) file_get_contents($path);
-            $guardPosition = strpos($source, "NATIONAL_CURRENCY_ID === 'VES'");
-            $chargePosition = strpos($source, '$culqi->Charges->create');
-
-            self::assertNotFalse($guardPosition, $path);
-            self::assertNotFalse($chargePosition, $path);
-            self::assertLessThan($chargePosition, $guardPosition, $path);
-            self::assertStringContainsString(
-                'Culqi no está habilitado para cobros en bolívares',
-                $source,
-                $path
-            );
-        }
-    }
-
-    /** @test */
     public function incompatible_payment_providers_are_disabled_for_ves(): void
     {
         foreach ([
@@ -139,7 +117,6 @@ class VenezuelaCurrencyTest extends TestCase
             $source = (string) file_get_contents($path);
 
             self::assertStringContainsString('Localization::nationalCurrencyId()', $source, $path);
-            self::assertStringContainsString('Culqi no está habilitado para cobros en bolívares', $source, $path);
             self::assertStringContainsString('Izipay no está habilitado para cobros en bolívares', $source, $path);
         }
 

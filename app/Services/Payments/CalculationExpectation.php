@@ -44,7 +44,7 @@ final class CalculationExpectation
             $change = $reused ? D::of(0) : D::of($row->calculation_snapshot['values']['received_change'] ?? $row->change ?? 0);
             $destination = $reused ? 'recorded' : self::destination($row->global_payment);
             $cashId = !$reused && $destination === 'cash' ? (string)$row->global_payment->destination_id : null;
-            $disbursements = $invoice && !$reused ? $row->change_disbursements()->orderBy('position')->get()->map(fn ($line)=>[
+            $disbursements = ($invoice || isset($row->calculation_snapshot['change_plan'])) && !$reused ? $row->change_disbursements()->orderBy('position')->get()->map(fn ($line)=>[
                 'payment_method_type_id'=>(string)$line->payment_method_type_id, 'payment_destination_id'=>self::destination($line->global_payment),
                 'cash_id'=>self::destination($line->global_payment) === 'cash' ? (string)$line->global_payment->destination_id : null,
                 'currency_type_id'=>$line->currency_type_id, 'amount'=>D::represent($line->original_amount,2,true)])->all() : [];

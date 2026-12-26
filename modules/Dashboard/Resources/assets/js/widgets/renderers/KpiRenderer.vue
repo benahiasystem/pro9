@@ -2,10 +2,10 @@
   <div class="wg-kpi">
     <div class="kpi-main wg-kpi-main">
       <div class="kpi-values">
-        <h3 class="font-weight-bold m-0 text-nowrap wg-kpi-value">{{ valueStr }}</h3>
+        <h3 :title="valueStr" class="font-weight-bold m-0 text-nowrap wg-kpi-value">{{ valueStr }}</h3>
       </div>
       <kpi-sparkline
-        v-if="spark"
+        v-if="spark && !(balances && period === 'all')"
         class="kpi-spark wg-kpi-spark"
         :data="sparkData"
         :labels="sparkLabels"
@@ -14,7 +14,8 @@
         :formatter="sparkFormatter"
       ></kpi-sparkline>
     </div>
-    <small v-if="hasDelta" class="kpi-change wg-kpi-delta" :class="deltaUp ? 'is-up' : 'is-down'">
+    <small v-if="balances" class="text-truncate font-weight-bold" :title="payableStr">Por pagar · {{ payableStr }}</small>
+    <small v-if="hasDelta && !(balances && period === 'all')" class="kpi-change wg-kpi-delta" :class="deltaUp ? 'is-up' : 'is-down'">
       {{ deltaUp ? '▲' : '▼' }} {{ deltaStr }}
       <span class="kpi-change-label text-muted wg-kpi-delta-label">{{ changeLabel }}</span>
     </small>
@@ -24,7 +25,7 @@
 <script>
 import KpiSparkline from '../../views/KpiSparkline.vue'
 import { changeLabelForPeriod, formatKpi, formatValue, themeColors } from '../registry'
-import { readOriginal, readVector, compareOriginal, absoluteOriginal, originalText, chartCoordinate } from '../../../../../../../resources/js/helpers/dashboard-originals'
+import { readOriginal, readVector, compareOriginal, absoluteOriginal, originalDecimal, originalText, chartCoordinate } from '../../../../../../../resources/js/helpers/dashboard-originals'
 // ######## INICIO CALCULOS EXACTOS SAB ########
 
 /** KPI (valor + delta) con sparkline opcional (kpi_spark). */
@@ -41,7 +42,14 @@ export default {
     unit() {
       return this.dataset.unit || 'money'
     },
+    balances() {
+      return !!(this.dataset.meta && this.dataset.meta.calculation_snapshot && this.dataset.meta.calculation_snapshot.values.accounts_payable)
+    },
+    payableStr() {
+      return 'Bs. ' + originalDecimal(readOriginal(this.dataset.meta, 'accounts_payable'))
+    },
     valueStr() {
+      if (this.balances) return 'Bs. ' + originalDecimal(readOriginal(this.dataset.totals, 'current'))
       return formatKpi(readOriginal(this.dataset.totals, 'current'), this.unit)
     },
     hasDelta() {

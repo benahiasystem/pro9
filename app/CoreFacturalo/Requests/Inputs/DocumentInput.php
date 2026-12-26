@@ -114,6 +114,7 @@ class DocumentInput
             'technical_service_id' => Functions::valueKeyInArray($inputs, 'technical_service_id'),
             'dispatch_id' => Functions::valueKeyInArray($inputs, 'dispatch_id'),
             'exchange_rate_sale' => $inputs['exchange_rate_sale'],
+            'sales_rate_claim_id' => $inputs['sales_rate_claim_id'] ?? null,
             // ######## INICIO MONEDA DOCUMENTAL DE VENTAS ########
             'source_price_confirmation' => $inputs['source_price_confirmation'] ?? null,
             'sale_note_igtf_confirmation' => $inputs['sale_note_igtf_confirmation'] ?? null,

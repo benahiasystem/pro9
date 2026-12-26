@@ -93,7 +93,7 @@
                                                     v-model="
                                                         form.establishment_id
                                                     "
-                                                    @change="loadUnpaid"
+                                                    @change="loadUnpaid()"
                                                 >
                                                     <el-option
                                                         v-for="option in establishments"
@@ -140,7 +140,7 @@
                                             <label class="control-label">Tipo de fecha</label>
                                             <el-select
                                                 v-model="form.date_type"
-                                                @change="loadUnpaid"
+                                                @change="loadUnpaid()"
                                             >
                                                 <el-option
                                                     key="emission"
@@ -190,7 +190,7 @@
                                                 <el-date-picker
                                                     v-model="form.month_end"
                                                     type="month"
-                                                    @change="loadUnpaid"
+                                                    @change="loadUnpaid()"
                                                     :picker-options="
                                                         pickerOptionsMonths
                                                     "
@@ -238,7 +238,7 @@
                                                     :picker-options="
                                                         pickerOptionsDates
                                                     "
-                                                    @change="loadUnpaid"
+                                                    @change="loadUnpaid()"
                                                     value-format="yyyy-MM-dd"
                                                     format="dd/MM/yyyy"
                                                     :clearable="false"
@@ -252,15 +252,19 @@
                                             >
                                             <el-select
                                                 @change="changeCustomerUnpaid"
+                                                remote
+                                                :remote-method="searchCustomers"
+                                                :loading="loadingCustomers"
+                                                @visible-change="openCustomerSearch"
                                                 filterable
                                                 clearable
                                                 v-model="form.customer_id"
-                                                placeholder="Seleccionar cliente"
+                                                placeholder="Todos · Buscar por nombre o documento"
                                             >
                                                 <el-option
-                                                    v-for="item in customers"
+                                                    v-for="item in customerOptions"
                                                     :key="item.id"
-                                                    :label="item.name"
+                                                    :label="item.number ? item.number + ' - ' + item.name : item.name"
                                                     :value="item.id"
                                                 ></el-option>
                                             </el-select>
@@ -272,7 +276,7 @@
                                                 v-model="form.estado"
                                                 clearable
                                                 placeholder="Seleccionar estado"
-                                                @change="loadUnpaid"
+                                                @change="loadUnpaid()"
                                             >
                                                 <el-option label="Vigente" value="vigente"></el-option>
                                                 <el-option label="Vencido" value="vencido"></el-option>
@@ -878,9 +882,7 @@
                                             </table>
                                             <div>
                                                 <el-pagination
-                                                    @current-change="
-                                                        loadUnpaid()
-                                                    "
+                                                    @current-change="loadUnpaid"
                                                     layout="total, prev, pager, next"
                                                     :total="pagination.total"
                                                     :current-page.sync="
@@ -903,6 +905,7 @@
             </div>
             </div>
             <document-payments
+                v-if="mountDocumentPayments"
                 :showDialog.sync="showDialogDocumentPayments"
                 :documentId="recordId"
                 :external="true"
@@ -910,6 +913,7 @@
             ></document-payments>
 
             <sale-note-payments
+                v-if="mountSaleNotePayments"
                 :showDialog.sync="showDialogSaleNotePayments"
                 :documentId="recordId"
                 :external="true"
@@ -929,7 +933,7 @@ import SaleNotePayments from "@views/sale_notes/partials/payments.vue";
 import queryString from "query-string";
 
 export default {
-    props: ["typeUser", "configuration"],
+    props: ["activeEstablishmentId", "typeUser", "configuration", "initialEstablishments"],
     components: { DocumentPayments, SaleNotePayments },
     data() {
         return {
@@ -938,10 +942,19 @@ export default {
             form: {
             },
             customers: [],
+            selectedCustomer: null,
+            searchingCustomers: false,
+            loadingCustomers: false,
+            customerSequence: 0,
+            recordsSequence: 0,
+            filtersLoaded: false,
+            filtersLoading: false,
+            mountDocumentPayments: false,
+            mountSaleNotePayments: false,
             recordId: null,
             records: [],
             summary: {},
-            establishments: [],
+            establishments: this.initialEstablishments || [],
             web_platforms: [],
             pickerOptionsDates: {
                 disabledDate: time => {
@@ -959,7 +972,7 @@ export default {
             showDialogSaleNotePayments: false,
             users: [],
             payment_method_types: [],
-            pagination: {},
+            pagination: { current_page: 1, total: 0 },
             loading: false,
             columns: {
                 purchase_order: {
@@ -983,18 +996,32 @@ export default {
             showRightShadow: false,
         };
     },
-    async created() {
+    created() {
         this.loadColumnVisibility();
-
-        this.$eventHub.$on("reloadDataUnpaid", () => {
-            this.loadUnpaid();
-        });
-
-        await this.initForm();
-        await this.filter();
-        await this.changePeriod();
+        this.$eventHub.$on("establishmentChanged", this.updateEstablishment);
+        this.$eventHub.$on("outstandingChanged", this.refreshBalances);
+        this.$eventHub.$on("reloadDataUnpaid", this.reloadPage);
+        this.$eventHub.$on("reloadData", this.onPaymentChange);
+        this.initForm();
+        this.changePeriod();
+    },
+    beforeDestroy() {
+        this.$eventHub.$off("establishmentChanged", this.updateEstablishment);
+        this.$eventHub.$off("outstandingChanged", this.refreshBalances);
+        this.$eventHub.$off("reloadDataUnpaid", this.reloadPage);
+        this.$eventHub.$off("reloadData", this.onPaymentChange);
+        this.recordsSequence++;
+        this.customerSequence++;
+        this.recordsRequest?.abort();
+        this.customerRequest?.abort();
+        this.$refs.scrollContainer?.removeEventListener("scroll", this.checkScrollShadows);
     },
     computed: {
+        customerOptions() {
+            const selected = this.selectedCustomer;
+            return !this.searchingCustomers && selected && !this.customers.some(item => item.id === selected.id)
+                ? [selected, ...this.customers] : this.customers;
+        },
         // ######## INICIO CALCULOS EXACTOS SAB ########
         getCurrentBalance() { return this.summary.VES_balance ?? '0'; },
         getCurrentBalanceUsd() { return this.summary.USD_balance ?? '0'; },
@@ -1003,7 +1030,7 @@ export default {
         getTotalAmountUnpaidUsd() { return this.summary.USD_total ?? '0'; },
         // ######## FIN CALCULOS EXACTOS SAB ########
         canExportResults() {
-            return this.getTotalRowsUnpaid > 0;
+            return !this.loading && this.getTotalRowsUnpaid > 0;
         }
     },
     async mounted() {
@@ -1053,6 +1080,7 @@ export default {
         },
         toggleInformation() {
             this.isVisible = !this.isVisible;
+            if (this.isVisible && !this.filtersLoaded && !this.filtersLoading) this.filter();
         },
         saveColumnVisibility() {
             localStorage.setItem(
@@ -1069,9 +1097,15 @@ export default {
         changePaymentMethodType() {
             this.loadUnpaid();
         },
+        updateEstablishment(id) {
+            const branch = Number(id);
+            if (!Number.isInteger(branch) || branch <= 0 || branch === this.form.establishment_id) return;
+            this.form.establishment_id = branch;
+            return this.loadUnpaid();
+        },
         initForm() {
             this.form = {
-                establishment_id: null,
+                establishment_id: (this.establishments.find(row => row.id === this.activeEstablishmentId) || this.establishments[0])?.id ?? null,
                 period: "between_dates",
                 date_start: moment().format("YYYY-MM-DD"),
                 date_end: moment().format("YYYY-MM-DD"),
@@ -1084,20 +1118,58 @@ export default {
             };
         },
         async filter() {
-            await this.$http
-                .get(`/${this.resource}/filter`, this.form)
-                .then(response => {
-                    this.establishments = response.data.establishments;
-                    this.customers = response.data.customers;
-                    this.form.establishment_id =
-                        this.establishments.length > 0
-                            ? this.establishments[0].id
-                            : null;
-                    this.users = response.data.users;
-                    this.payment_method_types =
-                        response.data.payment_method_types;
-                    this.web_platforms = response.data.web_platforms;
+            this.filtersLoading = true;
+            try {
+                const { data } = await this.$http.get(`/${this.resource}/filter`, { params: { remote_customers: 1 } });
+                this.users = data.users;
+                this.payment_method_types = data.payment_method_types;
+                this.web_platforms = data.web_platforms;
+                this.filtersLoaded = true;
+            } catch {
+                this.$message.error("No se pudieron cargar los filtros. Vuelve a abrirlos para reintentar.");
+            } finally {
+                this.filtersLoading = false;
+            }
+        },
+        openCustomerSearch(open) {
+            this.searchingCustomers = open;
+            if (open) return this.searchCustomers("");
+            this.customerSequence++;
+            this.customerRequest?.abort();
+            this.loadingCustomers = false;
+        },
+        async searchCustomers(search) {
+            const sequence = ++this.customerSequence;
+            this.customerRequest?.abort();
+            this.customerRequest = typeof AbortController === "undefined" ? null : new AbortController();
+            this.loadingCustomers = true;
+            try {
+                const { data } = await this.$http.get(`/${this.resource}/customers`, {
+                    params: { search }, signal: this.customerRequest?.signal
                 });
+                if (sequence === this.customerSequence) this.customers = data;
+            } catch {
+                if (sequence !== this.customerSequence) return;
+                this.customers = [];
+                this.$message.error("No se pudieron consultar los clientes.");
+            } finally {
+                if (sequence === this.customerSequence) this.loadingCustomers = false;
+            }
+        },
+        refreshBalances(register) {
+            const ready = register();
+            const request = this.loadUnpaid(this.pagination.current_page, ready);
+            this.balanceRequest = request;
+            request.finally(() => {
+                if (this.balanceRequest === request) this.balanceRequest = null;
+            });
+        },
+        reloadPage() {
+            if (this.balanceRequest) return this.balanceRequest;
+            return this.loadUnpaid(this.pagination.current_page);
+        },
+        onPaymentChange() {
+            if (this.showDialogDocumentPayments || this.showDialogSaleNotePayments) this.reloadPage();
         },
         customIndex(index) {
             return (
@@ -1106,38 +1178,50 @@ export default {
                 1
             );
         },
-        async loadUnpaid() {
-            this.loading = true;
-
-            await this.$http
-                .get(`/${this.resource}/records?${this.getQueryParameters()}`)
-                .then(response => {
-                    this.records = response.data.data;
-                    this.pagination = response.data.meta;
-                    this.pagination.per_page = parseInt(
-                        response.data.meta.per_page
-                    );
-                    this.summary = response.data.summary;
-                })
-                .catch(error => {})
-                .then(() => {
-                    this.loading = false;
+        async loadUnpaid(page = 1, ready = null) {
+            const sequence = ++this.recordsSequence;
+            this.recordsRequest?.abort();
+            this.recordsRequest = typeof AbortController === "undefined" ? null : new AbortController();
+            if (!ready) this.loading = true;
+            try {
+                const { data } = await this.$http.get(`/${this.resource}/records?${this.getQueryParameters(page)}`, {
+                    signal: this.recordsRequest?.signal
                 });
+                if (sequence !== this.recordsSequence) return;
+                if (page > 1 && page > data.meta.last_page) return await this.loadUnpaid(Math.max(1, data.meta.last_page), ready);
+                if (ready && !await ready()) return;
+                if (sequence !== this.recordsSequence) return;
+                this.records = data.data;
+                this.pagination = { ...data.meta, per_page: Number(data.meta.per_page) };
+                this.summary = data.summary;
+            } catch {
+                if (sequence !== this.recordsSequence) return;
+                if (ready) {
+                    await ready();
+                    if (sequence === this.recordsSequence) this.$message.error("No se pudieron actualizar los saldos.");
+                    return;
+                }
+                this.records = [];
+                this.summary = {};
+                this.pagination = { current_page: 1, total: 0 };
+                this.$message.error("No se pudieron cargar las cuentas por cobrar.");
+            } finally {
+                if (ready) ready();
+                if (sequence === this.recordsSequence) this.loading = false;
+            }
         },
-        getQueryParameters() {
-            return queryString.stringify({
-                page: this.pagination.current_page,
-                limit: this.limit,
-                ...this.form
-            });
+        getQueryParameters(page) {
+            return queryString.stringify({ page, ...this.form });
         },
         clickDocumentPayment(recordId) {
             this.recordId = recordId;
-            this.showDialogDocumentPayments = true;
+            this.mountDocumentPayments = true;
+            this.$nextTick(() => { this.showDialogDocumentPayments = true; });
         },
         clickSaleNotePayment(recordId) {
             this.recordId = recordId;
-            this.showDialogSaleNotePayments = true;
+            this.mountSaleNotePayments = true;
+            this.$nextTick(() => { this.showDialogSaleNotePayments = true; });
         },
         clickDownloadDispatch(download) {
             window.open(download, "_blank");
@@ -1179,27 +1263,16 @@ export default {
             }
             window.open(`/${this.resource}/unpaidall`, "_blank");
         },
-        changeCustomerUnpaid() {
-            // if (this.form.customer_id) {
-
+        changeCustomerUnpaid(id) {
+            this.selectedCustomer = this.customers.find(item => item.id === id) || null;
             this.loadUnpaid();
-            /*this.records = _.filter(this.records_base, {
-                    customer_id: this.selected_customer
-                    });*/
-            // } else {
-            //     this.records = []
-            // }
         },
         changeUser() {
             this.loadUnpaid();
         },
         changePurchaseOrder() {
-            if (
-                this.form.purchase_order !== undefined &&
-                this.form.purchase_order.length > 3
-            ) {
-                this.loadUnpaid();
-            }
+            this.form.purchase_order = this.form.purchase_order || null;
+            this.loadUnpaid();
         },
         changeWebPlatform() {
             this.loadUnpaid();

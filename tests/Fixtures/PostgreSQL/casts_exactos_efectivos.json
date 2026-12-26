@@ -19,8 +19,8 @@
             "column": "percentage_allowance_charge",
             "declared": "float",
             "effective": "string",
-            "line": 410,
-            "source_sha256": "e8700f087d8bd69f15aef9fb1e319f641bccdcf5d2c455547de771a35871bec1"
+            "line": 406,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -29,8 +29,8 @@
             "column": "igv_retention_percentage",
             "declared": "float",
             "effective": "string",
-            "line": 411,
-            "source_sha256": "e8700f087d8bd69f15aef9fb1e319f641bccdcf5d2c455547de771a35871bec1"
+            "line": 407,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -39,8 +39,8 @@
             "column": "point_system_sale_amount",
             "declared": "float",
             "effective": "string",
-            "line": 463,
-            "source_sha256": "e8700f087d8bd69f15aef9fb1e319f641bccdcf5d2c455547de771a35871bec1"
+            "line": 459,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -49,8 +49,8 @@
             "column": "quantity_of_points",
             "declared": "float",
             "effective": "string",
-            "line": 464,
-            "source_sha256": "e8700f087d8bd69f15aef9fb1e319f641bccdcf5d2c455547de771a35871bec1"
+            "line": 460,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -59,8 +59,8 @@
             "column": "sellers_discount_limit",
             "declared": "float",
             "effective": "string",
-            "line": 468,
-            "source_sha256": "e8700f087d8bd69f15aef9fb1e319f641bccdcf5d2c455547de771a35871bec1"
+            "line": 464,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -69,8 +69,8 @@
             "column": "session_lifetime",
             "declared": "float",
             "effective": "string",
-            "line": 488,
-            "source_sha256": "e8700f087d8bd69f15aef9fb1e319f641bccdcf5d2c455547de771a35871bec1"
+            "line": 484,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/DispatchItem.php",
@@ -119,8 +119,8 @@
             "column": "sale_unit_price",
             "declared": "float",
             "effective": "string",
-            "line": 200,
-            "source_sha256": "1e52e7681f0e049fa18a999a2ef3f5fd4ad0dbf78dcd0b6bf4b92c9eadbc840d"
+            "line": 198,
+            "source_sha256": "9527214298a9cfd6100688e34b658b357b5143fa71bae27c732662b2e73d9bd0"
         },
         {
             "file": "app/Models/Tenant/Item.php",
@@ -129,8 +129,8 @@
             "column": "purchase_unit_price",
             "declared": "float",
             "effective": "string",
-            "line": 201,
-            "source_sha256": "1e52e7681f0e049fa18a999a2ef3f5fd4ad0dbf78dcd0b6bf4b92c9eadbc840d"
+            "line": 199,
+            "source_sha256": "9527214298a9cfd6100688e34b658b357b5143fa71bae27c732662b2e73d9bd0"
         },
         {
             "file": "app/Models/Tenant/Item.php",
@@ -139,8 +139,8 @@
             "column": "quantity_of_points",
             "declared": "float",
             "effective": "string",
-            "line": 204,
-            "source_sha256": "1e52e7681f0e049fa18a999a2ef3f5fd4ad0dbf78dcd0b6bf4b92c9eadbc840d"
+            "line": 202,
+            "source_sha256": "9527214298a9cfd6100688e34b658b357b5143fa71bae27c732662b2e73d9bd0"
         },
         {
             "file": "app/Models/Tenant/ItemMovement.php",
@@ -209,8 +209,8 @@
             "column": "total_prepayment",
             "declared": "float",
             "effective": "string",
-            "line": 249,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 247,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -219,8 +219,8 @@
             "column": "total_charge",
             "declared": "float",
             "effective": "string",
-            "line": 250,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 248,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -229,8 +229,8 @@
             "column": "total_discount",
             "declared": "float",
             "effective": "string",
-            "line": 251,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 249,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -239,8 +239,8 @@
             "column": "total_exportation",
             "declared": "float",
             "effective": "string",
-            "line": 252,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 250,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -249,8 +249,8 @@
             "column": "total_free",
             "declared": "float",
             "effective": "string",
-            "line": 253,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 251,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -259,8 +259,8 @@
             "column": "total_taxed",
             "declared": "float",
             "effective": "string",
-            "line": 254,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 252,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -269,8 +269,8 @@
             "column": "total_unaffected",
             "declared": "float",
             "effective": "string",
-            "line": 255,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 253,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -279,8 +279,8 @@
             "column": "total_exonerated",
             "declared": "float",
             "effective": "string",
-            "line": 256,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 254,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -289,8 +289,8 @@
             "column": "total_igv",
             "declared": "float",
             "effective": "string",
-            "line": 257,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 255,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -299,8 +299,8 @@
             "column": "total_igv_free",
             "declared": "float",
             "effective": "string",
-            "line": 258,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 256,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -309,8 +309,8 @@
             "column": "total_base_other_taxes",
             "declared": "float",
             "effective": "string",
-            "line": 259,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 257,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -319,8 +319,8 @@
             "column": "total_other_taxes",
             "declared": "float",
             "effective": "string",
-            "line": 260,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 258,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -329,8 +329,8 @@
             "column": "total_taxes",
             "declared": "float",
             "effective": "string",
-            "line": 261,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 259,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -339,8 +339,8 @@
             "column": "total_value",
             "declared": "float",
             "effective": "string",
-            "line": 262,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 260,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNote.php",
@@ -349,8 +349,8 @@
             "column": "total",
             "declared": "float",
             "effective": "string",
-            "line": 263,
-            "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6"
+            "line": 261,
+            "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1"
         },
         {
             "file": "app/Models/Tenant/SaleNoteFee.php",

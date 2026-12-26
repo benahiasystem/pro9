@@ -39,7 +39,7 @@ final class RestaurantCashImport
                     }
                 }
             }
-            return CashLedger::close($cash)+['data'=>['cash_id'=>$cash->id]];
+            return CashLedger::closeImport($cash)+['data'=>['cash_id'=>$cash->id]];
         });
     }
 }

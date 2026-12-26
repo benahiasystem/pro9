@@ -14,14 +14,8 @@
         </div>
 
         <template v-else>
-            <system-checkout-culqi
-                v-if="type === 'culqi'"
-                :form="culqiForm"
-                :endpoint-prefix="`${baseEndpoint}/culqi`"
-                @submit="onSubmit"
-            />
             <system-checkout-izipay
-                v-else-if="type === 'izipay'"
+                v-if="type === 'izipay'"
                 :form="izipayForm"
                 :endpoint-prefix="`${baseEndpoint}/izipay`"
                 @submit="onSubmit"
@@ -75,16 +69,6 @@ export default {
         },
         amountInCents() {
             return Math.round(Number(this.amount) * 100);
-        },
-        culqiForm() {
-            return {
-                amount: this.amountInCents,
-                currency: this.currency,
-                title: this.description,
-                description: this.description,
-                email: this.customerEmail,
-                order: this.orderNumber
-            };
         },
         izipayForm() {
             const [firstName, ...rest] = (this.customerName || '').split(' ');

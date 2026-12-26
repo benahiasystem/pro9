@@ -89,6 +89,18 @@ class SaleNoteController extends Controller
     public $configuration;
     public $document;
 
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            $user = $request->user();
+            if ($user?->type === 'seller') {
+                abort_unless($user->searchLevel('sale_notes'), 403);
+            }
+            return $next($request);
+        })->only(['index','create','records','totals','saleNotesByClient','duplicate','anulate','recordsDispatch',
+            'recordDispatch','recordsDispatchNote','statusUpdate','destroyStatus','destroy_sale_note_item','deleteRelationInvoice']);
+    }
+
     public function index()
     {
         $company = Company::select('fiscal_environment')->first();
@@ -101,6 +113,7 @@ class SaleNoteController extends Controller
 
     public function create($id = null)
     {
+        if ($id) SaleNote::withoutEagerLoads()->whereTypeUser()->findOrFail($id);
         $cash = Cash::where([['user_id', auth()->user()->id], ['state', true]])->first();
 
         if (!$cash) {
@@ -276,7 +289,7 @@ class SaleNoteController extends Controller
 
     public function changed($id)
     {
-        $sale_note = SaleNote::find($id);
+        $sale_note = SaleNote::whereTypeUser()->findOrFail($id);
         $sale_note->changed = true;
         $sale_note->save();
     }
@@ -310,14 +323,14 @@ class SaleNoteController extends Controller
 
     public function record($id)
     {
-        $record = new SaleNoteResource(SaleNote::findOrFail($id));
+        $record = new SaleNoteResource(SaleNote::whereTypeUser()->findOrFail($id));
 
         return $record; //record
     }
 
     public function record2($id)
     {
-        $record = new SaleNoteResource2(SaleNote::findOrFail($id));
+        $record = new SaleNoteResource2(SaleNote::whereTypeUser()->findOrFail($id));
 
         return $record;
     }
@@ -329,7 +342,7 @@ class SaleNoteController extends Controller
             'custom_fields_data' => 'nullable|array'
         ]);
 
-        $saleNote = SaleNote::findOrFail($request->input('id'));
+        $saleNote = SaleNote::whereTypeUser()->findOrFail($request->input('id'));
         $saleNote->custom_fields_data = $request->input('custom_fields_data', []);
         $saleNote->save();
 
@@ -342,8 +355,12 @@ class SaleNoteController extends Controller
     public function store(SaleNoteRequest $request)
     {
         $data = $request->all();
+        $user = $request->user();
+        if ($user?->type === 'seller' && !$user->searchLevel('sale_notes')) {
+            abort_unless(empty($data['id']) && $user->searchLevel('pos'), 403);
+        }
         if (empty($data['source_module'])) {
-            $existing = !empty($data['id']) ? SaleNote::withoutEagerLoads()->find($data['id']) : null;
+            $existing = !empty($data['id']) ? SaleNote::withoutEagerLoads()->whereTypeUser()->findOrFail($data['id']) : null;
             $data['source_module'] = $existing ? $existing->source_module : 'WEB';
         }
 
@@ -370,7 +387,7 @@ class SaleNoteController extends Controller
             $this->checkingCalculation = isset($inputs['expected_calculation']);
             $this->deferredPaymentFiles = [];
             Company::query()->lockForUpdate()->firstOrFail();
-            $previousNote = $isUpdate ? SaleNote::query()->lockForUpdate()->findOrFail($inputs['id']) : null;
+            $previousNote = $isUpdate ? SaleNote::whereTypeUser()->lockForUpdate()->findOrFail($inputs['id']) : null;
             if ($previousNote) $this->assertSaleNoteSourceEditable($previousNote);
             $previousCurrency = $previousNote ? $previousNote->currency_type_id : null;
             if ($previousNote && $previousNote->order_note_id && in_array((string)$previousNote->state_type_id, \App\Models\Tenant\Document::VOIDED_REJECTED_IDS, true)) {
@@ -386,6 +403,9 @@ class SaleNoteController extends Controller
                 \App\Services\Payments\QuotationReceiptsRequired::assertPresent($inputs['quotation_id'] ?? null, $inputs['payments'] ?? []);
             }
             // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
+            $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+            if ($previousNote?->sales_rate_claim_id) $inputs['exchange_rate_sale'] = $previousNote->exchange_rate_sale;
+            $claim = $isUpdate ? null : $rates->apply($inputs, empty($inputs['quotation_id']) && empty($inputs['order_note_id']));
             $data = $this->mergeData($inputs, $isUpdate);
 
             // Preserve server-owned pack composition when an existing line is edited.
@@ -414,6 +434,7 @@ class SaleNoteController extends Controller
             unset($row);
 
             $this->sale_note =  SaleNote::query()->updateOrCreate(['id' => $inputs['id']], $data);
+            $rates->link($this->sale_note, $claim);
 
             // ######## INICIO CALCULOS EXACTOS SAB ########
             \App\Support\Exact\CommercialCalculation::defer($this->sale_note, function () use ($data) {
@@ -427,6 +448,7 @@ class SaleNoteController extends Controller
                 // $item_id = isset($row['id']) ? $row['id'] : null;
                 $item_id = isset($row['record_id']) ? $row['record_id'] : null;
                 $sale_note_item = SaleNoteItem::query()->firstOrNew(['id' => $item_id]);
+                if ($sale_note_item->exists && $sale_note_item->sale_note_id != $this->sale_note->id) abort(403);
 
                 if(isset($row['item']['lots'])){
                     $row['item']['lots'] = isset($row['lots']) ? $row['lots']:$row['item']['lots'];
@@ -527,7 +549,8 @@ class SaleNoteController extends Controller
         }
         catch(Exception $e)
         {
-            if ($e instanceof \App\Services\Payments\CalculationChanged) {
+            if ($e instanceof \App\Services\Payments\CalculationChanged ||
+                ($e instanceof \Illuminate\Validation\ValidationException && isset($e->errors()['exchange_rate_sale']))) {
                 DB::connection('tenant')->rollBack();
                 throw $e;
             }
@@ -628,7 +651,7 @@ class SaleNoteController extends Controller
         DB::connection('tenant')->transaction(function () use ($id) {
             Company::query()->lockForUpdate()->firstOrFail();
             $sourceId=SaleNoteItem::whereKey($id)->value('sale_note_id');
-            $note=SaleNote::query()->lockForUpdate()->findOrFail($sourceId);
+            $note=SaleNote::whereTypeUser()->lockForUpdate()->findOrFail($sourceId);
             $this->assertSaleNoteSourceEditable($note);
             $item=$note->items()->lockForUpdate()->findOrFail($id);
             if ($note->order_note_id) \App\Services\Payments\Classification::error('items','Las partidas de una nota generada desde un pedido se conservan completas.');
@@ -774,10 +797,9 @@ class SaleNoteController extends Controller
     public function toPrint($external_id, $format) {
 
 
-        $sale_note = SaleNote::where('external_id', $external_id)->first();
-        if ($sale_note) authorize_tenant_print($sale_note);
-
-        if (!$sale_note) throw new Exception("El código {$external_id} es inválido, no se encontro la nota de venta relacionada");
+        $sale_note = SaleNote::where('external_id', $external_id)
+            ->when(auth()->user()?->type === 'seller', fn($query) => $query->whereTypeUser())->firstOrFail();
+        authorize_tenant_print($sale_note);
 
         $this->reloadPDF($sale_note, $format, $sale_note->filename);
         $temp = tempnam(sys_get_temp_dir(), 'sale_note');
@@ -1086,10 +1108,8 @@ class SaleNoteController extends Controller
      */
     public function toTicket($id, $format = 'ticket')
     {
-        $document = SaleNote::find($id);
-        if ($document) authorize_tenant_print($document);
-
-        if (!$document) throw new Exception("El código {$id} es inválido, no se encontro documento relacionado");
+        $document = SaleNote::whereTypeUser()->findOrFail($id);
+        authorize_tenant_print($document);
 
         return $this->createPdf($document, $format, $document->filename, 'html');
     }
@@ -1389,7 +1409,7 @@ class SaleNoteController extends Controller
     public function email(Request $request)
     {
         $company = Company::active();
-        $record = SaleNote::find($request->input('id'));
+        $record = SaleNote::whereTypeUser()->findOrFail($request->input('id'));
         $customer_email = $request->input('customer_email');
 
         $email = $customer_email;
@@ -1434,7 +1454,7 @@ class SaleNoteController extends Controller
     public function enabledConcurrency(Request $request)
     {
 
-        $sale_note = SaleNote::findOrFail($request->id);
+        $sale_note = SaleNote::whereTypeUser()->findOrFail($request->id);
         $sale_note->enabled_concurrency = $request->enabled_concurrency;
         $sale_note->update();
 
@@ -1451,7 +1471,7 @@ class SaleNoteController extends Controller
         DB::connection('tenant')->transaction(function () use ($id) {
 
             Company::query()->lockForUpdate()->firstOrFail();
-            $obj = SaleNote::query()->lockForUpdate()->findOrFail($id);
+            $obj = SaleNote::whereTypeUser()->lockForUpdate()->findOrFail($id);
             if (in_array((string)$obj->state_type_id, \App\Models\Tenant\Document::VOIDED_REJECTED_IDS, true)) return;
             $this->assertSaleNoteSourceEditable($obj);
             if ($obj->order_note_id && $obj->document_id && \App\Models\Tenant\Document::whereKey($obj->document_id)
@@ -1572,7 +1592,8 @@ class SaleNoteController extends Controller
 
     public function downloadExternal($external_id, $format = 'a4')
     {
-        $document = SaleNote::where('external_id', $external_id)->first();
+        $document = SaleNote::where('external_id', $external_id)
+            ->when(auth()->user()?->type === 'seller', fn($query) => $query->whereTypeUser())->firstOrFail();
         $this->reloadPDF($document, $format, null);
         return $this->downloadStorage($document->filename, 'sale_note');
 
@@ -1587,6 +1608,10 @@ class SaleNoteController extends Controller
         foreach ($payments as $payment) {
             $quotationSource = !empty($payment['source_quotation_payment_id']) || (!empty($payment['quotation_id']) && !empty($payment['id']));
             $technicalSource = !empty($payment['source_technical_service_payment_id']) || (!empty($payment['technical_service_id']) && !empty($payment['id']));
+            if (isset($payment['change_disbursements']) && ($isUpdate || $quotationSource || $technicalSource
+                || !isset($payment['tendered_amount']) || !is_array($payment['change_disbursements']))) {
+                \App\Services\Payments\Classification::error('change_disbursements', 'Seleccione los métodos de vuelto de un cobro nuevo.');
+            }
             if ($quotationSource && $technicalSource) {
                 \App\Services\Payments\Classification::error('payments', 'Seleccione un único cobro de origen.');
             }
@@ -1621,6 +1646,10 @@ class SaleNoteController extends Controller
         $cashMethods=$activeMethods->where('collection_kind','cash')->keys()->map(fn($id)=>(string)$id)->all();
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         $payments = array_values($payments);
+        $selections = [];
+        foreach ($payments as $index => $payment) {
+            if (isset($payment['change_disbursements'])) $selections[$index] = $payment['change_disbursements'];
+        }
         if ($activeMethods->where('currency_type_id', 'USD')->where('collection_kind', 'cash')->isNotEmpty()
             || collect($payments)->contains(fn ($row) => isset($row['tendered_amount']))) {
             $payments = \App\Services\Fiscal\SaleNoteIgtf::prepare($sale_note, $payments, $activeMethods,
@@ -1659,7 +1688,13 @@ class SaleNoteController extends Controller
         // ######## FIN MONEDA DEL MEDIO DE COBRO ########
         // ######## FIN CALCULOS EXACTOS SAB ########
 
-        foreach ($payments as $row) {
+        foreach ($payments as $index => $row) {
+            $plan = null;
+            if (isset($selections[$index])) {
+                $plan = \App\Services\Payments\SaleNoteChange::plan($sale_note, $row, $selections[$index]);
+                $row['calculation_snapshot']['cash_change_disbursement'] = true;
+                $row['calculation_snapshot']['change_plan'] = $plan['calculation_snapshot'];
+            }
 
             // ######## INICIO CALCULOS EXACTOS SAB ########
             $record_payment = $sale_note->payments()->make($row);
@@ -1670,7 +1705,9 @@ class SaleNoteController extends Controller
             // ######## FIN CALCULOS EXACTOS SAB ########
 
             \App\Services\Payments\ReceiptDestination::attach($record_payment, $row, $lockedMethods);
-            if ($record_payment->calculation_snapshot['cash_change_disbursement'] ?? false) {
+            if ($plan) {
+                \App\Services\Payments\SaleNoteChange::register($record_payment, $plan);
+            } elseif ($record_payment->calculation_snapshot['cash_change_disbursement'] ?? false) {
                 $outflow = (new \App\Models\Tenant\SaleNoteChangeDisbursement())->newFromBuilder($record_payment->getAttributes());
                 $outflow->setRelation('associated_record_payment', $sale_note);
                 \App\Services\Payments\ReceiptDestination::attach($outflow, ['payment_destination_id'=>'cash'], $lockedMethods);
@@ -1727,7 +1764,7 @@ class SaleNoteController extends Controller
             'client_id' => 'required|numeric|min:1',
         ]);
         $clientId = $request->client_id;
-        $records = SaleNote::without(['user', 'fiscal_environment_type', 'state_type', 'currency_type', 'payments'])
+        $records = SaleNote::whereTypeUser()->without(['user', 'fiscal_environment_type', 'state_type', 'currency_type', 'payments'])
                             ->select('series', 'number', 'id', 'date_of_issue', 'total', 'calculation_snapshot')
                             ->where('customer_id', $clientId)
                             ->whereNull('document_id')
@@ -1788,30 +1825,36 @@ class SaleNoteController extends Controller
      */
     public function duplicate(Request $request)
     {
-        // return $request->id;
-        $obj = SaleNote::find($request->id);
-        $this->sale_note = $obj->replicate();
-        $this->sale_note->external_id = Str::uuid()->toString();
-        $this->sale_note->state_type_id = '01' ;
-        $this->sale_note->number = '#' ;
-        $this->sale_note->unique_filename = null;
-        $this->sale_note->date_of_issue = now()->toDateTimeString();
-        $this->sale_note->due_date = now()->toDateTimeString();
-        $this->sale_note->time_of_issue = now()->toTimeString();
+        $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+        $reference = $rates->reserveDuplicate(SaleNote::whereTypeUser()->findOrFail($request->id));
+        DB::connection('tenant')->transaction(function () use ($request, $rates, $reference) {
+            $obj = SaleNote::whereTypeUser()->lockForUpdate()->findOrFail($request->id);
+            $this->sale_note = $obj->replicate(['sales_rate_claim_id']);
+            $this->sale_note->external_id = Str::uuid()->toString();
+            $this->sale_note->state_type_id = '01' ;
+            $this->sale_note->number = '#' ;
+            $this->sale_note->unique_filename = null;
+            $this->sale_note->date_of_issue = now()->toDateTimeString();
+            $this->sale_note->due_date = now()->toDateTimeString();
+            $this->sale_note->time_of_issue = now()->toTimeString();
 
-        $this->sale_note->changed = false;
-        $this->sale_note->document_id = null;
+            $this->sale_note->changed = false;
+            $this->sale_note->document_id = null;
 
-        $this->sale_note->save();
+            $rates->applyDuplicate($this->sale_note, $reference);
+            $this->sale_note->save();
 
-        foreach($obj->items as $row)
-        {
-            $new = $row->replicate();
-            $new->sale_note_id = $this->sale_note->id;
-            $new->save();
-        }
+            foreach($obj->items as $row)
+            {
+                $new = $row->replicate();
+                $new->sale_note_id = $this->sale_note->id;
+                if ($reference) $rates->restoreDuplicateInputs($new);
+                $new->save();
+            }
 
-        $this->setFilename();
+            $this->sale_note->refresh();
+            $this->setFilename();
+        });
 
         return [
             'success' => true,
@@ -1861,7 +1904,7 @@ class SaleNoteController extends Controller
      */
     public function recordsDispatch($sale_note_id)
     {
-        $sale_note = SaleNote::whereFilterWithOutRelations()
+        $sale_note = SaleNote::whereTypeUser()->whereFilterWithOutRelations()
                                 ->with(['dispatch_sale'])
                                 ->select([
                                     'id',
@@ -1889,7 +1932,8 @@ class SaleNoteController extends Controller
     {
         $id = $request->input('id');
 
-        $record = DispatchSaleNote::firstOrNew(['id' => $id]);
+        $record = $id ? $this->visibleDispatches()->findOrFail($id) : new DispatchSaleNote();
+        SaleNote::withoutEagerLoads()->whereTypeUser()->findOrFail($request->input('sale_note_id', $record->sale_note_id));
         $record->fill($request->all());
         $record->save();
         return [
@@ -1898,9 +1942,14 @@ class SaleNoteController extends Controller
         ];
     }
 
+    private function visibleDispatches()
+    {
+        return DispatchSaleNote::whereHas('sale_note', fn($query) => $query->whereTypeUser());
+    }
+
     public function recordsDispatchNote($dispatch_id)
     {
-        $records = DispatchSaleNote::where('id',$dispatch_id)->get();
+        $records = $this->visibleDispatches()->whereKey($dispatch_id)->get();
 
         return new DispatchSaleNoteCollection($records);
     }
@@ -1909,7 +1958,7 @@ class SaleNoteController extends Controller
         //dd($request->all());
         $id = $request->input('dispatch_id');
 
-        $records = DispatchSaleNote::find($id);
+        $records = $this->visibleDispatches()->findOrFail($id);
 
         $records = $records->update([
             'status' => $request->input('status_display'),
@@ -1924,7 +1973,7 @@ class SaleNoteController extends Controller
 
     public function destroyStatus($id)
     {
-        $records = DispatchSaleNote::find($id);
+        $records = $this->visibleDispatches()->findOrFail($id);
         $records = $records->delete();
         return [
             'success' => true,
@@ -1937,7 +1986,7 @@ class SaleNoteController extends Controller
         // Este endpoint heredado no revierte la factura ni sus cobros. No puede
         // romper la trazabilidad o volver a habilitar la nota para facturarla.
         return DB::connection('tenant')->transaction(function () use ($request) {
-            $saleNote = SaleNote::withoutEagerLoads()->lockForUpdate()->findOrFail($request->id);
+            $saleNote = SaleNote::withoutEagerLoads()->whereTypeUser()->lockForUpdate()->findOrFail($request->id);
             if ($saleNote->document_id) {
                 \App\Services\Payments\Classification::error('sale_note_id', 'La nota está vinculada a una factura. Regularice la factura y sus cobros mediante el flujo correspondiente.');
             }

@@ -164,6 +164,26 @@ final class UnpaidTicketPostgresTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function test_unpaid_page_and_customer_search_use_the_tenant_postgres_schema(): void
+    {
+        [$db, $app, $input] = (new \ReflectionMethod($this->fixture, 'bootHkaFixture'))->invoke($this->fixture);
+        $db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
+        $db->table('configurations')->update(['auto_send_hka'=>false]);
+        $input['payments'] = [];
+        $input['payment_condition_id'] = '02';
+        $invoice = (new Facturalo())->save($input)->getDocument()->fresh();
+        $db->table('persons')->where('id',$input['customer_id'])->update(['name'=>'Comercial Ávila 10%']);
+        $controller = new UnpaidController();
+        foreach (['avila 10%', '12345678'] as $search) {
+            $customers = $controller->customers(new \Illuminate\Http\Request(['search'=>$search]));
+            self::assertContains($input['customer_id'], $customers->pluck('id')->all());
+        }
+        [$page, $summary] = \App\Support\Exact\Receivables::page(['customer_id'=>$input['customer_id']], 1, 1, '/');
+        self::assertSame('document:'.$invoice->id, $page->items()[0]['report_key']);
+        self::assertSame('232', $summary['VES_balance']);
+        self::assertTrue(Decimal::readRequired($page->items()[0], 'total_to_pay')->isEqualTo($invoice->exactBalance()));
+    }
+
     public function test_invoice_unpaid_rows_do_not_add_received_currency_change_to_document_currency_payment(): void
     {
         [$db,$app,$input]=(new \ReflectionMethod($this->fixture,'bootHkaFixture'))->invoke($this->fixture);

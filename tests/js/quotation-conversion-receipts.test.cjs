@@ -120,7 +120,8 @@ const {confirmInvoiceSourcePrice} = require('./helpers/load-module.cjs')(
     require('node:path').resolve('resources/js/helpers/confirm-invoice-source-price.js'),
     {window: {salesDocumentsVes: false}}
 )
-const run = vm.runInNewContext(`({${generate(submit).code}}).submit`, {confirmInvoiceSourcePrice})
+const {resolveSalesRate} = require('./helpers/load-module.cjs')(require('node:path').resolve('resources/js/mixins/sales-rate.js'))
+const run = vm.runInNewContext(`({${generate(submit).code}}).submit`, {confirmInvoiceSourcePrice, resolveSalesRate})
 const change = methods.properties.find(node => node.key?.name === 'changePaymentCondition')
 const runChange = vm.runInNewContext(`({${generate(change).code}}).changePaymentCondition`, {_: {isEmpty: value => !value || !Object.keys(value).length}})
 

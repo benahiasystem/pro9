@@ -206,7 +206,7 @@ export default {
             }
         },
         lastItem() {
-            this.$http.get(`${this.resource}/export/barcode/last`, {
+            this.$http.get(`/${this.resource}/export/barcode/last`, {
                 params: {
                     isPharmacy: this.fromPharmacy,
                 }

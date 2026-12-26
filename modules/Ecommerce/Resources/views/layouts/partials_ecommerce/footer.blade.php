@@ -1330,7 +1330,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const tooltip = document.getElementById("wsTooltip");
         const texto = document.getElementById("wsTooltipText");
 
-        // Tooltip WhatsApp (local). No pisa window.mostrarMensaje usado por Culqi.
         function mostrarMensajeWhatsApp() {
             if (!tooltip || !texto) {
                 return;

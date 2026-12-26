@@ -252,6 +252,7 @@ class User extends Authenticatable
         'multiple_default_document_types'=>'bool',
         'is_multi_user' => 'boolean',
         'permission_edit_item_prices' => 'boolean',
+        'permission_set_temporary_sales_rate' => 'boolean',
         'from_guest_register' => 'boolean',
         'pinned_items' => 'array',
         'menu_order' => 'array',
@@ -328,6 +329,20 @@ class User extends Authenticatable
         return null;
     }
 
+
+    public function canAccessSuppliers(bool $embedded = false): bool
+    {
+        $levels = ['purchases_suppliers'];
+        if ($embedded) {
+            // The purchase forms also open the shared supplier editor.
+            $levels = array_merge($levels, [
+                'purchases_create', 'purchases_list', 'purchases_orders',
+                'purchases_quotations', 'purchases_expenses', 'purchases_fixed_assets_purchases',
+            ]);
+        }
+
+        return $this->searchModule('purchases') && $this->levels()->whereIn('value', $levels)->exists();
+    }
 
     public function searchModule($module)
     {
@@ -494,65 +509,10 @@ class User extends Authenticatable
      *
      * @return $this
      */
-    public function setModuleAndLevelModule($modules= [],
-$modules_levels = []){
-        $user_array = [
-            'user_id' => $this->id,
-
-        ];
-        /*** Estableciendo los modulos */
-        /** @var array $module_array */
-        $module_array = $modules;
-
-        $work = DB::connection('tenant')
-                  ->table('module_user')
-                  ->where($user_array);
-
-        $deletes = $work
-            ->whereNotIn('module_id',
- $module_array)
-            ->delete();
-        $total_modules = count($module_array);
-        for ($i = 0; $i < $total_modules; $i++) {
-            $item = (int)$module_array[$i];
-            $module_ = $work
-                ->where([
-                            'module_id' => $item,
-
-                        ])->first();
-            if (empty($module_)) {
-                $user_array['module_id'] = $item;
-                $work->insert($user_array);
-            }
-        }
-        unset($user_array['module_id']);
-
-        $levels_array =$modules_levels;
-
-        $work =DB::connection('tenant')
-                 ->table('module_level_user')
-                 ->where($user_array)
-        ;
-        $deletes = $work->whereNotIn('module_level_id',
- $levels_array)
-                        ->delete();
-
-        $total_modules_levels = count($levels_array);
-
-        for ($i = 0; $i < $total_modules_levels; $i++) {
-            $item = (int)$levels_array[$i];
-
-
-            $module_ = $work
-                ->where([
-                            'module_level_id' => $item,
-
-                        ])->first();
-            if (empty($module_)) {
-                $user_array['module_level_id'] = $item;
-                $work->insert($user_array);
-            }
-        }
+    public function setModuleAndLevelModule($modules = [], $modules_levels = [])
+    {
+        $this->modules()->sync($modules);
+        $this->levels()->sync($modules_levels);
         return $this;
     }
 

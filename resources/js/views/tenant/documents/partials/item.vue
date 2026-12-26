@@ -571,11 +571,7 @@
                                     Nombre producto en PDF
                                 </template>
                             </label>
-                            <vue-ckeditor
-                                v-model="form.name_product_pdf"
-                                :editors="editors"
-                                type="classic"
-                            ></vue-ckeditor>
+                            <deferred-classic-editor v-model="form.name_product_pdf" />
                         </div>
                     </div>
                     <template v-if="canShowExtraData">
@@ -1098,8 +1094,7 @@ import WarehousesDetail from "./select_warehouses.vue";
 import SelectLotsForm from "./lots.vue";
 import {serialIdKey, sameInvoiceRecordId} from "../../../../helpers/invoice-lots";
 
-import ClassicEditor from "@ckeditor/ckeditor5-build-classic";
-import VueCkeditor from "vue-ckeditor5";
+import DeferredClassicEditor from "@components/DeferredClassicEditor.vue";
 import { mapActions, mapState } from "vuex/dist/vuex.mjs";
 import {
     ItemOptionDescription,
@@ -1111,6 +1106,7 @@ import { checkPermissionEditPrices } from "@mixins/check-permission-edit-prices"
 import WeightedAverageCost from "@components/items/WeightedAverageCost.vue";
 
 export default {
+    inject: {prepareSalesRate: {default: null}},
     name: "DocumentPartialItem",
     props: [
         "recordItem",
@@ -1143,7 +1139,7 @@ export default {
         LotsGroup,
         SelectLotsForm,
         HistorySalesForm,
-        "vue-ckeditor": VueCkeditor.component,
+        DeferredClassicEditor,
         WeightedAverageCost
     },
     mixins: [checkPermissionEditPrices],
@@ -1191,9 +1187,6 @@ export default {
             showDialogLots: false,
             showDialogSelectLots: false,
             lots: [],
-            editors: {
-                classic: ClassicEditor
-            },
             value1: "hello",
             readonly_total: 0,
             itemLastPrice: null,
@@ -2354,6 +2347,7 @@ export default {
             );
         },
         async clickAddItem() {
+            if (this.prepareSalesRate && !await this.prepareSalesRate()) return false
             if (this.isExportation && this.form.item.unit_type_id === 'SERV') {
                 this.$message.error('La exportación de servicios todavía no está habilitada.');
                 return false;

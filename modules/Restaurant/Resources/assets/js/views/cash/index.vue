@@ -6,7 +6,7 @@
                 <li class="active"><span>Cajas Restaurant</span></li>
             </ol>
             <div class="right-wrapper pull-right">
-                <template  v-if="open_cash">
+                <template v-if="open_cash && canReport">
                     <button type="button" class="btn btn-custom btn-sm  mt-2 mr-2" @click.prevent="clickDownloadGeneral()"><i class="fas fa-shopping-cart"></i> Reporte general</button>
 
                     <!--<button type="button" class="btn btn-custom btn-sm  mt-2 mr-2" @click.prevent="clickCreate()"><i class="fas fa-shopping-cart"></i> Aperturar caja chica POS</button>-->
@@ -43,11 +43,15 @@
                         <td>{{ row.final_balance }}</td>
                         <!-- <td>{{ row.income }}</td>
                         <td>{{ row.expense }}</td> -->
-                        <td>{{ row.state_description }}</td>
+                        <td>{{ row.state_description }}
+                            <div v-if="!row.state && row.reconciliation">
+                                <span class="badge" :class="row.reconciliation.status === 'Cuadrada' ? 'bg-success' : row.reconciliation.status === 'Con diferencias' ? 'bg-danger' : 'bg-secondary'">{{ row.reconciliation.status }}</span>
+                            </div>
+                        </td>
                         <td class="text-center">
                             <!-- <button type="button" class="btn waves-effect waves-light btn-xs btn-primary" @click.prevent="clickDownload(row.id)">Reporte</button> -->
 
-                            <div class="btn-group flex-wrap dropdown">
+                            <div v-if="canReport" class="btn-group flex-wrap dropdown">
                                 <button type="button" class="btn waves-effect waves-light btn-xs btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Reporte <span class="caret"></span></button>
                                 <div class="dropdown-menu" role="menu" x-placement="bottom-start" style="position: absolute; will-change: transform; top: 0px; left: 0px; transform: translate3d(0px, 42px, 0px);">
                                     <a class="dropdown-item text-1" href="#" @click.prevent="clickDownloadReport(row.id, 'a4')">PDF A4</a>
@@ -60,7 +64,7 @@
 
                             <!-- <button type="button" class="btn waves-effect waves-light btn-xs btn-primary" @click.prevent="clickDownloadProducts(row.id)">Reporte Productos</button> -->
 
-                            <div class="btn-group flex-wrap">
+                            <div v-if="canReport" class="btn-group flex-wrap">
                                 <button type="button" class="btn waves-effect waves-light btn-xs btn-primary dropdown-toggle" data-toggle="dropdown" aria-expanded="false">Reporte Productos <span class="caret"></span></button>
                                 <div class="dropdown-menu" role="menu" x-placement="bottom-start" style="position: absolute; will-change: transform; top: 0px; left: 0px; transform: translate3d(0px, 42px, 0px);">
                                     <a class="dropdown-item text-1" href="#" @click.prevent="clickDownloadProducts(row.id, 'pdf')">PDF</a>
@@ -68,7 +72,7 @@
                                 </div>
                             </div>
 
-                            <button type="button" class="btn waves-effect waves-light btn-xs btn-success" @click.prevent="clickDownloadIncomeSummary(row.id)">R. Ingreso</button>
+                            <button v-if="canReport" type="button" class="btn waves-effect waves-light btn-xs btn-success" @click.prevent="clickDownloadIncomeSummary(row.id)">R. Ingreso</button>
 
                             <template v-if="row.state">
 
@@ -78,7 +82,7 @@
 
                             </template>
 
-                            <button type="button" class="btn waves-effect waves-light btn-xs btn-info" @click.prevent="clickOptions(row.id)">C. Electrónico</button>
+                            <button v-if="canReport" type="button" class="btn waves-effect waves-light btn-xs btn-info" @click.prevent="clickOptions(row.id)">C. Electrónico</button>
 
                         </td>
                     </tr>
@@ -91,10 +95,12 @@
 
         <cash-options :showDialog.sync="showDialogOptions"
                             :recordId="recordId"></cash-options>
+        <cash-reconciliation ref="closing" :resource="resource" @closed="open_cash = true" />
     </div>
 </template>
 
 <script>
+    import CashReconciliation from '@components/CashReconciliation.vue'
 
     import DataTable from '../../components/Datatable.vue'
     import {deletable} from '@mixins/deletable'
@@ -103,8 +109,13 @@
 
     export default {
         mixins: [deletable],
-        components: { DataTable, CashForm, CashOptions},
-        props: ['typeUser'],
+        components: { CashReconciliation, DataTable, CashForm, CashOptions},
+        props: ['typeUser', 'configuration'],
+        computed: {
+            canReport() {
+                return this.typeUser === 'admin' || (this.typeUser === 'seller' && this.configuration?.available_cash_report_seller)
+            }
+        },
         data() {
             return {
                 showDialog: false,
@@ -142,56 +153,7 @@
                 this.showDialog = true
             },
             clickCloseCash(recordId) {
-
-                this.recordId = recordId
-                const h = this.$createElement;
-                this.$msgbox({
-                    title: 'Cerrar caja chica POS',
-                    type: 'warning',
-                    message: h('p', null, [
-                        h('p', { style: 'text-align: justify; font-size:15px' }, '¿Está seguro de cerrar la caja?'),
-                    ]),
-
-                    showCancelButton: true,
-                    confirmButtonText: 'Cerrar',
-                    cancelButtonText: 'Cancelar',
-                    beforeClose: (action, instance, done) => {
-                        if (action === 'confirm') {
-                            this.createRegister(instance, done)
-                        } else {
-                            done();
-                        }
-                    }
-                    })
-                    .then(action => {
-                        })
-                    .catch(action => {
-                    });
-            },
-            createRegister(instance, done){
-
-                instance.confirmButtonLoading = true;
-                instance.confirmButtonText = 'Cerrando caja...';
-
-                this.$http.get(`/${this.resource}/close/${this.recordId}`)
-                    .then(response => {
-                        if(response.data.success){
-                            this.$eventHub.$emit('reloadData')
-                            this.open_cash = true
-                            this.$message.success(response.data.message)
-                        }else{
-                            console.log(response)
-                        }
-                    })
-                    .catch(error => {
-                        console.log(error)
-                    })
-                    .then(() => {
-                        instance.confirmButtonLoading = false
-                        instance.confirmButtonText = 'Iniciar prueba'
-                        done()
-                    })
-
+                this.$refs.closing.open(recordId)
             },
             clickOpenPos() {
                 window.open('/pos')

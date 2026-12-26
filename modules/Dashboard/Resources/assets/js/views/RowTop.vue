@@ -49,12 +49,13 @@
           <small class="kpi-title text-muted">Por cobrar</small>
           <div class="kpi-main">
             <div class="kpi-values">
-              <h3 class="kpi-amount font-weight-bold m-0">Bs. {{ accounts_receivable | formatNumber }}</h3>
+              <h3 class="kpi-amount font-weight-bold m-0">Bs. {{ accounts_receivable | originalDecimal }}</h3>
             </div>
             <kpi-sparkline class="kpi-spark" :data="trend.accounts_receivable" :labels="trend.labels" :formatter="trendFormatter('accounts_receivable')" color="#f59e0b"></kpi-sparkline>
           </div>
+          <small class="font-weight-bold">Por pagar · Bs. {{ accounts_payable | originalDecimal }}</small>
           <small
-            v-if="changes.accounts_receivable"
+            v-if="changes.accounts_receivable && filters.period !== 'all'"
             class="kpi-change"
             :class="changes.accounts_receivable.up ? 'is-up' : 'is-down'"
           >
@@ -91,7 +92,7 @@
 <script>
 import moment from "moment";
 import KpiSparkline from "./KpiSparkline.vue";
-import { readOriginal, rawChange, originalNumber, formatUnitOriginal } from "../../../../../../resources/js/helpers/dashboard-originals";
+import { readOriginal, rawChange, originalDecimal, originalNumber, formatUnitOriginal } from "../../../../../../resources/js/helpers/dashboard-originals";
 // ######## INICIO CALCULOS EXACTOS SAB ########
 const emptyTrend = () => ({labels: [], monthly_sales: [], average_ticket: [], accounts_receivable: [], net_utility: [], calculation_snapshots: []});
 
@@ -99,7 +100,7 @@ export default {
   props: ["company", "utilities", "filters"],
   components: { KpiSparkline },
   data() {
-    return {monthly_sales: null, average_ticket: null, accounts_receivable: null, net_utility: null,
+    return {monthly_sales: null, average_ticket: null, accounts_receivable: null, accounts_payable: null, net_utility: null,
       trend: emptyTrend(), fetchVersion: 0, loading: false, fetchFailed: false};
   },
   mounted() {
@@ -167,18 +168,22 @@ export default {
         calculation_snapshot: (this.trend.calculation_snapshots || [])[options && options.dataPointIndex]
       }, key), 'money');
     },
-    async onFetchData() {
+    async onFetchData(ready = null) {
       const version = ++this.fetchVersion;
-      this.loading = true; this.fetchFailed = false;
-      for (const key of ["monthly_sales", "average_ticket", "accounts_receivable", "net_utility"]) this[key] = null;
-      this.trend = emptyTrend();
+      if (!ready) {
+        this.loading = true; this.fetchFailed = false;
+        for (const key of ["monthly_sales", "average_ticket", "accounts_receivable", "accounts_payable", "net_utility"]) this[key] = null;
+        this.trend = emptyTrend();
+      }
       try {
         const response = await this.$http.get("/dashboard/global-data", {params: {...(this.filters || {})}});
+        if (ready && !await ready()) return;
         if (version !== this.fetchVersion) return;
         const data = response.data;
-        for (const key of ["monthly_sales", "average_ticket", "accounts_receivable", "net_utility"]) this[key] = readOriginal(data, key);
+        for (const key of ["monthly_sales", "average_ticket", "accounts_receivable", "accounts_payable", "net_utility"]) this[key] = readOriginal(data, key);
         this.trend = data.trend || emptyTrend();
       } catch (_) {
+        if (ready && !await ready()) return;
         if (version === this.fetchVersion) this.fetchFailed = true;
       } finally {
         if (version === this.fetchVersion) this.loading = false;
@@ -186,6 +191,7 @@ export default {
     },
   },
   filters: {
+    originalDecimal,
     formatNumber(value, baseDecimals = 2, suffixDecimals = 1) {
       return originalNumber(value, baseDecimals, suffixDecimals);
     },

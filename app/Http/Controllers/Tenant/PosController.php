@@ -64,16 +64,15 @@ class PosController extends Controller
         $company_environment = $company->fiscal_environment;
         $business_turns = BusinessTurn::select('active')->where('id', 4)->first();
 
-        return view('tenant.pos.index', compact('configuration', 'company_environment', 'business_turns'));
+        $view = request()->boolean('fullscreen') ? 'tenant.pos.index_full' : 'tenant.pos.index';
+
+        return view($view, compact('configuration', 'company_environment', 'business_turns'));
     }
 
     public function index_full()
     {
-        $cash = Cash::where([['user_id', auth()->user()->id], ['state', true]])->first();
-
-        if (!$cash) return redirect()->route('tenant.cash.index', ['redirect_reason' => 'no_cash_pos']);
-
-        return view('tenant.pos.index_full');
+        // La pantalla completa debe pasar por los mismos permisos y datos del POS.
+        return redirect()->route('tenant.pos.index', ['fullscreen' => 1]);
     }
 
     public function search_items(Request $request)

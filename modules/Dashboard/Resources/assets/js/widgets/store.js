@@ -83,7 +83,27 @@ function loadLocal() {
   return []
 }
 
-async function fetchDatasets(widgets) {
+// Una cobranza solo modifica la cartera, los medios de pago y los desgloses de ventas.
+const collectionSources = new Set([
+  'finanzas.por_cobrar', 'finanzas.deudores', 'finanzas.medios_pago', 'finanzas.balance',
+  'ventas.comprobantes', 'ventas.notas_venta', 'ventas.totales',
+])
+
+function afterPaint() {
+  // Las pestañas en segundo plano pueden suspender requestAnimationFrame.
+  if (typeof requestAnimationFrame !== 'function' || document.hidden) {
+    return new Promise(resolve => setTimeout(resolve, 0))
+  }
+  return new Promise(resolve => {
+    const fallback = setTimeout(resolve, 100)
+    requestAnimationFrame(() => {
+      clearTimeout(fallback)
+      setTimeout(resolve, 0)
+    })
+  })
+}
+
+async function fetchDatasets(widgets, ready) {
   const version = filterVersion
   const request = ++requestVersion
   const filters = JSON.parse(JSON.stringify(state.filters))
@@ -96,10 +116,13 @@ async function fetchDatasets(widgets) {
     seen[key] = true
     pending.push({ key, source: widget.source, options: JSON.parse(JSON.stringify(widget.options || {})) })
     latestByKey[key] = request
-    Vue.set(state.loading, key, true)
+    if (!ready) Vue.set(state.loading, key, true)
   })
 
-  if (!pending.length) return
+  if (!pending.length) {
+    if (ready) ready()
+    return
+  }
 
   try {
     const response = await http().post('/dashboard/widgets/data', {
@@ -107,12 +130,34 @@ async function fetchDatasets(widgets) {
       filters,
     })
 
-    if (version !== filterVersion) return
+    if (version !== filterVersion) {
+      if (ready) ready()
+      return
+    }
     const data = response.data.data || {}
-    pending.forEach(p => {
-      if (latestByKey[p.key] === request) Vue.set(state.datasets, p.key, data[p.key] || { error: 'empty' })
-    })
+    const balances = []
+    const other = []
+    for (const p of pending) {
+      if (latestByKey[p.key] !== request) continue
+      const next = data[p.key] || { error: 'empty' }
+      // Comparar antes de avisar a las demás pestañas, sin redondear los valores.
+      if (ready && JSON.stringify(state.datasets[p.key]) === JSON.stringify(next)) continue
+      const target = !ready || p.source === 'finanzas.por_cobrar' || p.source === 'finanzas.deudores'
+        ? balances : other
+      target.push({ key: p.key, next })
+    }
+    if (ready && !await ready()) return
+    const apply = ({ key, next }) => {
+      if (version === filterVersion && latestByKey[key] === request) Vue.set(state.datasets, key, next)
+    }
+    balances.forEach(apply)
+    // Dejar que el navegador pinte los saldos antes de actualizar ApexCharts.
+    for (const chart of other) {
+      await afterPaint()
+      apply(chart)
+    }
   } catch (e) {
+    if (ready && !await ready()) return
     if (version === filterVersion) pending.forEach(p => {
       if (latestByKey[p.key] === request) Vue.set(state.datasets, p.key, { error: 'request_failed' })
     })
@@ -134,18 +179,16 @@ export const widgetStore = {
     state.loading = {}
     state.filters = Object.assign({}, filters)
 
-    const response = await http().get('/dashboard/widgets/catalog')
+    state.layout = []
+    const [response, saved] = await Promise.all([
+      http().get('/dashboard/widgets/catalog'),
+      http().get('/dashboard/widgets/layout').catch(() => null),
+    ])
     if (version !== initVersion) return
     state.catalog = response.data
 
     // Prioridad: layout del usuario (backend) > cache local > réplica por defecto.
-    let layout = []
-    try {
-      const saved = await http().get('/dashboard/widgets/layout')
-      layout = sanitizeLayout(saved.data.layout)
-    } catch (e) { /* sin backend de layout: cae a local */ }
-
-    if (version !== initVersion) return
+    let layout = sanitizeLayout(saved && saved.data && saved.data.layout)
     if (!layout.length) layout = loadLocal()
     state.layout = layout.length ? layout : defaultLayout(state.catalog.sources)
     state.ready = true
@@ -161,8 +204,9 @@ export const widgetStore = {
     await this.refresh()
   },
 
-  async refresh() {
-    await fetchDatasets(state.layout)
+  async refresh(ready, collection = false) {
+    const widgets = collection ? state.layout.filter(widget => collectionSources.has(widget.source)) : state.layout
+    await fetchDatasets(widgets, ready)
   },
 
   source(key) {

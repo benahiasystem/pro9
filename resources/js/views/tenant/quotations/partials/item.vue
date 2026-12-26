@@ -480,11 +480,7 @@
                                     Nombre producto en PDF
                                 </template>
                             </label>
-                            <vue-ckeditor
-                                v-model="form.name_product_pdf"
-                                :editors="editors"
-                                type="classic"
-                            ></vue-ckeditor>
+                            <deferred-classic-editor v-if="showDialog" v-model="form.name_product_pdf" />
                         </div>
                     </div>
                     <template v-if="!is_client">
@@ -931,8 +927,7 @@ import {
 } from "../../../../helpers/functions";
 import WarehousesDetail from "./warehouses.vue";
 
-import ClassicEditor from "@ckeditor/ckeditor5-build-classic";
-import VueCkeditor from "vue-ckeditor5";
+import DeferredClassicEditor from "@components/DeferredClassicEditor.vue";
 import { mapActions, mapState } from "vuex/dist/vuex.mjs";
 import {
     ItemOptionDescription,
@@ -942,6 +937,7 @@ import { checkPermissionEditPrices } from "@mixins/check-permission-edit-prices"
 import HistorySalesForm from "../../../../../../modules/Pos/Resources/assets/js/views/history/sales.vue";
 
 export default {
+    inject: {prepareSalesRate: {default: null}},
     props: [
         "recordItem",
         "showDialog",
@@ -960,7 +956,7 @@ export default {
     components: {
         itemForm,
         WarehousesDetail,
-        "vue-ckeditor": VueCkeditor.component,
+        DeferredClassicEditor,
         LotsGroup,
         HistorySalesForm
     },
@@ -1006,9 +1002,6 @@ export default {
             showDialogLots: false,
             showDialogSelectLots: false,
             lots: [],
-            editors: {
-                classic: ClassicEditor
-            },
             value1: "hello",
             readonly_total: 0,
             itemLastPrice: null,
@@ -1720,6 +1713,7 @@ export default {
             this.total_item = null;
         },
         async clickAddItem() {
+            if (this.prepareSalesRate && !await this.prepareSalesRate()) return false
             if (!resolveSelectableAffectationType(this.form.affectation_igv_type_id, this.affectation_igv_types)) {
                 this.$message.error('Seleccione una afectación de IVA vigente: Gravado o Exento.');
                 return false;

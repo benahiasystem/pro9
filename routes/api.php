@@ -95,7 +95,7 @@ if ($hostname) {
             // Mismo contrato que documents/find y sale-note/find: un registro por id,
             // envuelto en "data", con 404 cuando no existe o no pertenece al vendedor.
             Route::get('quotation/find/{id}', 'Tenant\Api\QuotationController@record');
-            Route::get('purchase/find/{id}', 'Tenant\Api\PurchaseController@record');
+            Route::get('purchase/find/{id}', 'Tenant\Api\PurchaseController@record')->middleware('tenant.access:purchases.purchases_list');
             Route::get('dispatch/find/{id}', 'Tenant\Api\DispatchController@record');
             Route::post('documents/updatedocumentstatus', 'Tenant\Api\DocumentController@updatestatus');
             Route::post('voided', 'Tenant\Api\VoidedController@store');
@@ -108,7 +108,7 @@ if ($hostname) {
             Route::get('dispatches/records', 'Tenant\Api\DispatchController@records');
 
             //liquidacion de compra
-            Route::post('purchase-settlements', 'Tenant\Api\PurchaseSettlementController@store');
+            Route::post('purchase-settlements', 'Tenant\Api\PurchaseSettlementController@store')->middleware('tenant.access:advanced.advanced_purchase_settlements');
 
             //Pedidos
             Route::get('orders', 'Tenant\Api\OrderController@records');
@@ -131,7 +131,8 @@ if ($hostname) {
             Route::get('cash/opening_cash_check/{cash_id}', 'Tenant\Api\CashController@opening_cash_check');
             Route::get('cash/available-restaurant', 'Tenant\Api\CashController@cash_available');
             Route::post('cash/open', 'Tenant\CashController@store');
-            Route::get('cash/close/{cash}', 'Tenant\Api\CashController@close');
+            Route::get('cash/close/{cash}/preview', 'Tenant\Api\CashController@previewClose');
+            Route::post('cash/close/{cash}', 'Tenant\Api\CashController@close');
 
             //Vendeya
             Route::prefix('sellnow')->group(function () {

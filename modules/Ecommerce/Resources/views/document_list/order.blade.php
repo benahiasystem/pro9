@@ -244,10 +244,6 @@
 @endsection
 
 @push('scripts')
-<!-- script src="https://checkout.culqi.com/js/v3"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@7.31.1/dist/sweetalert2.all.min.js"></script>
-<script src="https://momentjs.com/downloads/moment.min.js"></script>
-<script src="https://unpkg.com/axios/dist/axios.min.js"></script -->
 
 
 <script type="text/javascript">

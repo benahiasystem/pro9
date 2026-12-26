@@ -331,7 +331,7 @@ export default {
     methods: {
         ...mapActions(['loadConfiguration', 'clearFormData']),
         getCommonData() {
-            this.$http.post('CommonData', {})
+            this.$http.post('/full_suscription/CommonData', {})
                 .then((response) => {
                     this.$store.commit('setCurrencyTypes', response.data.currency_types)
                     this.$store.commit('setAffectationIgvTypes', response.data.affectation_igv_types)

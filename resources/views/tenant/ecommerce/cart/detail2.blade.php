@@ -99,10 +99,8 @@
             <div class="checkout-methods">
 
                 @guest
-                <a href="{{route('tenant_ecommerce_login')}}" class="btn btn-block btn-sm btn-primary login-link">Pagar
-                    con VISA</a>
+                <a href="{{route('tenant_ecommerce_login')}}" class="btn btn-block btn-sm btn-primary login-link">Iniciar sesión para comprar</a>
                 @else
-                <button class="btn btn-block btn-sm btn-primary" onclick="execCulqi()"> Pagar con VISA </button>
 
                 <form class="btn btn-block btn-sm " action="#" method="post"
                     onsubmit="event.preventDefault(); alert('PayPal no está habilitado para cobros en bolívares.'); return false;">
@@ -209,7 +207,6 @@
 @endsection
 
 @push('scripts')
-<script src="https://checkout.culqi.com/js/v3"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@7.31.1/dist/sweetalert2.all.min.js"></script>
 <script src="https://momentjs.com/downloads/moment.min.js"></script>
 <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
@@ -410,7 +407,7 @@
                     document_external_id: document.data.external_id,
                     orderId: this.order_generated.id,
                     product: 'Compras Ecommerce Facturador Pro',
-                    precio_culqi: this.summary.total,
+                    order_total: this.summary.total,
                     identity_document_type_id: this.formIdentity.identity_document_type_id,
                     number: this.formIdentity.number,
 
@@ -531,118 +528,6 @@
 
 </script>
 
-<script>
-    Culqi.publicKey = 'pk_test_is5j26CmbQPQ6gFX';
-    Culqi.options({
-        installments: true
-    });
-
-    async function askedDocument(order) {
-        app_cart.order_generated = order
-        $('#modal_ask_document').modal('show')
-    }
-
-    function execCulqi() {
-
-        let precio = Math.round((Number($("#total_amount").data('total')) * 100).toFixed(2));
-        if (precio > 0) {
-            Culqi.settings({
-                title: "Productos Ecommerce",
-                currency: 'VES',
-                description: 'Compras Ecommerce Facturador Pro',
-                amount: precio
-            });
-            Culqi.open();
-        }
-    }
-
-    function culqi() {
-        if (Culqi.token) {
-
-            swal({
-                title: "Estamos hablando con su banco",
-                text: `Por favor no cierre esta ventana hasta que el proceso termine.`,
-                focusConfirm: false,
-                onOpen: () => {
-                    Swal.showLoading()
-                }
-            });
-
-            let precio = Math.round((Number($("#total_amount").data('total')) * 100).toFixed(2));
-            let precio_culqi = Number($("#total_amount").data('total')).toFixed(2);
-
-            var url = "/culqi";
-            var token = Culqi.token.id;
-            var email = Culqi.token.email;
-            var installments = Culqi.token.metadata.installments;
-            var data = {
-                producto: 'Compras Ecommerce Facturador Pro',
-                precio: precio,
-                precio_culqi: precio_culqi,
-                token: token,
-                email: email,
-                installments: installments,
-                customer: JSON.stringify(getCustomer()),
-                items: JSON.stringify(getItems())
-            }
-
-            $.ajax({
-                url: "{{route('tenant_ecommerce_culqui')}}",
-                method: 'post',
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                },
-                data: data,
-                dataType: 'JSON',
-                success: function (data) {
-                    if (data.success == true) {
-                        app_cart.clearShoppingCart();
-                        swal({
-                            title: "Gracias por su pago!",
-                            text: "En breve le enviaremos un correo electronico con los detalles de su compra.",
-                            type: "success"
-                        }).then((x) => {
-
-                            askedDocument(data.order);
-                            //window.location = "{{ route('tenant.ecommerce.index') }}";
-                        })
-                    } else {
-                        const message = data.message
-                        swal("Pago No realizado", message, "error");
-                    }
-                },
-                error: function (error_data) {
-                    swal("Pago No realizado", error_data, "error");
-                }
-            });
-
-        } else {
-            console.log(Culqi.error);
-            swal("Pago No realizado", Culqi.error.user_message, "error");
-        }
-    };
-
-    function getCustomer() {
-
-        let user = '{!! json_encode( Auth::user() ) !!}'
-
-        return {
-            "codigo_tipo_documento_identidad": "0",
-            "numero_documento": "0",
-            "apellidos_y_nombres_o_razon_social": user.name,
-            "codigo_pais": "PE",
-            "ubigeo": "150101",
-            "direccion": "",
-            "correo_electronico": user.email,
-            "telefono": ""
-        }
-    }
-
-    function getItems() {
-        return app_cart.records
-    }
-
-</script>
 
 @endpush
 

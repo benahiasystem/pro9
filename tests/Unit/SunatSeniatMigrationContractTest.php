@@ -51,7 +51,12 @@ class SunatSeniatMigrationContractTest extends TestCase
     {
         foreach ($this->exchangeRateViews() as $path) {
             $source = $this->source($path);
-            self::assertStringContainsString('content="Tipo de cambio del día"', $source, $path);
+            if ($path === 'resources/js/views/tenant/quotations/form.vue') {
+                self::assertStringContainsString('Tasa VES por USD', $source, $path);
+                self::assertStringContainsString('id="quotation-exchange-rate" v-model="form.exchange_rate_sale" readonly', $source, $path);
+            } else {
+                self::assertStringContainsString('content="Tipo de cambio del día"', $source, $path);
+            }
             self::assertStringNotContainsString('extraído de SUNAT', $source, $path);
             self::assertStringNotContainsString('extraído del BCV', $source, $path);
         }

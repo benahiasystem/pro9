@@ -220,7 +220,6 @@
                         this.records = response.data.data
                     });
                 this.showButtonAdd = false
-                this.$eventHub.$emit('reloadDataToPay')
 
             },
             clickAddRow() {
@@ -268,6 +267,7 @@
                             this.$message.success(response.data.message);
                             this.getData();
                             // this.initpurchaseTypes()
+                            this.$eventHub.$emit('reloadDataToPay')
                             this.$eventHub.$emit('reloadData')
                             this.showAddButton = true;
                         } else {
@@ -289,6 +289,7 @@
             clickDelete(id) {
                 this.destroy(`/${this.resource}/${id}`).then(() =>{
                         this.getData()
+                        this.$eventHub.$emit('reloadDataToPay')
                         this.$eventHub.$emit('reloadData')
                     }
                 )

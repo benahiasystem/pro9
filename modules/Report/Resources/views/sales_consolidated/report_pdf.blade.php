@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta http-equiv="Content-Type" content="application/pdf; charset=utf-8" />
         <meta http-equiv="X-UA-Compatible" content="ie=edge">
-        <title>Consolidado de items</title>
+        <title>Consolidado de ventas por producto</title>
         <style>
             html {
                 font-family: sans-serif;
@@ -49,11 +49,17 @@
                 color: white;
                 text-align: center;
             }
+            @page { size: A4 landscape; margin: 18pt; }
+            .sales-report { table-layout: fixed; font-size: 9px; }
+            .sales-report th, .sales-report .celda { padding: 4px 2px; overflow-wrap: break-word; }
+            .sales-report th:first-child { width: 2%; }
+            .sales-total { font-weight: bold; background: #e3eff9; }
+            .sales-report th:last-child { white-space: nowrap; }
         </style>
     </head>
     <body>
         <div>
-            <p align="center" class="title"><strong>Consolidado de items por cliente/vendedor</strong></p>
+            <p align="center" class="title"><strong>Consolidado de ventas por producto</strong></p>
         </div>
         <div style="margin-top:20px; margin-bottom:20px;">
             <table>
@@ -67,57 +73,10 @@
                 </tr>
                 <tr>
                     <td>
-                        <p><strong>Establecimiento: </strong>{{$establishment->address}} - {{$establishment->department->description}} - {{$establishment->district->description}}</p>
+                        <p><strong>Establecimiento: </strong>{{$establishment->address}} - {{$establishment->department->description ?? ''}} - {{$establishment->district->description ?? ''}}</p>
                     </td>
 
-                    @inject('reportService', 'Modules\Report\Services\ReportService')
-                    {{-- @if($params['seller_id'])
-                    <td>
-                        <p><strong>Usuario: </strong>{{$reportService->getUserName($params['seller_id'])}}</p>
-                    </td>
-                    @endif  --}}
-                    @if(isset($params['sellers']))
-                        @php
-                            $sellers = json_decode($params['sellers']);
-                        @endphp
-                        @if(count($sellers) > 0)
-                        <td>
-                            <p><strong>Usuario(s): </strong>
-                            @foreach ($sellers as $seller_id)
-                            - {{$reportService->getUserName($seller_id)}}
-                            @endforeach
-                            </p>
-                        </td>
-                        @endif
-                    @elseif( isset($params['user_type']) && isset($params['user_id']) )
-                        @php
-                            $sellers = \App\CoreFacturalo\Helpers\Template\ReportHelper::getSellersFromRequest( $params['user_type'] , $params['user_id'] );
-                            // user_id   Creador del documento
-                            // seller_id Usuario Asignado
-
-                        @endphp
-                        @if(count($sellers) > 0)
-                            <td>
-                                <p>
-                                    <strong>Usuario(s): </strong>
-                                    {{-- Creador --}}
-                                    @if(isset($sellers['user_id']))
-                                        @foreach ($sellers['user_id'] as $seller) - {{ $seller }} @endforeach
-                                    @endif
-                                    {{-- Asignado --}}
-                                    @if(isset($sellers['seller_id']))
-                                        @foreach ($sellers['seller_id'] as $seller) - {{ $seller }} @endforeach
-                                    @endif
-                                </p>
-                            </td>
-                        @endif
-                    @endif
-
-                    @if($params['person_id'])
-                    <td>
-                        <p><strong>Cliente: </strong>{{$reportService->getPersonName($params['person_id'])}}</p>
-                    </td>
-                    @endif
+                    @include('report::sales_consolidated.filters', ['ticket'=>false])
                 </tr>
             </table>
         </div>

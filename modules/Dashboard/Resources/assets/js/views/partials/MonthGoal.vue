@@ -22,6 +22,8 @@
 import { readOriginal, relativeWidth, originalText } from "../../../../../../../resources/js/helpers/dashboard-originals";
 export default {
   name: "MonthGoal",
+  props: { batchData: { type: Object, default: null } },
+  watch: { batchData: "fetchData" },
   data() {
     return {
       fetchVersion: 0, loading: true, fetchFailed: false,
@@ -122,9 +124,8 @@ export default {
       const version = ++this.fetchVersion; this.loading = true; this.fetchFailed = false;
       for (const key of ["goal", "sales", "percent", "remaining", "projected"]) this[key] = null;
       try {
-        const response = await this.$http.get("/dashboard/month-goal");
+        const data = this.batchData || (await this.$http.get("/dashboard/month-goal")).data;
         if (version !== this.fetchVersion) return;
-        const data = response.data;
         for (const key of ["goal", "sales", "percent", "remaining", "projected"]) this[key] = readOriginal(data, key);
       } catch (_) {
         if (version === this.fetchVersion) this.fetchFailed = true;

@@ -402,7 +402,7 @@ use Modules\Payment\Models\PaymentConfiguration;
 
         public function returnStatusOrder(string $status)
         {
-            // Izipay y Culqi
+            // Izipay
             return match($status) {
                 'venta_exitosa' => SuscriptionOrder::STATUS_PAID,
                 'operacion_denegada' => SuscriptionOrder::STATUS_REJECTED,

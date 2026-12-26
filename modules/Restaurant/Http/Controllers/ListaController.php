@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\Validator;
 use stdClass;
 use Illuminate\Support\Str;
 use App\Http\Controllers\Tenant\EmailController;
-use App\Mail\Tenant\CulqiEmail;
 use Modules\Restaurant\Models\RestaurantConfiguration;
 use Modules\Restaurant\Models\RestaurantNote;
 

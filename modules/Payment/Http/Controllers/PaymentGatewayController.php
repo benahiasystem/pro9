@@ -8,18 +8,15 @@ use App\Support\Venezuela\Localization;
 // ######## FIN MIGRACIÓN MONEDA VENEZUELA ########
 use App\Tenancy\Contracts\CurrentHostname;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use MercadoPago\Payment;
 use MercadoPago\SDK;
 use Modules\Payment\Models\PaymentConfiguration;
-use Modules\Payment\Traits\CulqiTrait;
 use Modules\Payment\Traits\IzipayTrait;
 
 class PaymentGatewayController extends Controller 
 {
-    use CulqiTrait;
     use IzipayTrait;
 
     public function enabledCheckouts(Request $request)
@@ -40,119 +37,6 @@ class PaymentGatewayController extends Controller
             'checkout' => $checkout,
             'is_tenant' => (bool) app(CurrentHostname::class),
         ];
-    }
-
-    //Culqi 
-
-    /**
-     * Crear cargo en Culqi (flujo de checkout)
-     */
-    public function culqiCreateCharge(Request $request)
-    {
-        // ######## INICIO CALCULOS EXACTOS SAB ########
-        \App\Support\Exact\CheckoutAvailability::assertAvailable();
-        // ######## FIN CALCULOS EXACTOS SAB ########
-        $is_tenant = $request->boolean('isTenant', false);
-        $validated = $request->validate([
-            'amount'        => 'required|numeric',
-            'currency_code' => 'required|string',
-            'email'         => 'nullable|email',
-            'source_id'     => 'required|string',
-        ]);
-
-        // ######## INICIO MIGRACIÓN MONEDA VENEZUELA ########
-        if (Localization::isNationalCurrency($validated['currency_code'])) {
-            return response()->json([
-                'success' => false,
-                'paid' => false,
-                'user_message' => 'Culqi no está habilitado para cobros en bolívares.',
-            ], 422);
-        }
-        // ######## FIN MIGRACIÓN MONEDA VENEZUELA ########
-
-        $privateKey = $this->culqiCredentials($is_tenant);
-
-        if (!$privateKey) {
-            return response()->json([
-                'success'      => false,
-                'paid'         => false,
-                'user_message' => 'No se encontraron las credenciales de Culqi configuradas',
-            ], 400);
-        }
-
-        try {
-            $charge = $this->charge(
-                ['private_key' => $privateKey],
-                [
-                    'amount'        => $validated['amount'],
-                    'currency_code' => $validated['currency_code'],
-                    'email'         => $validated['email'] ?? 'admin@gmail.com',
-                    'source_id'     => $validated['source_id'],
-                    'capture'       => true,
-                ]
-            );
-
-            // la respuesta de culqi puede no traer outcome cuando el cargo no se concreta
-            $paid = data_get($charge, 'outcome.type') === 'venta_exitosa';
-
-            return response()->json([
-                'success' => true,
-                'result' => $charge,
-                'pending' => data_get($charge, 'status') === 'pending',
-                'paid'    => $paid,
-            ]);
-
-        } catch (\Culqi\Error\UnhandledError $e) {
-            // dd($e);
-            $error = json_decode($e->getMessage());
-            Log::error('Culqi charge error', ['body' => $e->getMessage()]);
-
-            return response()->json([
-                'success'          => false,
-                'paid'             => false,
-                'merchant_message' => $error->merchant_message ?? 'Error al procesar el cobro',
-                'user_message'     => $error->user_message     ?? 'La compra no pudo ser procesada',
-                'result' => $error
-            ], 400);
-
-        } catch (\Culqi\Error\CulqiException $e) {
-            Log::error('Culqi exception', ['message' => $e->getMessage()]);
-
-            return response()->json([
-                'success'      => false,
-                'paid'         => false,
-                'user_message' => $e->getMessage(),
-            ], 400);
-        }
-    }
-
-    public function culqiRecord(Request $request)
-    {
-        $is_tenant = $request->boolean('isTenant', false);
-
-        $configuration = $is_tenant
-            ? PaymentConfiguration::select('publickey_culqi')->first()
-            : Configuration::select('token_public_culqui')->first();
-
-        return [
-            'publickey_culqi' => $is_tenant
-                ? optional($configuration)->publickey_culqi
-                : optional($configuration)->token_public_culqui,
-        ];
-    }
-
-    /**
-     * Private key de culqi
-     *
-     * @return string|null null cuando no hay credenciales configuradas
-     */
-    private function culqiCredentials(bool $is_tenant = false)
-    {
-        if ($is_tenant) {
-            return optional(PaymentConfiguration::select('privatekey_culqi')->first())->privatekey_culqi;
-        }
-
-        return optional(Configuration::select('token_private_culqui')->first())->token_private_culqui;
     }
 
 

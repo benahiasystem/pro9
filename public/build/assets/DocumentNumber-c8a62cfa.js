@@ -1,0 +1,1 @@
+import{n as e}from"./_plugin-vue2_normalizer-2bbd088e.js";const c={};var _=function(){var n=this,t=n._self._c;return t("button",{staticClass:"document-number",attrs:{type:"button"},on:{click:function(a){return n.$emit("click")}}},[n._t("default")],2)},r=[],s=e(c,_,r,!1,null,"bac4c072",null,null);const l=s.exports;export{l as D};

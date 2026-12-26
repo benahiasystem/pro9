@@ -26,7 +26,7 @@
                         <th>Nombre</th>
                         <th>Descripción</th>
                         <th v-if="typeUser != 'seller'" class="text-end">P.Unitario (Compra)</th>
-                        <th class="text-end">Acciones</th>
+                        <th v-if="typeUser === 'admin'" class="text-end">Acciones</th>
                     </tr>
                     <tr slot-scope="{ index, row }" >
                         <!-- <td>{{ index }}</td> -->
@@ -35,7 +35,7 @@
                         <td>{{ row.name }}</td>
                         <td>{{ row.description }}</td>
                         <td v-if="typeUser != 'seller'" class="text-end">{{ displayUnitPrice(row, 'purchase_unit_price') }}</td>
-                        <td class="text-end">
+                        <td v-if="typeUser === 'admin'" class="text-end">
                             <template v-if="typeUser === 'admin'">
                                 <button type="button" class="btn btn-xs btn-info btn-shad me-1" title="Editar" @click.prevent="clickCreate(row.id)">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-edit"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" /><path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415" /><path d="M16 5l3 3" /></svg>
@@ -75,7 +75,16 @@
     import {deletable} from '@mixins/deletable'
 
     export default {
-        props:['typeUser'],
+        props: {
+            typeUser: String,
+            openForm: Boolean,
+            initialId: Number,
+        },
+        mounted() {
+            if (this.openForm && this.typeUser === 'admin') {
+                this.clickCreate(this.initialId)
+            }
+        },
         mixins: [deletable],
         components: {ItemsForm, DataTable},
         data() {

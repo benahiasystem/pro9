@@ -168,65 +168,68 @@
                     </div>
                     <!-- Botones de accion -->
 
-                        <div class="col-lg-7 col-md-7 col-md-7 col-sm-12" style="margin-top:29px">
-                            <el-button class="submit me-2" type="primary" @click.prevent="getRecordsByFilter" :loading="loading_submit" icon="el-icon-search" >Buscar</el-button>
-
-                            <template v-if="records.length>0">
-
-                                <el-button class="submit me-2" type="success" @click.prevent="clickDownload('excel')"><i class="fa fa-file-excel" ></i>  Exportal Excel</el-button>
-                                <el-button class="submit me-2" type="danger"  icon="el-icon-tickets" @click.prevent="clickDownload('pdf')" >Exportar PDF</el-button>
-
-                                <template v-if="resource == 'reports/sales-consolidated'">
-                                    <el-button class="submit" type="success"  icon="el-icon-search" @click.prevent="clickTotalByItem()" >Ver totales por producto</el-button>
-                                </template>
-
-                            </template>
-
-                        </div>
-
-                </div>
-                <div class="row mt-1 mb-4">
-
+                    <div class="col-12 mt-3 d-flex flex-wrap align-items-center gap-2">
+                        <el-button type="primary" @click.prevent="getRecordsByFilter" :loading="loading_submit" icon="el-icon-search">Buscar</el-button>
+                        <span v-if="appliedQuery && hasUnappliedFilters">Pulsa Buscar para aplicar los cambios.</span>
+                    </div>
                 </div>
             </div>
-
-
-            <div class="col-md-12" v-if="records.length>0">
-                <div class="scroll-shadow shadow-left" v-show="showLeftShadow"></div>
-                <div class="scroll-shadow shadow-right" v-show="showRightShadow"></div>
-                <div class="table-responsive" ref="scrollContainer">
-                    <table class="table">
-                        <thead>
-                        <slot name="heading"></slot>
-                        </thead>
-                        <tbody>
-                            <slot v-for="(row, index) in records" :row="row" :index="customIndex(index)"></slot>
-                        </tbody>
-                        <tfoot v-if="resource == 'reports/order-notes-consolidated' || resource == 'reports/sales-consolidated'">
-                            <tr>
-                                <td colspan="5"></td>
-                                <td class="text-center"><strong>Total de esta página</strong></td>
-                                <td class="text-center">{{totals}}</td>
-                                <td class="text-center">{{totals_sale}}</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                    <div>
-                        <el-pagination
-                                @current-change="getRecords"
-                                layout="total, prev, pager, next"
-                                :total="pagination.total"
-                                :current-page.sync="pagination.current_page"
-                                :page-size="pagination.per_page">
-                        </el-pagination>
+            <div class="col-12 mt-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <el-radio-group size="small" :value="view" @input="changeView" :disabled="loading_submit || !!appliedQuery && hasUnappliedFilters" aria-label="Vista del reporte">
+                        <el-radio-button label="products">Consolidado por producto</el-radio-button>
+                        <el-radio-button label="detail">Detalle de ventas</el-radio-button>
+                    </el-radio-group>
+                    <div v-if="records.length && !loading_submit && !hasUnappliedFilters" class="d-flex flex-wrap gap-2">
+                        <el-button size="small" type="success" icon="fa fa-file-excel" @click.prevent="clickDownload('excel')">Excel</el-button>
+                        <el-button size="small" type="danger" icon="fa fa-file-pdf" @click.prevent="clickDownload('pdf')">PDF A4</el-button>
+                        <template v-if="isProducts">
+                            <el-button size="small" @click.prevent="clickDownload('ticket')">Ticket 58 mm</el-button>
+                            <el-button size="small" @click.prevent="clickDownload('ticket80')">Ticket 80 mm</el-button>
+                            <el-button size="small" @click.prevent="clickTotalByItem">Revisar para entrega</el-button>
+                        </template>
                     </div>
+                </div>
+                <div v-if="period && !loading_submit" class="mt-3">
+                    <div class="row g-2" aria-label="Indicadores del período">
+                        <div class="col-12 col-sm-6 col-xl-3" v-for="(label, key) in indicators" :key="key">
+                            <div class="border rounded p-3 h-100">
+                                <div class="text-muted">{{ label }}</div>
+                                <strong class="h5 mb-0">{{ key === 'product_count' ? period.product_count : 'Bs. ' + money(period.display[key]) }}</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <p v-if="!records.length" class="mt-3">No se encontraron ventas para la consulta.</p>
+                </div>
+                <div v-if="records.length && !loading_submit" class="mt-3">
+                    <small class="text-muted">Importes en bolívares (Bs.), salvo la columna de moneda original.</small>
+                    <div class="table-responsive" :key="view">
+                        <table class="table table-hover sales-table">
+                            <thead><slot name="heading" :products="isProducts"></slot></thead>
+                            <tbody>
+                                <slot v-for="row in records" :row="row" :products="isProducts"></slot>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                        <span>Total de esta página <strong>Bs. {{ money(totals_sale) }}</strong>
+                            <span v-if="pageQuantity !== null"> · Cantidad neta {{ pageQuantity }}</span>
+                        </span>
+                        <el-pagination @current-change="getRecords" layout="total, prev, pager, next"
+                            :total="pagination.total" :current-page="pagination.current_page" :page-size="pagination.per_page" />
+                    </div>
+                    <small v-if="isProducts" class="d-block mt-2 text-muted">
+                        El precio promedio divide la venta neta sin IVA entre la cantidad neta. La participación usa el total de ventas del período.
+                        El guion indica que el divisor es cero.
+                    </small>
+                    <small class="d-block text-muted">Los otros ajustes incluyen impuestos distintos del IVA y descuentan los anticipos aplicados.</small>
                 </div>
             </div>
         </div>
 
         <totals-by-item-form
             :showDialog.sync="showDialog"
-            :parameters="getQueryParameters()"
+            :parameters="appliedQuery"
             :resource="'reports/sales-consolidated'"
         ></totals-by-item-form>
     </div>
@@ -249,6 +252,9 @@ export default {
         },
         data () {
             return {
+                view: 'products',
+                period: null,
+                indicators: {product_count: 'Productos distintos', net_sale: 'Venta neta sin IVA', iva: 'IVA', total_sale: 'Total de ventas'},
                 showDialog: false,
                 loading_submit:false,
                 persons: [],
@@ -265,11 +271,11 @@ export default {
                 pagination: {},
                 search: {},
                 totals_sale: "0",
-                reportSummary: null,
-                totals: "0",
+                pageQuantity: null,
                 establishment: null,
                 establishment_id: null,
-                parameters: null,
+                appliedQuery: '',
+                requestId: 0,
                 form: {
                     user_type: null,
                     user_id: [],
@@ -280,17 +286,23 @@ export default {
                         return this.form.date_start > time
                     }
                 },
-                showLeftShadow: false,
-                showRightShadow: false,
+
             }
         },
         computed: {
+            isProducts() {
+                return this.view === 'products'
+            },
+            hasUnappliedFilters() {
+                return this.appliedQuery !== this.getQueryParameters()
+            },
         },
         created() {
             this.initForm()
-            this.$eventHub.$on('reloadData', () => {
-                this.getRecords()
-            })
+            this.$eventHub.$on('reloadData', this.getRecordsByFilter)
+        },
+        beforeDestroy() {
+            this.$eventHub.$off('reloadData', this.getRecordsByFilter)
         },
         async mounted () {
 
@@ -310,33 +322,21 @@ export default {
                 });
 
 
-            // await this.getRecords()
-            await this.filterPersons()
-            // await this.getTotals()
+            this.filterPersons()
             this.form.type_person = 'customers'
-
-            this.$nextTick(() => {
-                const el = this.$refs.scrollContainer;
-                if (el) {
-                    el.addEventListener('scroll', this.checkScrollShadows);
-                    this.checkScrollShadows();
-                }
-            });
-
         },
         methods: {
-            checkScrollShadows() {
-                const el = this.$refs.scrollContainer;
-                if (!el) return;
-
-                const scrollLeft = el.scrollLeft;
-                const scrollRight = el.scrollWidth - el.clientWidth - scrollLeft;
-
-                this.showLeftShadow = scrollLeft > 1;
-                this.showRightShadow = scrollRight > 1;
+            money(value) {
+                const [whole, fraction = ''] = String(value).split('.')
+                return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + fraction.padEnd(2, '0')
+            },
+            changeView(view) {
+                if (this.loading_submit || view === this.view || (this.appliedQuery && this.hasUnappliedFilters)) return
+                this.view = view
+                if (this.appliedQuery) return this.getRecords(1)
             },
             clickTotalByItem(){
-                this.showDialog = true
+                if (!this.hasUnappliedFilters && !this.loading_submit) this.showDialog = true
             },
             changeDisabledDates() {
                 if (this.form.date_end < this.form.date_start) {
@@ -350,7 +350,6 @@ export default {
                 // this.records = []
             },
             changeSellers(){
-                this.form.person_id = null
                 this.$eventHub.$emit('changeFilterColumn', 'seller')
                 // this.records = []
             },
@@ -381,6 +380,9 @@ export default {
                 this.persons = this.all_persons
             },
             async clickDownload(type) {
+                if (this.hasUnappliedFilters || this.loading_submit) return
+                const route = this.isProducts ? type + '-totals' : type
+                const mode = this.isProducts ? 'Consolidado' : 'Detalle'
                 const mimeTypes = {
                     excel: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     pdf: 'application/pdf',
@@ -392,7 +394,7 @@ export default {
 
                 try {
                     const response = await this.$http.get(
-                        `/${this.resource}/${type}/?${this.getQueryParameters()}`,
+                        `/${this.resource}/${route}?${this.appliedQuery}`,
                         { responseType: 'blob' }
                     );
 
@@ -407,10 +409,10 @@ export default {
 
                     const blob = new Blob([response.data], { type: mimeTypes[type] || response.data.type });
                     const url = window.URL.createObjectURL(blob);
-                    const extension = extensions[type] || 'bin';
+                    const extension = extensions[type] || 'pdf';
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = `Reporte_Consolidado_Items_${Date.now()}.${extension}`;
+                    a.download = `${mode}_de_ventas_por_producto_${Date.now()}.${extension}`;
                     document.body.appendChild(a);
                     a.click();
                     a.remove();
@@ -425,6 +427,8 @@ export default {
                 this.form = {
                     person_id: null,
                     document_type_id: [],
+                    series: null,
+                    establishment_id: null,
                     date_range_type_id: 'date_of_issue',
                     order_state_type_id: 'all_states',
                     type_person:null,
@@ -436,62 +440,43 @@ export default {
                 }
 
             },
-            customIndex(index) {
-                return (this.pagination.per_page * (this.pagination.current_page - 1)) + index + 1
+            getRecordsByFilter() {
+                this.appliedQuery = this.getQueryParameters()
+                return this.getRecords(1)
             },
-            async getRecordsByFilter(){
-
-                // if(!this.form.person_id &&  !this.form.seller_id){
-                //     return this.$message.error('Debe seleccionar un cliente o vendedor')
-                // }
-
-                this.records= []
-                this.loading_submit = await true
-                await this.getRecords()
-                await this.getTotals()
-                this.loading_submit = await false
-
-            },
-            getTotals(){
-                // ######## INICIO CALCULOS EXACTOS SAB ########
-                this.totals = this.reportSummary?.quantity ?? '0';
-                this.totals_sale = this.reportSummary?.total_sale ?? '0';
-                // ######## FIN CALCULOS EXACTOS SAB ########
-            },
-            getRecords() {
-
-                return this.$http
-                    .get(`/${this.resource}/records?${this.getQueryParameters()}`)
-                    .then((response) => {
-                        this.records = response.data.data
-                        this.reportSummary = response.data.summary
-                        this.getTotals()
-                        this.pagination = response.data.meta
-                        this.pagination.per_page = parseInt(response.data.meta.per_page)
-                    })
-                    .finally(()=>{
-                        this.loading_submit = false
-
-                    });
-
-
+            async getRecords(page = this.pagination.current_page || 1) {
+                if (!this.appliedQuery) return this.getRecordsByFilter()
+                const id = ++this.requestId
+                this.loading_submit = true
+                try {
+                    const {data} = await this.$http.get(`/${this.resource}/records?${this.appliedQuery}&view=${this.view}&page=${page}`)
+                    if (id !== this.requestId) return
+                    this.records = data.data
+                    this.period = data.period
+                    this.totals_sale = data.page_total
+                    this.pageQuantity = data.summary && !data.summary.mixed_units ? data.summary.quantity : null
+                    this.pagination = data.meta
+                } catch (error) {
+                    if (id !== this.requestId) return
+                    this.records = []
+                    this.pagination = {}
+                    this.period = null
+                    this.$message.error(error.response?.data?.message || 'No se pudo consultar el consolidado.')
+                } finally {
+                    if (id === this.requestId) this.loading_submit = false
+                }
             },
             getQueryParameters() {
-
-                let parameters = queryString.stringify({
-                    page: this.pagination.current_page,
-                    limit: this.limit,
-                    ...this.form
+                const {sellers, user_id, user_type, document_type_id, ...filters} = this.form
+                return queryString.stringify({
+                    ...filters,
+                    user_type: user_type || 'VENDEDOR',
+                    user_id: JSON.stringify(user_id.length ? user_id : sellers),
+                    document_type_id: JSON.stringify(document_type_id),
                 })
-                delete(parameters.user_id)
-
-                return `${parameters}&user_id=${JSON.stringify(this.form.user_id)}&document_type_id=${JSON.stringify(this.form.document_type_id)}`
-                return `${parameters}&sellers=${JSON.stringify(this.form.sellers)}&document_type_id=${JSON.stringify(this.form.document_type_id)}`
-
             },
 
             ChangedSalesnote(){
-                this.form.person_id = null
                 this.form.user_id = [];
                 this.$eventHub.$emit('changeFilterColumn', 'seller')
             },

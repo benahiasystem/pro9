@@ -38,7 +38,7 @@
     "file": "app/Models/Tenant/SaleNote.php",
     "class": "App\\Models\\Tenant\\SaleNote",
     "column": "exchange_rate_sale",
-    "source_sha256": "e890ae5cd4e7f1ef196a84581c53fb545e5723535157f2201f8f8b3553556db6",
+    "source_sha256": "0bbdcf19571f7521525398d46e6c6ad3b47f5468f9c5aad976447ccc666fdce1",
     "table": "sale_notes"
   },
   {

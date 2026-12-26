@@ -1,0 +1,4 @@
+interface:
+  display_name: "Impresión del POS de SAB"
+  short_description: "Tickets PDF, firma de QZ Tray y perfiles de impresión"
+  default_prompt: "Usa $mantener-impresion-pos-sab para revisar la impresión de tickets del POS con QZ Tray."

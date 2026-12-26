@@ -10,13 +10,10 @@ use App\Support\Venezuela\Localization;
 // ######## FIN MIGRACIÓN MONEDA VENEZUELA ########
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Log;
-use Modules\Payment\Traits\CulqiTrait;
 use Modules\Payment\Traits\IzipayTrait;
 
 class PaymentOrderPublicController extends Controller
 {
-    use CulqiTrait;
     use IzipayTrait;
 
     public function show(string $uuid)
@@ -67,104 +64,16 @@ class PaymentOrderPublicController extends Controller
         }
         // ######## FIN MIGRACIÓN MONEDA VENEZUELA ########
 
-        $config = Configuration::select('enabled_culqi', 'enabled_izipay')->first();
+        $config = Configuration::select('enabled_izipay')->first();
 
         $checkout = null;
         if ($config && $config->enabled_izipay) {
             $checkout = 'izipay';
-        } elseif ($config && $config->enabled_culqi) {
-            $checkout = 'culqi';
         }
 
         return [
             'checkout' => $checkout,
         ];
-    }
-
-    public function culqiRecord(string $uuid)
-    {
-        $this->resolveOrder($uuid);
-
-        $config = Configuration::select('token_public_culqui')->first();
-
-        return [
-            'publickey_culqi' => $config->token_public_culqui ?? null,
-        ];
-    }
-
-    public function culqiCharge(string $uuid, Request $request)
-    {
-        // ######## INICIO CALCULOS EXACTOS SAB ########
-        \App\Support\Exact\CheckoutAvailability::assertAvailable();
-        // ######## FIN CALCULOS EXACTOS SAB ########
-        $order = $this->resolveOrder($uuid);
-        $this->ensureNotPaid($order);
-
-        $validated = $request->validate([
-            'amount' => 'required|numeric',
-            'currency_code' => 'required|string',
-            'email' => 'nullable|email',
-            'source_id' => 'required|string',
-        ]);
-
-        // ######## INICIO MIGRACIÓN MONEDA VENEZUELA ########
-        if (Localization::isNationalCurrency($validated['currency_code'])) {
-            return response()->json([
-                'success' => false,
-                'paid' => false,
-                'user_message' => 'Culqi no está habilitado para cobros en bolívares.',
-            ], 422);
-        }
-        // ######## FIN MIGRACIÓN MONEDA VENEZUELA ########
-
-        $privateKey = optional(Configuration::select('token_private_culqui')->first())->token_private_culqui;
-
-        try {
-            $charge = $this->charge(
-                ['private_key' => $privateKey],
-                [
-                    'amount' => $validated['amount'],
-                    'currency_code' => $validated['currency_code'],
-                    'email' => $validated['email'] ?? optional($order->client)->email,
-                    'source_id' => $validated['source_id'],
-                    'capture' => true,
-                ]
-            );
-
-            $paid = $charge && $charge->outcome->type === 'venta_exitosa';
-
-            if ($paid) {
-                $this->markOrderAsPaid($order);
-            }
-
-            return response()->json([
-                'success' => true,
-                'paid' => $paid,
-                'result' => $charge,
-                'redirect' => $paid ? route('payment.public.success', ['uuid' => $order->uuid]) : null,
-            ]);
-
-        } catch (\Culqi\Error\UnhandledError $e) {
-            $error = json_decode($e->getMessage());
-            Log::error('Public payment culqi charge error', ['body' => $e->getMessage()]);
-
-            return response()->json([
-                'success' => false,
-                'paid' => false,
-                'merchant_message' => $error->merchant_message ?? 'Error al procesar el cobro',
-                'user_message' => $error->user_message ?? 'La compra no pudo ser procesada',
-                'result' => $error,
-            ], 400);
-
-        } catch (\Culqi\Error\CulqiException $e) {
-            Log::error('Public payment culqi exception', ['message' => $e->getMessage()]);
-
-            return response()->json([
-                'success' => false,
-                'paid' => false,
-                'user_message' => $e->getMessage(),
-            ], 400);
-        }
     }
 
     public function izipayRecord(string $uuid)

@@ -6,6 +6,15 @@ export function isValidPosRate(value) {
 }
 
 export function restorePosDraftRate(draft, currentRate) {
+    // Only a cart with products owns a rate. An empty draft needs a fresh preview.
+    if (draft.items?.length === 0) {
+        draft.exchange_rate_sale = null
+        delete draft.sales_rate_claim_id
+        delete draft._salesRateDate
+        delete draft.exchange_rate_source
+        delete draft.exchange_rate_date
+        return draft
+    }
     if (!isValidPosRate(draft.exchange_rate_sale) && isValidPosRate(currentRate)) {
         draft.exchange_rate_sale = currentRate
     }

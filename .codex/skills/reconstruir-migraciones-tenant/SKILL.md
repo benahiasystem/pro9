@@ -16,7 +16,7 @@ Aplicar [cálculos exactos](../mantener-calculos-exactos-sab/SKILL.md). Para ins
 
 - El consolidado define instalaciones nuevas; este flujo no convierte tenants existentes. No copiar bases reales, reconciliar tablas de migraciones ni crear comandos de conversión o backfills.
 - Se retiran los scripts `generate_tenant_migrations.php`, `generate_tenant_seed_data.php`, `validate_tenant_migrations.php` y `validate_tenant_seeders.php`: dependían de una base fuente o de reproducir migraciones históricas. La verificación vigente es `FiscalEmissionSchemaTest` sobre bases temporales creadas desde el consolidado.
-- Mantener una migración por tabla. Crear todas las tablas antes de agregar las claves en `2026_08_17_000999_add_tenant_foreign_keys.php`; su `down()` debe retirarlas en orden inverso.
+- En el consolidado base, mantener una migración por tabla. Crear todas las tablas de ese tramo antes de agregar las claves en `2026_08_17_000999_add_tenant_foreign_keys.php`; su `down()` debe retirarlas en orden inverso.
 - Laravel administra `migrations`; no incluirla como tabla de aplicación.
 - Cada tabla debe declarar directamente sus columnas, tipos, nullability, defaults, índices, motor, charset, collation y comentarios vigentes. No crear campos retirados para eliminarlos después.
 - `transfer_account_payments.currency_type_id` es nullable y referencia `cat_currency_types`: conserva la moneda del destino en traslados nuevos, sin completar datos históricos ni modificar tenants existentes.
@@ -24,6 +24,19 @@ Aplicar [cálculos exactos](../mantener-calculos-exactos-sab/SKILL.md). Para ins
 - Mantener un inventario de columnas junto al DDL. No usar contadores `AUTO_INCREMENT` extraídos de datos de prueba como estado inicial.
 - Los parámetros de empresa y facturas incluyen modalidad y ambiente obligatorios según `mantener-modalidad-emision-fiscal-sab`.
 - Conservar estructuras vigentes de ecommerce, variaciones, inventario y preferencias aunque su creación haya estado antes en una migración incremental. `items.parent_item_id` tiene índice y FK autorreferenciada con borrado restringido.
+
+## Orden posterior al consolidado
+
+`000999` cierra las claves del tramo base. Conservar a continuación el orden que comprueba [TenantMigrationOrderContractTest](../../../tests/Unit/TenantMigrationOrderContractTest.php) en [migraciones tenant](../../../database/migrations/tenant).
+
+1. `2026_11_19_120000_remove_legacy_nrus.php`
+2. `2026_12_04_120000_add_benahiacontable_enabled_to_configurations.php`
+3. `2026_12_04_120100_add_issuer_rif_to_sale_notes.php`
+4. `2026_12_24_120000_add_cash_reconciliation.php` añade origen, responsable y motivo en `cash` y conteo y diferencia en `cash_currency_balances`. Conservar los históricos sin [arqueo](../mantener-arqueo-caja-sab/SKILL.md).
+5. `2026_12_24_130000_create_sale_note_change_lines.php` crea los [desembolsos de vuelto](../migrar-venezuela-moneda/SKILL.md#vuelto-de-notas-de-venta) con claves propias a nota, cobro, método y moneda. Sólo el borrado del cobro aplica cascada.
+6. `2026_12_24_140000_add_sales_exchange_rates.php` incorpora configuración, permiso de tasa temporal, historial `sales_exchange_rates` y reservas `sales_rate_claims` con FK restrictiva al historial. Conservar los identificadores únicos de reserva en los documentos afectados según el [contrato de tasas](../migrar-venezuela-moneda/SKILL.md#tasa-de-venta-por-empresa).
+
+Estas excepciones tienen su propio `down()`. Verificar en una base temporal la retirada en orden inverso, incluidas las reservas antes del historial. Evitar duplicar las columnas o claves en las creadoras base. Si cambia la secuencia, actualizar la prueba de orden junto con este contrato. La prueba de orden por sí sola no acredita la instalación ni el rollback.
 
 ## Datos iniciales
 
@@ -119,7 +132,7 @@ Aplicar [contrato ISLR](../mantener-retenciones-islr-recibidas-sab/SKILL.md): 00
 
 ## Trazabilidad de notas (13/10/2026)
 
-Inventario vigente:346 tablas de aplicación/347 migraciones tenant. 000318 incorpora partida original restrictiva e inventory_quantity;000323 incorpora UUID/hash/snapshot y unicidad documental;000340 crea devoluciones y000341 ajustes relacionados;000342 crea dispatch_emissions. Dispatches incorpora creation_key UUID nullable único, creation_hash y hka_data JSON. Claves de emisión/orden/ambiente en000999, con retirada inversa. Importes y cantidades DECIMAL(30,12), fracciones en calculation_snapshot y tasas DECIMAL(18,8); claves UUID únicas y FKs factura/nota/cobro/actor/ajuste en000999, con retirada inversa. Se extiende el consolidado para instalaciones nuevas: sin backfill, conversión ni reconstrucción de tenants reales. BBC recibió únicamente la ampliación aditiva expresamente autorizada para [pruebas de órdenes](../../../informes/ordenes_entrega_hka.md), sin reset. Verificar creación, semillas, índices, FKs, rollback y repetición en PostgreSQL temporal junto con `TenantMigrationDataSeederTest` y [contrato de notas](../../../informes/notas_credito_debito_hka.md).
+El inventario histórico del 13/10/2026 registraba 346 tablas de aplicación y 347 migraciones tenant. 000318 incorpora partida original restrictiva e inventory_quantity;000323 incorpora UUID/hash/snapshot y unicidad documental;000340 crea devoluciones y000341 ajustes relacionados;000342 crea dispatch_emissions. Dispatches incorpora creation_key UUID nullable único, creation_hash y hka_data JSON. Claves de emisión/orden/ambiente en000999, con retirada inversa. Importes y cantidades DECIMAL(30,12), fracciones en calculation_snapshot y tasas DECIMAL(18,8); claves UUID únicas y FKs factura/nota/cobro/actor/ajuste en000999, con retirada inversa. Se extiende el consolidado para instalaciones nuevas: sin backfill, conversión ni reconstrucción de tenants reales. BBC recibió únicamente la ampliación aditiva expresamente autorizada para pruebas de [órdenes de entrega](../mantener-ordenes-entrega-sab/SKILL.md), sin reset. Verificar creación, semillas, índices, FKs, rollback y repetición en PostgreSQL temporal junto con `TenantMigrationDataSeederTest` y [contrato de notas](../emitir-facturas-notas-hka/SKILL.md).
 
 
 ## Clasificación inicial de cobros — 26/10/2026

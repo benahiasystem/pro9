@@ -19,6 +19,7 @@ function load(file) {
         configFile: false, babelrc: false, plugins: ['@babel/plugin-transform-modules-commonjs']
     }).code, {
         exports, Uint8Array,
+        document: { querySelector: () => null },
         window: { open: () => assert.fail('Unexpected dispatch window') },
         require: name => {
             if (name.includes('vuex')) return { mapActions: () => ({}), mapState: () => ({}) };

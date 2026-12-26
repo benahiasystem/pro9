@@ -84,7 +84,7 @@
                                         <el-dropdown-item divided />
 
                                         <el-dropdown-item
-                                            v-if="!row.has_purchase_orders"
+                                            v-if="canGenerateTarget && !row.has_purchase_orders"
                                             command="generate"
                                         >
                                             Generar OC
@@ -173,7 +173,9 @@ export default {
     // mixins: [deletable],
     components: { DocumentNumber, DataTable, PurchaseQuotationOptions, PurchaseQuotationDetailDrawer },
     data() {
+        const levels = document.querySelector('meta[name="sab-levels"]')?.content.split(' ') || []
         return {
+            canGenerateTarget: levels.includes('purchases_orders'),
             resource: "purchase-quotations",
             recordId: null,
             showDialogOptions: false,

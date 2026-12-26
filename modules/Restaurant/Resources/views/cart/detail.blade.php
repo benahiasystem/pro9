@@ -186,8 +186,6 @@
             <div class="checkout-methods text-center">
 
                 @guest('ecommerce')
-                <a href="{{route('tenant_ecommerce_login')}}" class="btn btn-block btn-sm btn-primary login-link culqi" @click="saveFormToLocalStorage()">Pagar
-                    con VISA</a>
                 <a href="{{route('tenant_ecommerce_login')}}" class="btn btn-block btn-sm btn-primary login-link" @click="saveFormToLocalStorage()">Pagar
                     con EFECTIVO</a>
                 <a style="margin-left:15%" href="{{route('tenant_ecommerce_login')}}"
@@ -196,7 +194,6 @@
                 </a>
 
                 @elseauth('ecommerce')
-                <button class="btn btn-block btn-sm btn-primary culqi" onclick="execCulqi()"> Pagar con VISA </button>
 
                 <button @click="payment_cash.clicked = !payment_cash.clicked" class="btn btn-block btn-sm btn-primary">
                     Pagar con EFECTIVO </button>
@@ -431,11 +428,11 @@
                 this.refreshSetDataCustomer()
 
                 let precio = Math.round(Number(this.summary.total) * 100).toFixed(2);
-                let precio_culqi = Number(this.summary.total)
+                let order_total = Number(this.summary.total)
                 return {
                     producto: 'Compras Ecommerce Facturador Pro',
                     precio: precio,
-                    precio_culqi: precio_culqi,
+                    order_total: order_total,
                     customer: this.form_document.datos_del_cliente_o_receptor,
                     items: this.records,
                     purchase: await this.getDocument()
@@ -790,127 +787,6 @@
 </script>
 
 <script>
-    Culqi.publicKey = {!! json_encode($configuration->token_public_culqui ) !!};
-    if(!Culqi.publicKey)
-    {
-      $('.culqi').hide()
-    }
-    Culqi.options({
-        installments: true
-    });
-
-    async function askedDocument(order) {
-        app_cart.order_generated = order
-        $('#modal_ask_document').modal('show')
-    }
-
-    async function execCulqi() {
-
-        let precio = Math.round((Number($("#total_amount").data('total')) * 100).toFixed(2));
-        if (precio > 0) {
-            Culqi.settings({
-                title: "Productos Ecommerce",
-                currency: 'VES',
-                description: 'Compras Ecommerce Facturador Pro',
-                amount: precio
-            });
-            Culqi.open();
-        }
-    }
-
-
-    async function culqi() {
-        if (Culqi.token) {
-
-            swal({
-                title: "Estamos hablando con su banco",
-                text: `Por favor no cierre esta ventana hasta que el proceso termine.`,
-                focusConfirm: false,
-                onOpen: () => {
-                    Swal.showLoading()
-                }
-            });
-
-            let precio = Math.round((Number($("#total_amount").data('total')).toFixed(2) * 100));
-            let precio_culqi = Number($("#total_amount").data('total')).toFixed(2);
-
-            var url = "/culqi";
-            var token = Culqi.token.id;
-            var email = Culqi.token.email;
-            var installments = Culqi.token.metadata.installments;
-
-            const formpayment = await app_cart.getFormPaymentCash()
-
-            var data = {
-                producto: 'Compras Ecommerce Facturador Pro',
-                precio: precio,
-                precio_culqi: precio_culqi,
-                token: token,
-                email: email,
-                installments: installments,
-                customer: JSON.stringify(formpayment.customer),
-                items: JSON.stringify(getItems()),
-                purchase: JSON.stringify(formpayment.purchase),
-
-            }
-
-            $.ajax({
-              url: "{{route('tenant_ecommerce_culqui')}}",
-              method: 'post',
-              headers: {
-                  'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-              },
-              data: data,
-              dataType: 'JSON',
-              success: function (data) {
-                if (data.success == true) {
-                  app_cart.saveContactDataUser();
-                  app_cart.clearShoppingCart();
-                  swal({
-                    title: "Gracias por su pago!",
-                    text: "En breve le enviaremos un correo electronico con los detalles de su compra.",
-                    type: "success"
-                  }).then((x) => {
-                    askedDocument(data.order);
-                  })
-                } else {
-                  const message = data.message
-                  swal("Pago No realizado", message, "error");
-                }
-              },
-              error: function (error_data) {
-                console.log(error_data)
-                if (error_data.status === 422) {
-                    app_cart.errors = JSON.parse( error_data.responseText);
-                }
-                swal("Pago No realizado", 'Faltan completar campos', "error");
-              }
-            });
-
-        } else {
-            console.log(Culqi.error);
-            swal("Pago No realizado", Culqi.error.user_message, "error");
-        }
-    };
-
-    function getCustomer() {
-        let user = JSON.parse('{!! json_encode( Auth::guard("ecommerce")->user() ) !!}')
-        return {
-            "codigo_tipo_documento_identidad": "0",
-            "numero_documento": "0",
-            "apellidos_y_nombres_o_razon_social": user.name,
-            "codigo_pais": "VE",
-            "ubigeo": "000619",
-            "direccion": app_cart.user.address,
-            "correo_electronico": user.email,
-            "telefono": app_cart.user.telephone
-        }
-    }
-
-    function getItems() {
-        return app_cart.records
-    }
-
     function isNumberKey(evt) {
         var charCode = (evt.which) ? evt.which : evt.keyCode;
         if (charCode != 46 && charCode > 31 &&

@@ -29,6 +29,7 @@ use App\Models\Tenant\CashDocumentCredit;
 
 class CashController extends Controller
 {
+    use \App\Http\Controllers\Tenant\ClosesCash;
 
     use FinanceTrait;
 
@@ -92,14 +93,14 @@ class CashController extends Controller
 
     public function opening_cash_check($user_id)
     {
-        $cash = Cash::where([['user_id', $user_id],['state', true]])->first();
+        $cash = Cash::whereTypeUser()->where([['user_id', $user_id],['state', true]])->first();
         return compact('cash');
     }
 
 
     public function record($id)
     {
-        $record = new CashResource(Cash::findOrFail($id));
+        $record = new CashResource(Cash::whereTypeUser()->findOrFail($id));
 
         return $record;
     }
@@ -150,13 +151,7 @@ class CashController extends Controller
     }
 
 
-    public function close($id)
-    {
-        // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
-        $cash=Cash::findOrFail($id);
-        return \App\Services\Payments\CashLedger::close($cash);
-        // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-    }
+
 
     /**
      * @param \Illuminate\Http\Request $request
@@ -192,6 +187,7 @@ class CashController extends Controller
         return DB::connection('tenant')->transaction(function() use($id) {
             $cash=Cash::whereKey($id)->lockForUpdate()->firstOrFail();
             \App\Services\Payments\CashLedger::authorize($cash);
+            if ($cash->closing_origin) abort(409, 'El cierre de caja debe conservarse.');
             $receipts=\Modules\Finance\Models\GlobalPayment::where('cash_session_id',$id);
             if ((clone $receipts)->where('payment_type','!=',CashTransaction::class)->exists() || $cash->cash_documents()->exists()) return ['success'=>false,'message'=>'La caja tiene movimientos o documentos relacionados.'];
             $receipts->delete();
@@ -216,6 +212,7 @@ class CashController extends Controller
 
     public function report_general()
     {
+        \App\Services\Payments\CashLedger::authorizeReports();
         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
         $sessions=Cash::whereTypeUser()->where('apply_restaurant',1)->whereDate('date_opening',date('Y-m-d'))->get();
         $classified_sessions=[];

@@ -9,7 +9,7 @@
           <div class="form-body">
             <div class="row">
               <div class="col-md-12">
-                <div class="form-group" :class="{'has-danger': errors.token_public_culqui}">
+                <div class="form-group" :class="{'has-danger': errors.image}">
                   <label class="control-label">Logo</label>
                   <el-input v-model="form.logo_store" :readonly="true">
                     <el-upload

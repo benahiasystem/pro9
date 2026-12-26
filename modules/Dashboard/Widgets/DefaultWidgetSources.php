@@ -275,7 +275,10 @@ class DefaultWidgetSources
                 'focus' => 'serie',
                 'default_type' => 'kpi_spark',
             ]), function (WidgetContext $ctx) {
-                return static::kpiFromGlobal($ctx->globalData(), 'accounts_receivable', 'accounts_receivable');
+                $global = $ctx->globalData();
+                $payable = static::original($global, 'accounts_payable');
+                return static::kpiFromGlobal($global, 'accounts_receivable', 'accounts_receivable')
+                    ->meta(['calculation_snapshot'=>D::snapshot(['accounts_payable'=>$payable])]);
             }),
 
             new CallbackWidgetSource(array_merge($module, [
@@ -344,10 +347,7 @@ class DefaultWidgetSources
                         $items->map(static fn($row)=>static::original($row,'total_to_pay'))->all()
                     )
                     ->totals(static::original($data,'total'))
-                    ->meta([
-                        'items' => $items->values()->all(),
-                        'count' => $data['count'] ?? 0,
-                    ]);
+                    ->meta($data);
             }),
 
             new CallbackWidgetSource(array_merge($module, [
@@ -493,7 +493,7 @@ class DefaultWidgetSources
                         $items->map(static fn($row)=>static::original($row,'stock'))->all()
                     )
                     ->totals($data['total'])
-                    ->meta(['items' => $items->values()->all()]);
+                    ->meta($data);
             }),
         ];
     }

@@ -17,6 +17,12 @@ class ReportController extends Controller
 
     public function dataTablePerson($type, Request $request) {
 
+        if (strcasecmp($type, 'suppliers') === 0) {
+            $user = $request->user();
+            throw_unless($user->canAccessSuppliers(true) || $user->searchModule('reports'),
+                \Illuminate\Auth\Access\AuthorizationException::class);
+        }
+
         $persons = $this->getDataTablePerson($type, $request);
 
         return compact('persons');

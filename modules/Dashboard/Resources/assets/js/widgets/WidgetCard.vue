@@ -3,9 +3,9 @@
 
     <!-- Vista custom: el componente trae su propio card; solo se superpone la capa de edición -->
     <component
-      v-if="widget.type === 'custom' && customComponent"
+      v-if="widget.type === 'custom' && customComponent && !loading && dataset && !hasError"
       :is="customComponent"
-      :filters="filters"
+      :batch-data="dataset.meta"
       class="wg-custom"
     ></component>
 

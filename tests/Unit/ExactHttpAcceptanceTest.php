@@ -9,6 +9,120 @@ class ExactHttpAcceptanceTest extends TestCase
 {
     public function test_production_kernel_routes_and_api_authentication_run_against_disposable_postgresql(): void
     {
+        $this->runHttpAcceptance();
+    }
+
+    public function test_web_sale_note_total_tendered_keeps_net_igtf_and_change(): void
+    {
+        $this->runHttpAcceptance(function ($db, callable $get, array $input) {
+            $db->table('cash')->insert(['user_id'=>$input['user_id'],'date_opening'=>'2026-10-19','time_opening'=>'12:00:00','state'=>true]);
+            $db->table('payment_method_types')->where('id','10')->update(['is_active'=>1]);
+            $noteSeries = $db->table('series')->where('document_type_id','80')->where('establishment_id',$input['establishment_id'])->value('id');
+            // A web sale note collects the tax inside the tender, including when the note is in VES.
+            $company = \App\Models\Tenant\Company::firstOrFail();
+            $company->forceFill(['igtf_enabled'=>true,'igtf_rate'=>'3'])->save();
+            \App\Services\Fiscal\FiscalProfileService::store($company, \Tests\Support\SpeProfiles::profile());
+            $cashNote = array_replace($input, ['id'=>null, 'series_id'=>$noteSeries, 'document_type_id'=>'80',
+                'prefix'=>'NV', 'currency_type_id'=>'VES', 'exchange_rate_sale'=>'100', 'payment_condition_id'=>'01',
+                'fee'=>[], 'payments'=>[['date_of_payment'=>'2026-10-26', 'payment_method_type_id'=>'10',
+                    'payment_destination_id'=>'cash', 'currency_type_id'=>'USD', 'exchange_rate'=>'100',
+                    'original_amount'=>'110', 'payment'=>'11000', 'tendered_amount'=>'110', 'quoted_tax_amount'=>'3']]]);
+            $cashNote['items'][0] = array_replace($cashNote['items'][0], ['quantity'=>'1','unit_price'=>'10000','affectation_igv_type_id'=>'20']);
+            $counts = static fn () => array_map(fn ($table) => $db->table($table)->count(),
+                ['sale_notes', 'sale_note_payments', 'global_payments']);
+            $beforeCash = $counts();
+            foreach ([['3','2.99'], ['4','3']] as [$rate, $quoted]) {
+                $db->table('companies')->update(['igtf_rate'=>$rate]);
+                $cashNote['payments'][0]['quoted_tax_amount'] = $quoted;
+                [$status,$body] = $get('/sale-notes',true,$cashNote);
+                self::assertSame(200,$status,substr($body,0,1500));
+                self::assertFalse(json_decode($body,true)['success'],$body);
+                self::assertStringContainsString('IGTF',$body,$body);
+                self::assertSame($beforeCash,$counts());
+            }
+            $db->table('companies')->update(['igtf_rate'=>'3']);
+            [$status,$body] = $get('/sale-notes',true,$cashNote);
+            self::assertSame(200,$status,substr($body,0,1500));
+            self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
+            $savedNote = \App\Models\Tenant\SaleNote::findOrFail(json_decode($body,true)['data']['id']);
+            $receipt = $savedNote->payments()->sole();
+            self::assertTrue($savedNote->exactValue('total')->isEqualTo('10000'));
+            self::assertTrue($receipt->exactValue('original_amount')->isEqualTo('100'));
+            self::assertTrue($receipt->exactValue('tax_amount')->isEqualTo('3'));
+            self::assertTrue($receipt->exactValue('received_change')->isEqualTo('7'));
+            self::assertTrue(\App\Support\Exact\SaleNoteBalance::values($savedNote)['total_difference']->isZero());
+            self::assertSame(array_map(fn ($n) => $n+1,$beforeCash),$counts());
+            $movement = \App\Services\Payments\Movement::row($receipt->global_payment);
+            self::assertTrue(\App\Support\Exact\Decimal::of($movement['amount'])->isEqualTo('103'));
+
+            // Mixed change must cover USD 7.00 without charging tax on the money returned.
+            $cashNote['payments'][0]['change_disbursements'] = [
+                ['payment_method_type_id'=>'10', 'amount'=>'2.00'],
+                ['payment_method_type_id'=>'01', 'amount'=>'499.00'],
+            ];
+            $balances = static function () {
+                $finance = new class { use \Modules\Finance\Traits\FinanceTrait; };
+                $methods = \App\Models\Tenant\PaymentMethodType::whereIn('id', ['01', '10'])->get();
+                return $finance->getRecordsByPaymentMethodTypes($methods)->keyBy('id')->map(fn ($record) =>
+                    \App\Support\Exact\Decimal::readRequired($record, 'balance'));
+            };
+            $initialBalances = $balances();
+            $beforeSplit = $counts();
+            [$status,$body] = $get('/sale-notes',true,$cashNote);
+            self::assertFalse(json_decode($body,true)['success'] ?? false, $body);
+            self::assertStringContainsString('vuelto', $body);
+            self::assertSame($beforeSplit, $counts());
+            $cashNote['payments'][0]['change_disbursements'][1]['amount'] = '500.00';
+            [$status,$body] = $get('/sale-notes',true,$cashNote);
+            self::assertSame(200,$status,$body);
+            self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
+            $split = \App\Models\Tenant\SaleNote::findOrFail(json_decode($body,true)['data']['id']);
+            $payment = $split->payments()->sole();
+            self::assertTrue($payment->exactValue('tax_amount')->isEqualTo('3'));
+            self::assertTrue(\App\Support\Exact\SaleNoteBalance::values($split)['total_difference']->isZero());
+            $income = \App\Services\Payments\Movement::row($payment->global_payment);
+            self::assertSame(['income','USD','110','3'], [$income['direction'],$income['currency_type_id'],$income['amount'],$income['tax']]);
+            $lines = $payment->change_disbursements()->orderBy('position')->get();
+            self::assertCount(2, $lines);
+            $outflows = $lines->map(fn ($line) => $line->global_payment);
+            foreach ($outflows as $index => $movement) {
+                $data = \App\Services\Payments\Movement::row($movement);
+                self::assertSame(['egress', $index ? 'VES' : 'USD', $index ? '500' : '2', '0', $income['cash_session_id']],
+                    [$data['direction'],$data['currency_type_id'],$data['amount'],$data['tax'],$data['cash_session_id']]);
+            }
+            self::assertSame($beforeSplit[2]+3, $counts()[2]);
+            $current = $balances();
+            self::assertTrue($current['10']->minus($initialBalances['10'])->isEqualTo('10800'));
+            self::assertTrue($current['01']->minus($initialBalances['01'])->isEqualTo('-500'));
+            self::assertSame('11000', $payment->getRowIncomeSummaryPayment()['payment_for_calculate']);
+            self::assertSame('-500', $lines[1]->getRowIncomeSummaryPayment()['payment_for_calculate']);
+            $db->transaction(fn () => $payment->delete());
+            foreach ($outflows as $outflow) self::assertNull(\App\Services\Payments\Movement::row($outflow->fresh()));
+            self::assertSame(0,$payment->change_disbursements()->count());
+
+            $account = \App\Models\Tenant\BankAccount::create(['bank_id'=>$db->table('banks')->value('id'),
+                'description'=>'Vuelto VES', 'number'=>'DEV-VES', 'currency_type_id'=>'VES', 'initial_balance'=>'0',
+                'status'=>1, 'establishment_id'=>$input['establishment_id']]);
+            $db->table('payment_method_types')->where('id','11')->update(['collection_kind'=>'account',
+                'currency_type_id'=>'VES','is_active'=>true,'available_for_change'=>true,'bank_account_id'=>$account->id]);
+            $cashNote['payments'][0]['change_disbursements'][1] = ['payment_method_type_id'=>'11','amount'=>'500.00','reference'=>'REF-1'];
+            [$status,$body] = $get('/sale-notes',true,$cashNote);
+            self::assertSame(200,$status,$body);
+            self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
+            $mixed = \App\Models\Tenant\SaleNote::findOrFail(json_decode($body,true)['data']['id']);
+            $bankLine = $mixed->payments()->sole()->change_disbursements()->where('position',1)->sole();
+            self::assertSame('REF-1',$bankLine->reference);
+            $bankMovement = \App\Services\Payments\Movement::row($bankLine->global_payment);
+            self::assertSame(['egress','account','500',(int)$account->id],
+                [$bankMovement['direction'],$bankMovement['method']['collection_kind'],$bankMovement['amount'],(int)$bankMovement['destination_id']]);
+            $mixed->state_type_id = '11';
+            $mixed->save();
+            self::assertNull(\App\Services\Payments\Movement::row($bankLine->global_payment->fresh()));
+        });
+    }
+
+    private function runHttpAcceptance(?callable $scenario = null): void
+    {
         if (getenv('SAB_POSTGRES_TESTS') !== '1') $this->markTestSkipped('Requiere PostgreSQL temporal aislado.');
         $vesDocumentsOnly = getenv('SAB_TEST_DOCUMENTS_VES_ONLY') === '1';
         $fixture=new class extends FiscalEmissionSchemaTest {
@@ -48,7 +162,7 @@ class ExactHttpAcceptanceTest extends TestCase
             });
             $token=bin2hex(random_bytes(30));
             $db->table('users')->where('id',$input['user_id'])->update(['api_token'=>$token,'email_verified_at'=>'2026-10-19 12:00:00']);
-            $db->table('configurations')->update(['auto_send_hka'=>false]);
+            $db->table('configurations')->update(['auto_send_hka'=>false,'sales_rate_mode'=>'manual']);
             $temp=sys_get_temp_dir().'/sab-http-'.bin2hex(random_bytes(6));
             mkdir($temp,0700);
             foreach (['framework/views','framework/cache','framework/sessions','logs','tenant'] as $directory) mkdir($temp.'/'.$directory,0700,true);
@@ -90,7 +204,26 @@ class ExactHttpAcceptanceTest extends TestCase
                     if ($probe) { fclose($probe);break; }usleep(50000);
                 }
             }
-            $get=static function (string $path, bool $authenticated=true, ?array $payload=null,bool $useReference=false,string $method='POST') use ($address,$referenceAddress,$token,$cookie,$csrf): array {
+            // Reserve before opening the transactions used to exercise concurrent requests.
+            $reserveRate = static function (array $payload) use ($db, $input): string {
+                $date = $payload['date_of_issue'];
+                $db->table('sales_exchange_rates')->insert([
+                    'mode'=>'manual', 'origin'=>'manual', 'rate'=>$payload['exchange_rate_sale'],
+                    'rate_date'=>$date, 'version'=>0, 'user_id'=>$input['user_id'], 'created_at'=>now(),
+                ]);
+                $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
+                return $rates->resolve($date, $input['user_id'], false)['claim'];
+            };
+            $get=static function (string $path, bool $authenticated=true, ?array $payload=null,bool $useReference=false,string $method='POST') use ($address,$referenceAddress,$token,$cookie,$csrf,$reserveRate): array {
+                // Model the browser's single-use reservation for each new, independent sale.
+                if ($authenticated && $method === 'POST' && $payload !== null
+                    && (in_array($path, ['/sale-notes','/quotations'], true)
+                        || ($path === '/documents' && ($payload['document_type_id'] ?? null) === '01'))
+                    && empty($payload['id']) && empty($payload['quotation_id']) && empty($payload['order_note_id'])
+                    && empty($payload['sale_note_id']) && empty($payload['sale_notes_relateds'])
+                    && empty($payload['technical_service_id']) && !array_key_exists('sales_rate_claim_id', $payload)) {
+                    $payload['sales_rate_claim_id'] = $reserveRate($payload);
+                }
                 $handle=curl_init('http://'.($useReference ? $referenceAddress : $address).$path);$headers=[];
                 curl_setopt_array($handle,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>60,
                     CURLOPT_HTTPHEADER=>array_filter(['Host: exact-http.example.test','Accept: application/json','Content-Type: application/json',
@@ -106,6 +239,18 @@ class ExactHttpAcceptanceTest extends TestCase
                 if ($body===false) throw new \RuntimeException($error);
                 return [$code,$body,$headers];
             };
+            $confirmPrices = static function (array $invoice) use ($get): array {
+                [$status, $body] = $get('/documents/source-price-preview', true, $invoice);
+                self::assertSame(200, $status, substr($body, 0, 1500));
+                $preview = json_decode($body, true, 512, JSON_THROW_ON_ERROR)['data'];
+                self::assertNotEmpty($preview['confirmation'], $body);
+                $invoice['source_price_confirmation'] = $preview['confirmation'];
+                return $invoice;
+            };
+            if ($scenario) {
+                $scenario($db, $get, $input);
+                return;
+            }
             [$code,$body,$headers]=$get('/api/company');
             self::assertSame(200,$code,substr($body,0,3500));
             self::assertStringContainsString('Test fiscal',$body);
@@ -734,7 +879,7 @@ class ExactHttpAcceptanceTest extends TestCase
             $invoiceRequest=array_replace($input,['external_id'=>(string)\Illuminate\Support\Str::uuid(),
                 'quotation_id'=>$invoiceQuotation,'exchange_rate_sale'=>'100','payments'=>$invoiceRows,
                 'operation_type_id'=>'0101','date_of_due'=>'2026-10-26']);
-            [$code,$body]=$get('/documents',true,$invoiceRequest);
+            [$code,$body]=$get('/documents',true,$confirmPrices($invoiceRequest));
             self::assertSame(200,$code,substr($body,0,2500));
             $invoiceResult=json_decode($body,true);
             self::assertTrue($invoiceResult['success'],$body);
@@ -781,6 +926,9 @@ class ExactHttpAcceptanceTest extends TestCase
                     'payment_destination_id'=>$ves->id,'reference'=>'HTTP liquidación','payment'=>'232']]]);
             $settlementBefore=$db->table('purchase_settlements')->count();
             self::assertFalse($db->table('cat_document_types')->where('id','04')->exists());
+            [$deniedCode,$deniedBody]=$get('/purchase-settlements',true,$settlementInput);
+            self::assertSame(403,$deniedCode,substr($deniedBody,0,1000));
+            $this->grantModuleLevel($db, $input['user_id'], 'advanced', 'advanced_purchase_settlements');
             [$blockedCode,$blockedBody]=$get('/purchase-settlements',true,$settlementInput);
             self::assertSame(422,$blockedCode,substr($blockedBody,0,1000));
             self::assertSame($settlementBefore,$db->table('purchase_settlements')->count());
@@ -1366,7 +1514,7 @@ class ExactHttpAcceptanceTest extends TestCase
             $chainInvoice=$fractionInvoice; $chainInvoice['sale_note_id']=$chainNote->id;
             $chainInvoice['items'][0]['IdLoteSelected']=[['id'=>999999,'compromise_quantity'=>'0.333333333333']];
             unset($chainInvoice['items'][0]['quantity_input']);
-            [$status,$body]=$get('/documents',true,$chainInvoice);
+            [$status,$body]=$get('/documents',true,$confirmPrices($chainInvoice));
             self::assertSame(200,$status,substr($body,0,2200)); self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
             $chainDocument=\App\Models\Tenant\Document::findOrFail(json_decode($body,true)['data']['id']);
             $chainLine=$chainDocument->items()->firstOrFail();
@@ -1414,7 +1562,7 @@ class ExactHttpAcceptanceTest extends TestCase
             self::assertNull($packNote->fresh()->document_id);
             $packInvoice['items'][0]['source_sale_note_items']=$originals;
             $packInvoice['items'][0]['calculation_snapshot']=\App\Support\Exact\Decimal::snapshot(['quantity'=>'2.0000000000001']);
-            [$status,$body]=$get('/documents',true,$packInvoice);
+            [$status,$body]=$get('/documents',true,$confirmPrices($packInvoice));
             self::assertSame(200,$status,substr($body,0,2200)); self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
             $packDocument=\App\Models\Tenant\Document::findOrFail(json_decode($body,true)['data']['id']);
             self::assertSame('2',(string)$packDocument->items()->firstOrFail()->exactValue('quantity'));
@@ -1494,7 +1642,7 @@ class ExactHttpAcceptanceTest extends TestCase
             self::assertSame('HTTP-ORDER-SERIAL',$serialNoteModel->items()->firstOrFail()->item->lots[0]->series);
             $serialInvoice=$serialOrder; $serialInvoice['sale_note_id']=$serialNoteModel->id;
             $serialInvoice['items'][0]['item']['lots']=[['id'=>999999,'has_sale'=>true]];
-            [$status,$body]=$get('/documents',true,$serialInvoice);
+            [$status,$body]=$get('/documents',true,$confirmPrices($serialInvoice));
             self::assertSame(200,$status,substr($body,0,2200)); self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
             $serialDocument=\App\Models\Tenant\Document::findOrFail(json_decode($body,true)['data']['id']);
             self::assertSame('HTTP-ORDER-SERIAL',$serialDocument->items()->firstOrFail()->item->lots[0]->series);
@@ -1513,6 +1661,10 @@ class ExactHttpAcceptanceTest extends TestCase
                 'password'=>'unused','type'=>'seller','establishment_id'=>$input['establishment_id']]);
             $otherCash=$db->table('cash')->insertGetId(['user_id'=>$otherSeller,'date_opening'=>'2026-10-19','time_opening'=>'12:00:00','state'=>true]);
             $db->table('users')->where('id',$input['user_id'])->update(['type'=>'seller']);
+            $cashLevel = $db->table('module_levels')->where('value', 'cash')->first();
+            self::assertNotNull($cashLevel);
+            $db->table('module_level_user')->updateOrInsert(['user_id'=>$input['user_id'], 'module_level_id'=>$cashLevel->id]);
+            $db->table('configurations')->update(['available_cash_report_seller'=>true]);
             [$status,$body]=$get('/cash/report/products/'.$otherCash);
             self::assertSame(403,$status,substr($body,0,500));
             [$status,$body]=$get('/cash/report/products/'.$ownCash);
@@ -1810,7 +1962,7 @@ class ExactHttpAcceptanceTest extends TestCase
             self::assertEquals($atomicRent,$db->table('sale_notes')->where('id',$atomicId)->value('hotel_rent_id'));
             $converted=array_replace($hotelInvoice,['sale_note_id'=>$atomicId,'source_module'=>'WEB','hotel_rent_id'=>null,
                 'external_id'=>(string)\Illuminate\Support\Str::uuid()]);
-            [$status,$body]=$get('/documents',true,$converted);
+            [$status,$body]=$get('/documents',true,$confirmPrices($converted));
             self::assertSame(200,$status,substr($body,0,2000));
             self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
             $convertedId=json_decode($body,true)['data']['id'];
@@ -1865,7 +2017,7 @@ class ExactHttpAcceptanceTest extends TestCase
                 'external_id'=>(string)\Illuminate\Support\Str::uuid(), 'items'=>[$input['items'][0],$input['items'][0]],
                 'total_taxed'=>'400','total_igv'=>'64','total_taxes'=>'64','total_value'=>'400','subtotal'=>'464','total'=>'464',
                 'fee'=>[['date'=>'2026-11-26','currency_type_id'=>'VES','amount'=>'464']]]);
-            [$status,$body]=$get('/documents',true,$groupInvoice);
+            [$status,$body]=$get('/documents',true,$confirmPrices($groupInvoice));
             self::assertSame(200,$status,substr($body,0,2500));
             self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
             $groupInvoiceId=json_decode($body,true)['data']['id'];
@@ -1897,7 +2049,7 @@ class ExactHttpAcceptanceTest extends TestCase
             $mixedInvoice=array_replace($groupInvoice,['sale_notes_relateds'=>array_map(fn ($id)=>['id'=>$id],$mixedNotes),
                 'external_id'=>(string)\Illuminate\Support\Str::uuid(),'payments'=>$sourcePreview['payments'],
                 'fee'=>[['date'=>'2026-11-26','currency_type_id'=>'VES','amount'=>'232']]]);
-            [$status,$body]=$get('/documents',true,$mixedInvoice);
+            [$status,$body]=$get('/documents',true,$confirmPrices($mixedInvoice));
             self::assertSame(200,$status,substr($body,0,2500));
             self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
             $mixedInvoiceId=json_decode($body,true)['data']['id'];
@@ -2091,6 +2243,7 @@ class ExactHttpAcceptanceTest extends TestCase
             self::assertTrue($warehouseStock()->isEqualTo($raceStock));
             self::assertSame($raceKardexCount+2,$db->table('inventory_kardex')->where('item_id',$lotItemId)->count());
             $db->table('items')->where('id',$lotItemId)->update(['lots_enabled'=>$raceFlags->lots_enabled,'series_enabled'=>$raceFlags->series_enabled]);
+            $crossGeneral['sales_rate_claim_id'] = $reserveRate($crossGeneral);
             $beforeCross=$db->table('sale_notes')->count(); $multi=curl_multi_init(); $handles=[]; $db->beginTransaction();
             try {
                 $db->table('hotel_rents')->where('id',$crossRent)->lockForUpdate()->first();
@@ -2183,6 +2336,7 @@ class ExactHttpAcceptanceTest extends TestCase
             $purchaseService=array_replace($input,['supplier_id'=>$input['customer_id'],'series'=>'CP01','number'=>901,
                 'items'=>[$purchaseLine],'payments'=>[],'fee'=>[],'payment_condition_id'=>'02']);
             unset($purchaseService['additional_information']);
+            $this->grantModuleLevel($db, $input['user_id'], 'purchases', 'purchases_list');
             [$status,$body]=$get('/purchases',true,$purchaseService);
             $purchaseLog=@file_get_contents($temp.'/logs/laravel.log') ?: '';
             preg_match_all('/^\[[^\n]+\] testing\.ERROR:[^\n]+/m',$purchaseLog,$purchaseErrors);
@@ -2308,10 +2462,12 @@ class ExactHttpAcceptanceTest extends TestCase
             $saleId=(string)\Illuminate\Support\Str::uuid();
             $lotInvoice=array_replace($hotelInvoice,['source_module'=>'WEB','hotel_rent_id'=>null,'external_id'=>$saleId,'items'=>[$saleLine],
                 'fee'=>[['date'=>'2026-11-26','currency_type_id'=>'VES','amount'=>'116']]]);
+            $concurrentInvoice = $lotInvoice;
+            $concurrentInvoice['sales_rate_claim_id'] = $reserveRate($lotInvoice);
             $multi=curl_multi_init(); $handles=[]; $db->beginTransaction();
             try {
                 $db->table('item_lots_group')->where('id',$lotId)->lockForUpdate()->first();
-                foreach ([[$address,'/purchases/anular/'.$lotPurchaseId,$cookie,$csrf,null],[$raceAddress,'/documents',$secondCookie,$secondCsrf,$lotInvoice]] as [$worker,$path,$workerCookie,$workerCsrf,$payload]) {
+                foreach ([[$address,'/purchases/anular/'.$lotPurchaseId,$cookie,$csrf,null],[$raceAddress,'/documents',$secondCookie,$secondCsrf,$concurrentInvoice]] as [$worker,$path,$workerCookie,$workerCsrf,$payload]) {
                     $handle=curl_init('http://'.$worker.$path);
                     curl_setopt_array($handle,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>60,CURLOPT_HTTPHEADER=>[
                         'Host: exact-http.example.test','Accept: application/json','Content-Type: application/json','X-Requested-With: XMLHttpRequest',
@@ -2539,7 +2695,7 @@ class ExactHttpAcceptanceTest extends TestCase
             $baseline=json_decode($body,true)['sales']['total'];
             $D=\App\Support\Exact\Decimal::class;
             $baselineAmount=$D::of(str_replace([',','Bs. '],'',$baseline));
-            $kpiRow=(array)$db->table('documents')->where('id',$fractionId)->first(); unset($kpiRow['id']);
+            $kpiRow=(array)$db->table('documents')->where('id',$fractionId)->first(); unset($kpiRow['id'], $kpiRow['sales_rate_claim_id']);
             $kpiSnapshot=json_decode($kpiRow['calculation_snapshot'],true,512,JSON_THROW_ON_ERROR);
             $kpiSnapshot['values']['total']=['n'=>'900719925474099301','d'=>'100'];
             $kpiRow=array_replace($kpiRow,['external_id'=>(string)\Illuminate\Support\Str::uuid(),'number'=>99887766,
@@ -2664,6 +2820,16 @@ class ExactHttpAcceptanceTest extends TestCase
         self::assertSame(200,$status,$body); self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
         self::assertTrue($item->fresh()->exactValue('sale_unit_price')->isEqualTo('3010000000000/3'));
         self::assertTrue($item->fresh()->exactValue('purchase_unit_price')->isEqualTo('9007199254740993'));
+    }
+
+    private function grantModuleLevel($db, int $userId, string $module, string $level): void
+    {
+        $moduleId = $db->table('modules')->where('value', $module)->value('id');
+        self::assertNotNull($moduleId, $module);
+        $levelId = $db->table('module_levels')->where('module_id', $moduleId)->where('value', $level)->value('id');
+        self::assertNotNull($levelId, $level);
+        $db->table('module_user')->updateOrInsert(['user_id' => $userId, 'module_id' => $moduleId]);
+        $db->table('module_level_user')->updateOrInsert(['user_id' => $userId, 'module_level_id' => $levelId]);
     }
 
     private function assertInstalledModuleRoutes($db, callable $get, array $input): void

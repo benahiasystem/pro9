@@ -155,7 +155,7 @@
         <!-- ######## INICIO TASA DOCUMENTAL EN BARRA POS ######## -->
         <div class="pos-toolbar__currency">
             <div class="exchange-currency">
-                <span>Tasa VES por USD <strong>{{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }}</strong></span>
+                <span>{{ salesRateLabel }} · Bs. <strong>{{ posRateUnavailable ? 'No disponible' : form.exchange_rate_sale }}</strong></span>
                 <button v-if="currency_types.length && posRateUnavailable" type="button" class="btn btn-sm btn-default" @click="changeExchangeRate">Actualizar tasa</button>
                 <button v-if="canChangeDocumentCurrency" type="button" class="btn btn-sm btn-default" @click="selectCurrencyType">
                     Cambiar moneda · {{ form.currency_type_id === 'VES' ? 'Bs.' : '$' }}
@@ -1111,11 +1111,6 @@
 </div>
 </template>
 <style>
-.el-select-dropdown__item.hover {
-    /* background-color: red; */
-    background-color: #e6e9ee;
-}
-
 /* The heart of the matter */
 .testimonial-group > .row {
     overflow-x: auto;
@@ -1473,18 +1468,21 @@ import posLocalQuantity from "../../../mixins/pos-local-quantity"
 import posCartAdditions from "../../../mixins/pos-cart-additions"
 import { calculateRowItem } from "../../../helpers/functions";
 import { applyPosScalePrices } from "../../../helpers/pos-scale-prices";
-import PaymentForm from "./partials/payment.vue";
-import ItemForm from "./partials/form.vue";
+const loadPaymentForm = () => import("./partials/payment.vue");
 import { functions, exchangeRate } from "../../../mixins/functions";
 import HistorySalesForm from "../../../../../modules/Pos/Resources/assets/js/views/history/sales.vue";
 import HistoryPurchasesForm from "../../../../../modules/Pos/Resources/assets/js/views/history/purchases.vue";
-import PersonForm from "../persons/form.vue";
+import deferredDialog from "@components/deferredDialog";
 import WarehousesDetail from "../items/partials/warehouses.vue";
 import queryString from "query-string";
-import TableItems from "./partials/table.vue";
 import ItemUnitTypes from "./partials/item_unit_types.vue";
 import VariationsModal from "./partials/variations_modal.vue";
 import { mapState, mapActions } from "vuex/dist/vuex.mjs";
+
+import {salesRate} from '../../../mixins/sales-rate'
+const TableItems = () => import("./partials/table.vue");
+const ItemForm = deferredDialog(() => import("./partials/form.vue"));
+const PersonForm = deferredDialog(() => import("../persons/form.vue"));
 
 export default {
     props: [
@@ -1496,7 +1494,7 @@ export default {
         "isPrint"
     ],
     components: {
-        PaymentForm,
+        PaymentForm: loadPaymentForm,
         ItemForm,
         HistorySalesForm,
         HistoryPurchasesForm,
@@ -1507,7 +1505,7 @@ export default {
         Keypress,
         TableItems
     },
-    mixins: [functions, exchangeRate, posLocalQuantity, posCartAdditions],
+    mixins: [functions, exchangeRate, salesRate, posLocalQuantity, posCartAdditions],
 
     data() {
         return {
@@ -1607,15 +1605,14 @@ export default {
         }
     },
     async created() {
-        await this.loadPriceOptions();
-        if (this._posDisposed) return;
+        const priceOptions = this.loadPriceOptions();
         this.loadConfiguration();
         this.enabledSearchItemByBarcode();
         this.$store.commit("setConfiguration", this.configuration2);
 
         await this.initForm();
         if (this._posDisposed) return;
-        await this.getTables();
+        await this.getTables(null, priceOptions);
         if (this._posDisposed) return;
         await this.getPercentageIgv();
         if (this._posDisposed) return;
@@ -2038,7 +2035,7 @@ export default {
                 this.form = restorePosDraftRate(withoutDraftRetentions(form_pos), currentRate);
                 const previousDate = this.form.date_of_issue;
                 this.initDateTimeIssue();
-                if (previousDate !== this.form.date_of_issue) {
+                if (previousDate !== this.form.date_of_issue || (this.prepareSalesRate && this.form.items?.length && !this.form.sales_rate_claim_id)) {
                     this.form.exchange_rate_sale = null;
                     if ((this.form.items || []).length) this.posCurrencyRepriceRequired = true;
                 }
@@ -2659,6 +2656,7 @@ export default {
         },
         getCurrentPaymentState() { return this.is_payment ? this.form : null },
         isPaymentCurrencyBlocked() { return !this.draftRestored || this.posPaymentBlocked },
+        loadPaymentForm,
         async clickPayment() {
             const paymentDraft = this.form;
             if (this.isPaymentCurrencyBlocked()) return this.$message.warning('Verifique la moneda y la tasa de cambio antes de cobrar.');
@@ -2718,7 +2716,12 @@ export default {
                 return this.$message.error("Seleccione un producto");
             this.form.establishment_id = this.establishment.id;
             this.loading = true;
-            await this.sleep(800);
+            try {
+                await Promise.all([this.sleep(800), this.loadPaymentForm()]);
+            } catch {
+                this.loading = false;
+                return this.$message.error("No se pudo cargar el formulario de pago. Intente de nuevo.");
+            }
             if (this.form !== paymentDraft || this.isPaymentCurrencyBlocked()) {
                 this.loading = false;
                 return;
@@ -2743,7 +2746,10 @@ export default {
                 saleNote: exactAmount(_.round(reading.total / reading.weight, 6)).fraction(),
             };
         },
-        clickAddItem(item, index, input = false, scaleReading) {
+        clickAddItem(item, index, input = false, scaleReading, rateReady = false) {
+            if (!rateReady && !input && !item.variations_count && !this.form.items.length && this.prepareSalesRate) {
+                return this.prepareSalesRate().then(ready => ready ? this.clickAddItem(item, index, input, scaleReading, true) : false)
+            }
             if (!ensurePosRate(this)) return;
             if (input) {
                 if (this.form.items[index] === item) return this.updateLocalPosQuantity(item, index);
@@ -2975,53 +2981,51 @@ export default {
             }
             return rate;
         },
-        async getTables(onDraftReady = null) {
+        async getTables(onDraftReady = null, priceOptions = null) {
             const draft = this.form;
             const snapshot = JSON.stringify(draft);
             const initial = JSON.parse(snapshot);
             const request = this._posTablesRequest = (this._posTablesRequest || 0) + 1;
-            let applied = false;
-            await this.$http.get(`/${this.resource}/tables`).then(response => {
-                if (request !== this._posTablesRequest) return;
-                response.data.items?.forEach(item => this.rememberPosStock(item));
-                this.affectation_igv_types =
-                    response.data.affectation_igv_types;
-                this.all_customers = response.data.customers || [];
-                this.establishment = response.data.establishment;
-                // El backend solo manda el cliente por defecto como semilla;
-                // el resto llega por búsqueda remota (pos/search_customers).
-                this.default_customer =
-                    this.all_customers.find(
-                        c =>
-                            String(c.id) ===
-                            String(this.establishment.customer_id)
-                    ) || null;
-                // Primera pantalla del desplegable: es a lo que se vuelve al
-                // borrar la búsqueda o al empezar una venta nueva.
-                this.customer_seed = this.all_customers.slice();
-                this.currency_types = response.data.currency_types;
-                this.user = response.data.user;
-                this.renderCategories(response.data.categories);
-                if (this.form !== draft) return;
-                if (JSON.stringify(draft) !== snapshot) {
-                    if (initial.establishment_id == null && draft.establishment_id == null) draft.establishment_id = this.establishment.id;
-                    if (initial.date_of_issue && draft.date_of_issue === initial.date_of_issue && initial.exchange_rate_sale == null && draft.exchange_rate_sale == null) this.changeExchangeRate();
-                    return;
-                }
-                this.form.establishment_id = this.establishment.id;
-                this.form.currency_type_id =
-                    typeof window !== 'undefined' && window.salesDocumentsVes ? 'VES' : this.currency_types.length > 0
-                        ? this.currency_types[0].id
-                        : null;
-                applied = true;
-                if (typeof onDraftReady === 'function') onDraftReady();
-                // this.currency_type = _.find(this.currency_types, {'id': this.form.currency_type_id})
-                // this.changeCurrencyType();
-                //this.filterItems();
-                this.changeDateOfIssue();
-                this.changeExchangeRate();
-            });
-            return applied && request === this._posTablesRequest && this.form === draft;
+            // Consultar en paralelo, pero aplicar la sucursal y el borrador solo con el precio listo.
+            const [response] = await Promise.all([
+                this.$http.get(`/${this.resource}/tables`),
+                priceOptions
+            ]);
+            if (request !== this._posTablesRequest) return false;
+            response.data.items?.forEach(item => this.rememberPosStock(item));
+            this.affectation_igv_types =
+                response.data.affectation_igv_types;
+            this.all_customers = response.data.customers || [];
+            this.establishment = response.data.establishment;
+            // El backend solo manda el cliente por defecto como semilla;
+            // el resto llega por búsqueda remota (pos/search_customers).
+            this.default_customer =
+                this.all_customers.find(
+                    c =>
+                        String(c.id) ===
+                        String(this.establishment.customer_id)
+                ) || null;
+            // Primera pantalla del desplegable: es a lo que se vuelve al
+            // borrar la búsqueda o al empezar una venta nueva.
+            this.customer_seed = this.all_customers.slice();
+            this.currency_types = response.data.currency_types;
+            this.user = response.data.user;
+            this.renderCategories(response.data.categories);
+            if (this.form !== draft) return false;
+            if (JSON.stringify(draft) !== snapshot) {
+                if (initial.establishment_id == null && draft.establishment_id == null) draft.establishment_id = this.establishment.id;
+                if (initial.date_of_issue && draft.date_of_issue === initial.date_of_issue && initial.exchange_rate_sale == null && draft.exchange_rate_sale == null) this.changeExchangeRate();
+                return false;
+            }
+            this.form.establishment_id = this.establishment.id;
+            this.form.currency_type_id =
+                typeof window !== 'undefined' && window.salesDocumentsVes ? 'VES' : this.currency_types.length > 0
+                    ? this.currency_types[0].id
+                    : null;
+            if (typeof onDraftReady === 'function') onDraftReady();
+            this.changeDateOfIssue();
+            this.changeExchangeRate();
+            return request === this._posTablesRequest && this.form === draft;
         },
         selectDefaultCustomer() {
             // Tras una venta la lista puede contener solo el último resultado

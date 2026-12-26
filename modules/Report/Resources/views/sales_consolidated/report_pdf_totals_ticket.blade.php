@@ -1,100 +1,34 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Type"
-          content="application/pdf; charset=utf-8"/>
-    <meta http-equiv="X-UA-Compatible"
-          content="ie=edge">
-    <title>Consolidado de items</title>
+    <title>Consolidado de ventas por producto</title>
     <style>
-        html {
-            font-family: sans-serif;
-            font-size: 9px;
-        }
-
-        table {
-            width: 100%;
-            border-spacing: 0;
-
-        }
-
-        .celda {
-            text-align: center;
-            padding: 5px;
-        }
-
-        .celda-item {
-            text-align: left;
-            padding: 5px;
-        }
-
-        th {
-            padding: 5px;
-            text-align: center;
-        }
-
-        .title {
-            font-weight: bold;
-            padding: 5px;
-            font-size: 10px !important;
-            text-decoration: underline;
-        }
-
-        p > strong {
-            margin-left: 5px;
-            font-size: 9px;
-        }
-
-        thead {
-            font-weight: bold;
-            text-align: center;
-        }
-
-        @page {
-
-            margin: 0px 1px;
-        }
-
+        @page { margin: 3mm {{ ($wide ?? false) ? '4mm' : '5mm' }}; }
+        body { margin: 0; font-family: sans-serif; font-size: {{ ($wide ?? false) ? '8.5pt' : '7.5pt' }}; line-height: 1.12; overflow-wrap: break-word; }
+        .title, .total { font-size: 1.25em; font-weight: bold; text-align: center; }
+        .title { margin-bottom: 2mm; }
+        .product, .summary { page-break-inside: avoid; padding: 1.5mm 0; border-top: 0.6pt dashed black; }
+        .product strong { font-size: 1.05em; }
+        .summary, .total { border-top: 1pt solid black; }
+        .total { padding-top: 1.5mm; }
+        table { width: 100%; border-collapse: collapse; }
+        td, th { padding: 0; }
+        th { padding-bottom: 1mm; }
+        td:last-child { white-space: nowrap; vertical-align: bottom; }
+        .quantity { display: inline-block; }
     </style>
 </head>
 <body>
-<div>
-    <p align="center"
-       class="title"><strong>Consolidado de items por cliente/vendedor - Totales</strong></p>
-</div>
-<div>
-
-    @include('partials.report_company_header_ticket')<br>
-    <strong>RIF: </strong>{{$company->number}}<br>
-    <strong>Establecimiento: </strong>{{$establishment->address}}
-    - {{$establishment->department->description}} - {{$establishment->district->description}}<br>
-    @inject('reportService', 'Modules\Report\Services\ReportService')
-
-    @if(isset($params['sellers']))
-        @php
-            $sellers = json_decode($params['sellers'])
-        @endphp
-        @if(count($sellers) > 0)
-
-            <strong>Usuario(s): </strong>
-            @foreach ($sellers as $seller_id)
-    - {{$reportService->getUserName($seller_id)}}
-            @endforeach
-            <br>
-
-        @endif
-    @endif
-    @if(isset($params['person_id']))
-        <strong>Cliente: </strong>{{$reportService->getPersonName($params['person_id'])}}<br>
-
-    @endif
-
-</div>
-        {{-- ######## INICIO CALCULOS EXACTOS SAB ######## --}}
-        @include('report::sales_consolidated.exact_ticket_table', ['detail'=>false, 'excel'=>false])
-        {{-- ######## FIN CALCULOS EXACTOS SAB ######## --}}
-    </body>
+<div class="title">Consolidado de ventas<br>por producto</div>
+@include('partials.report_company_header_ticket')<br>
+<strong>RIF: </strong>{{ $company->number }}<br>
+@php
+    $location = collect([$establishment->address, $establishment->department->description ?? '', $establishment->district->description ?? ''])
+        ->reject(static fn($part) => in_array(trim((string) $part), ['', '-'], true))->implode(' - ');
+@endphp
+@if($location)<strong>Establecimiento: </strong>{{ $location }}<br>@endif
+@include('report::sales_consolidated.filters', ['ticket'=>true])
+@include('report::sales_consolidated.exact_ticket_table')
+</body>
 </html>

@@ -1,6 +1,6 @@
 <template>
     <div class="d-none ms-1 d-lg-block">
-        <nav class="header-shortcuts" aria-label="Accesos directos">
+        <nav v-if="canEdit || shortcuts.length || menu.menu_extra_1?.link || menu.menu_extra_2?.link" class="header-shortcuts" aria-label="Accesos directos">
             <a v-for="shortcut in shortcuts" :key="shortcut.slot"
                 class="header-shortcut" :href="shortcut.route_path"
                 :title="shortcut.description" :aria-label="shortcut.description"
@@ -58,7 +58,7 @@
               </span>
               <span>{{ menu.menu_extra_2.initials || 'LK2' }}</span>
             </a>
-            <button type="button" class="header-shortcut" title="Editar accesos directos"
+            <button v-if="canEdit" type="button" class="header-shortcut" title="Editar accesos directos"
                 aria-label="Editar accesos directos" data-placement="bottom" data-toggle="tooltip"
                 @click="showDialog = true">
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -222,6 +222,7 @@ export default {
                 }
             },
             formLabelWidth: "120px",
+            canEdit: false,
             modules: [],
             icons: {},
             showDialog: false,
@@ -369,6 +370,7 @@ export default {
         getRecords() {
             this.$http.get(`/configurations/visual/get_menu`).then(response => {
                 if (response.data !== "") {
+                    this.canEdit = response.data.can_edit;
                     this.modules = response.data.modules;
                     
                     // Parse menu_extra si viene como string JSON

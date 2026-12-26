@@ -1,0 +1,4 @@
+interface:
+  display_name: "Arqueo de caja de SAB"
+  short_description: "Cierre por turno, conteo en VES y USD y diferencias"
+  default_prompt: "Usa $mantener-arqueo-caja-sab para revisar el cierre de caja y sus reportes por moneda."

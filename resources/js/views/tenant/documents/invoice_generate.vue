@@ -434,7 +434,7 @@
                                 </el-tooltip>
                                 <!-- ######### FIN CAMBIO NELSON: RETIRO PALABRA SUNAT -->
                             </label>
-                            <el-input v-model="form.exchange_rate_sale" @input="recalculateItemsForExchangeRate"></el-input>
+                            <el-input v-model="form.exchange_rate_sale" readonly></el-input>
                             <small
                                 v-if="errors.exchange_rate_sale"
                                 class="form-control-feedback"
@@ -2840,6 +2840,7 @@ const RemoteSlot = {
     },
 };
 
+import {salesRate, resolveSalesRate} from '../../../mixins/sales-rate'
 export default {
     localCalculations: true,
     props: [
@@ -2889,6 +2890,7 @@ export default {
         functions,
         exchangeRate,
         pointSystemFunctions,
+        salesRate,
         fnRestrictSaleItemsCpe,
         editableRowItems,
         fnItemSearchQuickSale,
@@ -5492,6 +5494,7 @@ export default {
             }
         },
         async changeDateOfIssue() {
+            const draft = this.form, date = draft.date_of_issue, previous = draft.exchange_rate_sale;
             this.validateDateOfIssue();
 
             if (!this.form.quotation_id && !this.isUpdateDocument) {
@@ -5508,8 +5511,9 @@ export default {
                 // ######## FIN MONEDA DEL MEDIO DE COBRO ########
             }
             await this.getPercentageIgv();
-            // this.changeCurrencyType(); //
-            // }
+            if (!this.isUpdateDocument && this.form === draft && draft.date_of_issue === date &&
+                draft.items?.length && draft.sales_rate_claim_id && draft._salesRateDate === date &&
+                previous !== draft.exchange_rate_sale) this.recalculateItemsForExchangeRate(draft.exchange_rate_sale);
         },
         assignmentDateOfPayment() {
             this.form.payments.forEach(payment => {
@@ -6282,6 +6286,7 @@ export default {
             return this.isUpdateDocument ? {...form, payments: [], received_retentions: [], guarantee_fund: null} : {...form, payments: this.activeInvoicePayments};
         },
         async submit() {
+            if (this.ensureSalesRateForSubmit && !await this.ensureSalesRateForSubmit()) return
             if (this.loading_submit) return;
             if (this.editBlocked) return this.$message.error(this.form.edit_block_reason);
             if (this.form.fiscal_data?.special_tax_regime_id && (!this.specialTaxRegimeAvailable || this.form.payment_condition_id !== '01')) {
@@ -6405,7 +6410,7 @@ export default {
             const submission = this.documentSubmission();
             const approved = this.useLocalCalculations ? this.prepareCalculationSubmission(submission) : submission;
             this.loading_submit = true;
-            const payload = this.isUpdate ? approved : await confirmInvoiceSourcePrice(this, approved);
+            const payload = this.isUpdate ? approved : await confirmInvoiceSourcePrice(this, approved, resolveSalesRate);
             if (!payload) {
                 this.loading_submit = false;
                 return;

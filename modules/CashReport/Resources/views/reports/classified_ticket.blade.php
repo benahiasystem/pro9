@@ -10,6 +10,7 @@
             @endforeach
         </table>
     @endforeach
+    @include('cashreport::reports.partials.reconciliation')
     <h3 class="section">Medios y cuentas</h3>
     @foreach($classified['groups'] as $group)
         <p><strong>{{ $group['method']['description'] }}</strong> · {{ \App\Services\Payments\Classification::kindLabel($group['method']['collection_kind'] ?? null) }}</p>

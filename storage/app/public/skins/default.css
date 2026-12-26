@@ -1081,7 +1081,8 @@ html.sidebar-light:not(.dark) .style-switcher h5.title-visual{
 .table-dashboard th, .table-dashboard td {
     padding: 0.5rem;
 }
-.newinvoice .table th, .newinvoice .table td {
+.newinvoice .table th, .newinvoice .table td,
+.newinvoice .invoice .invoice-tax-table :is(th, td) {
     padding: 0.1rem;
 }
 .newinvoice .el-input-number.is-without-controls .el-input__inner {

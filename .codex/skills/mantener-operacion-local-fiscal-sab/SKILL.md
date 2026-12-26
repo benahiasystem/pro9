@@ -9,7 +9,7 @@ El servicio común de correo devuelve el resultado real de su intento; cotizacio
 
 Pedidos web/API, formularios de orden, compras API, órdenes de compra, contratos, oportunidades, correo móvil y caja también propagan ese resultado. Las cotizaciones de compra sólo informan éxito si hay proveedores y todos los intentos son aceptados; intentar todos aun si falla uno. Verificar `test_other_commercial_mail_endpoints_preserve_transport_result`: el PDF de caja de esa prueba es simulado y no acredita el transporte SMTP real.
 
-La creación de pedidos en efectivo de tienda y restaurante conserva su resultado aunque falle la notificación y expone por separado `email_sent`. El correo usa partidas e importe guardados y dice que el pago está pendiente; sólo un pago confirmado puede presentarse como tal. En la ruta Culqi fuera del flujo venezolano, el monto y moneda confirmados proceden de la respuesta del proveedor, no de la entrada del cliente. Verificar `test_cash_order_notifications_separate_payment_and_delivery_status` sin correo ni pago real; la aceptación del pedido y el cálculo de sus precios tienen verificación independiente.
+La creación de pedidos en efectivo de tienda y restaurante conserva su resultado aunque falle la notificación y expone por separado `email_sent`. El correo usa partidas e importe guardados y dice que el pago está pendiente; sólo un pago confirmado puede presentarse como tal. En pasarelas externas, el monto y moneda confirmados proceden de la respuesta del proveedor, no de la entrada del cliente. Verificar `test_cash_order_notifications_separate_payment_and_delivery_status` sin correo ni pago real; la aceptación del pedido y el cálculo de sus precios tienen verificación independiente.
 
 ## Evolución aprobada
 

@@ -212,6 +212,10 @@ class OptionController extends Controller
             $saleNote->payments()->each(function ($payment) {
                 $payment->cashDocumentPayments()->delete();
                 $payment->change_disbursement_movement()->delete();
+                if (isset($payment->calculation_snapshot['change_plan'])) {
+                    \Modules\Finance\Models\GlobalPayment::where('payment_type', \App\Models\Tenant\SaleNoteChangeLine::class)
+                        ->whereIn('payment_id', $payment->change_disbursements()->pluck('id'))->delete();
+                }
                 if ($movement = $payment->global_payment()->first()) \App\Services\Payments\Movement::deleteCommissionForDemo($movement);
                 $payment->global_payment()->delete();
                 $payment->delete();

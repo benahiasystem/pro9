@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 
 /**
  * Redirige peticiones HTTP a HTTPS cuando FORCE_HTTPS=true.
- * Evita que el checkout (Culqi, etc.) se abra en un contexto inseguro
+ * Evita que el checkout se abra en un contexto inseguro
  * solo porque se entró por http://.
  */
 class ForceHttps

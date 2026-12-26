@@ -17,7 +17,7 @@ function runtime() {
         const exports = {};
         cache.set(file, exports);
         vm.runInNewContext(babel.transformSync(source, {configFile:false, babelrc:false,
-            plugins:['@babel/plugin-transform-modules-commonjs']}).code, {exports, crypto:require('node:crypto').webcrypto, headers_token:{}, moment:require('moment'), require(name) {
+            plugins:['@babel/plugin-transform-modules-commonjs']}).code, {exports, document:{querySelector:()=>null}, crypto:require('node:crypto').webcrypto, headers_token:{}, moment:require('moment'), require(name) {
             if (name === 'vue') return Vue;
             if (name === 'vuex') return {mapActions:()=>({}),mapState:()=>({})};
             if (name === '@mixins/fiscal-payment-settings') return load('resources/js/mixins/fiscal-payment-settings.js');

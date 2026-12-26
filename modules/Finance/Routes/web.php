@@ -50,6 +50,7 @@ if($hostname) {
                     Route::get('', 'UnpaidController@index')->name('tenant.finances.unpaid.index');
                     // Route::post('', 'UnpaidController@unpaid');
                     Route::get('/filter', 'UnpaidController@filter');
+                    Route::get('/customers', 'UnpaidController@customers');
                     // Route::post('/records', 'UnpaidController@records');
                     Route::get('/records', 'UnpaidController@records');
                     Route::get('/unpaidall', 'UnpaidController@unpaidall')->name('unpaidall');
@@ -75,6 +76,7 @@ if($hostname) {
                 Route::prefix('to-pay')->group(function () {
                     Route::get('', 'ToPayController@index')->name('tenant.finances.to_pay.index');
                     Route::get('/filter', 'ToPayController@filter');
+                    Route::get('/suppliers', 'ToPayController@suppliers');
                     Route::post('/records', 'ToPayController@records');
                     Route::get('/to-pay-all', 'ToPayController@toPayAll')->name('toPayAll');
                     Route::get('/to-pay', 'ToPayController@toPay');

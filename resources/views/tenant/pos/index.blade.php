@@ -1,7 +1,11 @@
 {{-- ######## INICIO MODALIDAD DE EMISIÓN FISCAL ######## --}}
-@extends('tenant.layouts.app')
+@extends($posLayout ?? 'tenant.layouts.app', ['posCatalogLayout' => true])
 
 @push('styles')
+    @php($posVite = app(\Illuminate\Foundation\Vite::class))
+    @unless ($posVite->isRunningHot())
+        <link rel="modulepreload" crossorigin href="{{ $posVite->asset('resources/js/views/tenant/pos/index.vue') }}">
+    @endunless
     <link rel="stylesheet" href="{{ asset('css/pos.css') }}?v={{ filemtime(public_path('css/pos.css')) }}"/>
 @endpush
 

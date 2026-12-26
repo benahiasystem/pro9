@@ -7,10 +7,10 @@
 
     if ($current_hostname) {
         Route::domain($current_hostname->fqdn)
-            ->middleware(['redirect.level','redirect.module'])
+            ->middleware(['auth', 'redirect.level','redirect.module'])
             ->group(function () {
-            Route::middleware(['auth', 'locked.tenant','check.email.verified'])
-                ->prefix('suscription')
+            Route::middleware(['locked.tenant','check.email.verified'])
+                ->prefix('suscription')->middleware('tenant.access:full_suscription_app')
                 ->group(function () {
                     /**
                      * suscription/client

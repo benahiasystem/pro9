@@ -144,7 +144,7 @@
         <div class="error-code">403</div>
         <h1 class="title">Acceso Denegado</h1>
         <p class="description">
-            Su cuenta está inactiva y no tienes los permisos necesarios para acceder a este recurso.
+            No tienes permiso para acceder a esta página.
         </p>
 
         <button class="button" onclick="goBack()">

@@ -170,7 +170,6 @@ var app_cart = new Vue({
         checkoutPreviewError: '',
         checkoutPreviewTimer: null,
         checkoutPreviewSequence: 0,
-        order_generated: {},
         summary: {
             subtotal: '0.0',
             tax: '0.0',
@@ -212,7 +211,7 @@ var app_cart = new Vue({
         deliveryMessage: '',
         // Primera dirección guardada del cliente (cargada desde el servidor)
         userDefaultAddress: window.__ecommerce_config?.userAddress || null,
-        // Método de pago seleccionado: 'culqi' | 'cash' | null
+        // Método de pago seleccionado: 'izipay' | 'mp' | 'cash' | null
         selectedPaymentMethod: null,
 
         // ########## INICIO CAMBIO SOLO FACTURA Y NOTA DE VENTA
@@ -255,15 +254,6 @@ var app_cart = new Vue({
         titleMp: window.__ecommerce_config?.title_mp || 'Mercado Pago',
         descriptionMp: window.__ecommerce_config?.description_mp || '',
 
-        enableCulqi: window.__ecommerce_config?.enable_culqi || false,
-        titleCulqi: window.__ecommerce_config?.title_culqi || 'Tarjeta (VISA)',
-        descriptionCulqi: window.__ecommerce_config?.description_culqi || '',
-        isSecurePage: typeof window !== 'undefined' && (
-            window.isSecureContext === true
-            || window.location.protocol === 'https:'
-            || ['localhost', '127.0.0.1'].includes(window.location.hostname)
-            || String(window.location.hostname || '').endsWith('.localhost')
-        ),
 
         acceptedTerms: false,
         processingPayment: false,
@@ -533,12 +523,6 @@ var app_cart = new Vue({
         showWhatsapp: function () {
             return this.enable_whatsapp && !!this.phone_whatsapp;
         },
-        httpsCheckoutUrl: function () {
-            if (typeof window === 'undefined' || !window.location) {
-                return '#';
-            }
-            return 'https://' + window.location.host + window.location.pathname + window.location.search;
-        },
         whatsappPhone: function () {
             const raw = String(this.phone_whatsapp || '').replace(/\D+/g, '');
             if (raw.length === 9 && raw.startsWith('9')) {
@@ -585,7 +569,6 @@ var app_cart = new Vue({
         },
         availablePaymentMethodsCount() {
             return [
-                this.enableCulqi,
                 this.enableIzipay,
                 this.enableMp,
                 this.isCashPaymentAvailable,
@@ -1110,11 +1093,7 @@ var app_cart = new Vue({
         },
         dispatchPayment(method) {
             if (!['cash', 'yape', 'transfer'].includes(method) && !this.gatewayPreviewMatches()) return;
-            if (method === 'culqi') {
-                if (typeof execCulqi === 'function') {
-                    execCulqi();
-                }
-            } else if (method === 'izipay') {
+            if (method === 'izipay') {
                 this.execIzipay();
             } else if (method === 'mp') {
                 this.execMp();
@@ -1974,11 +1953,7 @@ var app_cart = new Vue({
         },
         dispatchPayment(method) {
             if (!['cash', 'yape', 'transfer'].includes(method) && !this.gatewayPreviewMatches()) return;
-            if (method === 'culqi') {
-                if (typeof execCulqi === 'function') {
-                    execCulqi();
-                }
-            } else if (method === 'izipay') {
+            if (method === 'izipay') {
                 this.execIzipay();
             } else if (method === 'mp') {
                 this.execMp();
@@ -2649,7 +2624,7 @@ var app_cart = new Vue({
             return customer;
         },
         /**
-         * Payload customer con las llaves exactas que espera CulqiController / paymentCash.
+         * Payload customer con las llaves exactas que espera paymentCash.
          */
         buildBackendPaymentCustomer() {
             if (!this.isLoggedIn && this.guestCheckoutAccepted) {
@@ -2685,8 +2660,8 @@ var app_cart = new Vue({
             let purchase = await this.getDocument();
             purchase = this.syncPurchaseCustomerData(purchase, customer);
 
-            const precio_culqi = exactAmount(this.checkoutPreview.total).final(2);
-            const precio = exactAmount(precio_culqi).times('100').final(2);
+            const order_total = exactAmount(this.checkoutPreview.total).final(2);
+            const precio = exactAmount(order_total).times('100').final(2);
             const isGuest = !this.isLoggedIn;
             purchase.checkout = Object.assign({}, purchase.checkout || {}, {
                 channel: 'ecommerce',
@@ -2696,7 +2671,7 @@ var app_cart = new Vue({
             return {
                 producto: 'Compras Ecommerce Facturador Pro',
                 precio: precio,
-                precio_culqi: precio_culqi,
+                order_total: order_total,
                 customer: customer,
                 items: this.records,
                 purchase: purchase,
@@ -2777,7 +2752,6 @@ var app_cart = new Vue({
                 cash:     'efectivo',
                 yape:     'yape',
                 transfer: 'transferencia',
-                culqi:    'culqi',
                 paypal:   'paypal',
                 izipay:   'izipay',
                 mp:       'mp',
@@ -2863,7 +2837,7 @@ var app_cart = new Vue({
                     type: 'info', showCancelButton: true, confirmButtonText: 'Confirmar pedido', cancelButtonText: 'Revisar carrito'
                 });
                 if (!confirmation || !confirmation.value) return;
-                payload.precio_culqi = preview.total;
+                payload.order_total = preview.total;
                 this.showPaymentLoading();
                 const response = await axios.post(
                     url_finally,
@@ -3563,7 +3537,7 @@ var app_cart = new Vue({
             }));
             const paymentLabels = {
                 cash: 'Efectivo', yape: 'Yape', transfer: 'Transferencia',
-                culqi: this.titleCulqi || 'Tarjeta (VISA)', paypal: 'PayPal',
+                paypal: 'PayPal',
                 izipay: this.titleIzipay || 'Izipay', mp: this.titleMp || 'Mercado Pago'
             };
             const deliveryLabel = (this.isPickupMode && this.selectedPickupBranch)
@@ -3601,7 +3575,7 @@ var app_cart = new Vue({
             });
         },
         /**
-         * Overlay de carga para Yape, efectivo, transferencia y Culqi post-token.
+         * Overlay de carga para Yape, efectivo y transferencia.
          */
         showPaymentLoading(options = {}) {
             const opts = options && typeof options === 'object' ? options : {};
@@ -3613,16 +3587,6 @@ var app_cart = new Vue({
             this.successIsYape = false;
             this.resetSuccessModalSummary();
             document.body.style.overflow = 'hidden';
-        },
-        /**
-         * Overlay durante el charge Culqi (token → backend).
-         * Evita el vacío visual cuando el SDK cierra y aún no llega la respuesta.
-         */
-        showCulqiBankLoading() {
-            this.showPaymentLoading({
-                title: 'Estamos hablando con su banco',
-                text: 'Por favor no cierres esta ventana...',
-            });
         },
         hidePaymentLoading() {
             this.processingPayment = false;
@@ -3645,8 +3609,6 @@ var app_cart = new Vue({
                 efectivo: this.cashPaymentTitle || 'Pago contra entrega',
                 yape: 'Yape',
                 transferencia: 'Transferencia bancaria',
-                culqi: this.titleCulqi || 'Tarjeta (Culqi)',
-                culqui: this.titleCulqi || 'Tarjeta (Culqi)',
                 izipay: this.titleIzipay || 'Izipay',
                 mp: this.titleMp || 'Mercado Pago',
                 paypal: 'PayPal',
@@ -3719,7 +3681,7 @@ var app_cart = new Vue({
         },
         /**
          * Modal de éxito unificado para todos los métodos de pago.
-         * Culqi / Izipay / MP llegan aquí sin overlay de carga previo.
+         * Izipay / MP llegan aquí sin overlay de carga previo.
          * Yape / efectivo / transferencia primero muestran showPaymentLoading().
          */
         showPurchaseSuccess(order, thankYouUrl = null) {

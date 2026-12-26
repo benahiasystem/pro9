@@ -132,6 +132,7 @@ $ifb-color-danger: #f56c6c;
 /* ───── Handle de resize por el borde derecho ───── */
 
 .ifb-resize-handle {
+    touch-action: none;
     position: absolute;
     top: 8px;
     right: -3px;

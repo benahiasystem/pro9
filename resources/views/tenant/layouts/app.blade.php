@@ -33,6 +33,12 @@
         ">
 
 <head>
+    @if(auth()->check())
+        <meta name="sab-levels" content="{{ auth()->user()->levels->pluck('value')->implode(' ') }}">
+    @endif
+    @if(auth()->user()?->searchModule('configuration') && auth()->user()->searchLevel('configuration_company'))
+        <meta name="sab-payment-links" content="enabled">
+    @endif
     <meta name="sab-price-display-decimals" content="{{ \App\Models\Tenant\Configuration::first()?->priceDisplayDecimals() ?? 2 }}">
     {{-- ######## INICIO MONEDA DOCUMENTAL DE VENTAS ######## --}}
     <script>window.salesDocumentsVes = @json(\App\Services\SalesDocumentCurrency::usesBolivars());</script>
@@ -52,7 +58,8 @@
         window.vc_visual.active_skin = @json($vc_compact_sidebar->skin->filename ?? null);
     </script>
 
-    @vite(['resources/js/app.js'])
+    <meta name="sab-outstanding-user" content="{{ auth()->id() }}">
+    @include('tenant.layouts.partials.vite')
 
     <link rel="preconnect" href="https://fonts.gstatic.com">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&display=swap" rel="stylesheet">
@@ -92,7 +99,7 @@
     @if($vc_compact_sidebar->skin)
         @if ((!$vc_compact_sidebar->skin->is_system || file_exists(storage_path('app/public/skins/' . $vc_compact_sidebar->skin->filename))))
 {{-- ########## INICIO MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
-            <link rel="stylesheet" href="{{ tenant_skin_url($vc_compact_sidebar->skin) }}" />
+            <link rel="stylesheet" href="{{ tenant_skin_url($vc_compact_sidebar->skin) }}{{ $vc_compact_sidebar->skin->is_system ? '?v=' . filemtime(storage_path('app/public/skins/' . $vc_compact_sidebar->skin->filename)) : '' }}" />
 {{-- ######### FIN MIGRACIÓN ALMACENAMIENTO S3 CLOUD-ONPREMISE --}}
         @endif
     @endif
@@ -266,13 +273,16 @@
     <script src="{{ asset('porto-light/vendor/nanoscroller/nanoscroller.js')}}"></script>
     <script src="{{ asset('porto-light/vendor/magnific-popup/jquery.magnific-popup.js')}}"></script>
     <script src="{{ asset('porto-light/vendor/jquery-placeholder/jquery-placeholder.js')}}"></script>
-    <script src="{{ asset('porto-light/vendor/select2/js/select2.js') }}"></script>
-    <script src="{{ asset('porto-light/vendor/datatables/media/js/jquery.dataTables.min.js')}}"></script>
-    <script src="{{ asset('porto-light/vendor/datatables/media/js/dataTables.bootstrap4.min.js')}}"></script>
+    {{-- El catálogo de POS usa controles Vue y gestos nativos. --}}
+    @empty($posCatalogLayout)
+        <script src="{{ asset('porto-light/vendor/select2/js/select2.js') }}"></script>
+        <script src="{{ asset('porto-light/vendor/datatables/media/js/jquery.dataTables.min.js')}}"></script>
+        <script src="{{ asset('porto-light/vendor/datatables/media/js/dataTables.bootstrap4.min.js')}}"></script>
 
-    {{-- Specific Page Vendor --}}
-    <script src="{{asset('porto-light/vendor/jquery-ui/jquery-ui.js')}}"></script>
-    <script src="{{asset('porto-light/vendor/jqueryui-touch-punch/jqueryui-touch-punch.js')}}"></script>
+        {{-- Specific Page Vendor --}}
+        <script src="{{asset('porto-light/vendor/jquery-ui/jquery-ui.js')}}"></script>
+        <script src="{{asset('porto-light/vendor/jqueryui-touch-punch/jqueryui-touch-punch.js')}}"></script>
+    @endempty
     <!--<script src="{{asset('porto-light/vendor/select2/js/select2.js')}}"></script>-->
 
     <script src="{{asset('porto-light/vendor/jquery-loading/dist/jquery.loading.js')}}"></script>
@@ -311,7 +321,7 @@
     <script src="{{ asset('porto-light/js/theme.js') }}?v={{ filemtime(public_path('porto-light/js/theme.js')) }}"></script>
 
     <!-- Theme Custom -->
-    <script src="{{asset('porto-light/js/custom.js')}}"></script>
+    <script src="{{asset('porto-light/js/custom.js')}}?v={{ filemtime(public_path('porto-light/js/custom.js')) }}"></script>
     <script src="{{asset('porto-light/js/jquery.xml2json.js')}}"></script>
 
     <script>

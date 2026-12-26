@@ -100,8 +100,6 @@ use Illuminate\Support\Facades\Log;
      * @property bool        $locked_admin
      * @property string|null $certificate
      * @property string|null $fiscal_environment
-     * @property string|null $token_public_culqui
-     * @property string|null $token_private_culqui
      * @property string|null $url_apiruc
      * @property string|null $token_apiruc
      * @property bool        $use_login_global
@@ -120,8 +118,6 @@ use Illuminate\Support\Facades\Log;
      * @method static Builder|Configuration whereLogin($value)
      * @method static Builder|Configuration whereFiscalEnvironmentId($value)
      * @method static Builder|Configuration whereTokenApiruc($value)
-     * @method static Builder|Configuration whereTokenPrivateCulqui($value)
-     * @method static Builder|Configuration whereTokenPublicCulqui($value)
      * @method static Builder|Configuration whereUpdatedAt($value)
      * @method static Builder|Configuration whereUrlApiruc($value)
      * @method static Builder|Configuration whereUseLoginGlobal($value)

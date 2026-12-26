@@ -10,13 +10,13 @@ if($current_hostname) {
 
             // Route::redirect('/', '/dashboard');
 
-            Route::prefix('purchases')->group(function () {
+            Route::prefix('purchases')->middleware('tenant.access:purchases.purchases_list,purchases.purchases_create,items.items,items.items_lots')->group(function () {
 
                 Route::post('import-series', 'PurchaseController@importSeries');
             });
 
 
-            Route::prefix('purchase-quotations')->group(function () {
+            Route::prefix('purchase-quotations')->middleware('tenant.access:purchases.purchases_quotations')->group(function () {
 
                 Route::get('', 'PurchaseQuotationController@index')->name('tenant.purchase-quotations.index');
                 Route::get('columns', 'PurchaseQuotationController@columns');
@@ -55,7 +55,10 @@ if($current_hostname) {
             purchase-orders/search/item/{item}
             purchase-orders/search-items
              */
-            Route::prefix('purchase-orders')->group(function () {
+            Route::get('purchase-orders/record/{expense}', 'PurchaseOrderController@record')
+                ->middleware('tenant.access:purchases.purchases_orders,purchases.purchases_list,purchases.purchases_create,advanced.advanced_purchase_settlements');
+
+            Route::prefix('purchase-orders')->middleware('tenant.access:purchases.purchases_orders')->group(function () {
 
                 Route::get('', 'PurchaseOrderController@index')->name('tenant.purchase-orders.index')->middleware('redirect.level');
                 Route::get('columns', 'PurchaseOrderController@columns');
@@ -65,7 +68,6 @@ if($current_hostname) {
                 Route::get('tables', 'PurchaseOrderController@tables');
                 Route::get('table/{table}', 'PurchaseOrderController@table');
                 Route::post('', 'PurchaseOrderController@store');
-                Route::get('record/{expense}', 'PurchaseOrderController@record');
                 Route::get('item/tables', 'PurchaseOrderController@item_tables');
                 Route::get('download/{external_id}/{format?}', 'PurchaseOrderController@download');
                 Route::get('print/{external_id}/{format?}', 'PurchaseOrderController@toPrint');
@@ -80,7 +82,7 @@ if($current_hostname) {
 
             });
 
-            Route::prefix('purchase-payments')->group(function () {
+            Route::prefix('purchase-payments')->middleware('tenant.access:purchases.purchases_list')->group(function () {
 
                 Route::get('/records/{purchase_id}', 'PurchasePaymentController@records');
                 Route::get('/purchase/{purchase_id}', 'PurchasePaymentController@purchase');
@@ -93,29 +95,37 @@ if($current_hostname) {
 
             Route::prefix('fixed-asset')->group(function () {
 
-                Route::get('items', 'FixedAssetItemController@index')->name('tenant.fixed_asset_items.index');
-                Route::get('items/columns', 'FixedAssetItemController@columns');
-                Route::get('items/records', 'FixedAssetItemController@records');
-                Route::get('items/create/{id?}', 'FixedAssetItemController@create')->name('tenant.fixed_asset_items.create');
-                Route::get('items/tables', 'FixedAssetItemController@tables');
-                Route::get('items/table/{table}', 'FixedAssetItemController@table');
-                Route::post('items/', 'FixedAssetItemController@store');
-                Route::get('items/record/{item}', 'FixedAssetItemController@record');
-                Route::get('items/item/tables', 'FixedAssetItemController@item_tables');
-                Route::delete('/items/{item}', 'FixedAssetItemController@destroy');
+                Route::middleware('tenant.access:purchases.purchases_fixed_assets_items')->group(function () {
+                    Route::get('items', 'FixedAssetItemController@index')->name('tenant.fixed_asset_items.index');
+                    Route::get('items/columns', 'FixedAssetItemController@columns');
+                    Route::get('items/records', 'FixedAssetItemController@records');
+                    Route::get('items/create/{id?}', 'FixedAssetItemController@create')->whereNumber('id')->name('tenant.fixed_asset_items.create');
+                    Route::get('items/table/{table}', 'FixedAssetItemController@table');
+                    Route::get('items/record/{item}', 'FixedAssetItemController@record');
+                    Route::get('items/item/tables', 'FixedAssetItemController@item_tables');
+                    Route::delete('/items/{item}', 'FixedAssetItemController@destroy');
+                });
 
-                Route::get('purchases', 'FixedAssetPurchaseController@index')->name('tenant.fixed_asset_purchases.index');
-                Route::get('purchases/columns', 'FixedAssetPurchaseController@columns');
-                Route::get('purchases/records', 'FixedAssetPurchaseController@records');
-                Route::get('purchases/search-items', 'FixedAssetPurchaseController@searchItems');
-                Route::get('purchases/create/{id?}', 'FixedAssetPurchaseController@create')->name('tenant.fixed_asset_purchases.create');
-                Route::get('purchases/tables', 'FixedAssetPurchaseController@tables');
-                Route::get('purchases/table/{table}', 'FixedAssetPurchaseController@table');
-                Route::post('purchases', 'FixedAssetPurchaseController@store');
-                Route::get('purchases/record/{document}', 'FixedAssetPurchaseController@record');
-                Route::get('purchases/voided/{id}', 'FixedAssetPurchaseController@voided');
-                Route::delete('purchases/delete/{id}', 'FixedAssetPurchaseController@delete');
-                Route::get('purchases/item/tables', 'FixedAssetPurchaseController@item_tables');
+                Route::middleware('tenant.access:purchases.purchases_fixed_assets_items,purchases.purchases_fixed_assets_purchases')->group(function () {
+                    Route::get('items/tables', 'FixedAssetItemController@tables');
+                    Route::post('items/', 'FixedAssetItemController@store');
+                });
+
+                Route::middleware('tenant.access:purchases.purchases_fixed_assets_purchases')->group(function () {
+                    Route::get('purchases', 'FixedAssetPurchaseController@index')->name('tenant.fixed_asset_purchases.index');
+                    Route::get('purchases/columns', 'FixedAssetPurchaseController@columns');
+                    Route::get('purchases/records', 'FixedAssetPurchaseController@records');
+                    Route::get('purchases/search-items', 'FixedAssetPurchaseController@searchItems');
+                    Route::get('purchases/create/{id?}', 'FixedAssetPurchaseController@create')->name('tenant.fixed_asset_purchases.create');
+                    Route::get('purchases/tables', 'FixedAssetPurchaseController@tables');
+                    Route::get('purchases/table/{table}', 'FixedAssetPurchaseController@table');
+                    Route::post('purchases', 'FixedAssetPurchaseController@store');
+                    Route::get('purchases/record/{document}', 'FixedAssetPurchaseController@record');
+                    Route::get('purchases/voided/{id}', 'FixedAssetPurchaseController@voided');
+                    Route::delete('purchases/delete/{id}', 'FixedAssetPurchaseController@delete');
+                    Route::get('purchases/item/tables', 'FixedAssetPurchaseController@item_tables');
+                });
+
             });
 
         });

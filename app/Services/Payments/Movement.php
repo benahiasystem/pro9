@@ -112,6 +112,13 @@ final class Movement
         if ($source instanceof SaleNotePayment && ($source->calculation_snapshot['cash_change_disbursement'] ?? false)) {
             $change = $source->change_disbursement_movement()->lockForUpdate()->first();
             if ($change) $movements[] = $change;
+            if (isset($source->calculation_snapshot['change_plan'])) {
+                $ids = $source->change_disbursements()->lockForUpdate()->pluck('id');
+                foreach (GlobalPayment::where('payment_type', \App\Models\Tenant\SaleNoteChangeLine::class)
+                    ->whereIn('payment_id', $ids)->lockForUpdate()->get() as $line) {
+                    $movements[] = $line;
+                }
+            }
         }
         foreach ($movements as $movement) {
             $context = $movement->report_context;
@@ -200,7 +207,7 @@ final class Movement
         $person=$parent->customer ?? $parent->supplier ?? null;
         $party=is_string($person) ? $person : (string)data_get($person,'name','');
         $global->cash_session_id = $cash?->id;
-        $direction = $source instanceof SaleNoteChangeDisbursement || in_array($source->getTable(), ['purchase_payments','purchase_settlement_payments','expense_payments','bank_loan_payments','document_note_refunds','document_change_disbursements'], true) ? 'egress' : 'income';
+        $direction = $source instanceof SaleNoteChangeDisbursement || in_array($source->getTable(), ['purchase_payments','purchase_settlement_payments','expense_payments','bank_loan_payments','document_note_refunds','document_change_disbursements','sale_note_change_lines'], true) ? 'egress' : 'income';
         $context = ['version'=>2, 'method'=>$classification, 'currency_type_id'=>$currency,
             'destination_label'=>$kind === 'cash' ? 'Caja' : trim((string)$account->description).' · '.$currency,
             'exchange_rate'=>(string)($source->exchange_rate ?? $parent->exchange_rate_sale ?? '1.00000000'),

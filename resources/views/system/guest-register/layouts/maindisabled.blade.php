@@ -25,8 +25,6 @@
             @yield('content')
         </div>
 
-        <script src="{{ mix('js/manifest.js') }}"></script>
-        <script src="{{ mix('js/vendor.js') }}"></script>
-        <script src="{{ mix('js/app.js') }}"></script>
+        @vite(['resources/js/system.js'])
     </body>
 </html>

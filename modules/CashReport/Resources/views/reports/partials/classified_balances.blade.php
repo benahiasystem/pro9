@@ -12,6 +12,7 @@
     @endforeach
     </tbody>
 </table>
+@include('cashreport::reports.partials.reconciliation')
 <h3>Cobros y desembolsos por medio, cuenta y moneda</h3>
 <table class="grid">
     <thead><tr><th>Medio</th><th>Destino</th><th>Moneda</th><th>Entradas</th><th>Salidas</th></tr></thead>

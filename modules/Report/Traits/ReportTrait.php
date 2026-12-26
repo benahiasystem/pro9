@@ -358,9 +358,11 @@ trait ReportTrait
      */
     public function getDataTablePerson($type, $request) {
 
-        $persons = Person::where('number','like', "%{$request->input}%")
-                            ->orWhere('name','like', "%{$request->input}%")
-                            ->whereType($type)->orderBy('name')
+        $persons = Person::whereType($type)
+                            ->where(function ($query) use ($request) {
+                                $query->where('number', 'like', "%{$request->input}%")
+                                    ->orWhere('name', 'like', "%{$request->input}%");
+                            })->orderBy('name')
                             ->get()->transform(function($row) {
                                 return [
                                     'id' => $row->id,
@@ -548,20 +550,6 @@ trait ReportTrait
         array_unshift($states, ['id' => 'all_states', 'description' => 'Todos']);
 
         return $states;
-    }
-
-    /**
-     * @return \Illuminate\Support\Collection
-     */
-    public function getCIDocumentTypes(){
-
-        return DocumentType::whereIn('id', ['01', '03', '80'])->get()->transform(function($row) {
-            return [
-                'id' => $row->id,
-                'description' => $row->description
-            ];
-        });
-
     }
 
     /**

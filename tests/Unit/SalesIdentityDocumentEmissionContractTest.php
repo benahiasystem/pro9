@@ -18,7 +18,6 @@ class SalesIdentityDocumentEmissionContractTest extends TestCase
             'app/CoreFacturalo/Requests/Api/Validation/DocumentValidation.php' => 'SalesCustomerIdentityPolicy::assertIdentityTypeAllowed',
             'app/Http/Controllers/Tenant/SaleNoteController.php' => 'SalesCustomerIdentityPolicy::assertCustomerAllowed',
             'app/Http/Controllers/Tenant/Api/SaleNoteController.php' => 'SalesCustomerIdentityPolicy::assertIdentityTypeAllowed',
-            'modules/Ecommerce/Http/Controllers/CulqiController.php' => 'IdentityDocumentType::salesEmissionValidationRule()',
             'modules/Ecommerce/Http/Controllers/EcommerceController.php' => 'IdentityDocumentType::salesEmissionValidationRule()',
             'modules/Restaurant/Http/Controllers/RestaurantController.php' => 'IdentityDocumentType::salesEmissionValidationRule()',
             'modules/WhatsAppBot/Services/Tools/CreateDocumentTool.php' => 'SalesCustomerIdentityPolicy::assertCustomerAllowed',

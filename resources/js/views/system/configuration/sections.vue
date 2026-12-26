@@ -168,7 +168,7 @@ export default {
                 {key: 'ruc', category: 'integraciones', label: 'Consulta RUC/DNIe', keywords: 'ruc dni sunat reniec token api consulta', half: false},
                 {key: 'git', category: 'integraciones', label: 'Repositorio remoto (GitHub/GitLab)', keywords: 'git github gitlab repositorio remoto token acceso usuario url actualizacion auto update', half: false},
 
-                {key: 'gateway', category: 'pagos', label: 'Pasarela de pago', keywords: 'pago pasarela culqi mercadopago niubiz metodo', half: true},
+                {key: 'gateway', category: 'pagos', label: 'Pasarela de pago', keywords: 'pago pasarela mercadopago niubiz metodo', half: true},
                 {key: 'cron', category: 'pagos', label: 'Tareas automáticas', keywords: 'cron tareas automaticas pagos pedidos programado', half: true},
 
                 {key: 'email', category: 'notificaciones', label: 'Configuración de correo', keywords: 'email correo smtp mail servidor remitente', half: false},

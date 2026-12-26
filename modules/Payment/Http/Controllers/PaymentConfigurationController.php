@@ -88,7 +88,6 @@ class PaymentConfigurationController extends Controller
             $response = match ($type) {
                 '01' => $this->setDataYape($record, $request),
                 '02' => $this->setDataMP($record, $request),
-                '03' => $this->setDataCulqi($record, $request),
                 '04' => $this->setDataIzipay($record, $request),
                 default => [
                     'success' => false,
@@ -154,59 +153,10 @@ class PaymentConfigurationController extends Controller
         ];
     }
 
-    public function setDataCulqi(PaymentConfiguration &$record, $request)
-    {
-        $enableCulqi = (bool) $request->enabled_culqi;
-        $enableIzipay = (bool) $record->enabled_izipay;
-
-        // Si se está activando Culqi, apagar Izipay automáticamente en lugar de bloquear
-        if ($enableCulqi && $enableIzipay) {
-            $record->enabled_izipay = false;
-        }
-
-        $record->enabled_culqi = $enableCulqi;
-
-        if ($record->enabled_culqi) {
-            $record->enabled_izipay = false;
-        }
-
-        if ($request->publickey_culqi) {
-            $record->publickey_culqi = $request->publickey_culqi;
-        }
-
-        if ($request->privatekey_culqi) {
-            $record->privatekey_culqi = $request->privatekey_culqi;
-        }
-
-        if ($request->idrsa_culqi) {
-            $record->idrsa_culqi = $request->idrsa_culqi;
-        }
-    
-        if ($request->rsa_culqi) {
-            $record->rsa_culqi = $request->rsa_culqi;
-        }
-
-        return [
-            'success' => true,
-            'message' => 'Configuración actualizada'
-        ];
-    }
-
     public function setDataIzipay(PaymentConfiguration &$record, $request)
     {
         $enableIzipay = (bool) $request->enabled_izipay;
-        $enableCulqi = (bool) $record->enabled_culqi;
-
-        // Si se está activando Izipay, apagar Culqi automáticamente en lugar de bloquear
-        if ($enableIzipay && $enableCulqi) {
-            $record->enabled_culqi = false;
-        }
-
         $record->enabled_izipay = $enableIzipay;
-
-        if ($record->enabled_izipay) {
-            $record->enabled_culqi = false;
-        }
 
         if ($request->username_izipay) {
             $record->username_izipay = trim($request->username_izipay);

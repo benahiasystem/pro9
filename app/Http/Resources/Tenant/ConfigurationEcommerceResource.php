@@ -20,8 +20,6 @@ class ConfigurationEcommerceResource extends JsonResource
             'information_contact_phone' =>  $this->information_contact_phone,
             'information_contact_address' =>  $this->information_contact_address,
             'script_paypal' => $this->script_paypal,
-            'token_private_culqui' => $this->token_private_culqui,
-            'token_public_culqui' => $this->token_public_culqui,
             'logo' => $this->logo,
             'link_youtube' => $this->link_youtube,
             'link_twitter' => $this->link_twitter,
