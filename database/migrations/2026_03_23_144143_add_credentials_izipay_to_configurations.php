@@ -15,6 +15,7 @@ return new class extends Migration
     {
         Schema::table('configurations', function (Blueprint $table) {
             $table->boolean('enabled_izipay')->default(false);
+            $table->boolean('enabled_culqi')->default(false);
             $table->string('username_izipay')->nullable();
             $table->string('password_izipay')->nullable();
             $table->string('publickey_izipay')->nullable();
@@ -32,6 +33,7 @@ return new class extends Migration
         Schema::table('configurations', function (Blueprint $table) {
             $table->dropColumn([
                 'enabled_izipay',
+                'enabled_culqi',
                 'username_izipay',
                 'password_izipay',
                 'publickey_izipay',
