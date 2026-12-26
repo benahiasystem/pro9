@@ -165,7 +165,7 @@
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-settings me-2"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" /><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /></svg>
                                                 Opciones
                                             </el-dropdown-item>
-                                            <el-dropdown-item :disabled="disableGuideBtn" command="guide">
+                                            <el-dropdown-item v-if="canUseGuides" :disabled="disableGuideBtn" command="guide">
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-truck me-2"><path stroke="none" d="M0 0h24v24H0z" fill="none"></path><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M5 17h-2v-11a1 1 0 0 1 1 -1h9v12m-4 0h6m4 0h2v-6h-8m0 -5h5l3 5"></path></svg>
                                                 Orden de entrega
                                             </el-dropdown-item>
@@ -199,7 +199,7 @@
             ></purchase-import>
         </div>
 
-        <tenant-guides-modal
+        <tenant-guides-modal v-if="canUseGuides"
             :show.sync="showModalGuide"
             :id="recordId"
             :type="'purchases'"
@@ -273,7 +273,7 @@ export default {
         PurchaseOptions,
         PurchaseDetailDrawer
     },
-    props: ["typeUser", "configuration"],
+    props: ["typeUser", "configuration", "canUseGuides"],
     data() {
         return {
             disableGuideBtn: true,
@@ -329,7 +329,7 @@ export default {
         await this.$http.get(`/${this.resource}/tables`).then(response => {
             this.permissions = response.data.permissions;
         });
-        this.getDocumentTypes();
+        if (this.canUseGuides) this.getDocumentTypes();
         this.loadDecimalQuantity();
     },
     methods: {

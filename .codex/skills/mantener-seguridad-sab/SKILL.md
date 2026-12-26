@@ -39,7 +39,7 @@ Puntos históricos: MultiUserController::changeClient, AutoLoginHelper::getMulti
 ## Pedidos, precios y pagos — 008, 009, 010
 
 - El servidor calcula total, impuestos, descuentos, envío y moneda desde catálogo y reglas autorizadas. Recalcular precios de líneas sin recalcular total sigue dejando control al navegador.
-- No uses precio_culqi, total_discount ni otro total del cliente como importe autorizado. El formulario puede enviarlos para comparación, nunca para decidir el cobro.
+- No uses order_total, total_discount ni otro total del cliente como importe autorizado. El formulario puede enviarlos para comparación, nunca para decidir el cobro.
 - Valida existencia, disponibilidad y cantidades de todas las líneas; no devuelvas sin validar una línea cuyo producto no exista.
 - Verifica propietario o capacidad guest antes de aplicar cupones o cambiar referencias documentales.
 - Aplicación de descuento y registro de uso deben ser atómicos e idempotentes por pedido/cupón. Restringe repeticiones/concurrencia en la base cuando corresponda.

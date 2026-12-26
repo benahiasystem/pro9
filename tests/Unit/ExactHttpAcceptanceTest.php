@@ -926,6 +926,9 @@ class ExactHttpAcceptanceTest extends TestCase
                     'payment_destination_id'=>$ves->id,'reference'=>'HTTP liquidación','payment'=>'232']]]);
             $settlementBefore=$db->table('purchase_settlements')->count();
             self::assertFalse($db->table('cat_document_types')->where('id','04')->exists());
+            [$deniedCode,$deniedBody]=$get('/purchase-settlements',true,$settlementInput);
+            self::assertSame(403,$deniedCode,substr($deniedBody,0,1000));
+            $this->grantModuleLevel($db, $input['user_id'], 'advanced', 'advanced_purchase_settlements');
             [$blockedCode,$blockedBody]=$get('/purchase-settlements',true,$settlementInput);
             self::assertSame(422,$blockedCode,substr($blockedBody,0,1000));
             self::assertSame($settlementBefore,$db->table('purchase_settlements')->count());
@@ -2333,6 +2336,7 @@ class ExactHttpAcceptanceTest extends TestCase
             $purchaseService=array_replace($input,['supplier_id'=>$input['customer_id'],'series'=>'CP01','number'=>901,
                 'items'=>[$purchaseLine],'payments'=>[],'fee'=>[],'payment_condition_id'=>'02']);
             unset($purchaseService['additional_information']);
+            $this->grantModuleLevel($db, $input['user_id'], 'purchases', 'purchases_list');
             [$status,$body]=$get('/purchases',true,$purchaseService);
             $purchaseLog=@file_get_contents($temp.'/logs/laravel.log') ?: '';
             preg_match_all('/^\[[^\n]+\] testing\.ERROR:[^\n]+/m',$purchaseLog,$purchaseErrors);
@@ -2816,6 +2820,16 @@ class ExactHttpAcceptanceTest extends TestCase
         self::assertSame(200,$status,$body); self::assertTrue(json_decode($body,true)['success'] ?? false,$body);
         self::assertTrue($item->fresh()->exactValue('sale_unit_price')->isEqualTo('3010000000000/3'));
         self::assertTrue($item->fresh()->exactValue('purchase_unit_price')->isEqualTo('9007199254740993'));
+    }
+
+    private function grantModuleLevel($db, int $userId, string $module, string $level): void
+    {
+        $moduleId = $db->table('modules')->where('value', $module)->value('id');
+        self::assertNotNull($moduleId, $module);
+        $levelId = $db->table('module_levels')->where('module_id', $moduleId)->where('value', $level)->value('id');
+        self::assertNotNull($levelId, $level);
+        $db->table('module_user')->updateOrInsert(['user_id' => $userId, 'module_id' => $moduleId]);
+        $db->table('module_level_user')->updateOrInsert(['user_id' => $userId, 'module_level_id' => $levelId]);
     }
 
     private function assertInstalledModuleRoutes($db, callable $get, array $input): void

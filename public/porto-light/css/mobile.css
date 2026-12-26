@@ -190,6 +190,15 @@
         padding-right: 8px;
     }
 
+    /* Los iconos de Garage son hermanos del input, no prefijos de Element UI. */
+    .garage .fp-customer-select .el-input > .el-input__inner {
+        padding-left: 38px;
+        padding-right: 42px;
+    }
+    .garage .fp-amount-inp.el-input > .el-input__inner {
+        padding-left: 32px;
+    }
+
     /* Dentro de tablas los campos son todavía más estrechos */
     table .el-input:not(.el-input--prefix) > .el-input__inner,
     .el-table .el-input:not(.el-input--prefix) > .el-input__inner {
@@ -469,6 +478,10 @@
         right: 0;
         z-index: 1050;
         min-width: 210px;
+        max-height: 60vh;
+        max-height: 60dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
         max-width: calc(100vw - 32px);
         padding: 6px;
         border-radius: 12px;
@@ -645,6 +658,19 @@
         max-width: 50%;
     }
 
+    /* La serie y la moneda deben caber sin cargar los estilos de Notas de venta. */
+    .newinvoice .invoice header .invoice-type {
+        width: 60%;
+    }
+    .newinvoice .invoice header .serie-input {
+        width: 40%;
+        padding-right: 0;
+    }
+    .newinvoice .document-form-pinned-bar .money-input,
+    .newinvoice .document-form-pinned-bar .change-type {
+        width: 100%;
+    }
+
     /* Barra de campos personalizable (formulario de producto): en celular se
        respeta el ORDEN que definió el usuario, pero no los anchos —se guardan
        como col-md-*, pensados para escritorio—. Cada campo ocupa la fila
@@ -664,6 +690,12 @@
     .item-form-pinned-bar [class*="col-md-"].m-campo-corto {
         flex: 0 0 50% !important;
         max-width: 50% !important;
+    }
+
+    /* El buscador de clientes contiene un botón y un nombre largo. */
+    .newinvoice .document-form-pinned-bar [class*="col-md-"]:has(.customer-select-clearable) {
+        flex: 0 0 100% !important;
+        max-width: 100% !important;
     }
 
     /* Campos cortos a media fila en lugar de ocupar todo el ancho.
@@ -1435,6 +1467,13 @@
    TABLET (768px – 991.98px)
    Ajustes intermedios; llenar según se detecten problemas.
    ========================================================================== */
+/* Al ampliar la ventana se recuperan las acciones originales de la cabecera. */
+@media (min-width: 768px) {
+    .tenant-app-layout .m-menu-acciones {
+        display: none;
+    }
+}
+
 @media (min-width: 768px) and (max-width: 991.98px) {
 
     .el-dialog {
@@ -1707,5 +1746,244 @@
 
     .tenant-app-layout .company-settings-form .img-fluid-dark.img-thumbnail {
         background-color: var(--tenant-panel-surface, #0c1536) !important;
+    }
+}
+
+@media (max-width: 767.98px) {
+    /* Mantener el mensaje en el área visible aunque la tabla sea más ancha. */
+    .tenant-app-layout .table-responsive td[colspan] > .empty-state-container {
+        position: sticky;
+        left: 0;
+        width: min(100%, calc(100vw - 64px));
+        white-space: normal;
+    }
+
+    .tenant-app-layout .el-drawer:is(.rtl, .ltr) {
+        max-width: 100vw;
+    }
+
+    .tenant-app-layout .el-message {
+        min-width: 0;
+        width: calc(100vw - 24px);
+    }
+
+    .tenant-app-layout .el-notification {
+        max-width: calc(100vw - 32px);
+    }
+
+    .tenant-app-layout :is(.el-message__content, .el-notification__content) {
+        overflow-wrap: anywhere;
+    }
+
+    .tenant-app-layout .el-date-range-picker {
+        max-width: calc(100vw - 16px);
+        left: 8px !important;
+    }
+
+    .tenant-app-layout .el-date-range-picker .el-picker-panel__body {
+        min-width: 0;
+        max-height: 75vh;
+        max-height: 75dvh;
+        overflow-y: auto;
+    }
+
+    .tenant-app-layout .el-date-range-picker .el-date-range-picker__content {
+        width: 100%;
+        padding: 8px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    /* En pantallas estrechas la navegación lateral dejaba el formulario sin espacio. */
+    .tenant-app-layout .el-tab-ecommerce-config.el-tabs--left > .el-tabs__header {
+        float: none;
+        width: 100%;
+        height: auto;
+        margin: 0;
+        border: 0;
+    }
+
+    .tenant-app-layout .el-tab-ecommerce-config > .el-tabs__header .el-tabs__nav-wrap {
+        padding: 0;
+        margin: 0;
+    }
+
+    .tenant-app-layout .el-tab-ecommerce-config > .el-tabs__header :is(.el-tabs__nav-next, .el-tabs__nav-prev) {
+        display: none;
+    }
+
+    .tenant-app-layout .el-tab-ecommerce-config > .el-tabs__header .el-tabs__nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        transform: none !important;
+    }
+
+    .tenant-app-layout .el-tab-ecommerce-config > .el-tabs__header .el-tabs__item {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        padding: 6px 4px;
+        min-height: 44px;
+        height: auto;
+        white-space: normal;
+        line-height: 1.25;
+        text-align: center;
+    }
+
+    .tenant-app-layout .el-tab-ecommerce-config > .el-tabs__content {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .tenant-app-layout .el-tab-ecommerce-config .el-button {
+        max-width: 100%;
+        white-space: normal;
+        height: auto;
+        line-height: 1.3;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .tenant-app-layout .minitour-tooltip:not(.active) {
+        visibility: hidden;
+    }
+
+    /* El botón cerrado comparte fila con las columnas. Los campos abiertos usan la fila completa. */
+    .tenant-app-layout .content-body .row > .filter-container:has(.btn-show-filter.shift, .el-input) {
+        flex: 0 0 100%;
+        width: 100%;
+        max-width: 100%;
+        padding-right: 10px;
+    }
+
+    .tenant-app-layout .content-body .row:has(> div > .filter-content) + .row.mt-2 {
+        margin-inline: 0;
+        max-width: 100%;
+    }
+
+    .tenant-app-layout .content-body :is(.filter-container, .row:has(> .row > div > .filter-content)) :is(.el-select, .el-input, .d-flex) {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .tenant-app-layout .content-body .filter-container .d-flex > .el-select {
+        flex: 1 1 0;
+    }
+}
+
+/* En tablet se usa la barra de escritorio, también con entrada táctil. */
+@media (min-width: 768px) and (hover: none) {
+    .tenant-app-layout .title-document .edit-layout-btn {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 895px) {
+    .pos .page-header.pos-toolbar {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        height: auto;
+        gap: 8px;
+    }
+
+    .pos .pos-toolbar .pos-toolbar__scanner {
+        grid-column: 1 / -1;
+        grid-template-columns: 1fr;
+    }
+
+    .pos .pos-toolbar .pos-toolbar__actions {
+        justify-content: flex-start;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1199.98px) {
+    /* Los filtros de despacho necesitan espacio para las fechas y sus iconos. */
+    .tenant-app-layout .content-body .row:has(> div > .filter-content) + .row.mt-2:has(> .col-md-2 .el-date-editor) {
+        margin-inline: 0;
+        max-width: 100%;
+        row-gap: 8px;
+    }
+
+    .tenant-app-layout .content-body .row:has(> div > .filter-content) + .row.mt-2:has(> .col-md-2 .el-date-editor) > .col-md-2 {
+        width: 50%;
+        max-width: 50%;
+        flex: 0 0 50%;
+    }
+
+    .tenant-app-layout .content-body .row:has(> div > .filter-content) + .row.mt-2:has(> .col-md-2 .el-date-editor) > .col-md-4 {
+        width: 100%;
+        max-width: 100%;
+        flex: 0 0 100%;
+        margin-top: 0 !important;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1199.98px) {
+    /* Mantener legibles el comprobante, la operación y las fechas del formulario. */
+    .tenant-app-layout .invoice header > .row:has(.invoice-type) > .col-md-6 {
+        flex: 0 0 100%;
+        max-width: 100%;
+        width: 100%;
+        margin-bottom: 8px;
+    }
+
+    .tenant-app-layout .invoice header .row:has(> .invoice-type) > :is(.invoice-type, .operation-type) {
+        flex: 1 1 155px;
+        min-width: 0;
+    }
+
+    .tenant-app-layout .document-form-pinned-bar:not(.is-editing) > .row > [class*="col-md-"]:has(.el-date-editor) {
+        min-width: min(175px, 100%);
+    }
+}
+
+@media (pointer: coarse) {
+    .tenant-app-layout .ifb-dialog-title .edit-layout-btn {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .tenant-app-layout .item-form-pinned-bar .ifb-resize-handle {
+        right: -7px;
+        width: 14px;
+    }
+}
+
+/* Evitar que el navegador dirija el toque al editor contiguo. */
+@media (pointer: coarse) {
+    .tenant-app-layout .editor-resizable > .resize-handle {
+        height: 32px;
+        display: grid;
+        place-items: center;
+    }
+
+    .tenant-app-layout .editor-resizable > .resize-handle::after {
+        content: "";
+        width: 40px;
+        height: 4px;
+        border-radius: 4px;
+        background: currentColor;
+        opacity: .5;
+    }
+}
+
+@media (pointer: coarse) {
+    /* Reservar una línea para fijar campos sin cubrir el control de entrada. */
+    .tenant-app-layout .layout-editing-active .field-pinnable:has(> .pin-from-form-btn) {
+        padding-top: 36px;
+    }
+
+    .tenant-app-layout .layout-editing-active .field-pinnable > .pin-from-form-btn {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+        min-height: 32px;
+    }
+
+    .tenant-app-layout .item-form-pinned-bar .ifb-drag-handle {
+        touch-action: none;
     }
 }

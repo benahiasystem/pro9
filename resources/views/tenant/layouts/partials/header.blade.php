@@ -52,74 +52,24 @@
                 </li>
                 @php
                     $environment = \App\Services\FiscalEmissionSettings::MODES[$vc_company->fiscal_emission_mode] ?? 'Modalidad pendiente';
-                $productionClass = 'btn-primary';
-            @endphp
-                @if($vc_company->fiscal_environment == 'demo')
-                    <li>
-                        <a href="@if(in_array('configuration', $vc_modules)){{route('tenant.companies.create')}}@else # @endif"
-                            class="notification-icon text-secondary navigation-options" data-toggle="tooltip"
-                            data-placement="bottom"
-                            title="{{$environment}}: ENTORNO DE DEMOSTRACIÓN, pulse para ir a configuración"
-                            style="background-color: transparent !important;">
-                            <span class="options-sunat">
-                                <i class="fas fa-2x fa-toggle-off me-2" style="font-size: 20px;"></i>
-                                <span class="ms-2" style="display: flex; flex-direction: column;">
-                                    <span>DEMO</span>
-                                    <span>SUNAT Entorno de Demostración</span>
-                                </span>
+                    $canConfigureCompany = in_array('configuration', $vc_modules) && in_array('configuration_company', $vc_module_levels);
+                    $environmentLabel = ['demo' => 'MODO DEMO', 'production' => 'PRODUCCIÓN'][$vc_company->fiscal_environment] ?? 'MODO INTERNO';
+                @endphp
+                <li>
+                    <a @if($canConfigureCompany) href="{{ route('tenant.companies.create') }}" @endif
+                        class="notification-icon text-secondary navigation-options">
+                        <span class="options-sunat">
+                            <i class="fas fa-2x {{ $vc_company->fiscal_environment === 'production' ? 'fa-toggle-on' : 'fa-toggle-off' }} me-2" aria-hidden="true"></i>
+                            <span class="ms-2 d-flex flex-column">
+                                <span>{{ $environmentLabel }}</span>
+                                <span>Conectado a {{ $environment }}</span>
                             </span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                class="icon icon-tabler icons-tabler-outline icon-tabler-chevron-right">
-                                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                <path d="M9 6l6 6l-6 6" />
-                            </svg>
-                        </a>
-                    </li>
-                @elseif($vc_company->fiscal_environment == 'production')
-                    <li>
-                        <a href="@if(in_array('configuration', $vc_modules)){{route('tenant.companies.create')}}@else # @endif"
-                            class="notification-icon text-secondary navigation-options" data-toggle="tooltip"
-                            data-placement="bottom"
-                            title="{{$environment}}: ENTORNO DE PRODUCCIÓN, pulse para ir a configuración">
-                            <span class="options-sunat">
-                                <i class="text-success fas fa-2x fa-toggle-on me-2"
-                                    style="font-size: 20px; color: #28a745 !important"></i>
-                                <span class="ms-2" style="display: flex; flex-direction: column;">
-                                    <span>PROD</span>
-                                    <span>SUNAT Entorno de Demostración</span>
-                                </span>
-                            </span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                class="icon icon-tabler icons-tabler-outline icon-tabler-chevron-right">
-                                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                <path d="M9 6l6 6l-6 6" />
-                            </svg>
-                        </a>
-                    </li>
-                @else
-                    <li>
-                        <a href="@if(in_array('configuration', $vc_modules)){{route('tenant.companies.create')}}@else # @endif"
-                            class="notification-icon text-secondary navigation-options" data-toggle="tooltip"
-                            data-placement="bottom" title="INTERNO: ENTORNO DE PRODUCCIÓN, pulse para ir a configuración">
-                            <span class="options-sunat">
-                                <i class="text-info fas fa-2x fa-toggle-on me-2"
-                                    style="font-size: 20px; color: #398bf7!important;"></i>
-                                <span class="ms-2" style="display: flex; flex-direction: column;">
-                                    <span>INT</span>
-                                    <span>SUNAT Entorno de Demostración</span>
-                                </span>
-                            </span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                class="icon icon-tabler icons-tabler-outline icon-tabler-chevron-right">
-                                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                                <path d="M9 6l6 6l-6 6" />
-                            </svg>
-                        </a>
-                    </li>
-                @endif
+                        </span>
+                        @if($canConfigureCompany)
+                            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                        @endif
+                    </a>
+                </li>
             </ul>
 
             <ul class="log-out-container">
@@ -142,38 +92,13 @@
             </ul>
         </div>
         <ul class="notifications mx-2">
-            @php
-                $environment = \App\Services\FiscalEmissionSettings::MODES[$vc_company->fiscal_emission_mode] ?? 'Modalidad pendiente';
-                $productionClass = 'btn-primary';
-            @endphp
-            @if($vc_company->fiscal_environment == 'demo')
-                <li>
-                    <a href="@if(in_array('configuration', $vc_modules)){{route('tenant.companies.create')}}@else # @endif"
-                        class="header-demo-status" data-toggle="tooltip" data-placement="bottom"
-                        title="Clic para ver o cambiar la configuración del entorno y el tipo de conexión">
-                        <span class="header-demo-status__title">MODO DEMO</span>
-                        <span>Conectado a {{ $environment }}</span>
-                    </a>
-                </li>
-            @elseif($vc_company->fiscal_environment == 'production')
-                <li>
-                    <a href="@if(in_array('configuration', $vc_modules)){{route('tenant.companies.create')}}@else # @endif"
-                        class="btn-sunat {{ $productionClass }}" data-toggle="tooltip" data-placement="bottom"
-                        title="Clic para ver o cambiar la configuración del entorno y el tipo de conexión">
-                        <span class="btn-title">PRODUCCIÓN</span>
-                        <span style="font-size: 12px;">Conectado a {{ $environment }}</span>
-                    </a>
-                </li>
-            @else
-                <li>
-                    <a href="@if(in_array('configuration', $vc_modules)){{route('tenant.companies.create')}}@else # @endif"
-                        class="btn-sunat btn-info" data-toggle="tooltip" data-placement="bottom"
-                        title="Clic para ver o cambiar la configuración del entorno y el tipo de conexión">
-                        <span class="btn-title">Modo: INTERNO</span>
-                        <span style="font-size: 12px;">Conectado a SERVIDOR</span>
-                    </a>
-                </li>
-            @endif
+            <li>
+                <a @if($canConfigureCompany) href="{{ route('tenant.companies.create') }}" title="Configurar empresa" @endif
+                    class="{{ $vc_company->fiscal_environment === 'demo' ? 'header-demo-status' : 'btn-sunat ' . ($vc_company->fiscal_environment === 'production' ? 'btn-primary' : 'btn-info') }}">
+                    <span class="{{ $vc_company->fiscal_environment === 'demo' ? 'header-demo-status__title' : 'btn-title' }}">{{ $environmentLabel }}</span>
+                    <span>Conectado a {{ $environment }}</span>
+                </a>
+            </li>
         </ul>
 
         @inject('systemUser', 'App\Models\System\User')

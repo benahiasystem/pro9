@@ -43,7 +43,7 @@ test('payment payload keeps the confirmed large amount and exact cents as decima
   buildBackendPaymentCustomer(){return {nombre:'QA'}},async getDocument(){return {}},
   syncPurchaseCustomerData(value){return value},getSelectedReferencePayment(){return 'efectivo'}}
  const payload=await method('getFormPaymentCash').call(ctx)
- assert.equal(payload.precio_culqi,'9007199254740993.01')
+ assert.equal(payload.order_total,'9007199254740993.01')
  assert.equal(payload.precio,'900719925474099301.00')
  assert.equal(payload.total_discount,'0')
 })

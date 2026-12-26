@@ -14,7 +14,7 @@ if($hostname) {
 
         Route::middleware(['auth', 'locked.tenant'])->group(function() {
 
-            Route::prefix('payment-configurations')->group(function () {
+            Route::prefix('payment-configurations')->middleware('tenant.access:configuration.configuration_company')->group(function () {
 
                 Route::post('', 'PaymentConfigurationController@store');
                 Route::get('/record', 'PaymentConfigurationController@record');
@@ -24,7 +24,7 @@ if($hostname) {
 
             });
 
-            Route::prefix('payment-links')->group(function () {
+            Route::prefix('payment-links')->middleware('tenant.access:configuration.configuration_company')->group(function () {
 
                 Route::get('columns', 'PaymentLinkController@columns');
                 Route::get('records', 'PaymentLinkController@records');
@@ -54,13 +54,6 @@ if($hostname) {
 
                 Route::get('enabled-checkout', 'PaymentGatewayController@enabledCheckouts')->name('system.enabled.checkouts')->withoutMiddleware(['locked.tenant', 'auth', 'web', 'redirect.level']);
 
-                // el checkout se usa desde la url publica del link de pago, por eso no requiere sesión
-                Route::prefix('culqi')->group(function() {
-                    Route::get('record', 'PaymentGatewayController@culqiRecord')->name('tenant.culqi.configuration');
-                    Route::post('charge', 'PaymentGatewayController@culqiCreateCharge');
-                    // Route::post('webhook', 'PaymentGatewayController@webhook'); pendiente de implementar
-                })->withoutMiddleware(['locked.tenant', 'auth', 'web', 'redirect.level']);
-
                 Route::prefix('izipay')->group(function() {
                     Route::get('record', 'PaymentGatewayController@izipayRecord')->name('tenant.izipay.record');
                     Route::post('payment', 'PaymentGatewayController@izipayCreatePayment');
@@ -81,12 +74,6 @@ if($hostname) {
             Route::prefix('payment-gateway')->group(function() {
 
                 Route::get('enabled-checkout', 'PaymentGatewayController@enabledCheckouts')->name('system.enabled.checkouts')->withoutMiddleware(['locked.tenant', 'web', 'redirect.level', 'auth:admin']);
-
-                Route::prefix('culqi')->group(function() {
-                    Route::get('record', 'PaymentGatewayController@culqiRecord')->name('system.culqi.configuration');
-                    Route::post('charge', 'PaymentGatewayController@culqiCreateCharge');
-                    // Route::post('result', 'PaymentGatewayController@culqiResult')->name('system.culqi.result');
-                })->withoutMiddleware(['locked.tenant', 'web', 'redirect.level', 'auth:admin']);
 
                 Route::prefix('izipay')->group(function() {
                     Route::get('record', 'PaymentGatewayController@izipayRecord')->name('system.izipay.record');

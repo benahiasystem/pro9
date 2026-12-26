@@ -582,6 +582,7 @@
 </style>
   
   <script>
+  import { trackPointer } from '@helpers/pointer-drag.mjs';
   
   export default {
     name: 'LabelDesigner',
@@ -716,8 +717,6 @@
       // Cerrar dropdown de tags al hacer click fuera
       document.addEventListener('click', this.handleGlobalClick)
       document.addEventListener('click', this.handleSettingsClickOutside)
-      document.addEventListener('mousemove', this.onMouseMove)
-      document.addEventListener('mouseup', this.onMouseUp)
       document.addEventListener('keydown', this.onKeyDown)
       window.addEventListener('beforeunload', this.beforeUnloadHandler)
     },
@@ -725,8 +724,6 @@
     beforeDestroy () {
       document.removeEventListener('click', this.handleGlobalClick)
       document.removeEventListener('click', this.handleSettingsClickOutside)
-      document.removeEventListener('mousemove', this.onMouseMove)
-      document.removeEventListener('mouseup', this.onMouseUp)
       document.removeEventListener('keydown', this.onKeyDown)
       window.removeEventListener('beforeunload', this.beforeUnloadHandler)
     },
@@ -997,7 +994,9 @@
         field.appendChild(resizeHandle)
         canvas.appendChild(field)
   
-        field.addEventListener('mousedown', e => {
+        field.style.touchAction = 'none'
+        field.addEventListener('pointerdown', e => {
+          if (!e.isPrimary || e.button !== 0) return
           if (e.target === resizeHandle) {
             this.startResize(e, field)
           } else if (e.target === field || e.target === content) {
@@ -1056,7 +1055,9 @@
           field.appendChild(resizeHandle)
           canvas.appendChild(field)
   
-          field.addEventListener('mousedown', ev => {
+          field.style.touchAction = 'none'
+          field.addEventListener('pointerdown', ev => {
+            if (!ev.isPrimary || ev.button !== 0) return
             if (ev.target === resizeHandle) {
               this.startResize(ev, field)
             } else if (!ev.target.classList.contains('delete-btn')) {
@@ -1079,6 +1080,7 @@
       },
   
       startDrag (e, field) {
+        trackPointer(e, this.onMouseMove, this.onMouseUp)
         if (e.target.classList.contains('delete-btn')) return
         this.isDragging = true
         this.selectField(field)
@@ -1091,6 +1093,7 @@
       },
   
       startResize (e, field) {
+        trackPointer(e, this.onMouseMove, this.onMouseUp)
         this.isResizing = true
         this.selectField(field)
   
@@ -1898,7 +1901,9 @@
           field.appendChild(resizeHandle)
           canvas.appendChild(field)
 
-          field.addEventListener('mousedown', e => {
+          field.style.touchAction = 'none'
+          field.addEventListener('pointerdown', e => {
+            if (!e.isPrimary || e.button !== 0) return
             if (e.target === resizeHandle) {
               this.startResize(e, field)
             } else if (e.target === field || e.target === content) {

@@ -140,7 +140,7 @@ class ConfigurationController extends Controller
         ];
     }
 
-    public function store_configuration_culqui(Request $request)
+    public function store_payment_preferences(Request $request)
     {
         $id = $request->input('id');
         $configuration = ConfigurationEcommerce::findOrFail($id);
@@ -187,25 +187,7 @@ class ConfigurationController extends Controller
             $preferences['description_mp'] = $request->input('description_mp', null);
         }
 
-        if ($request->exists('enable_culqi')) {
-            $preferences['enable_culqi'] = ($gateway_availability['culqi'] && (bool) $request->input('enable_culqi', 0)) ? 1 : 0;
-        }
-        if ($request->exists('title_culqi')) {
-            $preferences['title_culqi'] = $request->input('title_culqi', 'Pago con Tarjeta');
-        }
-        if ($request->exists('description_culqi')) {
-            $preferences['description_culqi'] = $request->input('description_culqi', null);
-        }
-
-        // Misma lógica que PaymentConfigurationController: desactivar la pasarela en conflicto
-        // en lugar de rechazar el guardado con 422.
-        if ($request->exists('enable_izipay') || $request->exists('enable_culqi')) {
-            PaymentConfiguration::enforceEcommerceIzipayCulqiExclusivity($preferences);
-        }
-
         $configuration->fill($request->only([
-            'token_private_culqui',
-            'token_public_culqui',
             'script_paypal',
         ]));
 

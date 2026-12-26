@@ -24,3 +24,28 @@ test('central display rounds from the fraction without changing the editable val
 test('tenant account templates use the same exact amount projection',()=>{
     for(const file of ['resources/js/views/tenant/account/configuration.vue','resources/js/views/tenant/account/payment_index.vue']) load(file)
 })
+
+test('tenant payment links require a payable order, an actual URL and an available gateway',()=>{
+    const {canPay}=load('resources/js/views/tenant/account/payment_index.vue').methods
+    for (const gateway_enabled of [false,true]) {
+        for (const order_state_id of [1,2,3,4]) {
+            for (const payment_url of [null,'/pago/example']) {
+                assert.equal(canPay.call({gateway_enabled},{order_state_id,payment_url}),
+                    gateway_enabled && !!payment_url && [1,3].includes(order_state_id))
+            }
+        }
+    }
+})
+
+test('fixed asset direct links open the existing dialog only for administrators',()=>{
+    const page=load('modules/Purchase/Resources/assets/js/views/fixed_asset_items/index.vue')
+    for(const [typeUser,openForm,initialId,visible] of [
+        ['admin',true,null,true], ['admin',true,9,true],
+        ['admin',false,null,false], ['seller',true,9,false],
+    ]){
+        const ctx={typeUser,openForm,initialId,showDialog:false,clickCreate:page.methods.clickCreate}
+        page.mounted.call(ctx)
+        assert.equal(ctx.showDialog,visible)
+        if(visible)assert.equal(ctx.recordId,initialId)
+    }
+})

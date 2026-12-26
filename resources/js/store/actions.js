@@ -17,7 +17,9 @@ function readStorageData(variable, json = false, defaultv = undefined) {
 
 export default {
     loadConfiguration(store) {
-        state.config = readStorageData('config', true,state.config);
+        // Los componentes asíncronos pueden montarse antes de que se guarde
+        // la configuración. Conserva los valores iniciales de Vuex en ese caso.
+        state.config = readStorageData('config', true) ?? state.config ?? {};
         state.customers = readStorageData('customers', true,state.customers);
         state.userType = readStorageData('userType', false,state.userType);
         state.company = readStorageData('company', true,state.company);

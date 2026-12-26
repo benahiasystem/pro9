@@ -24,8 +24,6 @@ use Illuminate\Support\Facades\DB;
  * - tag_support: text
  * - tag_dollar: text
  * - tag_shipping: text
- * - token_public_culqui: text
- * - token_private_culqui: text
  * - title_one_customised_link: text
  * - title_two_customised_link: text
  * - title_three_customised_link: text
@@ -76,8 +74,6 @@ return new class extends Migration
             $table->text('tag_support')->collation('sab_ci_ai')->nullable();
             $table->text('tag_dollar')->collation('sab_ci_ai')->nullable();
             $table->text('tag_shipping')->collation('sab_ci_ai')->nullable();
-            $table->text('token_public_culqui')->collation('C')->nullable();
-            $table->text('token_private_culqui')->collation('C')->nullable();
             $table->text('title_one_customised_link')->collation('sab_ci_ai')->nullable();
             $table->text('title_two_customised_link')->collation('sab_ci_ai')->nullable();
             $table->text('title_three_customised_link')->collation('sab_ci_ai')->nullable();

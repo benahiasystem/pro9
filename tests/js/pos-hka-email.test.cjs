@@ -95,6 +95,7 @@ for (const file of ['index.vue', 'partials/fast_payment.vue', 'partials/fast_pay
      customer_id: 1, series_id: 1, date_of_issue: moment().format('YYYY-MM-DD'), document_type_id: type, currency_type_id: 'VES'},
     establishment: {id: 1}, rowsItems: 1, businessTurns: {}, configuration: {},
     isPaymentCurrencyBlocked: () => false,
+    loadPaymentForm: async () => {},
     sleep: async () => { validated = true; }, asignPlateNumberToItems: async () => {},
     ensureFiscalPaymentsReady: async () => { validated = true; return false; },
     $message: {error: value => errors.push(value), warning: value => errors.push(value)},

@@ -176,23 +176,17 @@ const sincronizarFondoPagina = () => {
    clic al botón real, así se conservan sus manejadores.
    ------------------------------------------------------------------------- */
 
-const ES_BOTON_CREAR = /^\s*(\+\s*)?(nuevo|crear|agregar)\b/i;
+const fuentesMenu = new WeakMap();
+const ES_BOTON_CREAR = /^\s*(\+\s*)?(nuev[oa]|crear|agregar)\b/i;
 
 const construirMenuAcciones = () => {
     if (!isMobile()) return;
 
     document.querySelectorAll('.page-header .right-wrapper').forEach(cabecera => {
-        // Los botones no siempre cuelgan directo de la cabecera: varios
-        // módulos los agrupan en un .btn-group. Se excluyen los que ya son
-        // opciones de un desplegable y los del propio menú.
-        // Los botones no siempre cuelgan directo de la cabecera: varios
-        // módulos los agrupan en un .btn-group. Se excluyen los que ya son
-        // opciones de un desplegable y los del propio menú.
+        // Element UI necesita que el disparador permanezca visible para anclar su menú.
         const botones = [...cabecera.querySelectorAll('.btn, .el-button')].filter(
-            b => !b.closest('.m-menu-acciones') && !b.closest('.dropdown-menu')
+            b => !b.closest('.m-menu-acciones, .dropdown-menu, .el-dropdown')
         );
-        if (!botones.length) return;
-
         const secundarios = [];
         botones.forEach(boton => {
             const texto = (boton.textContent || '').replace(/\s+/g, ' ').trim();
@@ -217,7 +211,7 @@ const construirMenuAcciones = () => {
                     opciones.forEach(opcion =>
                         secundarios.push({
                             boton: opcion,
-                            texto: (opcion.textContent || '').replace(/\s+/g, ' ').trim()
+                            texto: [texto, (opcion.textContent || '').replace(/\s+/g, ' ').trim()].filter(Boolean).join(' › ')
                         })
                     );
                     return;
@@ -235,12 +229,15 @@ const construirMenuAcciones = () => {
 
         // Se rehace sólo si cambiaron las acciones disponibles
         const firma = secundarios.map(s => s.texto).join('|');
-        if (menuPrevio && menuPrevio.dataset.firma === firma) return;
+        const fuentes = fuentesMenu.get(menuPrevio);
+        if (menuPrevio && menuPrevio.dataset.firma === firma &&
+            secundarios.every(({ boton }, i) => fuentes?.[i] === boton)) return;
         if (menuPrevio) menuPrevio.remove();
 
         const menu = document.createElement('div');
         menu.className = 'm-menu-acciones';
         menu.dataset.firma = firma;
+        fuentesMenu.set(menu, secundarios.map(s => s.boton));
 
         const disparador = document.createElement('button');
         disparador.type = 'button';
@@ -258,7 +255,7 @@ const construirMenuAcciones = () => {
             item.addEventListener('click', evento => {
                 evento.preventDefault();
                 menu.classList.remove('is-open');
-                boton.click();
+                if (boton.isConnected && !boton.matches(':disabled, .disabled, [aria-disabled="true"]')) boton.click();
             });
             panel.appendChild(item);
         });
@@ -397,6 +394,7 @@ const iniciar = () => {
     if (isTenantLayout()) {
         document.addEventListener('tenant-mobile-panel-change', actualizarBloqueoScroll);
         mobileMedia.addEventListener('change', actualizarBloqueoScroll);
+        mobileMedia.addEventListener('change', construirMenuAcciones);
     }
     actualizarBloqueoScroll();
 };

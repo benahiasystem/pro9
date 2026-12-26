@@ -16,11 +16,6 @@ class PaymentConfiguration extends ModelTenant
         'enabled_mp',
         'access_token_mp',
         'public_key_mp',
-        'enabled_culqi',
-        'publickey_culqi',
-        'privatekey_culqi',
-        'idrsa_culqi',
-        'rsa_culqi',
         'enabled_izipay',
         'username_izipay',
         'password_izipay',
@@ -33,7 +28,6 @@ class PaymentConfiguration extends ModelTenant
 
     protected $hidden = [
         'access_token_mp',
-        'privatekey_culqi',
         'sha256key_izipay',
     ];
 
@@ -41,7 +35,6 @@ class PaymentConfiguration extends ModelTenant
     protected $casts = [
         'enabled_yape' => 'bool',
         'enabled_mp' => 'bool',
-        'enabled_culqi' => 'bool',
         'enabled_izipay' => 'bool',
     ];
 
@@ -69,11 +62,6 @@ class PaymentConfiguration extends ModelTenant
             'access_token_mp_length' => $this->access_token_mp
                 ? strlen($this->access_token_mp)
                 : null,
-            'enabled_culqi' => $this->enabled_culqi,
-            'publickey_culqi' => $this->publickey_culqi,
-            'privatekey_culqi' => $this->privatekey_culqi,
-            'idrsa_culqi' => $this->idrsa_culqi,
-            'rsa_culqi' => $this->rsa_culqi,
             'enabled_izipay' => $this->enabled_izipay,
             'username_izipay' => $this->username_izipay,
             'password_izipay' => $this->password_izipay,
@@ -277,11 +265,11 @@ class PaymentConfiguration extends ModelTenant
     }
 
     /**
-     * Devuelve la pasarela de pago habilitada ('izipay'|'culqi'|'mercadopago') o null si no hay ninguna.
+     * Devuelve la pasarela de pago habilitada ('izipay'|'mercadopago') o null si no hay ninguna.
      */
     public static function enabledCheckout()
     {
-        $record = static::query()->select('enabled_izipay', 'enabled_culqi', 'enabled_mp')->first();
+        $record = static::query()->select('enabled_izipay', 'enabled_mp')->first();
 
         if (! $record) {
             return null;
@@ -291,10 +279,6 @@ class PaymentConfiguration extends ModelTenant
             return 'izipay';
         }
 
-        if ($record->enabled_culqi) {
-            return 'culqi';
-        }
-
         if ($record->enabled_mp) {
             return 'mercadopago';
         }
@@ -302,19 +286,15 @@ class PaymentConfiguration extends ModelTenant
         return null;
     }
 
-    public function scopeGetPublicKey($query)
+    public static function getPublicKey(): ?string
     {
-        $record = $query->where('enabled_mp', true)
-            ->orWhere('enabled_culqi', true)
-            ->orWhere('enabled_izipay', true)
-            ->first();
+        $record = static::query()->first(['enabled_izipay', 'publickey_izipay', 'enabled_mp', 'public_key_mp']);
 
-        if (!$record) return null;
+        if ($record && $record->enabled_izipay) {
+            return $record->publickey_izipay;
+        }
 
-        if ($record->enabled_mp) return $record->public_key_mp;
-        if ($record->enabled_culqi) return $record->publickey_culqi;
-        if ($record->enabled_izipay) return $record->publickey_izipay;
-
+        return $record && $record->enabled_mp ? $record->public_key_mp : null;
     }
 
     /**
@@ -357,23 +337,6 @@ class PaymentConfiguration extends ModelTenant
     }
 
     /**
-     * Culqi habilitado globalmente con todas las claves requeridas.
-     */
-    public static function isCulqiConfigured(?self $record = null): bool
-    {
-        $record = $record ?? static::first();
-
-        if (! $record || ! $record->enabled_culqi) {
-            return false;
-        }
-
-        return static::hasCredentialValue($record->publickey_culqi)
-            && static::hasCredentialValue($record->privatekey_culqi)
-            && static::hasCredentialValue($record->idrsa_culqi)
-            && static::hasCredentialValue($record->rsa_culqi);
-    }
-
-    /**
      * Izipay habilitado globalmente con todas las credenciales requeridas.
      */
     public static function isIzipayConfigured(?self $record = null): bool
@@ -400,63 +363,8 @@ class PaymentConfiguration extends ModelTenant
         return [
             'yape' => static::isYapeConfigured($record),
             'mercadopago' => static::isMercadoPagoConfigured($record),
-            'culqi' => static::isCulqiConfigured($record),
             'izipay' => static::isIzipayConfigured($record),
         ];
-    }
-
-    public const IZIPAY_CULQI_EXCLUSIVITY_MESSAGE = 'No puedes activar Izipay y Culqi simultáneamente';
-
-    /**
-     * Valida que Izipay y Culqi no estén activos al mismo tiempo.
-     *
-     * @throws \Illuminate\Validation\ValidationException
-     */
-    public static function validateIzipayCulqiExclusivity(bool $enableIzipay, bool $enableCulqi): void
-    {
-        if ($enableIzipay && $enableCulqi) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'enable_izipay' => [self::IZIPAY_CULQI_EXCLUSIVITY_MESSAGE],
-                'enable_culqi' => [self::IZIPAY_CULQI_EXCLUSIVITY_MESSAGE],
-            ]);
-        }
-    }
-
-    /**
-     * Garantiza que solo una pasarela de tarjeta (Izipay o Culqi) quede habilitada.
-     */
-    public function enforceIzipayCulqiExclusivity(): void
-    {
-        if ($this->enabled_izipay) {
-            $this->enabled_culqi = false;
-        } elseif ($this->enabled_culqi) {
-            $this->enabled_izipay = false;
-        }
-    }
-
-    /**
-     * Valida exclusividad en preferencias de ecommerce (enable_izipay / enable_culqi).
-     *
-     * @throws \Illuminate\Validation\ValidationException
-     */
-    public static function validateEcommerceIzipayCulqiExclusivity(bool $enableIzipay, bool $enableCulqi): void
-    {
-        static::validateIzipayCulqiExclusivity($enableIzipay, $enableCulqi);
-    }
-
-    /**
-     * Aplica exclusividad en preferencias de ecommerce tras un guardado válido.
-     */
-    public static function enforceEcommerceIzipayCulqiExclusivity(array &$preferences): void
-    {
-        $enableIzipay = (bool) ($preferences['enable_izipay'] ?? false);
-        $enableCulqi = (bool) ($preferences['enable_culqi'] ?? false);
-
-        if ($enableIzipay) {
-            $preferences['enable_culqi'] = 0;
-        } elseif ($enableCulqi) {
-            $preferences['enable_izipay'] = 0;
-        }
     }
 
 }

@@ -2,13 +2,11 @@
 <template>
     <div>
         <template v-if="from === 'admin'">
-            <system-checkout-culqi @submit="submitChild"  :form="_form" v-if="type === 'culqi' && up" />
-            <system-checkout-izipay @submit="submitChild" :form="_form" v-else-if="type === 'izipay' && up" />
+            <system-checkout-izipay @submit="submitChild" :form="_form" v-if="type === 'izipay' && up" />
             <system-checkout-mercadopago @submit="submitChild" :form="_form" v-else-if="type === 'mercadopago' && up" />
         </template>
         <template v-else>
             <tenant-checkout-izipay @submit="submitChild"  :form="_form" v-if="type === 'izipay' && up" />
-            <tenant-checkout-culqi @submit="submitChild"  :form="_form" v-else-if="type === 'culqi' && up" />
             <tenant-checkout-mercadopago @submit="submitChild" :form="_form" v-else-if="type === 'mercadopago' && up" />
         </template>
     </div>
@@ -55,8 +53,7 @@
  *  form: {
  *    amount: 0,
  *    currency: 'VES',
- *    order_id: '',   -> Unicamente para Izipay o Culqi (order)
- *    description: '', -> Unicamente para Culqi
+ *    order_id: '',   -> Unicamente para Izipay (order)
  *    customer: {
  *      name: '',
  *      email: '',
@@ -122,14 +119,6 @@ export default {
                             phoneNumber: this.form.customer.phone,
                         }
                     },
-                }
-            } else if (this.type === 'culqi') {
-                this._form = {
-                    amount: this.form.amount,
-                    currency: this.form.currency,
-                    title: this.form.description,
-                    email: this.form.customer.email,
-                    order: this.form.order_id
                 }
             } else if (this.type === 'mercadopago') {
                 this._form = {

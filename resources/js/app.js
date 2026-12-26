@@ -22,6 +22,7 @@ import 'bootstrap/dist/js/bootstrap.bundle.js'; // Incluye Popper
 // Luego Element UI
 import '../sass/element-ui.scss';
 import 'element-ui/lib/theme-chalk/index.css';
+import '../sass/tenant-controls.scss';
 import { MessageBox } from 'element-ui'
 import Swal from 'sweetalert2'
 
@@ -100,9 +101,24 @@ import VueClipboard from 'vue-clipboard2'
 Vue.use(VueClipboard)
 
 
-import VueApexCharts from 'vue-apexcharts'
-Vue.use(VueApexCharts)
-Vue.component('apexchart', VueApexCharts)
+Vue.component('apexchart', async () => {
+    const { default: charts } = await import('vue-apexcharts')
+    Vue.use(charts)
+    return charts
+})
+
+// Nunca recargar automáticamente una venta o un formulario en curso.
+let loadWarning
+window.addEventListener('vite:preloadError', () => {
+    if (loadWarning) return
+    loadWarning = ElementUI.Message({
+        type: 'error',
+        message: 'No se pudo cargar parte de la pantalla. Verifica la conexión y recarga cuando hayas protegido tus datos pendientes.',
+        duration: 0,
+        showClose: true,
+        onClose: () => { loadWarning = null }
+    })
+})
 
 
 import moment from 'moment';

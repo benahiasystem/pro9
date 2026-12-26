@@ -33,7 +33,7 @@
 <script>
 
 /**
- * MercadoPago Payment Brick (formulario embebido en un modal, estilo Culqi)
+ * MercadoPago Payment Brick (formulario embebido en un modal)
  *
  * Flujo:
  *  1. El usuario presiona el botón y se abre un modal con el formulario de pago.

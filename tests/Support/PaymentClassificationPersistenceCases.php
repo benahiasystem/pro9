@@ -8849,7 +8849,7 @@ trait PaymentClassificationPersistenceCases
         $data=['customer'=>['telefono'=>'04121234567','direccion'=>'Caracas','identity_document_type_id'=>'1','numero_documento'=>'12345678'],
             'purchase'=>['datos_del_cliente_o_receptor'=>['codigo_tipo_documento_identidad'=>'1','numero_documento'=>'12345678']],
             'items'=>[['description'=>'Producto QA','cantidad'=>'0.333333333333','unit_type_id'=>'UND']],
-            'precio_culqi'=>'0.90','producto'=>'Pedido QA'];
+            'order_total'=>'0.90','producto'=>'Pedido QA'];
         $failed=$restaurant->paymentCash(\Illuminate\Http\Request::create('/', 'POST',$data));
         self::assertTrue($failed['success'],json_encode($failed));
         self::assertFalse($failed['email_sent']);
@@ -8914,7 +8914,7 @@ trait PaymentClassificationPersistenceCases
         self::assertFalse($storeResult['order']->purchase->pago_anticipado);
         self::assertSame('0',$storeResult['order']->purchase->totales->total_otros_impuestos);
         self::assertObjectNotHasProperty('source_module',$storeResult['order']->purchase);
-        $tampered=$data; $tampered['precio_culqi']='0.01';
+        $tampered=$data; $tampered['order_total']='0.01';
         $rejected=$store->paymentCash(\Illuminate\Http\Request::create('/', 'POST',$tampered));
         self::assertFalse($rejected['success']);
         self::assertSame(3,$db->table('orders')->count());
@@ -8956,18 +8956,18 @@ trait PaymentClassificationPersistenceCases
         $admin->method('getUserAdmin')->willReturn((object)['information_contact_name'=>'QA','information_contact_email'=>'qa@example.test','information_contact_phone'=>'000']);
         $app->instance(\App\Services\UserAdminService::class,$admin);
         $pending=$mailer->messages[1]->document;
-        $html=view('tenant.templates.email.culqui_payment',['document'=>$pending])->render();
+        $html=view('tenant.templates.email.order_confirmation',['document'=>$pending])->render();
         self::assertStringContainsString('pago está pendiente de confirmación',$html);
         self::assertStringNotContainsString('Gracias por su pago.',$html);
         self::assertStringContainsString('0.333333333333',$html);
         self::assertStringContainsString('0.90',$html);
-        $pendingMail=(new \App\Mail\Tenant\CulqiEmail($pending))->build();
+        $pendingMail=(new \App\Mail\Tenant\OrderConfirmationEmail($pending))->build();
         self::assertSame('Confirmación de pedido',$pendingMail->subject);
         $paid=clone $pending; $paid->payment_confirmed=true; $paid->currency_label='PEN'; $paid->total='1.23';
-        $paidHtml=view('tenant.templates.email.culqui_payment',['document'=>$paid])->render();
+        $paidHtml=view('tenant.templates.email.order_confirmation',['document'=>$paid])->render();
         self::assertStringContainsString('Gracias por su pago.',$paidHtml);
         self::assertMatchesRegularExpression('/PEN\s+1\.23/',$paidHtml);
-        self::assertSame('Constancia - Nuevo pago desde Ecommerce',(new \App\Mail\Tenant\CulqiEmail($paid))->build()->subject);
+        self::assertSame('Constancia - Nuevo pago desde Ecommerce',(new \App\Mail\Tenant\OrderConfirmationEmail($paid))->build()->subject);
         \Illuminate\Support\Facades\Mail::clearResolvedInstance('mail.manager');
         \Illuminate\Support\Facades\Log::clearResolvedInstance('log');
     }
@@ -9188,7 +9188,7 @@ trait PaymentClassificationPersistenceCases
                 $payload=['customer'=>['telefono'=>'04121234567','direccion'=>'Caracas','identity_document_type_id'=>'1','numero_documento'=>'12345678'],
                     'purchase'=>['datos_del_cliente_o_receptor'=>['codigo_tipo_documento_identidad'=>'1','numero_documento'=>'12345678']],
                     'items'=>[['id'=>$itemId,'cantidad'=>'1']], 'delivery'=>['mode'=>'pickup'],
-                    'shipping_address'=>'Recojo en tienda','is_guest'=>!$perCustomer,'precio_culqi'=>'1.80','discount_coupon_code'=>'LAST'];
+                    'shipping_address'=>'Recojo en tienda','is_guest'=>!$perCustomer,'order_total'=>'1.80','discount_coupon_code'=>'LAST'];
                 if ($index===1) $payload['discount_coupon_id']=$coupon;
                 $worker=new \Symfony\Component\Process\Process([PHP_BINARY,dirname(__DIR__).'/Support/fiscal_payment_concurrency_worker.php']);
                 $worker->setInput(json_encode(['connection'=>$db->getConfig(),'operation'=>'store-coupon-order',
@@ -9359,7 +9359,7 @@ trait PaymentClassificationPersistenceCases
             $request=\Illuminate\Http\Request::create('/ecommerce/payment_cash','POST',[
                 'customer'=>$customer,'purchase'=>$purchase,'items'=>[['id'=>$item->id,'cantidad'=>'3']],
                 'delivery'=>['mode'=>'pickup'],'shipping_address'=>'Recojo en tienda',
-                'is_guest'=>true,'precio_culqi'=>'38.00','discount_coupon_code'=>'QA5']);
+                'is_guest'=>true,'order_total'=>'38.00','discount_coupon_code'=>'QA5']);
             $response=$controller->paymentCash($request);
             self::assertTrue($response['success'],json_encode($response));
             $order=$response['order']->fresh();

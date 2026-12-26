@@ -11,14 +11,6 @@
 </div>
 <div class="row tab-content-default row-new bg-transparent mt-1 row-mx-0" style="background: transparent !important;">
     <tenant-ecommerce-configuration-info></tenant-ecommerce-configuration-info>
-    <!-- <tenant-ecommerce-configuration-culqi></tenant-ecommerce-configuration-culqi> -->
-    <!-- <tenant-ecommerce-configuration-paypal></tenant-ecommerce-configuration-paypal> -->
-
-    <!-- <tenant-ecommerce-configuration-logo></tenant-ecommerce-configuration-logo> -->
-    <!-- <tenant-ecommerce-configuration-social></tenant-ecommerce-configuration-social> -->
-    <!-- <tenant-ecommerce-configuration-links></tenant-ecommerce-configuration-links> -->
-    <!-- <tenant-ecommerce-configuration-color></tenant-ecommerce-configuration-color> -->
-    <tenant-ecommerce-other-settings></tenant-ecommerce-other-settings>
 
 </div>
 @endsection

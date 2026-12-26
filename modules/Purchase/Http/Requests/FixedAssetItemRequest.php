@@ -10,7 +10,8 @@ class FixedAssetItemRequest extends FormRequest
 {
     public function authorize()
     {
-        return true;
+        return $this->user()->isAdmin()
+            || (!$this->filled('id') && $this->user()->searchLevel('purchases_fixed_assets_purchases'));
     }
 
     public function rules()

@@ -234,7 +234,7 @@ class OrderDocumentFromStatusService
     }
 
     /**
-     * Tras un pago exitoso de pasarela (Culqi / MP / Izipay),
+     * Tras un pago exitoso de pasarela (MP / Izipay),
      * dispara la misma generaci├│n de comprobante que el cambio manual de estado.
      */
     public function afterGatewayPaymentCompleted(Order $order): array

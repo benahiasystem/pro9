@@ -15,13 +15,8 @@ use Illuminate\Support\Facades\DB;
  * - enabled_mp: boolean
  * - access_token_mp: varchar(255)
  * - public_key_mp: varchar(255)
- * - publickey_culqi: text
- * - privatekey_culqi: text
- * - enabled_culqi: boolean
  * - enabled_izipay: boolean
  * - default_payment_for_payment_links: char(2)
- * - idrsa_culqi: text
- * - rsa_culqi: text
  * - username_izipay: varchar(255)
  * - password_izipay: varchar(255)
  * - publickey_izipay: varchar(255)
@@ -42,13 +37,8 @@ return new class extends Migration
             $table->boolean('enabled_mp')->default(false);
             $table->string('access_token_mp', 255)->collation('C')->nullable();
             $table->string('public_key_mp', 255)->collation('sab_ci_ai')->nullable();
-            $table->text('publickey_culqi')->collation('sab_ci_ai')->nullable();
-            $table->text('privatekey_culqi')->collation('sab_ci_ai')->nullable();
-            $table->boolean('enabled_culqi')->default(false);
             $table->boolean('enabled_izipay')->default(false);
             $table->char('default_payment_for_payment_links', 2)->collation('sab_ci_ai')->nullable();
-            $table->text('idrsa_culqi')->collation('sab_ci_ai')->nullable();
-            $table->text('rsa_culqi')->collation('sab_ci_ai')->nullable();
             $table->string('username_izipay', 255)->collation('sab_ci_ai')->nullable();
             $table->string('password_izipay', 255)->collation('C')->nullable();
             $table->string('publickey_izipay', 255)->collation('sab_ci_ai')->nullable();

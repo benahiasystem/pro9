@@ -1473,7 +1473,7 @@ import { normalizeExchangeRate, exactAmount, exactInput } from "../../../helpers
 
 import TermsCondition from "./partials/terms_condition.vue";
 import QuotationFormItem from "./partials/item.vue";
-import PersonForm from "../persons/form.vue";
+import deferredDialog from "@components/deferredDialog";
 import QuotationOptions from "../quotations/partials/options.vue";
 import {
     functions,
@@ -1496,6 +1496,8 @@ import ReceiptCurrencyFields from '@components/ReceiptCurrencyFields.vue'
 import {defaultCashForCurrency, paymentValidationMessage} from '@helpers/payment-classification'
 
 import {salesRate} from '../../../mixins/sales-rate'
+const PersonForm = deferredDialog(() => import("../persons/form.vue"));
+
 export default {
     props: ["typeUser", "saleOpportunityId", "resourceId", "configuration", "authUser"],
     components: {

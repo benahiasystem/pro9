@@ -136,7 +136,7 @@
                     </el-dropdown-item>
 
                     <el-dropdown-item
-                      v-if="row.show_actions_row"
+                      v-if="canGenerateTarget && row.show_actions_row"
                       command="generate"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-shopping-bag me-2"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M6.331 8h11.339a2 2 0 0 1 1.977 2.304l-1.255 8.152a3 3 0 0 1 -2.966 2.544h-6.852a3 3 0 0 1 -2.965 -2.544l-1.255 -8.152a2 2 0 0 1 1.977 -2.304" /><path d="M9 11v-5a3 3 0 0 1 6 0v5" /></svg>
@@ -239,7 +239,9 @@ export default {
       // components: {DocumentsVoided, DocumentOptions, DataTable},
       components: { DocumentNumber, DataTable , PurchaseOptions, PurchaseOrderDetailDrawer }, //DocumentOptions
       data() {
+        const levels = document.querySelector('meta[name="sab-levels"]')?.content.split(' ') || []
         return {
+            canGenerateTarget: levels.includes('purchases_create') || levels.includes('purchases_list'),
           showDialogVoided: false,
           resource: "purchase-orders",
           recordId: null,

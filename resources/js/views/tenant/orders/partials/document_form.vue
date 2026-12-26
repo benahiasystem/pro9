@@ -131,7 +131,7 @@ export default {
                     number_document: data.data.number,
                     orderId: this.order_id,
                     product: 'Compras Ecommerce Facturador Pro',
-                    precio_culqi: Number(totales.total_venta),
+                    order_total: Number(totales.total_venta),
                     identity_document_type_id: datos_del_cliente_o_receptor.codigo_tipo_documento_identidad ,
                     number: datos_del_cliente_o_receptor.numero_documento
                 }

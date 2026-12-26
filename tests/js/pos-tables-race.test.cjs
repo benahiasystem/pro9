@@ -80,6 +80,28 @@ for (const file of ['index', 'fast', 'garage']) {
         destroy.call(ctx); pending.resolve(response(3)); assert.equal(await running, false)
         assert.equal(initialized, 0); assert.equal(ctx.establishment, undefined); assert.equal(ctx._posRateRequest, 1)
     })
+    if (file === 'index') {
+        test('POS pide tablas sin esperar etiquetas y conserva la edición durante esa espera', async () => {
+            const tables = deferred(), prices = deferred(), ctx = context([tables])
+            Object.assign(ctx, {
+                loadPriceOptions: () => prices.promise,
+                loadConfiguration() {}, enabledSearchItemByBarcode() {}, initForm() {},
+                $store: {commit() {}}, getTables, getPercentageIgv() {}, events() {},
+                getFormPosLocalStorage() { this._posDisposed = true }
+            })
+            const mounting = created.call(ctx)
+            await new Promise(resolve => setImmediate(resolve))
+            assert.equal(ctx._posTablesRequest, 1)
+            tables.resolve(response(3))
+            await new Promise(resolve => setImmediate(resolve))
+            assert.equal(ctx.establishment, undefined)
+            ctx.form.currency_type_id = 'USD'
+            prices.resolve()
+            await mounting
+            assert.equal(ctx.form.currency_type_id, 'USD')
+            assert.equal(ctx.establishment.id, 3)
+        })
+    }
     test(`${file}: el montaje no continúa después de desmontar durante tablas`, async () => {
         const pending = deferred(), ctx = context([pending]); let registrations = 0
         Object.assign(ctx, {loadPriceOptions:async()=>{}, loadConfiguration(){}, enabledSearchItemByBarcode(){},

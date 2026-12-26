@@ -83,7 +83,7 @@ class StatusOrder extends ModelTenant
     }
 
     /**
-     * Estado de pago recibido/completado (action_mark_payment), igual que Culqi.
+     * Estado de pago recibido/completado (action_mark_payment).
      */
     public static function resolvePaidPaymentStatusId(): ?int
     {

@@ -29,7 +29,8 @@ class PosCashDenominationsContractTest extends TestCase
         self::assertStringNotContainsString('setAmountCash(100)', $payment);
         self::assertStringContainsString('INICIO CAMBIO QUITAR SELECCIÓN DE BILLETES', $payment);
         self::assertStringContainsString('FIN CAMBIO QUITAR SELECCIÓN DE BILLETES', $payment);
-        self::assertStringContainsString('import PaymentForm from "./partials/payment.vue";', $pos);
+        self::assertStringContainsString('const loadPaymentForm = () => import("./partials/payment.vue");', $pos);
+        self::assertStringContainsString('PaymentForm: loadPaymentForm', $pos);
         self::assertStringContainsString('import FastPayment from "./partials/fast_payment.vue";', $fastPos);
         self::assertStringNotContainsString('fast_bk', $fastPos);
     }

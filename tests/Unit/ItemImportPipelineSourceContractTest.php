@@ -48,7 +48,8 @@ class ItemImportPipelineSourceContractTest extends TestCase
     /** @test */
     public function the_production_bundle_exposes_the_validated_flow(): void
     {
-        $manifestPath = __DIR__ . '/../../public/build/manifest.json';
+        $build = getenv('SAB_TEST_BUILD_DIR') ?: __DIR__ . '/../../public/build';
+        $manifestPath = $build . '/manifest.json';
         if (!is_file($manifestPath)) {
             self::markTestSkipped('No production build is present. Run this verification after the user compiles the frontend.');
         }
@@ -56,9 +57,27 @@ class ItemImportPipelineSourceContractTest extends TestCase
         self::assertIsArray($manifest);
         self::assertArrayHasKey('resources/js/app.js', $manifest);
 
-        $assetPath = __DIR__ . '/../../public/build/' . $manifest['resources/js/app.js']['file'];
-        self::assertFileExists($assetPath);
-        $asset = file_get_contents($assetPath);
+        $entry = 'resources/js/app.js';
+        $items = 'resources/js/views/tenant/items/index.vue';
+        $pending = [$entry];
+        if (isset($manifest[$items])) {
+            self::assertContains($items, $manifest[$entry]['dynamicImports'] ?? []);
+            $pending[] = $items;
+        }
+        $assets = [];
+        while ($pending) {
+            $key = array_pop($pending);
+            if (isset($assets[$key])) {
+                continue;
+            }
+            self::assertArrayHasKey($key, $manifest);
+            $chunk = $manifest[$key];
+            $path = $build . '/' . $chunk['file'];
+            self::assertFileExists($path);
+            $assets[$key] = file_get_contents($path);
+            array_push($pending, ...($chunk['imports'] ?? []));
+        }
+        $asset = implode("\n", $assets);
         self::assertStringContainsString('VALIDACION_ITEMS.xlsx', $asset);
         self::assertStringContainsString('validation_failed', $asset);
         self::assertStringContainsString('responseType:"blob"', $asset);

@@ -118,14 +118,24 @@ document.addEventListener('DOMContentLoaded',async()=>{
  try{
   for(let attempt=0;attempt<180 && !document.getElementById('main-wrapper').__vue__;attempt++)await wait();
   const root=document.getElementById('main-wrapper').__vue__;assert(!!root,'actual application Vue root mounted');
-  const Vue=root.constructor,definition=Vue.options.components['tenant-documents-invoice-generate'];
+  const Vue=root.constructor;
+  async function resolvePage(name, components = Vue.options.components) {
+    const entry = components[name];
+    if (!entry) throw new Error('Missing component: ' + name);
+    if (typeof entry !== 'function' || entry.options) return entry;
+    const loaded = await entry();
+    const definition = loaded.default || loaded;
+    // Vue 2 fusiona los mixins al resolver la fábrica asíncrona.
+    return typeof definition === "function" ? definition : Vue.extend(definition);
+  }
+  const definition=await resolvePage('tenant-documents-invoice-generate');
   const Invoice=definition?.options||definition,Input=Invoice?.components?.ExactDecimalInput;
   assert(!!Input && Invoice.render.toString().includes('invoiceInputKey'),'actual compiled invoice registers the decimal control and stable row keys');
   for (const [module,name] of [
     ['Suscription','tenant-index-payment-receipt'],
     ['FullSuscription','tenant-full-suscription-index-payment-receipt'],
   ]) {
-    const page=Vue.options.components[name], pageOptions=page?.options||page;
+    const page=await resolvePage(name), pageOptions=page?.options||page;
     const modal=pageOptions?.components?.ModalGenerateCPE, modalOptions=modal?.options||modal;
     const rows=['500','499'].map((unit_price,index)=>({item_id:11,unit_price,
       calculation_snapshot:{version:1,values:{quantity:{n:'1',d:'3'}}},
@@ -353,7 +363,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   assert(Invoice.render.toString().includes('hasPositiveInvoiceAmount') &&
     Invoice.methods.hasPositiveInvoiceAmount.call(residualBase,'total_taxed'),
     'compiled invoice shows a positive tax base whose decimal projection is zero');
-  const tensuDefinition=Vue.options.components['tenant-documents-invoicetensu'];
+  const tensuDefinition=await resolvePage('tenant-documents-invoicetensu');
   const Tensu=tensuDefinition?.options||tensuDefinition;
   assert(Tensu.render.toString().includes('hasPositiveInvoiceAmount') &&
     Tensu.methods.hasPositiveInvoiceAmount.call(residualBase,'total_taxed') &&
@@ -386,8 +396,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   lookups[0].resolve({data:[{id:1}]});await previousLookup;
   assert(advanceSelector.prepayment_documents[0].id===2,'compiled invoice ignores a late response for the previous buyer');
   advanceSelector.$destroy();
-  const saleNotes=Vue.options.components['tenant-sale-notes-index'];
-  const quotations=Vue.options.components['tenant-quotations-index'];
+  const saleNotes=await resolvePage('tenant-sale-notes-index');
+  const quotations=await resolvePage('tenant-quotations-index');
   const quotationDefinition=(quotations?.options||quotations)?.components?.QuotationOptions;
   const quotationOptions=quotationDefinition?.options||quotationDefinition;
   const quotationMethods=quotationOptions?.methods;
@@ -465,7 +475,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   assert(mixedDiscountDraft.form.total_taxed==='80' && mixedDiscountDraft.form.total_igv==='12.8' &&
     mixedDiscountDraft.form.total_payable==='72.8','compiled restricted-item removal applies only taxable distributions to the IVA base');
   mixedDiscountDraft.$destroy();
-  const posDefinition=Vue.options.components['tenant-pos-index'];
+  const posDefinition=await resolvePage('tenant-pos-index');
   const posComponents=(posDefinition?.options||posDefinition)?.components;
   const cartMixin=(posDefinition?.options||posDefinition)?.mixins.find(mixin=>mixin.methods?.addPosItem);
   const cartState={...cartMixin.data(),...cartMixin.methods,form:{document_type_id:'01',currency_type_id:'VES',
@@ -487,7 +497,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   assert(cartState.form.items.length===2 && cartState.form.items[0].item.presentation.id===units[1].id
     && cartState.form.items[1].item.presentation.id===units[0].id && cartState.form.items[1].quantity==='2',
     'compiled POS preserves separate bigint presentations on restored price rows');
-  const table=posComponents?.TableItems;
+  const table=await resolvePage('TableItems', posComponents);
   const variationModal=posComponents?.VariationsModal;
   const tableOptions=table?.options||table;
   const variationOptions=variationModal?.options||variationModal;
@@ -527,7 +537,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   assert(chosenVariants[0]===variant && chosenVariants[0].sale_unit_price==='0.335',
     'selecting the variation preserves the original price data');
   variationHost.$destroy();variationHost.$el.remove();
-  const posPayment=posComponents?.PaymentForm;
+  const posPayment=await resolvePage("PaymentForm", posComponents);
   const posMethods=(posPayment?.options||posPayment)?.methods;
   const settlement=(posPayment?.options||posPayment).mixins.find(mixin=>mixin.computed?.settlementPaymentBlocked);
   const restoredReceipt={id:1,payment:'0.335',calculation_snapshot:{version:1,values:{payment:{n:'3349999999999',d:'10000000000000'}}}};
@@ -624,7 +634,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   checkoutReopened.enabled_discount=false;checkoutReopened.changeEnabledDiscount();
   assert(checkoutDraft.total==='120' && !checkoutDraft.discounts.length,'compiled POS removes the invoice discount when switched off');
   checkoutReopened.$destroy();
-  const garageDefinition=verifyGarage ? Vue.options.components['tenant-pos-garage'] : null;
+  const garageDefinition=verifyGarage ? await resolvePage('tenant-pos-garage') : null;
   const garageMethods=(garageDefinition?.options||garageDefinition)?.methods;
   if(verifyGarage){
   assert(!!garageMethods?.updateLocalPosTotal,'compiled Garage registers its invoice amount editor');
@@ -664,7 +674,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     'compiled Garage accepts an invoice unit price equal to the converted cost');
   costDraft.$destroy();
   }
-  for(const [name,component] of [['POS',posDefinition],...(verifyGarage?[['Garage',garageDefinition]]:[]),['POS rápido',Vue.options.components['tenant-pos-fast']]]) {
+  for(const [name,component] of [['POS',posDefinition],...(verifyGarage?[['Garage',garageDefinition]]:[]),['POS rápido',await resolvePage('tenant-pos-fast')]]) {
     const options=component?.options||component,methods=options?.methods;
     assert(options?.render.toString().includes('updateUnitPriceDraft'),name+' renders the invoice price input handler');
     const refreshed=[{id:17,sale_unit_price:'0.666666666667',
@@ -759,7 +769,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       assert(messages.length===1 && messages[0].includes('decimales'), 'compiled '+name+' rejects a non-integer invoice quantity');
     }
   }
-  const fastDefinition=Vue.options.components['tenant-pos-fast'];
+  const fastDefinition=await resolvePage('tenant-pos-fast');
   const fastOptions=fastDefinition?.options||fastDefinition;
   const fastMethods=fastOptions?.methods;
   assert(!!fastMethods?.getStatusStock && !!fastMethods?.updateLocalPosTotal,'compiled quick checkout connects invoice editing to stock validation');
@@ -879,7 +889,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   assert(incrementDemand?.url==='/pos/validate_stock/1/1.333333333333' && incrementDemand.quantity.n==='4' && incrementDemand.quantity.d==='3'
     && quickState.form.items[0].quantity==='0.333333333333',
     'compiled quick checkout sends the original fraction before applying an increment');
-  const indexDefinition=Vue.options.components['tenant-documents-index'];
+  const indexDefinition=await resolvePage('tenant-documents-index');
   const indexOptions=indexDefinition?.options||indexDefinition;
   const retentionDefinition=indexOptions?.components?.DocumentRetention;
   const retentionOptions=retentionDefinition?.options||retentionDefinition;
@@ -985,7 +995,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     assert(invoice.changeInvoiceCurrencyType('VES') && invoice.total_global_discount==='0.01' && invoice.total_global_charge==='0.01','compiled currency round trip preserves both original amounts');
   }
   await reset();await edit('9007199254740993.12');await wait();
-  const noteComponent=Vue.options.components['tenant-documents-note'];
+  const noteComponent=await resolvePage('tenant-documents-note');
   const note=noteComponent?.options||noteComponent;
   assert(typeof note?.computed?.series==='function','compiled fiscal note registers its series selector');
   const branch='9007199254740993';

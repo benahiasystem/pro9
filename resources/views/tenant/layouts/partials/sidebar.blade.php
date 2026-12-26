@@ -445,12 +445,12 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
                                                             <span>Compras</span>
                                                         </a>
                                                         <ul class="nav nav-children">
-                                                            {{-- @if(in_array('purchases_create', $vc_module_levels))
+                                                            @if(in_array('purchases_create', $vc_module_levels) && !in_array('purchases_list', $vc_module_levels))
                                                                 <li
                                                                     class="{{ ($firstLevel === 'purchases' && $secondLevel === 'create') ? 'nav-active' : '' }}">
                                                                     <a class="nav-link" href="{{route('tenant.purchases.create')}}">Nuevo</a>
                                                                 </li>
-                                                            @endif --}}
+                                                            @endif
                                                             @if(in_array('purchases_list', $vc_module_levels))
                                                                 <li
                                                                     class="{{ ($firstLevel === 'purchases' && $secondLevel != 'create') ? 'nav-active' : '' }} {{ ($firstLevel === 'purchases' && $secondLevel === 'create') ? 'nav-active' : '' }} nav-item-with-action">
@@ -1357,7 +1357,7 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
                     @endif
                     {{-- Suscription --}}
                     @if(in_array('suscription_app', $vc_modules))
-                        <li class=" nav-parent {{ ($firstLevel === 'full_suscription') ? 'nav-active nav-expanded' : '' }}">
+                        <li class=" nav-parent {{ in_array($firstLevel, ['full_suscription', 'full-suscription']) ? 'nav-active nav-expanded' : '' }}">
                             <a class="nav-link" href="#">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
@@ -1382,24 +1382,40 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
                                 </span>
                             </a>
                             <ul class="nav nav-children">
+                                @if(in_array('suscription_app_client', $vc_module_levels))
+                                    <li class="{{ $secondLevel === 'client' ? 'nav-active' : '' }}">
+                                        <a class="nav-link" href="{{ route('tenant.fullsuscription.client.index') }}">Clientes</a>
+                                    </li>
+                                @endif
+                                @if(in_array('suscription_app_service', $vc_module_levels))
+                                    <li class="{{ $secondLevel === 'service' ? 'nav-active' : '' }}">
+                                        <a class="nav-link" href="{{ route('tenant.fullsuscription.service.index') }}">Servicios</a>
+                                    </li>
+                                @endif
+                                @if(in_array('suscription_app_payments', $vc_module_levels))
                                 <li
                                     class="{{ (($firstLevel === 'full_suscription') && ($secondLevel === 'payments')) ? 'nav-active' : '' }}">
                                     <a class="nav-link" href="{{ route('tenant.fullsuscription.payments.index') }}">
                                         Suscripciones
                                     </a>
                                 </li>
+                                @endif
+                                @if(in_array('suscription_app_payments', $vc_module_levels))
                                 <li
                                     class="{{ (($firstLevel === 'full_suscription') && ($secondLevel === 'payment_receipt')) ? 'nav-active' : '' }}">
                                     <a class="nav-link" href="{{ route('tenant.fullsuscription.payment_receipt.index') }}">
                                         Recibos de pago
                                     </a>
                                 </li>
+                                @endif
+                                @if(in_array('suscription_app_plans', $vc_module_levels))
                                 <li
                                     class="{{ (($firstLevel === 'full_suscription') && ($secondLevel === 'plans')) ? 'nav-active' : '' }}">
                                     <a class="nav-link" href="{{ route('tenant.fullsuscription.plans.index') }}">
                                         Planes
                                     </a>
                                 </li>
+                                @endif
                                 @if(in_array('suscription_app_pending_payments', $vc_module_levels))
                                 <li
                                     class="{{ (($firstLevel === 'full-suscription') && ($secondLevel === 'pending-payments')) ? 'nav-active' : '' }}">
@@ -2338,7 +2354,7 @@ $showTransfer = collect($vc_module_levels)->intersect(['inventory', 'inventory_d
             });
             restoreMenuExpansionState(pinnedList);
 
-            emptyState.style.display = validKeys.length ? 'none' : 'block';
+            emptyState.style.display = validKeys.length ? 'none' : '';
         }
 
         function applyCompactMode() {

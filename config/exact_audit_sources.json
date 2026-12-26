@@ -56,11 +56,6 @@
             "reason": "Distribución del tema Porto y sus bibliotecas de presentación. Los consumidores de datos de SAB se auditan en resources y modules."
         },
         {
-            "path": "public/js/app.js",
-            "kind": "generated",
-            "reason": "Bundle webpack heredado; no editar bundles. Las fuentes de aplicación se auditan en resources y modules."
-        },
-        {
             "path": "public/js/vendor.js",
             "kind": "third_party",
             "reason": "Bundle webpack de dependencias node_modules."
@@ -149,11 +144,6 @@
             "path": "public/porto-ecommerce/assets/js/jquery.min.js",
             "kind": "third_party",
             "reason": "jQuery 3.3.1 distribuido como dependencia; sus consumidores de SAB se auditan por separado."
-        },
-        {
-            "path": "public/porto-ecommerce/assets/js/culqi_v3.js",
-            "kind": "third_party",
-            "reason": "SDK Culqi v3 distribuido como dependencia; sus consumidores de SAB se auditan por separado."
         },
         {
             "path": "public/porto-ecommerce/assets/js/main.min.js",

@@ -154,7 +154,9 @@
                         this.unit_types = response.data.unit_types
                         this.currency_types = response.data.currency_types
                         this.affectation_igv_types = response.data.affectation_igv_types
-                        this.form.purchase_affectation_igv_type_id = (this.affectation_igv_types.length > 0)?this.affectation_igv_types[0].id:null
+                        if (!this.recordId && !this.form.purchase_affectation_igv_type_id) {
+                            this.form.purchase_affectation_igv_type_id = this.affectation_igv_types[0]?.id ?? null
+                        }
                     })
             },
             initForm() {

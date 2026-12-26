@@ -447,11 +447,7 @@
                                     Nombre producto en PDF
                                 </template>
                             </label>
-                            <vue-ckeditor
-                                v-model="form.name_product_pdf"
-                                :editors="editors"
-                                type="classic"
-                            ></vue-ckeditor>
+                            <deferred-classic-editor v-if="showDialog" v-model="form.name_product_pdf" />
                         </div>
                     </div>
                     <!--<div class="col-md-6 mt-4" v-if="form.item_id && form.item.series_enabled">
@@ -850,8 +846,7 @@ import {
 import WarehousesDetail from "../../documents/partials/select_warehouses.vue";
 import SelectLotsForm from "../../documents/partials/lots.vue";
 
-import ClassicEditor from "@ckeditor/ckeditor5-build-classic";
-import VueCkeditor from "vue-ckeditor5";
+import DeferredClassicEditor from "@components/DeferredClassicEditor.vue";
 import { mapActions, mapState } from "vuex/dist/vuex.mjs";
 import {
     ItemOptionDescription,
@@ -888,7 +883,7 @@ export default {
         Keypress,
         SelectLotsForm,
         HistorySalesForm,
-        "vue-ckeditor": VueCkeditor.component
+        DeferredClassicEditor
     },
     mixins: [checkPermissionEditPrices],
     data() {
@@ -929,9 +924,6 @@ export default {
             showDialogLots: false,
             showDialogSelectLots: false,
             lots: [],
-            editors: {
-                classic: ClassicEditor
-            },
             value1: "hello",
             readonly_total: 0,
             old_selected_lots_group: [],

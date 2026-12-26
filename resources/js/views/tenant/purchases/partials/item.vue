@@ -320,10 +320,7 @@
                             class="col-md-12 col-sm-12 mt-2">
                             <div class="form-group">
                                 <label class="control-label">Nombre producto en PDF</label>
-                                <vue-ckeditor
-                                    v-model="form.name_product_pdf"
-                                    :editors="editors"
-                                    type="classic"></vue-ckeditor>
+                                <deferred-classic-editor v-if="showDialog" v-model="form.name_product_pdf" />
                             </div>
                         </div>
 
@@ -562,8 +559,7 @@ import Keypress from "vue-keypress";
 import {ItemOptionDescription, ItemSlotTooltip} from "../../../../helpers/modal_item";
 import {mapActions, mapState} from "vuex/dist/vuex.mjs";
 import moment from "moment";
-import ClassicEditor from '@ckeditor/ckeditor5-build-classic'
-import VueCkeditor from 'vue-ckeditor5'
+import DeferredClassicEditor from "@components/DeferredClassicEditor.vue";
 import WeightedAverageCost from '@components/items/WeightedAverageCost.vue'
 
 
@@ -580,7 +576,7 @@ export default {
         itemForm,
         LotsForm,
         Keypress,
-        'vue-ckeditor': VueCkeditor.component,
+        DeferredClassicEditor,
         WeightedAverageCost
     },
     computed: {
@@ -685,9 +681,6 @@ export default {
             lot_code: null,
             change_affectation_igv_type_id: false,
             prices: {},
-            editors: {
-                classic: ClassicEditor
-            },
             input_search_barcode: null,
             activeNameCollapse: [],
             itemSearchTerm: '',

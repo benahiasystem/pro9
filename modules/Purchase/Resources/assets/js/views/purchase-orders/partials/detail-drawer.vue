@@ -173,7 +173,7 @@
                             Editar
                         </button>
                         <button
-                            v-if="canGenerate"
+                            v-if="canGenerateTarget && canGenerate"
                             type="button"
                             class="btn btn-outline-primary btn-sm"
                             @click="$emit('generate', record.id)"
@@ -235,7 +235,9 @@ export default {
         }
     },
     data() {
+        const levels = document.querySelector('meta[name="sab-levels"]')?.content.split(' ') || []
         return {
+            canGenerateTarget: levels.includes('purchases_create') || levels.includes('purchases_list'),
             loading: false,
             voiding: false,
             sendingEmail: false,

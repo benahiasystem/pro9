@@ -11,11 +11,17 @@ use App\Support\Exact\Decimal as D;
 /** Web input: resolve registered identities before any write or fiscal network I/O. */
 final class DeliveryOrderInput
 {
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && ($user->isAdmin() || $user->searchModule('guia') || $user->searchLevel('dispatches'));
+    }
+
     public static function authorize(?int $establishment = null): void
     {
         $user=auth()->user();
-        abort_unless($user instanceof User,403);
-        abort_unless($user->type==='admin' || $user->searchModule('guia') || $user->searchLevel('dispatches'),403);
+        abort_unless(self::canAccess(), 403);
         if ($establishment!==null) abort_unless($user->type==='admin' || (int)$user->establishment_id===$establishment,403);
     }
 

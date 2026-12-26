@@ -15,7 +15,7 @@ use App\Models\Tenant\ItemsRating;
 
 use stdClass;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\Tenant\CulqiEmail;
+use App\Mail\Tenant\OrderConfirmationEmail;
 
 
 
@@ -176,7 +176,7 @@ class EcommerceController extends Controller
                 'customer' =>  $request->customer,
                 'shipping_address' => 'direccion 1',
                 'items' =>  $request->items,
-                'total' => $request->precio_culqi,
+                'total' => $request->order_total,
                 'reference_payment' => 'efectivo',
               ]);
       
@@ -184,8 +184,8 @@ class EcommerceController extends Controller
             $document = new stdClass;
             $document->client = $user->name;
             $document->product = $request->producto;
-            $document->total = $request->precio_culqi;
-            Mail::to($customer_email)->send(new CulqiEmail($document));
+            $document->total = $request->order_total;
+            Mail::to($customer_email)->send(new OrderConfirmationEmail($document));
       
             return [
                 'success' => true,

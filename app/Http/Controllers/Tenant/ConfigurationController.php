@@ -24,7 +24,6 @@ use App\CoreFacturalo\Template;
 use App\Models\Tenant\Company;
 use App\Models\Tenant\Establishment;
 use App\Models\Tenant\FormatTemplate;
-use Modules\LevelAccess\Models\ModuleLevel;
 use App\Models\Tenant\Skin;
 use Modules\Finance\Helpers\UploadFileHelper;
 use App\Models\Tenant\ConfigurationEcommerce;
@@ -842,13 +841,13 @@ class ConfigurationController extends Controller
         ];
     }
 
-    private function getMenu() {
+    private function getMenu($modules) {
         $configuration = Configuration::first();
         return $menus = [
-            'top_menu_a' => $configuration->top_menu_a_id ? $configuration->top_menu_a : '',
-            'top_menu_b' => $configuration->top_menu_b_id ? $configuration->top_menu_b : '',
-            'top_menu_c' => $configuration->top_menu_c_id ? $configuration->top_menu_c : '',
-            'top_menu_d' => $configuration->top_menu_d_id ? $configuration->top_menu_d : '',
+            'top_menu_a' => $modules->firstWhere('id', $configuration->top_menu_a_id) ?? '',
+            'top_menu_b' => $modules->firstWhere('id', $configuration->top_menu_b_id) ?? '',
+            'top_menu_c' => $modules->firstWhere('id', $configuration->top_menu_c_id) ?? '',
+            'top_menu_d' => $modules->firstWhere('id', $configuration->top_menu_d_id) ?? '',
             'top_menu_extra_one' => $configuration->top_menu_extra_one ?? json_encode(['link' => '', 'initials' => '']),
             'top_menu_extra_two' => $configuration->top_menu_extra_two ?? json_encode(['link' => '', 'initials' => '']),
         ];
@@ -856,16 +855,25 @@ class ConfigurationController extends Controller
 
     public function visualGetMenu()
     {
-        $modules = ModuleLevel::where([['route_name', '!=', null],['label_menu', '!=', null]])->get();
+        $user = auth()->user();
+        $modules = $user->levels()
+            ->whereIn('module_id', $user->modules()->pluck('modules.id'))
+            ->whereNotNull('route_name')->whereNotNull('label_menu')->get();
 
         return [
             'modules' => $modules,
-            'menu' => $this->getMenu()
+            'can_edit' => $user->isAdmin() && $user->searchModule('configuration') && $user->searchLevel('configuration_visual'),
+            'menu' => $this->getMenu($modules)
         ];
     }
 
     public function visualSetMenu(Request $request)
     {
+        $options = $this->visualGetMenu();
+        throw_unless($options['can_edit'], \Illuminate\Auth\Access\AuthorizationException::class);
+        $request->validate(array_fill_keys(['menu_a', 'menu_b', 'menu_c', 'menu_d'], [
+            'nullable', \Illuminate\Validation\Rule::in($options['modules']->pluck('id')->all()),
+        ]));
         $configuration = Configuration::first();
         $configuration->top_menu_a_id = $request->menu_a;
         $configuration->top_menu_b_id = $request->menu_b;
@@ -885,7 +893,7 @@ class ConfigurationController extends Controller
 
         return [
             'success' => true,
-            'menu' => $this->getMenu(),
+            'menu' => $this->getMenu($options['modules']),
             'message' => 'Configuración actualizada',
         ];
     }

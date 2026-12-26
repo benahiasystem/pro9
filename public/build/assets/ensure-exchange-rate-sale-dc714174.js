@@ -1,0 +1,1 @@
+import{n as r}from"./exchange-rate-math-a124663b.js";async function _(e,s){try{const a=r(e.exchange_rate_sale);return e.exchange_rate_sale=a,a}catch{}const n=await s.get(`/services/exchange/${e.date_of_issue}`),t=r(n.data.sale);return e.exchange_rate_sale=t,t}export{_ as e};

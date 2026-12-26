@@ -9,7 +9,7 @@
           <div class="form-body">
             <div class="row">
               <div class="col-md-12">
-                <div class="form-group" :class="{'has-danger': errors.token_public_culqui}">
+                <div class="form-group" :class="{'has-danger': errors.image}">
                   <label class="control-label">Logo</label>
                   <el-input v-model="form.logo_store" :readonly="true">
                     <el-upload
@@ -150,7 +150,7 @@ export default {
     submit() {
       this.loading_submit = true;
       this.$http
-        .post(`/${this.resource}/configuration_culqui`, this.form)
+        .post(`/${this.resource}/payment_preferences`, this.form)
         .then(response => {
           if (response.data.success) {
             this.$message.success(response.data.message);

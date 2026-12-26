@@ -17,8 +17,6 @@ class Configuration extends Model
 
     protected $fillable = [
         'locked_admin',
-        'token_public_culqui',
-        'token_private_culqui',
         'url_apiruc',
         'token_apiruc',
         'apk_url',
@@ -60,7 +58,6 @@ class Configuration extends Model
         'publickey_izipay',
         'sha256key_izipay',
         'enabled_izipay',
-        'enabled_culqi',
         'enabled_mp',
         'access_token_mp',
         'public_key_mp',
@@ -83,7 +80,6 @@ class Configuration extends Model
         'validate_ruc_register' => 'boolean',
         'active_cron' => 'boolean',
         'enabled_izipay' => 'boolean',
-        'enabled_culqi' => 'boolean',
         'enabled_mp' => 'boolean',
         'notify_wa_enabled' => 'boolean',
         'notify_wa_connected_at' => 'datetime',
@@ -226,11 +222,11 @@ class Configuration extends Model
     }
 
     /**
-     * Devuelve la pasarela de pago habilitada ('izipay'|'culqi'|'mercadopago') o null si no hay ninguna.
+     * Devuelve la pasarela de pago habilitada ('izipay'|'mercadopago') o null si no hay ninguna.
      */
     public static function enabledCheckout()
     {
-        $record = static::query()->select('enabled_izipay', 'enabled_culqi', 'enabled_mp')->first();
+        $record = static::query()->select('enabled_izipay', 'enabled_mp')->first();
 
         if (! $record) {
             return null;
@@ -238,10 +234,6 @@ class Configuration extends Model
 
         if ($record->enabled_izipay) {
             return 'izipay';
-        }
-
-        if ($record->enabled_culqi) {
-            return 'culqi';
         }
 
         if ($record->enabled_mp) {

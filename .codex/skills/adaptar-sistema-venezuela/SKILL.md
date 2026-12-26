@@ -77,7 +77,7 @@ Modalidad y ambiente se rigen por [mantener-modalidad-emision-fiscal-sab](../man
 4. Adaptar presentación: IVA, RIF/cédula, Estado/Municipio/Parroquia, Bs. y +58, sin cambiar cálculos fiscales sólo por renombrar etiquetas.
 5. Mantener visible la acción `PAGAR` del POS dentro del panel de cobro; separar el desplazamiento del carrito y del detalle de totales para que la acción no salga del viewport.
 6. Validar desde POS que la acción abra el paso de pago y permita seleccionar `FACTURA`, sin guardar una venta de prueba salvo que sea necesario.
-7. Añadir validaciones backend para impedir combinaciones o proveedores no soportados; bloquear Culqi cuando la moneda nacional sea VES.
+7. Añadir validaciones backend para impedir combinaciones o proveedores no soportados.
 8. Ejecutar migraciones tenant dentro del contenedor PHP, lint, pruebas unitarias, compilación frontend y validación en el hostname del tenant.
 9. Auditar fuentes activas y bundle generado; excluir respaldos, fuentes vendorizadas y catálogos canónicos de errores externos.
 

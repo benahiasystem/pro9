@@ -864,6 +864,7 @@ use Modules\Purchase\Helpers\WeightedAverageCostHelper;
          */
         public function uploadAttached(Request $request)
         {
+            \App\Services\Fiscal\DeliveryOrderInput::authorize();
             $paymentController = new PaymentFileController();
             return $paymentController->uploadAttached($request);
         }
@@ -879,6 +880,7 @@ use Modules\Purchase\Helpers\WeightedAverageCostHelper;
          */
         public function downloadGuide(Purchase $purchase, $filename)
         {
+            \App\Services\Fiscal\DeliveryOrderInput::authorize();
             $guideFile = GuideFile::where([
                 'purchase_id' => $purchase->id,
                 'filename' => $filename
@@ -900,6 +902,7 @@ use Modules\Purchase\Helpers\WeightedAverageCostHelper;
          */
         public function processGuides(Request $request, Purchase $purchase = null)
         {
+            \App\Services\Fiscal\DeliveryOrderInput::authorize();
 
             if ($request->has('updateGuide') && $request->has('guides')) {
                 $guides = [];

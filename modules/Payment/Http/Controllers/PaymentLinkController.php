@@ -426,6 +426,7 @@ class PaymentLinkController extends Controller
      */
     public function confirmPayment(Request $request)
     {
+        throw_unless(auth()->user()->isAdmin(), \Illuminate\Auth\Access\AuthorizationException::class);
 
         $payment_link = PaymentLink::findOrFail($request->input('id'));
 
@@ -699,6 +700,7 @@ class PaymentLinkController extends Controller
      */
     public function destroy($id)
     {
+        throw_unless(auth()->user()->isAdmin(), \Illuminate\Auth\Access\AuthorizationException::class);
         $payment_link = PaymentLink::findOrFail($id);
 
         if($payment_link->transactions->count() > 0)

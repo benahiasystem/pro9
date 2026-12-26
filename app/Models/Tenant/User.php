@@ -330,6 +330,20 @@ class User extends Authenticatable
     }
 
 
+    public function canAccessSuppliers(bool $embedded = false): bool
+    {
+        $levels = ['purchases_suppliers'];
+        if ($embedded) {
+            // The purchase forms also open the shared supplier editor.
+            $levels = array_merge($levels, [
+                'purchases_create', 'purchases_list', 'purchases_orders',
+                'purchases_quotations', 'purchases_expenses', 'purchases_fixed_assets_purchases',
+            ]);
+        }
+
+        return $this->searchModule('purchases') && $this->levels()->whereIn('value', $levels)->exists();
+    }
+
     public function searchModule($module)
     {
         if ($this->modules()->where('value',

@@ -269,7 +269,7 @@
      <script src="{{ asset('porto-ecommerce/assets/js/rating.js') }}"></script>
 
 
-    @vite('resources/js/app.js')
+    @include('tenant.layouts.partials.vite')
 
 </body>
 

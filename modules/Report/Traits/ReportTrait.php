@@ -358,9 +358,11 @@ trait ReportTrait
      */
     public function getDataTablePerson($type, $request) {
 
-        $persons = Person::where('number','like', "%{$request->input}%")
-                            ->orWhere('name','like', "%{$request->input}%")
-                            ->whereType($type)->orderBy('name')
+        $persons = Person::whereType($type)
+                            ->where(function ($query) use ($request) {
+                                $query->where('number', 'like', "%{$request->input}%")
+                                    ->orWhere('name', 'like', "%{$request->input}%");
+                            })->orderBy('name')
                             ->get()->transform(function($row) {
                                 return [
                                     'id' => $row->id,

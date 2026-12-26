@@ -226,13 +226,32 @@ class FiscalEmissionSchemaTest extends TestCase
         }
     }
 
+    public function test_tenant_checkout_selects_only_enabled_payment_gateways(): void
+    {
+        [$db] = $this->bootHkaFixture();
+        $settings = $db->table('payment_configurations');
+        self::assertSame(1, $settings->count());
+        foreach ([
+            [false, false, null, null],
+            [true, false, 'izipay', 'qa-card'],
+            [false, true, 'mercadopago', 'qa-mp'],
+        ] as [$card, $mp, $gateway, $key]) {
+            $settings->update([
+                'enabled_izipay' => $card, 'publickey_izipay' => 'qa-card',
+                'enabled_mp' => $mp, 'public_key_mp' => 'qa-mp',
+            ]);
+            self::assertSame($gateway, \Modules\Payment\Models\PaymentConfiguration::enabledCheckout());
+            self::assertSame($key, \Modules\Payment\Models\PaymentConfiguration::getPublicKey());
+        }
+    }
+
     public function test_postgresql_schema_preserves_all_columns_nullability_defaults_and_identity_contracts(): void
     {
         $this->prepareFiscalFixtureSchema();$db=$this->capsule->getConnection('tenant');
         $directory=base_path('tests/Fixtures/PostgreSQL');
         $contract=json_decode(file_get_contents($directory.'/esquema.json'),true,512,JSON_THROW_ON_ERROR);
         self::assertSame('pgsql',$contract['provenance']['engine_under_test']);
-        // The archived contract covers 4,320 columns. These additions were
+        // The schema contract covers 4,313 columns. These additions were
         // explicitly reviewed after the archive was created.
         $additions=[
             'cash'=>[

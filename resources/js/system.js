@@ -20,7 +20,6 @@ import '../sass/element-ui.scss';
 import '../sass/pages/system-update.scss';
 import 'element-ui/lib/theme-chalk/index.css';
 import CheckoutIzipay from './components/checkouts/izipay.vue'
-import CheckoutCulqi from './components/checkouts/culqi.vue'
 import CheckoutMercadopago from './components/checkouts/mercadopago.vue'
 import CheckoutAdmin from './components/checkouts/CheckoutAdmin.vue'
 import CheckoutGuest from './components/checkouts/CheckoutGuest.vue'
@@ -179,7 +178,6 @@ Vue.component('system-guest-register-plan-panel', SystemGuestRegisterPlanPanel);
 Vue.component('system-guest-register-disabled', SystemGuestRegisterDisabled );
 Vue.component('x-input-service-guest', XImportServiceGuest);
 
-Vue.component('system-checkout-culqi', CheckoutCulqi)
 Vue.component('system-checkout-izipay', CheckoutIzipay)
 Vue.component('system-checkout-mercadopago', CheckoutMercadopago)
 Vue.component('checkout-admin', CheckoutAdmin)

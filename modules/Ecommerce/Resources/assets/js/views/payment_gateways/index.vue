@@ -73,7 +73,6 @@
                 :active-value="1"
                 :inactive-value="0"
                 :disabled="loading_submit"
-                @change="val => onExclusiveGatewayToggle('izipay', val)"
               ></el-switch>
               <span class="gateway-switch__brand gateway-switch__brand--wide">
                 <img :src="gatewayLogos.izipay" alt="Izipay" class="gateway-switch__logo">
@@ -143,46 +142,6 @@
           </div>
         </div>
 
-        <!-- Culqi -->
-        <div class="col-md-6" v-if="gateway_availability.culqi">
-          <div class="form-group form-modern mb-3">
-            <div class="gateway-switch__control">
-              <el-switch
-                v-model="form.enable_culqi"
-                :active-value="1"
-                :inactive-value="0"
-                :disabled="loading_submit"
-                @change="val => onExclusiveGatewayToggle('culqi', val)"
-              ></el-switch>
-              <span class="gateway-switch__brand gateway-switch__brand--wide">
-                <img :src="gatewayLogos.culqi" alt="Culqi" class="gateway-switch__logo">
-              </span>
-              <label class="mb-0 gateway-switch__label">Habilitar Culqi en Ecommerce</label>
-            </div>
-          </div>
-
-          <div v-if="form.enable_culqi === 1" class="payment-gateway-panel">
-            <div class="form-group mb-3">
-              <label class="mb-2" style="font-weight: 600;">Título del método</label>
-              <el-input
-                v-model="form.title_culqi"
-                placeholder="Ej: Pago con Tarjeta"
-                :disabled="loading_submit"
-              ></el-input>
-            </div>
-            <div class="form-group mb-0">
-              <label class="mb-2" style="font-weight: 600;">Descripción</label>
-              <el-input
-                type="textarea"
-                :rows="2"
-                v-model="form.description_culqi"
-                placeholder="Texto explicativo para el checkout..."
-                :disabled="loading_submit"
-              ></el-input>
-            </div>
-          </div>
-        </div>
-
         <div class="col-md-6">
           <div class="form-group form-modern mb-3">
             <div class="gateway-switch__control">
@@ -238,7 +197,7 @@
 
         <div class="col-md-12 mt-4">
           <el-alert title="Configuración de Credenciales" show-icon type="info" class="mb-4" :closable="false">
-            Las credenciales de Izipay, Mercado Pago y Culqi se obtienen automáticamente desde la configuración central (Empresa > Configuración de pagos).
+            Las credenciales de Izipay y Mercado Pago se obtienen automáticamente desde la configuración central (Empresa > Configuración de pagos).
             Aquí puedes habilitar cuáles mostrar en la tienda virtual y personalizar su título y descripción.
           </el-alert>
           <el-alert
@@ -359,7 +318,6 @@
 </style>
 
 <script>
-const IZIPAY_CULQI_EXCLUSIVITY_MESSAGE = 'No puedes activar Izipay y Culqi simultáneamente';
 
 const GATEWAY_LOGO_BASE = '/porto-ecommerce/assets/images/payment-gateways';
 
@@ -376,13 +334,11 @@ export default {
         transfer: `${GATEWAY_LOGO_BASE}/bank-transfer.svg`,
         izipay: `${GATEWAY_LOGO_BASE}/izipay-official.svg?v=5`,
         mercadopago: `${GATEWAY_LOGO_BASE}/mercado-pago.svg`,
-        culqi: `${GATEWAY_LOGO_BASE}/culqi.svg?v=2`,
         cash: `${GATEWAY_LOGO_BASE}/cash-delivery.svg`,
       },
       gateway_availability: {
         yape: false,
         mercadopago: false,
-        culqi: false,
         izipay: false,
       },
     };
@@ -427,9 +383,6 @@ export default {
       this.form.title_mp = prefs.title_mp || 'Mercado Pago';
       this.form.description_mp = prefs.description_mp || '';
 
-      this.form.enable_culqi = (this.gateway_availability.culqi && prefs.enable_culqi) ? parseInt(prefs.enable_culqi) : 0;
-      this.form.title_culqi = prefs.title_culqi || 'Pago con Tarjeta (Culqi)';
-      this.form.description_culqi = prefs.description_culqi || '';
     },
     initForm() {
       this.errors = {};
@@ -448,68 +401,7 @@ export default {
         enable_mp: 0,
         title_mp: 'Mercado Pago',
         description_mp: '',
-        enable_culqi: 0,
-        title_culqi: 'Pago con Tarjeta (Culqi)',
-        description_culqi: '',
       };
-    },
-    hasExclusiveGatewayConflict(gateway, newValue) {
-      if (newValue !== 1) {
-        return false;
-      }
-
-      if (gateway === 'izipay') {
-        return this.form.enable_culqi === 1;
-      }
-
-      if (gateway === 'culqi') {
-        return this.form.enable_izipay === 1;
-      }
-
-      return false;
-    },
-    showExclusiveGatewayToast() {
-      this.$message({
-        message: IZIPAY_CULQI_EXCLUSIVITY_MESSAGE,
-        type: 'error',
-        duration: 5000,
-        showClose: true,
-      });
-    },
-    /**
-     * Exclusividad Izipay/Culqi solo en estado local; no persiste hasta Guardar.
-     */
-    onExclusiveGatewayToggle(gateway, newValue) {
-      if (!this.hasExclusiveGatewayConflict(gateway, newValue)) {
-        return;
-      }
-
-      if (gateway === 'izipay') {
-        this.form.enable_culqi = 0;
-      } else if (gateway === 'culqi') {
-        this.form.enable_izipay = 0;
-      }
-
-      this.$message({
-        message: 'Se deshabilitó la pasarela en conflicto automáticamente.',
-        type: 'warning',
-        duration: 3000,
-      });
-    },
-    isExclusiveGatewayError(error) {
-      if (!error.response || error.response.status !== 422) {
-        return false;
-      }
-
-      const data = error.response.data || {};
-      const errors = data.errors || {};
-      const messages = [
-        data.message,
-        ...(errors.enable_izipay || []),
-        ...(errors.enable_culqi || []),
-      ].filter(Boolean);
-
-      return messages.some(message => message.includes('Izipay y Culqi'));
     },
     getErrorMessage(error) {
       const data = error.response && error.response.data ? error.response.data : {};
@@ -528,7 +420,7 @@ export default {
 
       this.loading_submit = true;
       try {
-        const response = await this.$http.post(`/${this.resource}/configuration_culqui`, this.form);
+        const response = await this.$http.post(`/${this.resource}/payment_preferences`, this.form);
 
         if (response.data.success) {
           this.applyServerState({
@@ -540,11 +432,7 @@ export default {
           this.$message.error(response.data.message || 'No se pudo guardar la configuración');
         }
       } catch (error) {
-        if (this.isExclusiveGatewayError(error)) {
-          this.showExclusiveGatewayToast();
-        } else {
-          this.$message.error(this.getErrorMessage(error));
-        }
+        this.$message.error(this.getErrorMessage(error));
       } finally {
         this.loading_submit = false;
       }

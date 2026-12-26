@@ -13,7 +13,7 @@
 
     <script src="{{ asset('porto-light/vendor/jquery/jquery.js') }}"></script>
 
-    @vite(['resources/js/app.js'])
+    @include('tenant.layouts.partials.vite')
 
     <!-- Styles -->
     <link href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700,800|Shadows+Into+Light" rel="stylesheet" type="text/css">
@@ -47,11 +47,10 @@
         #main-wrapper {
             height: 100%;
         }
-        /* .row {
-            height: 100%;
-            justify-content: center;
-            align-items: center;
-        } */
+        /* Las pestañas recortan los márgenes negativos de la cuadrícula. */
+        .invoice .el-tab-pane > .row {
+            margin-inline: 0;
+        }
     </style>
 </head>
 <body class="body-web">
@@ -67,6 +66,5 @@
 
     @yield('content-mercadopago')
 
-    @vite(['resources/js/app.js'])
 </body>
 </html>

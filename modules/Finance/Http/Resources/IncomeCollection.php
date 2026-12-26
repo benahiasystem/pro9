@@ -29,8 +29,8 @@ class IncomeCollection extends ResourceCollection
                 'income_type_description' => $row->income_type->description,
                 'income_reason_description' => $row->income_reason->description,
 
-                'created_at' => $row->created_at->format('Y-m-d H:i:s'),
-                'updated_at' => $row->updated_at->format('Y-m-d H:i:s'),
+                'created_at' => $row->created_at?->format('Y-m-d H:i:s'),
+                'updated_at' => $row->updated_at?->format('Y-m-d H:i:s'),
             ];
         });
     }

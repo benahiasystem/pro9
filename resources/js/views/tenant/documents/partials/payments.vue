@@ -75,7 +75,7 @@
 
                                             </template>
                                             <template v-else>
-                                                <button  type="button" class="btn btn-sm btn-primary" @click="showDialogLinkPayment(row)">
+                                                <button v-if="canGeneratePaymentLink" type="button" class="btn btn-sm btn-primary" @click="showDialogLinkPayment(row)">
                                                     <i class="fas fa-fw fa-link"></i>
                                                     Link de pago
                                                 </button>
@@ -207,13 +207,13 @@
                                                         </template>
                                                     </el-upload>
                                                     <template v-if="row.payment_received == '1'">
-                                                        <el-button type="info" class="btn btn-sm">
+                                                        <el-button v-if="canGeneratePaymentLink" type="info" class="btn btn-sm">
                                                             <i class="fas fa-fw fa-link"></i>
                                                             Link de pago
                                                         </el-button>
                                                     </template>
                                                     <template v-else>
-                                                        <button  type="button" class="btn btn-sm btn-primary" @click="showDialogLinkPayment(row)">
+                                                        <button v-if="canGeneratePaymentLink" type="button" class="btn btn-sm btn-primary" @click="showDialogLinkPayment(row)">
                                                             <i class="fas fa-fw fa-link"></i>
                                                             Link de pago
                                                         </button>
@@ -280,7 +280,7 @@
             </div>
         </div>
 
-        <dialog-link-payment
+        <dialog-link-payment v-if="canGeneratePaymentLink"
             :documentPaymentId="documentPayment.id"
             :currencyTypeId="document.currency_type_id"
             :exchangeRateSale="document.exchange_rate_sale"
@@ -319,6 +319,7 @@ import {convertExact} from '../../../../helpers/local-payment-quote'
         },
         data() {
             return {
+            canGeneratePaymentLink: !!document.querySelector('meta[name="sab-payment-links"]'),
                 title: null,
                 resource: 'document_payments',
                 records: [],

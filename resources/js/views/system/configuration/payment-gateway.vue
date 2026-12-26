@@ -21,7 +21,6 @@
                 </label>
                 <el-select v-model="form.gateway" placeholder="Selecciona un método de pago" style="width: 100%">
                   <el-option label="Ninguno" value=""></el-option>
-                  <el-option label="Culqi" value="culqi"></el-option>
                   <el-option label="Izipay" value="izipay"></el-option>
                   <el-option label="Mercado Pago" value="mercadopago"></el-option>
                 </el-select>
@@ -33,52 +32,8 @@
               </div>
             </div>
 
-            <!-- Culqi -->
-            <template v-if="form.gateway === 'culqi'">
-              <div class="col-md-12">
-                <div class="form-group" :class="{'has-danger': errors.token_public_culqui}">
-                  <label class="control-label">
-                    Token Público
-                    <el-tooltip placement="right-start">
-                      <div slot="content">
-                        Token Público.
-                        <a href="#" @click.prevent="openCulqi">Culqi</a>
-                      </div>
-                      <i class="fa fa-info-circle"></i>
-                    </el-tooltip>
-                  </label>
-                  <el-input v-model="form.token_public_culqui"></el-input>
-                  <small
-                    class="form-control-feedback"
-                    v-if="errors.token_public_culqui"
-                    v-text="errors.token_public_culqui[0]"
-                  ></small>
-                </div>
-              </div>
-              <div class="col-md-12">
-                <div class="form-group" :class="{'has-danger': errors.token_private_culqui}">
-                  <label class="control-label">
-                    Token Privado
-                    <el-tooltip placement="right-start">
-                      <div slot="content">
-                        Token Privado.
-                        <a href="#" @click.prevent="openCulqi">Culqi</a>
-                      </div>
-                      <i class="fa fa-info-circle"></i>
-                    </el-tooltip>
-                  </label>
-                  <el-input v-model="form.token_private_culqui" show-password></el-input>
-                  <small
-                    class="form-control-feedback"
-                    v-if="errors.token_private_culqui"
-                    v-text="errors.token_private_culqui[0]"
-                  ></small>
-                </div>
-              </div>
-            </template>
-
             <!-- Izipay -->
-            <template v-else-if="form.gateway === 'izipay'">
+            <template v-if="form.gateway === 'izipay'">
               <div class="col-md-12">
                 <div class="form-group" :class="{'has-danger': errors.username_izipay}">
                   <label class="control-label">Usuario</label>
@@ -196,8 +151,6 @@ export default {
     await this.$http.get(`/${this.resource}/record`).then(response => {
       const data = response.data;
 
-      this.form.token_public_culqui = data.token_public_culqui;
-      this.form.token_private_culqui = data.token_private_culqui;
 
       this.form.username_izipay = data.username_izipay;
       this.form.password_izipay = data.password_izipay;
@@ -210,8 +163,6 @@ export default {
       // Derivar la pasarela activa desde los flags enabled_*
       if (data.enabled_izipay) {
         this.form.gateway = "izipay";
-      } else if (data.enabled_culqi) {
-        this.form.gateway = "culqi";
       } else if (data.enabled_mp) {
         this.form.gateway = "mercadopago";
       } else {
@@ -223,15 +174,10 @@ export default {
     openMercadoPago() {
       window.open("https://www.mercadopago.com.pe/developers/panel/app");
     },
-    openCulqi() {
-      window.open("https://www.culqi.com");
-    },
     initForm() {
       this.errors = {};
       this.form = {
         gateway: "",
-        token_public_culqui: null,
-        token_private_culqui: null,
         username_izipay: null,
         password_izipay: null,
         publickey_izipay: null,
@@ -246,7 +192,6 @@ export default {
       // Solo una pasarela puede estar habilitada a la vez.
       const payload = {
         ...this.form,
-        enabled_culqi: this.form.gateway === "culqi",
         enabled_izipay: this.form.gateway === "izipay",
         enabled_mp: this.form.gateway === "mercadopago"
       };

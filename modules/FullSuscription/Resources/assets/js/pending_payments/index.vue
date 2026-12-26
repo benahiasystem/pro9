@@ -6,7 +6,7 @@
     <div class="page-header pe-0 d-flex justify-content-between align-items-start">
       <div>
         <h2>
-          <a href="/full-suscription/receipts" title="Ver comprobantes">
+          <a v-if="canViewReceipts" href="/full-suscription/receipts" title="Ver comprobantes">
             <svg xmlns="http://www.w3.org/2000/svg" style="margin-top:-5px" width="24" height="24"
               viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
@@ -242,7 +242,8 @@ export default {
   data() {
     return {
       copiedId: null,
-      resource: '/full-suscription/receipts',
+      canViewReceipts: document.querySelector('meta[name="sab-levels"]')?.content.split(' ').includes('suscription_app_payments'),
+      resource: '/full-suscription/pending-payments',
       records: [],
       status_types: [],
       showLinkManual: false,
@@ -278,7 +279,7 @@ export default {
 
   methods: {
     getRecord() {
-      this.$http.get(`${this.resource}/records?column=status&value[]=pending&value[]=rejected&value[]=expired`)
+      this.$http.get(`${this.resource}/records`)
         .then(response => { this.records = response.data.data; });
     },
     getTables() {

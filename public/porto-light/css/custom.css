@@ -1900,3 +1900,27 @@ html.tenant-app-layout.dark .status-container:has(.status-price) {
     --payment-status-shade: color-mix(in srgb, var(--tenant-panel-surface) 62%, transparent);
     background-image: linear-gradient(var(--payment-status-shade), var(--payment-status-shade));
 }
+
+/* Controles compartidos. Antes dependían del CSS de otras vistas del tenant. */
+.tenant-app-layout .el-input-group__append {
+    padding: 0 10px !important;
+}
+.tenant-app-layout .el-form-item__content {
+    margin-left: 0 !important;
+}
+.tenant-app-layout .el-select-dropdown {
+    margin-right: 0 !important;
+}
+.tenant-app-layout .card-kpi .wg-kpi-spark {
+    flex: 0 0 96px;
+}
+.tenant-app-layout .invoice .additional-information {
+    display: flex;
+    flex-direction: column;
+    width: 400px;
+    max-width: 100%;
+}
+.tenant-app-layout .form-group .el-textarea__inner,
+.tenant-app-layout .invoice .additional-information .el-textarea__inner {
+    min-height: 60px !important;
+}

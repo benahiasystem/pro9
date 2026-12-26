@@ -40,9 +40,6 @@ class ConfigurationController extends Controller
         $configuration = Configuration::first();
 
         return [
-            'token_public_culqui' => $configuration->token_public_culqui,
-            'token_private_culqui' => $configuration->token_private_culqui,
-            'enabled_culqi' => $configuration->enabled_culqi,
             'enabled_izipay' => $configuration->enabled_izipay,
             'username_izipay' => $configuration->username_izipay,
             'password_izipay' => $configuration->password_izipay,
@@ -58,17 +55,6 @@ class ConfigurationController extends Controller
     public function store(Request $request)
     {
         $configuration = Configuration::first();
-
-
-        if($request->token_public_culqui)
-        {
-            $configuration->token_public_culqui = $request->token_public_culqui;
-        }
-
-        if($request->token_private_culqui)
-        {
-            $configuration->token_private_culqui = $request->token_private_culqui;
-        }
 
         if($request->url_apiruc)
         {

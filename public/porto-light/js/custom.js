@@ -27,6 +27,10 @@ document.addEventListener('click', function(event) {
     event.stopPropagation();
     event.stopImmediatePropagation();
 
+    if (trigger.closest('#tenant-mobile-account')) {
+        document.querySelector('#tenant-mobile-account [data-mobile-close]')?.click();
+    }
+
     var panelWidth = styleSwitcher.offsetWidth || 325;
     var shouldClose = trigger.classList.contains('close-config') || styleSwitcher.classList.contains('active');
 

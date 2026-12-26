@@ -3,6 +3,9 @@ const vm = require('node:vm')
 const babel = require('@babel/core')
 const cache = new Map()
 module.exports = function exactRuntime(name) {
+    if (name === '@components/deferredDialog') {
+        return require('../helpers/load-module.cjs')(require('node:path').resolve('resources/js/components/deferredDialog.js'))
+    }
     if (name.endsWith('/pos-scale-prices') || name.endsWith('/pos-dialog-payment')) {
         const file = name.split('/').at(-1)
         if (!cache.has(file)) cache.set(file, require('../helpers/load-module.cjs')(require('node:path').resolve(`resources/js/helpers/${file}.js`)))

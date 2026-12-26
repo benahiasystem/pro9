@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tenant;
 
 use App\Http\Requests\Tenant\PersonRequest;
+use Illuminate\Auth\Access\AuthorizationException;
 use App\Http\Resources\Tenant\PersonCollection;
 use App\Http\Resources\Tenant\PersonResource;
 use App\Imports\PersonsImport;
@@ -28,8 +29,18 @@ use Picqer\Barcode\BarcodeGeneratorPNG;
 
 class PersonController extends Controller
 {
+    private function authorizeSupplierAccess($type, bool $embedded = false): void
+    {
+        if (strcasecmp((string) $type, 'suppliers') !== 0) {
+            return;
+        }
+
+        throw_unless(auth()->user()->canAccessSuppliers($embedded), AuthorizationException::class);
+    }
+
     public function index($type)
     {
+        $this->authorizeSupplierAccess($type);
         // $configuration = Configuration::first();
         // $api_service_token = $configuration->token_apiruc =! '' ? $configuration->token_apiruc : config('configuration.api_service_token');
         $api_service_token = \App\Models\Tenant\Configuration::getApiServiceToken();
@@ -49,6 +60,7 @@ class PersonController extends Controller
 
     public function records($type, Request $request)
     {
+        $this->authorizeSupplierAccess($type);
 
         $value = $request->value;
         if ($request->column == 'document_type') {
@@ -96,14 +108,16 @@ class PersonController extends Controller
 
     public function record($id)
     {
-        $record = new PersonResource(Person::findOrFail($id));
+        $person = Person::findOrFail($id);
+        $this->authorizeSupplierAccess($person->type, true);
+        $record = new PersonResource($person);
 
         return $record;
     }
 
     public function store(PersonRequest $request)
     {
-        /* dd($request->all()); */
+        $this->authorizeSupplierAccess($request->type, true);
 
         if (!$request->barcode) {
             if ($request->internal_id) {
@@ -169,6 +183,7 @@ class PersonController extends Controller
         if ($request->has('fiscal_profile')) \App\Services\Fiscal\FiscalAmounts::error('fiscal_profile', 'Guarde el perfil mediante su acción administrativa con historial.');
         $id = $request->input('id');
         $person = Person::firstOrNew(['id' => $id]);
+        $this->authorizeSupplierAccess($person->type, true);
         $data = $request->all();
         unset($data['optional_email'], $data['id']);
         $person->fill($data);
@@ -476,9 +491,9 @@ class PersonController extends Controller
 
     public function destroy($id)
     {
+        $person = Person::findOrFail($id);
+        $this->authorizeSupplierAccess($person->type);
         try {
-
-            $person = Person::findOrFail($id);
             $person_type = ($person->type == 'customers') ? 'Cliente' : 'Proveedor';
 
             if ($person->isVariousClients()) {
@@ -565,6 +580,7 @@ class PersonController extends Controller
     {
 
         $person = Person::findOrFail($id);
+        $this->authorizeSupplierAccess($person->type);
         $person->enabled = $type;
         $person->save();
 
@@ -579,6 +595,7 @@ class PersonController extends Controller
 
     public function export($type, Request $request)
     {
+        $this->authorizeSupplierAccess($type);
 
         $d_start = null;
         $d_end = null;
@@ -738,6 +755,7 @@ class PersonController extends Controller
      */
     public function searchData($type, Request $request)
     {
+        $this->authorizeSupplierAccess($type);
         $id = $request->id ?? null;
         $input = $request->input ?? null;
         $records = Person::query();

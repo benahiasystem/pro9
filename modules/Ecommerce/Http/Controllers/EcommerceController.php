@@ -23,7 +23,7 @@ use App\Models\Tenant\StatusOrder;
 use Modules\Ecommerce\Http\Resources\ItemBarCollection;
 use stdClass;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\Tenant\CulqiEmail;
+use App\Mail\Tenant\OrderConfirmationEmail;
 use App\Http\Controllers\Tenant\Api\ServiceController;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Cache;
@@ -682,9 +682,6 @@ class EcommerceController extends Controller
         if (!($preferences['enable_mp'] ?? false)) {
             $payment_configuration->enabled_mp = false;
         }
-        if (!($preferences['enable_culqi'] ?? false)) {
-            $payment_configuration->enabled_culqi = false;
-        }
 
         $ecommerce_bank_account_ids = array_values(array_filter(array_map(
             'intval',
@@ -1220,6 +1217,10 @@ class EcommerceController extends Controller
             return $blocked;
         }
 
+        if (!in_array($request->input('reference_payment', 'efectivo'), ['efectivo', 'yape', 'transferencia'], true)) {
+            return response()->json(['success' => false, 'message' => 'Método de pago manual no válido.'], 422);
+        }
+
         if (
             $request->input('reference_payment') === 'yape'
             && ! PaymentConfiguration::isYapeConfigured()
@@ -1304,7 +1305,7 @@ class EcommerceController extends Controller
                 ) {
                     $calculator = app(\Modules\Ecommerce\Services\StorefrontCheckoutCalculation::class);
                     $calculation = $this->calculateManualCheckout($request,$delivery,$personId);
-                    $submitted=\App\Support\Exact\Decimal::input($request->input('precio_culqi'),'total');
+                    $submitted=\App\Support\Exact\Decimal::input($request->input('order_total'),'total');
                     if (\App\Support\Exact\Decimal::represent($submitted,2,true) !== $calculation['total_payable']) {
                         \App\Services\Fiscal\FiscalAmounts::error('total','El total cambió. Actualice el carrito y revise el importe antes de confirmar.');
                     }
@@ -1359,7 +1360,6 @@ class EcommerceController extends Controller
                     \Log::error('No se pudo preparar la notificación del pedido '.$order->id.': '.$e->getMessage());
                 }
 
-                //Mail::to($customer_email)->send(new CulqiEmail($document));
                 return [
                     'success' => true,
                     'email_sent' => $emailSent,
@@ -1437,7 +1437,7 @@ class EcommerceController extends Controller
             ) {
                 $calculation = $this->calculateManualCheckout($request, $delivery, $personId);
                 $payable = $calculation['total_payable'];
-                $submitted = Decimal::input($request->input('precio_culqi'), 'total', 2);
+                $submitted = Decimal::input($request->input('order_total'), 'total', 2);
                 $gatewayAmount = Decimal::input(data_get($formData, 'transaction_amount'), 'transaction_amount', 2);
                 if ($submitted !== $payable || $gatewayAmount !== $payable) {
                     \App\Services\Fiscal\FiscalAmounts::error('total', 'El total cambió. Actualice el carrito y revise el importe antes de confirmar.');
@@ -1567,7 +1567,7 @@ class EcommerceController extends Controller
             'customer' => $customer,
             'shipping_address' => $request->input('shipping_address', ''),
             'items' => $this->applyAuthoritativeCampaignPrices((array) $rawItems),
-            'total' => $request->precio_culqi,
+            'total' => $request->order_total,
             'reference_payment' => 'izipay',
             'status_order_id' => StatusOrder::resolveInitialOrderStatusId(),
             'payment_status_order_id' => StatusOrder::resolveInitialPaymentStatusId(),
@@ -1577,7 +1577,7 @@ class EcommerceController extends Controller
 
         $paymentReq = new Request([
             'isTenant' => true,
-            'amount' => round((float) $request->precio_culqi * 100),
+            'amount' => round((float) $request->order_total * 100),
             'currency' => \App\Support\Venezuela\Localization::nationalCurrencyId(),
             'orderId' => $order->external_id,
             'customer' => [
@@ -1610,7 +1610,7 @@ class EcommerceController extends Controller
         $izipayController = app(\Modules\Payment\Http\Controllers\PaymentGatewayController::class);
         $result = $izipayController->izipayTransaction($paymentReq);
 
-        // Pago confirmado (PAID): asignar estado con action_mark_payment, igual que Culqi.
+        // Pago confirmado (PAID): asignar estado con action_mark_payment.
         if (! empty($result['paid'])) {
             $externalId = $request->input('external_id')
                 ?: data_get($result, 'result.answer.orderDetails.orderId')
@@ -1667,7 +1667,7 @@ class EcommerceController extends Controller
     {
         try {
             $email = $customer_email;
-            $mailable = new CulqiEmail($document);
+            $mailable = new OrderConfirmationEmail($document);
             $id = (int) $document->id;
             $model = __FILE__.";;".__LINE__;
             $sent = EmailController::SendMail($email, $mailable, $id, $model);
@@ -2866,7 +2866,6 @@ class EcommerceController extends Controller
             'efectivo'      => 'Efectivo',
             'yape'          => 'Yape',
             'transferencia' => 'Transferencia',
-            'culqi'         => 'Tarjeta (VISA)',
             'paypal'        => 'PayPal',
         ];
         $refPayment   = strtolower($order->reference_payment ?? 'efectivo');
@@ -2950,8 +2949,6 @@ class EcommerceController extends Controller
             'efectivo'      => 'Efectivo',
             'yape'          => 'Yape',
             'transferencia' => 'Transferencia',
-            'culqi'         => 'Tarjeta (VISA)',
-            'culqui'        => 'Tarjeta (VISA)',
             'paypal'        => 'PayPal',
             'mp'            => 'Mercado Pago',
             'izipay'        => 'Izipay',

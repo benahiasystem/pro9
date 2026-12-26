@@ -59,11 +59,11 @@ class ExactCentralQuoteTest extends TestCase
         $request=Request::create('/','POST',['amount'=>'1','currency_code'=>'USD','currency'=>'USD','uuid'=>'foreign']);
         $public=new \App\Http\Controllers\System\PaymentOrderPublicController();
         $gateway=new \Modules\Payment\Http\Controllers\PaymentGatewayController();
-        foreach (['culqiCharge','izipayPayment','izipayTransaction'] as $method) {
+        foreach (['izipayPayment','izipayTransaction'] as $method) {
             try { $public->$method('unknown-order',$request);self::fail('No puede consultar ni cobrar en una pasarela no disponible.'); }
             catch (ValidationException $error) { self::assertArrayHasKey('currency',$error->errors()); }
         }
-        foreach (['culqiCreateCharge','izipayCreatePayment','izipayTransaction'] as $method) {
+        foreach (['izipayCreatePayment','izipayTransaction'] as $method) {
             try { $gateway->$method($request);self::fail('No puede consultar credenciales ni llamar al proveedor.'); }
             catch (ValidationException $error) { self::assertArrayHasKey('currency',$error->errors()); }
         }

@@ -732,7 +732,7 @@ import {applyCommercialTotals, allocateCommercialRows} from '../../../helpers/ex
 
 
 import PurchaseFormItem from './partials/item.vue'
-import PersonForm from '../persons/form.vue'
+import deferredDialog from "@components/deferredDialog";
 import PurchaseOptions from './partials/options.vue'
 import AddSupplyModal from './partials/AddSupplyModal.vue'
 import {exchangeRate, functions, fnPaymentsFee, operationsForDiscounts} from '../../../mixins/functions'
@@ -740,6 +740,8 @@ import {calculateRowItem, showNamePdfOfDescription} from '../../../helpers/funct
 import SeriesForm from './partials/series.vue'
 import {mapActions, mapState} from "vuex";
 import InputLotGroup from '@components/secondary/InputLotGroup.vue'
+
+const PersonForm = deferredDialog(() => import('../persons/form.vue'));
 
 export default {
     paymentCurrencyPolicy: 'document',

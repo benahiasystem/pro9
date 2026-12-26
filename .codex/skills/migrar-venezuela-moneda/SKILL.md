@@ -134,7 +134,6 @@ Al modificar cobros o saldos, aplicar [persistencia fiscal y cobros](../mantener
 - Confirmar que compras y su ventana de agregar producto muestran VES como código y Bs. como símbolo de importes.
 - Confirmar que el catálogo de cada tenant contiene `VES / Bs. / Bolívares`, conserva USD y no contiene PEN ni VED.
 - Auditar fuentes activas y bundle generado por separado, excluyendo respaldos, vendor y catálogos canónicos de errores.
-- Verificar que Culqi responda con un error legible antes de intentar un cobro en VES.
 - Confirmar datos iniciales reproducibles y rechazo de monedas retiradas.
 - Comprobar en una instalación temporal que el POS muestra `Bs.`/Bolívares y alterna únicamente entre VES y USD.
 - Para cobros en otra moneda, verificar `FiscalApiPaymentTransformTest` y los escenarios de `FiscalEmissionSchemaTest` en PostgreSQL temporal: pago parcial, tasa propia, vuelto, redondeo, IGTF, reversión y ausencia de doble ingreso por recibos derivados.

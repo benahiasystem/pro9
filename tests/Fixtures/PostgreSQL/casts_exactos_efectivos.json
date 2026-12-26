@@ -19,8 +19,8 @@
             "column": "percentage_allowance_charge",
             "declared": "float",
             "effective": "string",
-            "line": 410,
-            "source_sha256": "0fc32a0700da05333dd0c892886a583079a056b2f5a0f96bcbc8023074933dee"
+            "line": 406,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -29,8 +29,8 @@
             "column": "igv_retention_percentage",
             "declared": "float",
             "effective": "string",
-            "line": 411,
-            "source_sha256": "0fc32a0700da05333dd0c892886a583079a056b2f5a0f96bcbc8023074933dee"
+            "line": 407,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -39,8 +39,8 @@
             "column": "point_system_sale_amount",
             "declared": "float",
             "effective": "string",
-            "line": 463,
-            "source_sha256": "0fc32a0700da05333dd0c892886a583079a056b2f5a0f96bcbc8023074933dee"
+            "line": 459,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -49,8 +49,8 @@
             "column": "quantity_of_points",
             "declared": "float",
             "effective": "string",
-            "line": 464,
-            "source_sha256": "0fc32a0700da05333dd0c892886a583079a056b2f5a0f96bcbc8023074933dee"
+            "line": 460,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -59,8 +59,8 @@
             "column": "sellers_discount_limit",
             "declared": "float",
             "effective": "string",
-            "line": 468,
-            "source_sha256": "0fc32a0700da05333dd0c892886a583079a056b2f5a0f96bcbc8023074933dee"
+            "line": 464,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/Configuration.php",
@@ -69,8 +69,8 @@
             "column": "session_lifetime",
             "declared": "float",
             "effective": "string",
-            "line": 488,
-            "source_sha256": "0fc32a0700da05333dd0c892886a583079a056b2f5a0f96bcbc8023074933dee"
+            "line": 484,
+            "source_sha256": "5d1c6ca21459a4fb7feecf12cb342c0ce04eb9474206677ccd3a40f82a78f8cb"
         },
         {
             "file": "app/Models/Tenant/DispatchItem.php",

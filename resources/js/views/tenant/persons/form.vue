@@ -920,6 +920,7 @@ export default {
         this.$eventHub.$on("reloadDataConsigned", () => {
             this.getConsigneds();
         });
+        this.$emit('catalogs-ready')
     },
     computed: {
         ...mapState([

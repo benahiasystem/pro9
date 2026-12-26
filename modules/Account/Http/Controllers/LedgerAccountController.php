@@ -60,6 +60,9 @@
          */
         public function excel(Request $request)
         {
+            if (!preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D', (string) $request->month_end)) {
+                return redirect('/accounting_ledger')->withErrors(['month_end' => 'Selecciona un mes válido.']);
+            }
             $dateReport = $request->month_end;
             $records = $this->getData($request);
             $ledgerAccountExcelExport = new LedgerAccountExcelExport();
@@ -126,7 +129,9 @@
             $documents = Document::query()->select('date_of_issue')->groupby('date_of_issue')->get();
             $documents_min = $documents->min('date_of_issue');
             $documents_max = $documents->max('date_of_issue');
-            // Validar el mes actual para que no haga nada
+            if ($documents_min === null || $documents_max === null) {
+                return [];
+            }
             $months = [];
             do {
                 $d = $documents_min->firstOfMonth();

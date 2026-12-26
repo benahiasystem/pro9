@@ -64,7 +64,6 @@ class Pro8SkillContractParityTest extends TestCase
                 'Migraciones consolidadas',
                 'Estado/Municipio/Parroquia',
                 'PAGAR',
-                'Culqi',
                 'bundle generado',
             ],
             'gestionar-clientes-venezuela' => [
@@ -88,7 +87,6 @@ class Pro8SkillContractParityTest extends TestCase
                 'Bolívares',
                 'PEN',
                 'VED',
-                'Culqi',
             ],
             'migrar-venezuela-telefonia' => [
                 'Localization::normalizePhone',

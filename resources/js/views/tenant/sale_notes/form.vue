@@ -2294,7 +2294,7 @@ import {exactAmount, exactValue} from '../../../helpers/exchange-rate-math'
 import {applyCommercialTotals, prepareCommercialPayments} from '../../../helpers/exact-commercial'
 
 import SaleNotesFormItem from "./partials/item.vue";
-import PersonForm from "../persons/form.vue";
+import deferredDialog from "@components/deferredDialog";
 import SaleNotesOptions from "./partials/options.vue";
 import CustomFieldsRenderer from '@viewsModuleCustomField/custom_fields/custom_field_renderer.vue';
 import {
@@ -2327,6 +2327,8 @@ import commercialDraftPayments from '@mixins/commercial-draft-payments'
 
 // ######## FIN SECCION COMPARTIDA DE PAGOS ########
 import {salesRate} from '../../../mixins/sales-rate'
+const PersonForm = deferredDialog(() => import("../persons/form.vue"));
+
 export default {
     props: ["id", "typeUser", "configuration", "authUser"],
     components: {

@@ -31,7 +31,7 @@
                 </li>
             </ol>
             <div v-if="typeUser == 'admin'" class="right-wrapper pull-right">
-                <el-dropdown v-if="hasTransferPermission" :hide-on-click="false" @command="handleRedirect">
+                <el-dropdown trigger="click" v-if="hasTransferPermission" :hide-on-click="false" @command="handleRedirect">
                     <el-button type="button"
                         class="btn btn-success btn-sm  mt-2 me-2"
                     >
