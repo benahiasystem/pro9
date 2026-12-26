@@ -24,7 +24,7 @@ jobs:
       PLATFORM: ${{ vars.SAB_IMAGE_PLATFORM }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Construir y verificar imágenes
+      - name: Preparar plataforma Docker
         shell: bash
         run: |
           set -euo pipefail
@@ -33,14 +33,39 @@ jobs:
             linux/arm64) docker run --privileged --rm tonistiigi/binfmt:qemu-v9.2.2 --install arm64 ;;
             *) exit 1 ;;
           esac
+      - name: Preparar Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Construir imagen PHP con caché persistente
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          file: docker/php.Dockerfile
+          target: release-php
+          platforms: ${{ env.PLATFORM }}
+          tags: docker.io/${{ env.DOCKERHUB_USER }}/sab:php-${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=sab-release-${{ env.PLATFORM }}
+          cache-to: type=gha,mode=max,ignore-error=true,scope=sab-release-${{ env.PLATFORM }}
+      - name: Construir imagen Nginx con caché persistente
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          file: docker/php.Dockerfile
+          target: release-nginx
+          platforms: ${{ env.PLATFORM }}
+          tags: docker.io/${{ env.DOCKERHUB_USER }}/sab:nginx-${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=sab-release-${{ env.PLATFORM }}
+          cache-to: type=gha,mode=max,ignore-error=true,scope=sab-release-${{ env.PLATFORM }}
+      - name: Verificar imágenes
+        shell: bash
+        run: |
+          set -euo pipefail
           repo="docker.io/$DOCKERHUB_USER/sab"
           php="$repo:php-$GITHUB_SHA"
           nginx="$repo:nginx-$GITHUB_SHA"
-          for service in php nginx; do
-            docker build --platform "$PLATFORM" --target "release-$service" \
-              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-              -f docker/php.Dockerfile -t "$repo:$service-$GITHUB_SHA" .
-          done
           docker run --rm "$php" php-fpm -t
           docker run --rm "$php" php -r 'require "vendor/autoload.php"; exit(is_file("public/build/manifest.json") ? 0 : 1);'
           tls=$(mktemp -d)
