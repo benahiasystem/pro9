@@ -1261,8 +1261,12 @@
         }
 
         public function calculateEndDays(Request $request){
+            $request->validate([
+                'total_day' => 'nullable|integer|min:0|max:3650',
+                'date_take' => 'nullable|date_format:Y-m-d H:i:s,Y-m-d H:i',
+            ]);
 
-            $date = (!$request->has('date_take'))?Carbon::now()->format('Y-m-d H:i'):$request->date_take;
+            $date = $request->date_take ?? Carbon::now()->format('Y-m-d H:i');
             $totalDays = (!$request->has('total_day'))?1:(int)$request->total_day;
             $byDay =  ($request->has('by_day'))?$request->by_day:true;
 

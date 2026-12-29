@@ -278,7 +278,7 @@ final class SabPwaPages
             'GET payment-configurations/record', 'GET configurations/apiruc' => ['companies/create'],
             'GET companies/igtf' => ['advanced', 'hotels/reception', ...self::SALES],
             'GET report_configurations/records', 'GET configurations-session-lifetime/data',
-            'GET configurations/tables' => ['advanced'],
+            'GET configurations/tables', 'GET certificates-qztray/digital' => ['advanced'],
             'GET configurations/sales-rate' => ['advanced'],
             'GET search', 'GET buscar', 'GET search/tables', 'POST search' => ['documents'],
             'GET lista' => ['restaurant/list/items'],
@@ -307,7 +307,7 @@ final class SabPwaPages
             'GET full-suscription/payment-reminders/configuration' => ['full-suscription/payment-reminders'],
             'GET restaurant/supplies/unit-types' => ['restaurant/supplies'],
             'GET sale-notes/item/tables' => ['sale-notes/create'],
-            'GET sale-notes/columns2' => ['suscription/payment_receipt'],
+            'GET sale-notes/columns2' => ['sale-notes', 'suscription/payment_receipt'],
             'POST fiscal-profiles/evaluate', 'POST documents/payment-quote' => ['hotels/reception', ...self::SALES],
             'POST validate_columns' => match ($request->input('report')) {
                 'sale_notes_reports_index' => ['reports/sale-notes'],
