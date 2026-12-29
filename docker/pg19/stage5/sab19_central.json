@@ -1,0 +1,6204 @@
+{
+ "app_modules": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('app_modules_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "value",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "order_menu",
+    "type": "integer",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 13
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 13
+   }
+  ],
+  "constraints": {
+   "app_modules_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "app_modules_value_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (value)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "app_modules_pkey": {
+    "sql": "CREATE UNIQUE INDEX app_modules_pkey ON public.app_modules USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "app_modules_value_unique": {
+    "sql": "CREATE UNIQUE INDEX app_modules_value_unique ON public.app_modules USING btree (value)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 13
+ },
+ "business_turns": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('business_turns_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(100)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "value",
+    "type": "character varying(60)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "modules",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "levels",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "apps",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "app_levels",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "locked",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "is_default",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "active",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "sort",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "business_turns_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "business_turns_sort_check": {
+    "kind": "c",
+    "definition": "CHECK (((sort >= 0) AND (sort <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "business_turns_value_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (value)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "business_turns_pkey": {
+    "sql": "CREATE UNIQUE INDEX business_turns_pkey ON public.business_turns USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "business_turns_value_unique": {
+    "sql": "CREATE UNIQUE INDEX business_turns_value_unique ON public.business_turns USING btree (value)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 4
+ },
+ "card_brands": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('card_brands_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "card_brands_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "card_brands_pkey": {
+    "sql": "CREATE UNIQUE INDEX card_brands_pkey ON public.card_brands USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 2
+ },
+ "client_payments": {
+  "columns": [
+   {
+    "name": "calculation_snapshot",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('client_payments_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "client_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "date_of_payment",
+    "type": "date",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "payment_method_type_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "has_card",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "card_brand_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "reference",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "payment",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "state",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "client_payments_card_brand_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((card_brand_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "client_payments_card_brand_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (card_brand_id) REFERENCES card_brands(id)",
+    "validated": true,
+    "delete": "NO ACTION"
+   },
+   "client_payments_client_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((client_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "client_payments_client_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "client_payments_payment_method_type_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((payment_method_type_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "client_payments_payment_method_type_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (payment_method_type_id) REFERENCES payment_method_types(id)",
+    "validated": true,
+    "delete": "NO ACTION"
+   },
+   "client_payments_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "client_payments_pkey": {
+    "sql": "CREATE UNIQUE INDEX client_payments_pkey ON public.client_payments USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "clients": {
+  "columns": [
+   {
+    "name": "calculation_snapshot",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 2
+   },
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('clients_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "hostname_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "number",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "email",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "token",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "locked",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "plan_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "locked_emission",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "locked_tenant",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "locked_users",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "start_billing_cycle",
+    "type": "date",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "smtp_host",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "smtp_port",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "smtp_user",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "smtp_password",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "smtp_encryption",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "locked_create_establishments",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "restrict_sales_limit",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "enable_list_product",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "keyclient_contaweb",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "contaweb_url_access_enabled",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "restore_dbname_bkdemo",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "restore_type_bkdemo",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "enabled_cron_restore_bkdemo",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "from_guest_register",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "plan_period_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'1'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "price",
+    "type": "numeric(30,12)",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 2
+   },
+   {
+    "name": "ending_billing_cycle",
+    "type": "date",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "client_name",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "phone_ws",
+    "type": "character varying(20)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "contact_email",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_by_user_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 2
+   },
+   {
+    "name": "whatsapp_messages_limit_override",
+    "type": "integer",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 2
+   }
+  ],
+  "constraints": {
+   "clients_created_by_user_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((created_by_user_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "clients_hostname_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((hostname_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "clients_hostname_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (hostname_id) REFERENCES hostnames(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "clients_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "clients_plan_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((plan_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "clients_plan_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (plan_id) REFERENCES plans(id)",
+    "validated": true,
+    "delete": "NO ACTION"
+   },
+   "clients_plan_period_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((plan_period_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "clients_plan_period_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (plan_period_id) REFERENCES plan_periods(id)",
+    "validated": true,
+    "delete": "NO ACTION"
+   },
+   "clients_smtp_port_check": {
+    "kind": "c",
+    "definition": "CHECK (((smtp_port >= 0) AND (smtp_port <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "clients_pkey": {
+    "sql": "CREATE UNIQUE INDEX clients_pkey ON public.clients USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "clients_created_by_user_id_index": {
+    "sql": "CREATE INDEX clients_created_by_user_id_index ON public.clients USING btree (created_by_user_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 2
+ },
+ "column_visibility_configs": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('column_visibility_configs_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "module",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "columns",
+    "type": "json",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "column_visibility_configs_module_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (module)",
+    "validated": true,
+    "delete": null
+   },
+   "column_visibility_configs_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "column_visibility_configs_pkey": {
+    "sql": "CREATE UNIQUE INDEX column_visibility_configs_pkey ON public.column_visibility_configs USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "column_visibility_configs_module_unique": {
+    "sql": "CREATE UNIQUE INDEX column_visibility_configs_module_unique ON public.column_visibility_configs USING btree (module)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "configurations": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('configurations_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "locked_admin",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "url_apiruc",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "token_apiruc",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "use_login_global",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "login",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "apk_url",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "enable_whatsapp",
+    "type": "boolean",
+    "nullable": true,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "regex_password_client",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "tenant_show_ads",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "tenant_image_ads",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "url_documentation",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": "'https://fastura.github.io/documentacion/'::character varying",
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "show_url_doc",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "token_api_contaweb",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "url_api_contaweb",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "url_web_contaweb",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "server_ip_contaweb",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "enable_guest_register",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "mail_host",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "mail_port",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "mail_username",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "mail_password",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "mail_encryption",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "login_bg_color",
+    "type": "character varying(50)",
+    "nullable": false,
+    "default": "'rgb(248, 248, 248)'::character varying",
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "qr_api_url",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "qr_api_token",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "qr_api_msg",
+    "type": "text",
+    "nullable": false,
+    "default": "'Hola @variable_nombre \nEste es un recordatorio para informar que tiene un pago pendiente por sus servicios \nPlan *@variable_plan*\n- Monto: *@variable_precios*\n- Vence: *@variable_fecha_vencimiento*'::character varying",
+    "collation": "default",
+    "null_count": 0
+   },
+   {
+    "name": "active_cron",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "send_notification_cron",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "day_before_due",
+    "type": "integer",
+    "nullable": false,
+    "default": "3",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "hour_generate_payment_order",
+    "type": "time(0) without time zone",
+    "nullable": false,
+    "default": "'09:00:00'::time without time zone",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "visual",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "google_maps_api_key",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "enabled_izipay",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "username_izipay",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "password_izipay",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "publickey_izipay",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "sha256key_izipay",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "evolution_server_url",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "evolution_server_apikey",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "guest_register_plan_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 1
+   },
+   {
+    "name": "enabled_mp",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "access_token_mp",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "public_key_mp",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "openai_api_key",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "openai_model",
+    "type": "character varying(100)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "terms_mode",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": "'disabled'::character varying",
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "terms_content",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "terms_url",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "validate_ruc_register",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "mozo_configuration",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "vendeya_configuration",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "notify_wa_instance",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "notify_wa_connection_state",
+    "type": "character varying(20)",
+    "nullable": false,
+    "default": "'disconnected'::character varying",
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "notify_wa_connected_phone",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "notify_wa_profile_name",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "notify_wa_connected_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 1
+   },
+   {
+    "name": "notify_wa_enabled",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "notify_wa_api_token",
+    "type": "character varying(64)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "whatsapp_provider",
+    "type": "character varying(20)",
+    "nullable": false,
+    "default": "'evolution'::character varying",
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "git_remote_url",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "git_user",
+    "type": "character varying(191)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "git_token",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "git_provider",
+    "type": "character varying(20)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "notify_wa_provider",
+    "type": "character varying(20)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "notify_wa_waha_server_key",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   }
+  ],
+  "constraints": {
+   "configurations_guest_register_plan_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((guest_register_plan_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "configurations_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "configurations_pkey": {
+    "sql": "CREATE UNIQUE INDEX configurations_pkey ON public.configurations USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 1
+ },
+ "extra_services": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('extra_services_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "urlObtainApidocs",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "urlServiceApidocs",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "isActiveApidocs",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "extra_services_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "extra_services_pkey": {
+    "sql": "CREATE UNIQUE INDEX extra_services_pkey ON public.extra_services USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 1
+ },
+ "extra_services_client_usage_apidocs": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('extra_services_client_usage_apidocs_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "client_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "month",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "quantity",
+    "type": "integer",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "extra_services_client_usage_apidocs_client_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((client_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "extra_services_client_usage_apidocs_client_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "extra_services_client_usage_apidocs_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "extra_services_client_usage_apidocs_pkey": {
+    "sql": "CREATE UNIQUE INDEX extra_services_client_usage_apidocs_pkey ON public.extra_services_client_usage_apidocs USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "failed_jobs": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('failed_jobs_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "connection",
+    "type": "text",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "queue",
+    "type": "text",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "payload",
+    "type": "text",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "exception",
+    "type": "text",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "failed_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": false,
+    "default": "date_trunc('second'::text, statement_timestamp())",
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "failed_jobs_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "failed_jobs_pkey": {
+    "sql": "CREATE UNIQUE INDEX failed_jobs_pkey ON public.failed_jobs USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "history_resources": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('history_resources_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "cpu_percent",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "memory_total",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "memory_free",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "memory_used",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "history_resources_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "history_resources_pkey": {
+    "sql": "CREATE UNIQUE INDEX history_resources_pkey ON public.history_resources USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "hostnames": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('hostnames_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "fqdn",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "redirect_to",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   },
+   {
+    "name": "force_https",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "under_maintenance_since",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 2
+   },
+   {
+    "name": "website_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "deleted_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 2
+   }
+  ],
+  "constraints": {
+   "hostnames_fqdn_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (fqdn)",
+    "validated": true,
+    "delete": null
+   },
+   "hostnames_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "hostnames_website_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((website_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "hostnames_website_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (website_id) REFERENCES websites(id) ON DELETE SET NULL",
+    "validated": true,
+    "delete": "SET NULL"
+   }
+  },
+  "indexes": {
+   "hostnames_pkey": {
+    "sql": "CREATE UNIQUE INDEX hostnames_pkey ON public.hostnames USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "hostnames_fqdn_unique": {
+    "sql": "CREATE UNIQUE INDEX hostnames_fqdn_unique ON public.hostnames USING btree (fqdn)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 2
+ },
+ "job_batches": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "total_jobs",
+    "type": "integer",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "pending_jobs",
+    "type": "integer",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "failed_jobs",
+    "type": "integer",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "failed_job_ids",
+    "type": "text",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "options",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "cancelled_at",
+    "type": "integer",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "integer",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "finished_at",
+    "type": "integer",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "job_batches_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "job_batches_pkey": {
+    "sql": "CREATE UNIQUE INDEX job_batches_pkey ON public.job_batches USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "job_batching_trays": {
+  "columns": [
+   {
+    "name": "calculation_snapshot",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('job_batching_trays_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "job_batch_id",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "generated_filename",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "payload",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "balance",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": "'0'::numeric",
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "job_batching_trays_job_batch_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (job_batch_id) REFERENCES job_batches(id)",
+    "validated": true,
+    "delete": "NO ACTION"
+   },
+   "job_batching_trays_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "job_batching_trays_pkey": {
+    "sql": "CREATE UNIQUE INDEX job_batching_trays_pkey ON public.job_batching_trays USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "jobs": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('jobs_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "queue",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "payload",
+    "type": "text",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "attempts",
+    "type": "smallint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "reserved_at",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "available_at",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "jobs_attempts_check": {
+    "kind": "c",
+    "definition": "CHECK (((attempts >= 0) AND (attempts <= 255)))",
+    "validated": true,
+    "delete": null
+   },
+   "jobs_available_at_check": {
+    "kind": "c",
+    "definition": "CHECK (((available_at >= 0) AND (available_at <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "jobs_created_at_check": {
+    "kind": "c",
+    "definition": "CHECK (((created_at >= 0) AND (created_at <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "jobs_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "jobs_reserved_at_check": {
+    "kind": "c",
+    "definition": "CHECK (((reserved_at >= 0) AND (reserved_at <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "jobs_pkey": {
+    "sql": "CREATE UNIQUE INDEX jobs_pkey ON public.jobs USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "jobs_queue_index": {
+    "sql": "CREATE INDEX jobs_queue_index ON public.jobs USING btree (queue)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "marketplace_categories": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('marketplace_categories_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(120)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "slug",
+    "type": "character varying(140)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "items_count",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "is_visible",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "position",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "marketplace_categories_items_count_check": {
+    "kind": "c",
+    "definition": "CHECK (((items_count >= 0) AND (items_count <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_categories_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_categories_position_check": {
+    "kind": "c",
+    "definition": "CHECK (((\"position\" >= 0) AND (\"position\" <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_categories_slug_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (slug)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "marketplace_categories_pkey": {
+    "sql": "CREATE UNIQUE INDEX marketplace_categories_pkey ON public.marketplace_categories USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "marketplace_categories_slug_unique": {
+    "sql": "CREATE UNIQUE INDEX marketplace_categories_slug_unique ON public.marketplace_categories USING btree (slug)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "marketplace_contact_requests": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('marketplace_contact_requests_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "store_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "item_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "default",
+    "null_count": 0
+   },
+   {
+    "name": "items",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "buyer_name",
+    "type": "character varying(80)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "buyer_whatsapp",
+    "type": "character varying(20)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "visitor_id",
+    "type": "character(36)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "ip",
+    "type": "character varying(45)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "marketplace_contact_requests_item_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((item_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_contact_requests_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_contact_requests_store_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((store_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_contact_requests_type_check": {
+    "kind": "c",
+    "definition": "CHECK (((type)::text = ANY ((ARRAY['store'::character varying, 'product'::character varying, 'cart'::character varying])::text[])))",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "marketplace_contact_requests_pkey": {
+    "sql": "CREATE UNIQUE INDEX marketplace_contact_requests_pkey ON public.marketplace_contact_requests USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "marketplace_contact_requests_store_id_created_at_index": {
+    "sql": "CREATE INDEX marketplace_contact_requests_store_id_created_at_index ON public.marketplace_contact_requests USING btree (store_id, created_at)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_contact_requests_store_id_index": {
+    "sql": "CREATE INDEX marketplace_contact_requests_store_id_index ON public.marketplace_contact_requests USING btree (store_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_contact_requests_visitor_id_index": {
+    "sql": "CREATE INDEX marketplace_contact_requests_visitor_id_index ON public.marketplace_contact_requests USING btree (visitor_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_contact_requests_ip_index": {
+    "sql": "CREATE INDEX marketplace_contact_requests_ip_index ON public.marketplace_contact_requests USING btree (ip)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "marketplace_items": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('marketplace_items_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "store_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "external_id",
+    "type": "character varying(64)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(200)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "name_normalized",
+    "type": "character varying(200)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "internal_code",
+    "type": "character varying(64)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "barcode",
+    "type": "character varying(64)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "category_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "source_category",
+    "type": "character varying(120)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "image_path",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "image_hash",
+    "type": "character(64)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "status",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": "'active'::character varying",
+    "collation": "default",
+    "null_count": 0
+   },
+   {
+    "name": "blocked_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "blocked_reason",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "reports_count",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "last_synced_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "recommendations_count",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "price",
+    "type": "numeric(30,12)",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "calculation_snapshot",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(1000)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "marketplace_items_category_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((category_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_items_category_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (category_id) REFERENCES marketplace_categories(id) ON DELETE SET NULL",
+    "validated": true,
+    "delete": "SET NULL"
+   },
+   "marketplace_items_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_items_price_range": {
+    "kind": "c",
+    "definition": "CHECK (((price >= (0)::numeric) AND (price <= 99999999.99)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_items_recommendations_count_check": {
+    "kind": "c",
+    "definition": "CHECK (((recommendations_count >= 0) AND (recommendations_count <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_items_reports_count_check": {
+    "kind": "c",
+    "definition": "CHECK (((reports_count >= 0) AND (reports_count <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_items_status_check": {
+    "kind": "c",
+    "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying, 'blocked'::character varying])::text[])))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_items_store_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((store_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_items_store_id_external_id_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (store_id, external_id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_items_store_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (store_id) REFERENCES marketplace_stores(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   }
+  },
+  "indexes": {
+   "marketplace_items_pkey": {
+    "sql": "CREATE UNIQUE INDEX marketplace_items_pkey ON public.marketplace_items USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "marketplace_items_store_id_external_id_unique": {
+    "sql": "CREATE UNIQUE INDEX marketplace_items_store_id_external_id_unique ON public.marketplace_items USING btree (store_id, external_id)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_items_store_id_status_index": {
+    "sql": "CREATE INDEX marketplace_items_store_id_status_index ON public.marketplace_items USING btree (store_id, status)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_items_category_id_status_index": {
+    "sql": "CREATE INDEX marketplace_items_category_id_status_index ON public.marketplace_items USING btree (category_id, status)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_items_name_normalized_index": {
+    "sql": "CREATE INDEX marketplace_items_name_normalized_index ON public.marketplace_items USING btree (name_normalized)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_items_internal_code_index": {
+    "sql": "CREATE INDEX marketplace_items_internal_code_index ON public.marketplace_items USING btree (internal_code)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_items_barcode_index": {
+    "sql": "CREATE INDEX marketplace_items_barcode_index ON public.marketplace_items USING btree (barcode)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_items_status_index": {
+    "sql": "CREATE INDEX marketplace_items_status_index ON public.marketplace_items USING btree (status)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "marketplace_recommendations": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('marketplace_recommendations_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "store_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "item_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "visitor_id",
+    "type": "character(36)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "ip",
+    "type": "character varying(45)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "marketplace_recommendations_item_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((item_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_recommendations_item_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (item_id) REFERENCES marketplace_items(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "marketplace_recommendations_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_recommendations_store_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((store_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_recommendations_store_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (store_id) REFERENCES marketplace_stores(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "mkt_reco_once_per_visitor": {
+    "kind": "u",
+    "definition": "UNIQUE (visitor_id, item_id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "marketplace_recommendations_pkey": {
+    "sql": "CREATE UNIQUE INDEX marketplace_recommendations_pkey ON public.marketplace_recommendations USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "mkt_reco_once_per_visitor": {
+    "sql": "CREATE UNIQUE INDEX mkt_reco_once_per_visitor ON public.marketplace_recommendations USING btree (visitor_id, item_id)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "mkt_reco_store_visitor": {
+    "sql": "CREATE INDEX mkt_reco_store_visitor ON public.marketplace_recommendations USING btree (store_id, visitor_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_recommendations_store_id_index": {
+    "sql": "CREATE INDEX marketplace_recommendations_store_id_index ON public.marketplace_recommendations USING btree (store_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_recommendations_item_id_index": {
+    "sql": "CREATE INDEX marketplace_recommendations_item_id_index ON public.marketplace_recommendations USING btree (item_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "marketplace_reports": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('marketplace_reports_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "store_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "item_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "reason",
+    "type": "character varying(60)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "ip",
+    "type": "character varying(45)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "status",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": "'open'::character varying",
+    "collation": "default",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "marketplace_reports_item_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((item_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_reports_item_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (item_id) REFERENCES marketplace_items(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "marketplace_reports_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_reports_status_check": {
+    "kind": "c",
+    "definition": "CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'dismissed'::character varying])::text[])))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_reports_store_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((store_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_reports_store_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (store_id) REFERENCES marketplace_stores(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   }
+  },
+  "indexes": {
+   "marketplace_reports_pkey": {
+    "sql": "CREATE UNIQUE INDEX marketplace_reports_pkey ON public.marketplace_reports USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "marketplace_reports_store_id_index": {
+    "sql": "CREATE INDEX marketplace_reports_store_id_index ON public.marketplace_reports USING btree (store_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_reports_item_id_index": {
+    "sql": "CREATE INDEX marketplace_reports_item_id_index ON public.marketplace_reports USING btree (item_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_reports_status_index": {
+    "sql": "CREATE INDEX marketplace_reports_status_index ON public.marketplace_reports USING btree (status)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "marketplace_security_alerts": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('marketplace_security_alerts_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "store_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "type",
+    "type": "character varying(40)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "message",
+    "type": "character varying(500)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "meta",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "read_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "marketplace_security_alerts_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_security_alerts_store_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((store_id >= 0))",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "marketplace_security_alerts_pkey": {
+    "sql": "CREATE UNIQUE INDEX marketplace_security_alerts_pkey ON public.marketplace_security_alerts USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "marketplace_security_alerts_store_id_index": {
+    "sql": "CREATE INDEX marketplace_security_alerts_store_id_index ON public.marketplace_security_alerts USING btree (store_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_security_alerts_type_index": {
+    "sql": "CREATE INDEX marketplace_security_alerts_type_index ON public.marketplace_security_alerts USING btree (type)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "marketplace_settings": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('marketplace_settings_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "key",
+    "type": "character varying(60)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "value",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": "'string'::character varying",
+    "collation": "default",
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 17
+   }
+  ],
+  "constraints": {
+   "marketplace_settings_key_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (key)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_settings_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_settings_type_check": {
+    "kind": "c",
+    "definition": "CHECK (((type)::text = ANY ((ARRAY['string'::character varying, 'int'::character varying, 'bool'::character varying, 'json'::character varying])::text[])))",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "marketplace_settings_pkey": {
+    "sql": "CREATE UNIQUE INDEX marketplace_settings_pkey ON public.marketplace_settings USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "marketplace_settings_key_unique": {
+    "sql": "CREATE UNIQUE INDEX marketplace_settings_key_unique ON public.marketplace_settings USING btree (key)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 17
+ },
+ "marketplace_stores": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('marketplace_stores_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "external_uuid",
+    "type": "character(36)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(160)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "name_normalized",
+    "type": "character varying(160)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "slug",
+    "type": "character varying(180)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "tax_id",
+    "type": "character varying(20)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "email",
+    "type": "character varying(160)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "whatsapp",
+    "type": "character varying(20)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "logo_path",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "logo_hash",
+    "type": "character(64)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(500)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "address",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "status",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": "'pending'::character varying",
+    "collation": "default",
+    "null_count": 0
+   },
+   {
+    "name": "status_reason",
+    "type": "character varying(500)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "items_count",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "reports_count",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "terms_accepted_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "approved_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "rejected_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "disabled_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "last_synced_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "last_sync_items",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "last_sync_ip",
+    "type": "character varying(45)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "app_version",
+    "type": "character varying(20)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "recommendations_count",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "show_prices",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "show_address",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "address_zone",
+    "type": "character varying(120)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "secret_hash",
+    "type": "character(64)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "hidden_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "marketplace_stores_external_uuid_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (external_uuid)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_stores_items_count_check": {
+    "kind": "c",
+    "definition": "CHECK (((items_count >= 0) AND (items_count <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_stores_last_sync_items_check": {
+    "kind": "c",
+    "definition": "CHECK (((last_sync_items >= 0) AND (last_sync_items <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_stores_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_stores_recommendations_count_check": {
+    "kind": "c",
+    "definition": "CHECK (((recommendations_count >= 0) AND (recommendations_count <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_stores_reports_count_check": {
+    "kind": "c",
+    "definition": "CHECK (((reports_count >= 0) AND (reports_count <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_stores_slug_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (slug)",
+    "validated": true,
+    "delete": null
+   },
+   "marketplace_stores_status_check": {
+    "kind": "c",
+    "definition": "CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'disabled'::character varying])::text[])))",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "marketplace_stores_pkey": {
+    "sql": "CREATE UNIQUE INDEX marketplace_stores_pkey ON public.marketplace_stores USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "marketplace_stores_status_name_index": {
+    "sql": "CREATE INDEX marketplace_stores_status_name_index ON public.marketplace_stores USING btree (status, name)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_stores_external_uuid_unique": {
+    "sql": "CREATE UNIQUE INDEX marketplace_stores_external_uuid_unique ON public.marketplace_stores USING btree (external_uuid)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_stores_name_normalized_index": {
+    "sql": "CREATE INDEX marketplace_stores_name_normalized_index ON public.marketplace_stores USING btree (name_normalized)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_stores_slug_unique": {
+    "sql": "CREATE UNIQUE INDEX marketplace_stores_slug_unique ON public.marketplace_stores USING btree (slug)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "marketplace_stores_status_index": {
+    "sql": "CREATE INDEX marketplace_stores_status_index ON public.marketplace_stores USING btree (status)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "mkt_stores_reco_order": {
+    "sql": "CREATE INDEX mkt_stores_reco_order ON public.marketplace_stores USING btree (status, recommendations_count)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "massive_invoices": {
+  "columns": [
+   {
+    "name": "calculation_snapshot",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('massive_invoices_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "fecha_emision",
+    "type": "date",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "fecha_vencimiento",
+    "type": "date",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "ruc_emisor",
+    "type": "character varying(500)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "tipo_comprobante",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "serie_comprobante",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "ruc",
+    "type": "character varying(500)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "correo",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "moneda",
+    "type": "character varying(3)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "forma_pago",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "observacion",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "orden_compra",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "incluye_igv",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "item",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "descripcion_producto",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "cantidad",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "unidad_medida",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "tipo_afectacion",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "precio",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "status",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": "'PENDIENTE'::character varying",
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "nota",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "external_id",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "pdf_link",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "estado_emision",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "mensaje_emision",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "total_gravado",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": "'0'::numeric",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "total_igv",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": "'0'::numeric",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "total_venta",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": "'0'::numeric",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "massive_invoices_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "massive_invoices_pkey": {
+    "sql": "CREATE UNIQUE INDEX massive_invoices_pkey ON public.massive_invoices USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "migrations": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('migrations_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "migration",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "batch",
+    "type": "integer",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "migrations_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "migrations_pkey": {
+    "sql": "CREATE UNIQUE INDEX migrations_pkey ON public.migrations USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 180
+ },
+ "module_level_client": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('module_level_client_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "client_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "module_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "module_level_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "module_level_client_client_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((client_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "module_level_client_client_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "module_level_client_module_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((module_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "module_level_client_module_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (module_id) REFERENCES modules(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "module_level_client_module_level_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((module_level_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "module_level_client_module_level_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (module_level_id) REFERENCES module_levels(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "module_level_client_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "module_level_client_pkey": {
+    "sql": "CREATE UNIQUE INDEX module_level_client_pkey ON public.module_level_client USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "module_levels": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('module_levels_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "value",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "module_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 83
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 82
+   }
+  ],
+  "constraints": {
+   "module_levels_module_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((module_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "module_levels_module_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (module_id) REFERENCES modules(id)",
+    "validated": true,
+    "delete": "NO ACTION"
+   },
+   "module_levels_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "module_levels_pkey": {
+    "sql": "CREATE UNIQUE INDEX module_levels_pkey ON public.module_levels USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 86
+ },
+ "modules": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('modules_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "value",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 26
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 26
+   },
+   {
+    "name": "sort",
+    "type": "integer",
+    "nullable": false,
+    "default": "1",
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "modules_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "modules_pkey": {
+    "sql": "CREATE UNIQUE INDEX modules_pkey ON public.modules USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 27
+ },
+ "multi_users": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('multi_users_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "origin_client_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "destination_client_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "origin_user_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "destination_user_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "email",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "user",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "multi_users_destination_client_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((destination_client_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "multi_users_destination_user_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((destination_user_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "multi_users_origin_client_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((origin_client_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "multi_users_origin_user_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((origin_user_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "multi_users_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "multi_users_pkey": {
+    "sql": "CREATE UNIQUE INDEX multi_users_pkey ON public.multi_users USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "multi_users_origin_client_id_index": {
+    "sql": "CREATE INDEX multi_users_origin_client_id_index ON public.multi_users USING btree (origin_client_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "multi_users_destination_client_id_index": {
+    "sql": "CREATE INDEX multi_users_destination_client_id_index ON public.multi_users USING btree (destination_client_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "multi_users_origin_user_id_index": {
+    "sql": "CREATE INDEX multi_users_origin_user_id_index ON public.multi_users USING btree (origin_user_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "multi_users_destination_user_id_index": {
+    "sql": "CREATE INDEX multi_users_destination_user_id_index ON public.multi_users USING btree (destination_user_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "multi_users_email_index": {
+    "sql": "CREATE INDEX multi_users_email_index ON public.multi_users USING btree (email)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "password_resets": {
+  "columns": [
+   {
+    "name": "email",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "token",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": null,
+  "indexes": {
+   "password_resets_email_index": {
+    "sql": "CREATE INDEX password_resets_email_index ON public.password_resets USING btree (email)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "payment_method_types": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('payment_method_types_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "has_card",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "payment_method_types_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "payment_method_types_pkey": {
+    "sql": "CREATE UNIQUE INDEX payment_method_types_pkey ON public.payment_method_types USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 4
+ },
+ "payment_order_states": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('payment_order_states_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "payment_order_states_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "payment_order_states_pkey": {
+    "sql": "CREATE UNIQUE INDEX payment_order_states_pkey ON public.payment_order_states USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 4
+ },
+ "payment_orders": {
+  "columns": [
+   {
+    "name": "calculation_snapshot",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('payment_orders_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "order",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "date_of_due",
+    "type": "date",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "notifications",
+    "type": "integer",
+    "nullable": false,
+    "default": "0",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "amount",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "date_of_payment",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "date_of_notification",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_by",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "order_state_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "client_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "payment_link",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "link_expires_unix_timestamp",
+    "type": "numeric(20,0)",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "link_expires_timestamp",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "uuid",
+    "type": "uuid",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "plan_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "payment_orders_client_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((client_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "payment_orders_client_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "payment_orders_link_expires_unix_timestamp_check": {
+    "kind": "c",
+    "definition": "CHECK (((link_expires_unix_timestamp >= (0)::numeric) AND (link_expires_unix_timestamp <= '18446744073709551615'::numeric)))",
+    "validated": true,
+    "delete": null
+   },
+   "payment_orders_order_state_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((order_state_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "payment_orders_order_state_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (order_state_id) REFERENCES payment_order_states(id)",
+    "validated": true,
+    "delete": "NO ACTION"
+   },
+   "payment_orders_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "payment_orders_plan_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((plan_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "payment_orders_plan_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE SET NULL",
+    "validated": true,
+    "delete": "SET NULL"
+   },
+   "payment_orders_uuid_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (uuid)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "payment_orders_pkey": {
+    "sql": "CREATE UNIQUE INDEX payment_orders_pkey ON public.payment_orders USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "payment_orders_uuid_unique": {
+    "sql": "CREATE UNIQUE INDEX payment_orders_uuid_unique ON public.payment_orders USING btree (uuid)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "personal_access_tokens": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('personal_access_tokens_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "tokenable_type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "tokenable_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "token",
+    "type": "character varying(64)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "abilities",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "last_used_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "personal_access_tokens_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "personal_access_tokens_token_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (token)",
+    "validated": true,
+    "delete": null
+   },
+   "personal_access_tokens_tokenable_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((tokenable_id >= 0))",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "personal_access_tokens_pkey": {
+    "sql": "CREATE UNIQUE INDEX personal_access_tokens_pkey ON public.personal_access_tokens USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "personal_access_tokens_tokenable_type_tokenable_id_index": {
+    "sql": "CREATE INDEX personal_access_tokens_tokenable_type_tokenable_id_index ON public.personal_access_tokens USING btree (tokenable_type, tokenable_id)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "personal_access_tokens_token_unique": {
+    "sql": "CREATE UNIQUE INDEX personal_access_tokens_token_unique ON public.personal_access_tokens USING btree (token)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "plan_documents": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('plan_documents_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "description",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "plan_documents_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "plan_documents_pkey": {
+    "sql": "CREATE UNIQUE INDEX plan_documents_pkey ON public.plan_documents USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 3
+ },
+ "plan_periods": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('plan_periods_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "months",
+    "type": "integer",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "plan_periods_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "plan_periods_pkey": {
+    "sql": "CREATE UNIQUE INDEX plan_periods_pkey ON public.plan_periods USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 5
+ },
+ "plans": {
+  "columns": [
+   {
+    "name": "calculation_snapshot",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('plans_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "pricing",
+    "type": "numeric(30,12)",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "limit_users",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "limit_documents",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "plan_documents",
+    "type": "json",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "locked",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "establishments_limit",
+    "type": "bigint",
+    "nullable": false,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "establishments_unlimited",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "sales_limit",
+    "type": "numeric(32,12)",
+    "nullable": false,
+    "default": "'0'::numeric",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "sales_unlimited",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "include_sale_notes_sales_limit",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "include_sale_notes_limit_documents",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "module_permissions",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 1
+   },
+   {
+    "name": "is_popular",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "test_days_enabled",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "test_days",
+    "type": "integer",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 1
+   },
+   {
+    "name": "whatsapp_messages_limit",
+    "type": "integer",
+    "nullable": false,
+    "default": "0",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "whatsapp_messages_unlimited",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "plans_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "plans_pkey": {
+    "sql": "CREATE UNIQUE INDEX plans_pkey ON public.plans USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 1
+ },
+ "public_search_customizations": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('public_search_customizations_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "slug",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "background_color",
+    "type": "character varying(7)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "background_image_path",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "public_search_customizations_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "public_search_customizations_slug_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (slug)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "public_search_customizations_pkey": {
+    "sql": "CREATE UNIQUE INDEX public_search_customizations_pkey ON public.public_search_customizations USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "public_search_customizations_slug_unique": {
+    "sql": "CREATE UNIQUE INDEX public_search_customizations_slug_unique ON public.public_search_customizations USING btree (slug)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "reseller_admin_clients": {
+  "columns": [
+   {
+    "name": "admin_user_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "client_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "reseller_admin_clients_admin_user_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((admin_user_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "reseller_admin_clients_admin_user_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (admin_user_id) REFERENCES users(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "reseller_admin_clients_client_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((client_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "reseller_admin_clients_client_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "reseller_admin_clients_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (admin_user_id, client_id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "reseller_admin_clients_pkey": {
+    "sql": "CREATE UNIQUE INDEX reseller_admin_clients_pkey ON public.reseller_admin_clients USING btree (admin_user_id, client_id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "restaurant_partners": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('restaurant_partners_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "full_name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "email",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "gitlab_user",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "domain",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "status",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "department_id",
+    "type": "character(2)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "zone",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "restaurant_partners_domain_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (domain)",
+    "validated": true,
+    "delete": null
+   },
+   "restaurant_partners_email_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (email)",
+    "validated": true,
+    "delete": null
+   },
+   "restaurant_partners_gitlab_user_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (gitlab_user)",
+    "validated": true,
+    "delete": null
+   },
+   "restaurant_partners_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "restaurant_partners_pkey": {
+    "sql": "CREATE UNIQUE INDEX restaurant_partners_pkey ON public.restaurant_partners USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "restaurant_partners_email_unique": {
+    "sql": "CREATE UNIQUE INDEX restaurant_partners_email_unique ON public.restaurant_partners USING btree (email)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "restaurant_partners_gitlab_user_unique": {
+    "sql": "CREATE UNIQUE INDEX restaurant_partners_gitlab_user_unique ON public.restaurant_partners USING btree (gitlab_user)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "restaurant_partners_domain_unique": {
+    "sql": "CREATE UNIQUE INDEX restaurant_partners_domain_unique ON public.restaurant_partners USING btree (domain)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "storage_cleanup_configurations": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('storage_cleanup_configurations_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "website_id",
+    "type": "bigint",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "packages",
+    "type": "json",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "frequency",
+    "type": "character varying(10)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "day_of_week",
+    "type": "smallint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "day_of_month",
+    "type": "smallint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "time",
+    "type": "time(0) without time zone",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "active",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "last_run_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "storage_cleanup_configurations_day_of_month_check": {
+    "kind": "c",
+    "definition": "CHECK (((day_of_month >= 0) AND (day_of_month <= 255)))",
+    "validated": true,
+    "delete": null
+   },
+   "storage_cleanup_configurations_day_of_week_check": {
+    "kind": "c",
+    "definition": "CHECK (((day_of_week >= 0) AND (day_of_week <= 255)))",
+    "validated": true,
+    "delete": null
+   },
+   "storage_cleanup_configurations_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "storage_cleanup_configurations_website_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((website_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "storage_cleanup_configurations_website_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (website_id) REFERENCES websites(id) ON DELETE CASCADE",
+    "validated": true,
+    "delete": "CASCADE"
+   },
+   "storage_cleanup_configurations_website_id_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (website_id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "storage_cleanup_configurations_pkey": {
+    "sql": "CREATE UNIQUE INDEX storage_cleanup_configurations_pkey ON public.storage_cleanup_configurations USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "storage_cleanup_configurations_active_frequency_index": {
+    "sql": "CREATE INDEX storage_cleanup_configurations_active_frequency_index ON public.storage_cleanup_configurations USING btree (active, frequency)",
+    "valid": true,
+    "unique": false,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "storage_cleanup_configurations_website_id_unique": {
+    "sql": "CREATE UNIQUE INDEX storage_cleanup_configurations_website_id_unique ON public.storage_cleanup_configurations USING btree (website_id)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "system_skins": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('system_skins_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "filename",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "is_default",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "custom_filename",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 4
+   },
+   {
+    "name": "is_tenant_default",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "is_forced",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "is_visible_to_clients",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "system_skins_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "system_skins_pkey": {
+    "sql": "CREATE UNIQUE INDEX system_skins_pkey ON public.system_skins USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 4
+ },
+ "tenant_provisioning_runs": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "website_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 2
+   },
+   {
+    "name": "tenant_name",
+    "type": "character varying(63)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "operation",
+    "type": "character varying(16)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "state",
+    "type": "character varying(16)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "resources",
+    "type": "json",
+    "nullable": false,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "error_code",
+    "type": "character varying(5)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 4
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "tenant_provisioning_runs_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "tenant_provisioning_runs_state_check": {
+    "kind": "c",
+    "definition": "CHECK (((state)::text = ANY ((ARRAY['prepared'::character varying, 'provisioned'::character varying, 'migrated'::character varying, 'ready'::character varying, 'compensating'::character varying, 'compensated'::character varying, 'failed'::character varying])::text[])))",
+    "validated": true,
+    "delete": null
+   },
+   "tenant_provisioning_runs_website_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (website_id) REFERENCES websites(id) ON DELETE SET NULL",
+    "validated": true,
+    "delete": "SET NULL"
+   }
+  },
+  "indexes": {
+   "tenant_provisioning_runs_pkey": {
+    "sql": "CREATE UNIQUE INDEX tenant_provisioning_runs_pkey ON public.tenant_provisioning_runs USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "tenant_provisioning_pending_unique": {
+    "sql": "CREATE UNIQUE INDEX tenant_provisioning_pending_unique ON public.tenant_provisioning_runs USING btree (tenant_name) WHERE ((state)::text <> ALL ((ARRAY['ready'::character varying, 'compensated'::character varying])::text[]))",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 4
+ },
+ "tenant_tasks": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('tenant_tasks_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "uuid",
+    "type": "uuid",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "uuid_tenant",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "class",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "execution_time",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "output",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "tenant_tasks_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "tenant_tasks_pkey": {
+    "sql": "CREATE UNIQUE INDEX tenant_tasks_pkey ON public.tenant_tasks USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "track_api_peru_services": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('track_api_peru_services_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "service",
+    "type": "bigint",
+    "nullable": true,
+    "default": "'0'::bigint",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "ruc",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "client_id",
+    "type": "integer",
+    "nullable": true,
+    "default": "0",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "date_of_issue",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "track_api_peru_services_client_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((client_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "track_api_peru_services_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "track_api_peru_services_service_check": {
+    "kind": "c",
+    "definition": "CHECK (((service >= 0) AND (service <= '4294967295'::bigint)))",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "track_api_peru_services_pkey": {
+    "sql": "CREATE UNIQUE INDEX track_api_peru_services_pkey ON public.track_api_peru_services USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "users": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('users_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "email",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "email_verified_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 1
+   },
+   {
+    "name": "password",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "api_token",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "remember_token",
+    "type": "character varying(100)",
+    "nullable": true,
+    "default": null,
+    "collation": "C",
+    "null_count": 1
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "phone",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "whatsapp_number",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "introduction",
+    "type": "text",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "address_contact",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 1
+   },
+   {
+    "name": "reseller_id",
+    "type": "bigint",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 1
+   },
+   {
+    "name": "status",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "module_permissions",
+    "type": "json",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 1
+   },
+   {
+    "name": "can_create_clients",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "is_master",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "users_api_token_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (api_token)",
+    "validated": true,
+    "delete": null
+   },
+   "users_email_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (email)",
+    "validated": true,
+    "delete": null
+   },
+   "users_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "users_reseller_id_check": {
+    "kind": "c",
+    "definition": "CHECK ((reseller_id >= 0))",
+    "validated": true,
+    "delete": null
+   },
+   "users_reseller_id_foreign": {
+    "kind": "f",
+    "definition": "FOREIGN KEY (reseller_id) REFERENCES users(id) ON DELETE SET NULL",
+    "validated": true,
+    "delete": "SET NULL"
+   }
+  },
+  "indexes": {
+   "users_pkey": {
+    "sql": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "users_email_unique": {
+    "sql": "CREATE UNIQUE INDEX users_email_unique ON public.users USING btree (email)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   },
+   "users_api_token_unique": {
+    "sql": "CREATE UNIQUE INDEX users_api_token_unique ON public.users USING btree (api_token)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 1
+ },
+ "waha_servers": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('waha_servers_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "key",
+    "type": "character varying(60)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "name",
+    "type": "character varying(120)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "url",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "api_key",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "engine",
+    "type": "character varying(20)",
+    "nullable": false,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "is_default",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "active",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "notes",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   }
+  ],
+  "constraints": {
+   "waha_servers_key_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (key)",
+    "validated": true,
+    "delete": null
+   },
+   "waha_servers_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "waha_servers_pkey": {
+    "sql": "CREATE UNIQUE INDEX waha_servers_pkey ON public.waha_servers USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "waha_servers_key_unique": {
+    "sql": "CREATE UNIQUE INDEX waha_servers_key_unique ON public.waha_servers USING btree (key)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 0
+ },
+ "websites": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('websites_id_seq'::regclass)",
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "uuid",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null,
+    "collation": "C",
+    "null_count": 0
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 0
+   },
+   {
+    "name": "deleted_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null,
+    "collation": null,
+    "null_count": 2
+   },
+   {
+    "name": "managed_by_database_connection",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null,
+    "collation": "sab_ci_ai",
+    "null_count": 2
+   }
+  ],
+  "constraints": {
+   "websites_pkey": {
+    "kind": "p",
+    "definition": "PRIMARY KEY (id)",
+    "validated": true,
+    "delete": null
+   },
+   "websites_uuid_unique": {
+    "kind": "u",
+    "definition": "UNIQUE (uuid)",
+    "validated": true,
+    "delete": null
+   }
+  },
+  "indexes": {
+   "websites_pkey": {
+    "sql": "CREATE UNIQUE INDEX websites_pkey ON public.websites USING btree (id)",
+    "valid": true,
+    "unique": true,
+    "primary": true,
+    "nulls_equal": false
+   },
+   "websites_uuid_unique": {
+    "sql": "CREATE UNIQUE INDEX websites_uuid_unique ON public.websites USING btree (uuid)",
+    "valid": true,
+    "unique": true,
+    "primary": false,
+    "nulls_equal": false
+   }
+  },
+  "rows": 2
+ }
+}

@@ -32,6 +32,11 @@ class AgentController extends Controller
 
     public function records(Request $request)
     {
+        $request->validate([
+            'column' => ['required', \Illuminate\Validation\Rule::in(array_keys($this->columns()))],
+            'value' => 'nullable|string',
+        ]);
+
         $records = Agent::where($request->column, 'like', "%{$request->value}%");
 
         return new AgentCollection($records->paginate(config('tenant.items_per_page')));

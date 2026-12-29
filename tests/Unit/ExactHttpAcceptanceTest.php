@@ -759,7 +759,7 @@ class ExactHttpAcceptanceTest extends TestCase
                         }
                     }
                 }
-                $result=['scope'=>'HTTP real: kernel, rutas, sesión cifrada, CSRF y PostgreSQL 17.11 temporal. Sólo selección de partidas de notas; no acredita facturación/POS/caja ni central separado.',
+                $result=['scope'=>'HTTP real: kernel, rutas, sesión cifrada, CSRF y PostgreSQL 19 temporal. Sólo selección de partidas de notas; no acredita facturación/POS/caja ni central separado.',
                     'reference_head'=>\Tests\Support\PostgresTestEnvironment::source()['revision'],'warmups'=>3,'samples'=>30,
                     'php_version'=>PHP_VERSION,'postgres_version'=>$db->selectOne('SELECT VERSION() AS v')->v,'source_sha256'=>$hashes,
                     'reference_controller_sha256'=>$reference ? hash_file('sha256',$reference):null,

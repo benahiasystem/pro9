@@ -107,7 +107,7 @@ class ServerBackupTest(unittest.TestCase):
             "files": {name: {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
                       for name, data in entries.items()},
             "engine": "postgresql",
-            "server_version": "17.11",
+            "server_version": "19.0",
             "global_coherent": False,
             "consistency": "per-database",
         }

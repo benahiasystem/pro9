@@ -58,7 +58,7 @@ final class ApiErrors
             $body = ['code' => 'NOT_FOUND', 'message' => 'El recurso no está disponible en esta empresa.'];
         } elseif ($e instanceof QueryException) {
             $state = (string) ($e->errorInfo[0] ?? $e->getCode());
-            if (in_array($state, ['23000', '23505', '23503', '45000'], true)) {
+            if (\App\Database\SqlErrors::reference($e) || in_array($state, ['23000', '23505', '45000'], true)) {
                 $status = 409;
                 $body = ['code' => 'DATA_CONFLICT', 'message' => 'El registro cambió o tiene referencias que impiden esta operación.'];
             }

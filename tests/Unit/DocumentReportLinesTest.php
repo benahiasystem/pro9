@@ -18,8 +18,8 @@ final class DocumentReportLinesTest extends TestCase
             public $id=1, $state_type_id='05', $type='01', $items, $calculation_snapshot;
             public function getDocumentType() { return (object)['id'=>$this->type]; }
         };
-        $document->items=collect([$line('KG',['n'=>'1','d'=>'3'],'0.1'),
-            $line('KG',['n'=>'2','d'=>'3'],'0.2'),$line('SERV',['n'=>'1','d'=>'3'],'0.4')]);
+        $document->items=collect([$line('SERV',['n'=>'1','d'=>'3'],'0.4'),
+            $line('KG',['n'=>'1','d'=>'3'],'0.1'),$line('KG',['n'=>'2','d'=>'3'],'0.2')]);
         $document->calculation_snapshot=D::snapshot(array_fill_keys(Lines::MONETARY_FIELDS,'1/3'));
         self::assertSame('0.7',D::represent(Lines::categoryAmount($document,5)));
         self::assertSame(['n'=>'1','d'=>'3'],D::fraction(Lines::serviceQuantity($document,5)));

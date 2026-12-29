@@ -49,7 +49,7 @@ final class ClassifiedCreditWorkbookTest extends TestCase
                     self::assertStringContainsString('0.33',$plain);
                     self::assertStringNotContainsString('1.01',$plain);
                     if ($run=getenv('SAB_POSTGRES_RUN_ID')) {
-                        $directory=base_path('informes/evidencias/postgresql_17_implementacion/resultados/creditos-'.$run);
+                        $directory=base_path('informes/evidencias/postgresql_19_implementacion/resultados/creditos-'.$run);
                         if (!is_dir($directory)) mkdir($directory,0755,true);
                         file_put_contents($directory.'/'.($format==='A4' ? 'a4' : 'ticket_58').'.pdf',$bytes);
                     }

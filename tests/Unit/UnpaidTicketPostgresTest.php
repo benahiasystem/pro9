@@ -105,7 +105,7 @@ final class UnpaidTicketPostgresTest extends \PHPUnit\Framework\TestCase
                 self::assertSame($document->filename,$name);
                 self::assertSame('unpaid',$kind);
                 self::assertStringStartsWith('%PDF-',$bytes);
-                $artifacts=base_path('informes/evidencias/postgresql_17_implementacion/resultados/unpaid-'.getenv('SAB_POSTGRES_RUN_ID'));
+                $artifacts=base_path('informes/evidencias/postgresql_19_implementacion/resultados/unpaid-'.getenv('SAB_POSTGRES_RUN_ID'));
                 if (!is_dir($artifacts)) mkdir($artifacts,0755,true);
                 file_put_contents($artifacts.'/'.$case.'-'.$theme.'-'.$format.'.pdf',$bytes);
                 $pdf=tempnam(sys_get_temp_dir(),'sab-unpaid-pdf-');

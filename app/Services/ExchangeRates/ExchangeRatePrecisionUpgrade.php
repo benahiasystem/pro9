@@ -10,7 +10,7 @@ final class ExchangeRatePrecisionUpgrade
 {
     public function upgrade(Connection $db, bool $dryRun = false): array
     {
-        if ($db->getDriverName() !== 'pgsql') throw new \LogicException('La verificación requiere PostgreSQL 17.11.');
+        if ($db->getDriverName() !== 'pgsql') throw new \LogicException('La verificación requiere PostgreSQL 19.');
         foreach (config('exchange_rate_precision') as $table => $columns) {
             foreach ($columns as $column) {
                 $definition = SchemaInspector::column($db, $table, $column);

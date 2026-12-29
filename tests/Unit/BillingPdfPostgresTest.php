@@ -124,7 +124,7 @@ final class BillingPdfPostgresTest extends \PHPUnit\Framework\TestCase
         }
         $run = getenv('SAB_POSTGRES_RUN_ID');
         self::assertMatchesRegularExpression(\Tests\Support\PostgresTestEnvironment::RUN_ID_PATTERN,$run);
-        $directory = base_path('informes/evidencias/postgresql_17_implementacion/resultados/billing-pdf-'.$run.'/'.$currency);
+        $directory = base_path('informes/evidencias/postgresql_19_implementacion/resultados/billing-pdf-'.$run.'/'.$currency);
         self::assertDirectoryDoesNotExist($directory);
         self::assertTrue(mkdir($directory,0755,true));
         $views = sys_get_temp_dir().'/'.$db->getDatabaseName().'/billing-pdf-views';

@@ -23,7 +23,7 @@ class SellnowSaleController extends Controller
             ])->values()->all();
 
         return ['success'=>true,'data'=>[
-            'tenant'=>$request->getHost(),'user_id'=>$user->id,'establishment_id'=>$user->establishment_id,
+            'tenant'=>str_ends_with($request->getHost(), '.localhost') ? $request->getHttpHost() : $request->getHost(),'user_id'=>$user->id,'establishment_id'=>$user->establishment_id,
             'capabilities'=>['offline_sales'=>Schema::connection('tenant')->hasTable('sellnow_sales') ? 1 : 0],
             'available_cash'=>$available,
             'permissions'=>['can_edit_prices'=>(bool)$user->permission_edit_item_prices,'user_type'=>$user->type],

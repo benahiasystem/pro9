@@ -3,6 +3,7 @@
 use Illuminate\Support\Str;
 
 return [
+    'isolate_hosts' => env('SAB_ISOLATE_HOSTS', false),
 
     /*
     |--------------------------------------------------------------------------

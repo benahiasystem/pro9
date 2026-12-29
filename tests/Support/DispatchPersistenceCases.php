@@ -1217,7 +1217,11 @@ trait DispatchPersistenceCases
         self::assertSame('1',(string)\App\Support\Exact\Decimal::of($document->items[0]->item->inventory_components[0]->quantity));
         self::assertSame('1',(string)\App\Support\Exact\Decimal::of($document->items[1]->item->inventory_components[0]->quantity));
         self::assertSame('8',(string)$warehouse->fresh()->exactValue('stock'));
-        self::assertSame(['1','2'],$document->items->map(fn($line)=>(string)\App\Services\Fiscal\FiscalNoteInventory::presentationQuantity($line->item))->all());
+        // El orden de lectura de PostgreSQL no define el orden de alta de las líneas.
+        $lines = $document->items()->orderBy('id')->get();
+        self::assertSame(['1','2'], $lines->map(
+            fn ($line) => (string) \App\Services\Fiscal\FiscalNoteInventory::presentationQuantity($line->item)
+        )->all());
     }
 
 

@@ -5,6 +5,7 @@ export function company(value) {
 }
 
 export function companySuffix(host) {
+    if (host === 'sab19.localhost' || host.endsWith('.sab19.localhost')) return '.sab19.localhost'
     return host.endsWith('.localhost') || host === 'localhost' ? '.localhost' : '.benahia.com'
 }
 

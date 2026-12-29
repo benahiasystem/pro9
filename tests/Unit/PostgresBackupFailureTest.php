@@ -54,7 +54,7 @@ final class PostgresBackupFailureTest extends \PHPUnit\Framework\TestCase
         $small = $this->directory.'/small.dump';
         file_put_contents($small, 'PGDMP-small-temporary-probe');
         $backup = new PostgresBackup();
-        $backup->pack(['sab_temporary_backup_probe' => $small], [], $destination);
+        $backup->pack(['sab_temporary_backup_probe' => $small], [], $destination, ['server_version'=>'19.0']);
         $previous = hash_file('sha256', $destination);
         $warnings = [];
         $locale = setlocale(LC_MESSAGES, 0);
@@ -68,7 +68,7 @@ final class PostgresBackupFailureTest extends \PHPUnit\Framework\TestCase
         });
         try {
             try {
-                $backup->pack(['sab_temporary_backup_probe' => $this->directory.'/source.dump'], [], $destination);
+                $backup->pack(['sab_temporary_backup_probe' => $this->directory.'/source.dump'], [], $destination, ['server_version'=>'19.0']);
                 self::fail('A package larger than the private tmpfs must not be published.');
             } catch (\RuntimeException $error) {
                 self::assertSame('No se pudo cerrar el ZIP; compruebe el espacio disponible.', $error->getMessage());
@@ -92,12 +92,12 @@ final class PostgresBackupFailureTest extends \PHPUnit\Framework\TestCase
         $dumps = ['sab_temporary_backup_probe' => $this->directory.'/source.dump'];
         file_put_contents($support, '{"rows":[]}');
         $expected = hash_file('sha256', $support);
-        $backup->pack($dumps, [$entry=>$support], $destination, [], [$entry=>$expected]);
+        $backup->pack($dumps, [$entry=>$support], $destination, ['server_version'=>'19.0'], [$entry=>$expected]);
         $previous = hash_file('sha256', $destination);
 
         file_put_contents($support, '{"rows":[1]}');
         try {
-            $backup->pack($dumps, [$entry=>$support], $destination, [], [$entry=>$expected]);
+            $backup->pack($dumps, [$entry=>$support], $destination, ['server_version'=>'19.0'], [$entry=>$expected]);
             self::fail('El soporte alterado no debe publicarse.');
         } catch (\LogicException $error) {
             self::assertStringContainsString('cambió durante el respaldo', $error->getMessage());

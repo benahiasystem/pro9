@@ -1,0 +1,5 @@
+# En este worktree, un "docker compose up/down" sin archivo podría alcanzar
+# sab-postgresql y su override. El controlador usa -f y -p explícitos.
+name: sab19-local
+services: {}
+x-sab19-control: "${SAB19_EXPLICIT_FILE:?Use scripts/sab19-local y el archivo explícito de PostgreSQL 19}"

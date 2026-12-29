@@ -178,7 +178,8 @@ class RestaurantController extends Controller
 
             return response()->json(array_merge([
                 'apiSsl' => $protocol,
-                'apiUrl' => $fqdn,
+                'apiUrl' => str_ends_with($fqdn, '.localhost') && request()->getHost() === $fqdn
+                    ? request()->getHttpHost() : $fqdn,
                 'wsUrl' => $wsUrl,
                 'isStoreEnabled' => 'false',
             ], $branding))->header('Cache-Control', 'no-store, no-cache, must-revalidate');

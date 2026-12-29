@@ -10,6 +10,10 @@ class PostgresConnection extends \Illuminate\Database\PostgresConnection
     private static ?\WeakMap $configuredStatements=null;
     private function configureStatements($pdo)
     {
+        // Laravel conserva una conexión sin PDO entre disconnect() y reconnect().
+        if ($pdo === null) {
+            return null;
+        }
         self::$configuredStatements ??= new \WeakMap();
         if (!isset(self::$configuredStatements[$pdo])) {
             $pdo->setAttribute(\PDO::ATTR_STATEMENT_CLASS,[PostgresStatement::class]);self::$configuredStatements[$pdo]=true;

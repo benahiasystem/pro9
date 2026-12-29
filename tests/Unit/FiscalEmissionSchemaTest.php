@@ -670,12 +670,13 @@ PHP;
                 fn () => $db->table('cat_iva_rate_types')->where('id', 'G')->update(['tax_kind' => 'NO_EXISTE']),
                 fn () => $db->table('cat_taxes_types')->where('id', 'IVA')->delete(),
                 fn () => $db->table('cat_taxes_types')->where('id', 'IVA')->update(['id' => 'IVA_NUEVO']),
-            ] as $operation) {
+            ] as $index => $operation) {
                 try {
                     $operation();
                     self::fail('La clave foránea debe rechazar la operación.');
                 } catch (\Illuminate\Database\QueryException $error) {
-                    self::assertSame('23503', $error->getCode());
+                    self::assertSame($index === 0 ? '23503' : '23001', $error->getCode());
+                    self::assertTrue(\App\Database\SqlErrors::reference($error));
                 }
             }
             self::assertSame('IVA', $db->table('cat_iva_rate_types')->where('id', 'G')->value('tax_kind'));
@@ -1421,7 +1422,10 @@ PHP;
             $party->update(['address'=>'DIRECCION NUEVA EN FICHA']);
             self::assertEquals($saved,$doc->fresh()->fiscal_data->third_party);self::assertEquals($payload,$doc->fresh()->emission->payload);
             try{$db->table('persons')->where('id',$party->id)->delete();self::fail('A used titular cannot be physically deleted');}
-            catch(\Illuminate\Database\QueryException $e){self::assertSame('23503',$e->getCode());}
+            catch(\Illuminate\Database\QueryException $e){
+                self::assertSame('23001', $e->getCode());
+                self::assertTrue(\App\Database\SqlErrors::reference($e));
+            }
         }
         $frozenParty=$doc->fiscal_data->third_party;$frozenPayload=$doc->emission->payload;
         foreach([['is_third_party'=>false],['is_third_party'=>true,'enabled'=>false]] as $change){

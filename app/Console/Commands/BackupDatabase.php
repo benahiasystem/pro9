@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 class BackupDatabase extends \Illuminate\Console\Command
 {
     protected $signature = 'bk:bd {type?} {database?} {--quiesced : Corte integral con mantenimiento y trabajos detenidos}';
-    protected $description = 'Respaldo PostgreSQL 17.11 con manifiesto, hashes y archivos';
+    protected $description = 'Respaldo PostgreSQL 19 con manifiesto, hashes y archivos';
     public function handle(): int
     {
         $type=$this->argument('type') ?: 'todos';

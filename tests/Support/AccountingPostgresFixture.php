@@ -38,6 +38,7 @@ final class AccountingPostgresFixture
                 'app' => ['env' => 'testing', 'timezone' => 'America/Caracas'],
                 'accounting' => ['demo' => true], 'database' => ['default' => 'tenant'],
             ]));
+            $app->instance('env', $app['config']->get('app.env'));
             $app->instance('date', new \Illuminate\Support\DateFactory());
             $events = new \Illuminate\Events\Dispatcher($app);
             $app->instance('events', $events);

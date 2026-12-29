@@ -92,6 +92,6 @@ final class PaymentLinkValidationPostgresTest extends \PHPUnit\Framework\TestCas
             'large'=>$large->getFormPublicData(),'safe'=>$safe->getFormPublicData(),
             'form'=>$large->getRowResourceWithoutPayment(),'company'=>['name'=>'Empresa temporal','number'=>'J000000000'],
             'search'=>$controller->searchDocuments(Request::create('','GET',['customer_id'=>$document->customer_id]))];
-        file_put_contents(base_path('informes/evidencias/postgresql_17_implementacion/resultados/'.$run.'-payment-links-fixture.json'),json_encode($fixture,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR).PHP_EOL);
+        file_put_contents(base_path('informes/evidencias/postgresql_19_implementacion/resultados/'.$run.'-payment-links-fixture.json'),json_encode($fixture,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR).PHP_EOL);
     }
 }

@@ -237,6 +237,11 @@ return [
          *
          * @info set to false to disable.
          */
+        'preallocated' => env('SAB_PREALLOCATED_LOCAL', false) ? [
+            'sab19_a' => env('SAB_DB_A_PASSWORD'),
+            'sab19_b' => env('SAB_DB_B_PASSWORD'),
+        ] : [],
+
         'auto-create-tenant-database' => true,
 
         /**

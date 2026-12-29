@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Control exclusivo de la instalación local aislada con PostgreSQL 19."""
+import base64
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parents[1]
+os.chdir(root)
+private = root.parent / '.sab19-dev'
+project = 'sab19-dev'
+docker = ['docker', '--host', 'unix:///var/run/docker.sock']
+compose = docker + ['compose', '--env-file', '/dev/null', '-p', project, '-f', str(root/'docker-compose.pg19.yml')]
+os.umask(0o077)
+env = {'XDG_RUNTIME_DIR': '/run/user/'+str(os.getuid()), 'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': str(Path.home()), 'COMPOSE_DISABLE_ENV_FILE': '1'}
+
+def run(args, capture=False):
+    return subprocess.run(args, env=env, check=True, text=True,
+                          stdout=subprocess.PIPE if capture else None).stdout
+
+def require(ok, message):
+    if not ok:
+        sys.exit(message)
+
+def credentials():
+    private.mkdir(mode=0o700, exist_ok=True)
+    (private/'six').mkdir()
+    (private/"socket").mkdir()
+    key = lambda: secrets.token_hex(32)
+    values = {k: key() for k in ['BCV_API_TOKEN', 'SAB_DB_A_PASSWORD', 'SAB_DB_B_PASSWORD', 'TENANCY_KEY', 'DB_PASSWORD', 'DB_MIGRATOR_PASSWORD',
+              'DB_PROVISIONER_PASSWORD', 'REDIS_PASSWORD', 'CENTRIFUGO_API_KEY', 'CENTRIFUGO_TOKEN_HMAC_SECRET_KEY',
+              'SAB_INITIAL_ADMIN_PASSWORD', 'SAB_A_ADMIN_PASSWORD', 'SAB_B_ADMIN_PASSWORD']}
+    values['SAB_INITIAL_ADMIN_EMAIL'] = 'admin@sab19.localhost'
+    values['APP_KEY'] = 'base64:' + base64.b64encode(secrets.token_bytes(32)).decode()
+    (private/'owner').write_text(str(root))
+    (private/'admin').write_text(key()+'\n')
+    (private/'app.env').write_text(Path('.env.pg19.example').read_text() + ''.join(f'{k}={v}\n' for k,v in values.items()))
+    (private/'initial-admin.txt').write_text(values['SAB_INITIAL_ADMIN_EMAIL']+'\n'+values['SAB_INITIAL_ADMIN_PASSWORD']+'\n')
+    (private/'initial-admin.txt').chmod(0o600)
+    (private/'tenant-admins.txt').write_text('empresa-a@sab19.localhost\n'+values['SAB_A_ADMIN_PASSWORD']+'\nempresa-b@sab19.localhost\n'+values['SAB_B_ADMIN_PASSWORD']+'\n')
+    (private/'tenant-admins.txt').chmod(0o600)
+    (private/'redis_pass').write_text(values['REDIS_PASSWORD']+'\n')
+    (private/'redis.conf').write_text('appendonly yes\nrequirepass '+values['REDIS_PASSWORD']+'\n')
+    (private/'centrifugo.json').write_text(json.dumps({
+        'client': {'allowed_origins': ['http://'+s+'sab19.localhost:18019' for s in ('','a.','b.')],
+                   'token': {'hmac_secret_key': values['CENTRIFUGO_TOKEN_HMAC_SECRET_KEY']}},
+        'http_api': {'key': values['CENTRIFUGO_API_KEY']}, 'health': {'enabled': True}}))
+    # El directorio padre (0700) limita el acceso en el host a su propietario.
+    for name in ['redis.conf','redis_pass','centrifugo.json','admin']:
+        (private/name).chmod(0o444)
+
+action = sys.argv[1:]
+require(action in [['init'], ['check'], ['start'], ['stop'], ['restart'], ['verify'], ['verify-cluster'], ['status']],
+        'Uso: scripts/sab19-local init|check|start|stop|restart|verify|verify-cluster|status')
+require((root/'.git').is_file() and not (root/'.env').exists() and not (root/'bootstrap/cache/config.php').exists(), 'Se requiere el worktree dedicado sin configuración previa.')
+if action == ['init']:
+    require(not private.exists(), 'Directorio privado ya ocupado.')
+    require(not run(docker+['image','ls','--filter','reference=sab19-dev-php:19','-q'],True).strip(),
+            'Etiqueta PHP previamente ocupada.')
+    require(not run(docker+['ps','-a','--filter','label=com.docker.compose.project='+project,'-q'], True).strip(),
+            'Proyecto Docker ya utilizado.')
+    for kind in ['network','volume']:
+        require(not run(docker+[kind,'ls','--filter','name=^sab19-dev_', '-q'],True).strip(), 'Recurso Docker ocupado.')
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1',18019))
+    # Construir desde un contexto privado mínimo, sin enviar el árbol ni sus entornos.
+    context = private/'php-context'
+    (context/'docker').mkdir(parents=True)
+    for source,destination in [('docker/php.Dockerfile',context/'docker/php.Dockerfile'),
+                               ('docker/php-entrypoint.sh',context/'docker/php-entrypoint.sh'),
+                               ('composer.json',context/'composer.json'),('composer.lock',context/'composer.lock')]:
+        shutil.copyfile(source,destination)
+    subprocess.run(docker+['build','-t','sab19-dev-php:19','-f','docker/php.Dockerfile',str(context)],
+                   env=env,check=True)
+    credentials()
+
+require(not private.is_symlink() and private.stat().st_mode & 0o077 == 0 and (private/'owner').read_text()==str(root), 'Destino privado ajeno.')
+installed = (private/'installation.env').is_file()
+if installed:
+    env['SAB19_NGINX_CONFIG'] = 'local.conf'
+    require((private/'system-id').is_file(), 'La instalación debe tener identidad previa.')
+config = json.loads(run(compose+['config','--format','json'], True))
+services = config['services']
+require(config['name']==project and set(services)=={'postgres','redis','php','nginx','centrifugo'}, 'Servicios inesperados.')
+for kind in ['volumes','networks']:
+    for alias,item in config[kind].items():
+        require(item['name']==project+'_'+alias and not item.get('external') and not item.get('driver_opts') if kind=='volumes' else
+                item['name']==project+'_'+alias and item['internal'] and item['driver_opts']=={'com.docker.network.bridge.gateway_mode_ipv4':'isolated'} and not item.get('external'), 'Recurso compartido.')
+for name,service in services.items():
+    require(not any(service.get(k) for k in ['privileged','network_mode','extra_hosts','volumes_from','devices','cap_add','pid','external_links']), 'Acceso fuera del proyecto.')
+    for v in service.get('volumes',[]):
+        if v['type']=='bind':
+            require((v.get('read_only') and Path(v['source']).resolve() in {
+                        root/path for path in ['docker/pg19/nginx.conf','docker/pg19/local.conf','app','config','database','modules','resources','routes',
+                                               'bootstrap/app.php','artisan','composer.json','composer.lock','modules_statuses.json','public']}) or
+                    (name=='nginx' and Path(v['source']).resolve()==private/'socket' and v['target']=='/run/sab19') or
+                    (name=='php' and Path(v['source']).resolve()==private/'vendor' and v['target']=='/var/www/sab/vendor'), 'Montaje externo.')
+        else:
+            require(v['type']=='volume' and v['source'] in config['volumes'], 'Volumen ajeno.')
+    require(not service.get('ports') and not service.get('build'), 'Publicación o contexto inesperado.')
+    expected_networks = {'php': {'web','datos'}, 'nginx': {'web'}, 'centrifugo': {'web'},
+                         'postgres': {'datos'}, 'redis': {'datos'}}
+    require(set(service['networks'])==expected_networks[name], 'Servicio en una red indebida.')
+    if name=='php':
+        expected_app = dict(line.split('=',1) for line in (private/'app.env').read_text().splitlines() if line and not line.startswith('#'))
+        require(service['environment']==expected_app,'PHP heredó un entorno diferente.')
+    if name=='postgres':
+        require(service['environment']['POSTGRES_DB']=='postgres' and service['environment']['POSTGRES_USER']=='sab19_admin'
+                and len(service['volumes'])==1 and service['volumes'][0]['source']=='pgdata'
+                and service['volumes'][0]['target']=='/var/lib/postgresql', 'Montaje o usuario de inicialización incorrecto.')
+for secret in config['secrets'].values():
+    require(Path(secret['file']).resolve().parent==private,'Secreto externo.')
+for kind,fmt in [('volume','{{.Name}}'),('network','{{.Name}}'),('container','{{.Names}}')]:
+    resources=run(docker+[kind,'ls','--format',fmt]+(['-a'] if kind=='container' else []),True).splitlines()
+    for resource in resources:
+        if not resource.startswith((project+'_',project+'-')):
+            continue
+        require(action!=['init'], 'Nombre ocupado: '+resource)
+        labels=json.loads(run(docker+[kind,'inspect',resource,'--format','{{json .Config.Labels}}' if kind=='container' else '{{json .Labels}}'],True))
+        require(labels and labels.get('com.docker.compose.project')==project,'Recurso ajeno: '+resource)
+        if kind=='container':
+            require(labels.get('com.docker.compose.project.working_dir')==str(root), 'Contenedor de otro worktree.')
+if action in [['init'], ['start']]:
+    if action==['start']:
+        if installed:
+            for volume in config['volumes'].values():
+                run(docker+['volume','inspect',volume['name'],'--format','{{.Name}}'],True)
+        require((private/'system-id').is_file(), 'Falta el identificador del clúster. Use verify-cluster en la instalación vacía.')
+        require(run(docker+['volume','inspect','sab19-dev_pgdata','--format','{{.Name}}'],True).strip()=='sab19-dev_pgdata',
+                'Falta el volumen asignado. Se bloquea la reinicialización.')
+    require(run(docker+['image','inspect','sab19-dev-php:19','--format','{{.Architecture}}'],True).strip()=='amd64','Imagen PHP incorrecta.')
+    if action==['init']:
+        for image in {item['image'] for item in services.values() if '@sha256:' in item['image']}:
+            if subprocess.run(docker+['image','inspect',image], env=env, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode != 0:
+                run(docker+['pull','--platform','linux/amd64',image])
+    run(compose+['up','--pull','never','-d','--wait','--wait-timeout','100','postgres','redis','nginx','centrifugo','php'])
+    # Validar el destino y el aislamiento antes de publicar en loopback.
+    try:
+        run([str(root/'scripts/sab19-local'),'verify-cluster'])
+        if installed:
+            run([sys.executable,'-B','docker/pg19/verify.py'])
+    except subprocess.CalledProcessError:
+        run(compose+['stop','postgres','redis','nginx','centrifugo','php'])
+        raise
+    if not Path('/run/user',str(os.getuid()),'systemd').exists():
+        sys.exit('Se requiere systemd de usuario para publicar la web local.')
+    if subprocess.run(['systemctl','--user','is-active','--quiet','sab19-dev-web.socket'],env=env).returncode == 0:
+        endpoint = run(['systemctl','--user','show','sab19-dev-web.service','-p','ExecStart'],True)
+        require(str(private/'socket/web.sock') in endpoint,'Servicio web de otro proyecto.')
+        sys.exit(0)
+    run(['systemd-run','--user','--collect','--unit=sab19-dev-web','--socket-property=ListenStream=127.0.0.1:18019',
+         '/usr/lib/systemd/systemd-socket-proxyd',str(private/'socket/web.sock')])
+elif action==['stop']:
+    for unit in ['sab19-dev-web.socket','sab19-dev-web.service']:
+        if subprocess.run(['systemctl','--user','is-active','--quiet',unit],env=env).returncode==0:
+            run(['systemctl','--user','stop',unit])
+    run(compose+['stop','php','postgres','nginx','redis','centrifugo'])
+elif action==['check']:
+    print('Configuración aislada:',project)
+elif action==['status']:
+    run(compose+['ps','-a'])
+else:
+    def verify():
+        result = subprocess.run(compose+['exec','-T','postgres','sh','-c',Path('docker/pg19/check.sh').read_text()],
+            env=env,input=Path('docker/pg19/check-installed.sql' if installed else 'docker/pg19/check.sql').read_text(),text=True,stdout=subprocess.PIPE,check=True).stdout
+        print(result,end='')
+        return result.splitlines()[-1]
+    before = verify()
+    identity = private/'system-id'
+    require(before.isdigit(), 'Falta identificar el clúster.')
+    if identity.exists():
+        require(identity.read_text().strip()==before,'Cambió el clúster asignado al worktree.')
+    else:
+        with identity.open('x') as handle:
+            handle.write(before+'\n')
+    if action==['verify-cluster']:
+        sys.exit(0)
+    if action==['restart']:
+        run(compose+['stop','-t','60','postgres'])
+        try:
+            run(docker+['run','--rm','--pull=never','--network=none','--read-only','--user=postgres',
+                        '--mount','type=volume,src=sab19-dev_pgdata,dst=/var/lib/postgresql,readonly',
+                        '--entrypoint','pg_checksums',services['postgres']['image'],'--check','-D','/var/lib/postgresql/19/docker'])
+        finally:
+            run(compose+['up','--wait','--wait-timeout','90','--no-deps','postgres'])
+        require(before==verify(),'El reinicio cambió el identificador del clúster.')
+    with (private/'admin').open('rb') as password:
+        subprocess.run(compose+['exec','-T','php','php','-r',Path('docker/pg19/client.php').read_text().removeprefix('<?php')],
+                       stdin=password, env=env, check=True)
+    run(compose+['exec','-T','php','pg_dump','--version'])
+    run(compose+['exec','-T','php','pg_restore','--version'])
+    for network in config['networks'].values():
+        info = json.loads(run(docker+['network','inspect',network['name']],True))[0]
+        require(info['Internal'] and info['Options']==network['driver_opts'], 'Red sin aislamiento efectivo.')
+        require({c['Name'] for c in info['Containers'].values()} == {
+            project+'-'+name+'-1' for name,service in services.items() if network['name'].removeprefix(project+'_') in service['networks']
+        }, 'Integrantes de red inesperados.')
+    for name,service in services.items():
+        container=project+'-'+name+'-1'
+        state=json.loads(run(docker+['inspect',container,'--format','{{json .State}}'],True))
+        require(state['Running'] and state.get('Health',{}).get('Status','healthy')=='healthy', 'Servicio detenido: '+name)
+        require(run(docker+['port',container],True).strip()=='', 'Puerto Docker publicado.')
+        mounts=json.loads(run(docker+['inspect',container,'--format','{{json .Mounts}}'],True))
+        for mount in mounts:
+            if mount['Type']=='volume':
+                require(mount['Name'] in [item['name'] for item in config['volumes'].values()], 'Volumen compartido.')
+        routes=run(docker+['exec',container,'cat','/proc/net/route'],True)
+        require(not any(row.split()[1]=='00000000' for row in routes.splitlines()[1:]), 'Salida de red: '+name)
+    import http.client
+    checks = [('sab19.localhost','/health',204)]
+    if installed:
+        checks.extend((name+'sab19.localhost','/login',200) for name in ('','a.','b.'))
+    else:
+        checks.extend((name+'sab19.localhost','/',503) for name in ('a.','b.'))
+    for hostname,path,status in checks:
+        conn=http.client.HTTPConnection('127.0.0.1',18019,timeout=20)
+        conn.request('GET',path,headers={'Host':hostname+':18019'})
+        require(conn.getresponse().status==status,'Respuesta web fuera de etapa.')
+        conn.close()
+    sock=socket.socket()
+    sock.settimeout(3)
+    sock.connect(('127.0.0.1',18019))
+    sock.sendall(b'GET /health HTTP/1.0\r\nHost: ajeno.invalid\r\n\r\n')
+    require(not sock.recv(64),'El proxy aceptó un dominio inesperado.')
+    sock.close()
+    print('Redes, servicios, volúmenes y web local comprobados.')

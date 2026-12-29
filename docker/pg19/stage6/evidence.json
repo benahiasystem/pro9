@@ -1,0 +1,100 @@
+{
+  "batch": "sab19-20261228-173313-9fccc7d7",
+  "manifest_sha256": "f92f3992b761c8a1220de98345b1df090599f2d6fbd27fe4c03fc864474f5de4",
+  "packages": {
+    "inventory.gcm": {
+      "bytes": 102042,
+      "sha256": "2a15152280d476dd8290781b772d4421aff42b397ddf9cc3dcf56288d20b8655"
+    },
+    "roles.gcm": {
+      "bytes": 2899,
+      "sha256": "593b8edbf19ba22f8229b9f7265989112c9ee0eaa9e501a1c552e04d40843f96"
+    },
+    "sab19_a.gcm": {
+      "bytes": 1855261,
+      "sha256": "f4be882de85d29130ed3e9278568ab190373b8a6044d3771bf5e57b446a00413"
+    },
+    "sab19_a.tar.gcm": {
+      "bytes": 10268,
+      "sha256": "f3a822d49f29806eba549e531f9c795bf576da8dc2f804e48c750c0357ab90f8"
+    },
+    "sab19_b.gcm": {
+      "bytes": 1855260,
+      "sha256": "710c1eb8fb39d508d856fce00c20cf469f3c5823e05194b5f6dc712985ca69e5"
+    },
+    "sab19_b.tar.gcm": {
+      "bytes": 10268,
+      "sha256": "7d3eaf7b9108199710f09b4ec4e0571ea0afc82d9c84eafdc17e8aa2a37786b8"
+    },
+    "sab19_central.gcm": {
+      "bytes": 210157,
+      "sha256": "ab60890ca3f97b2e75afe5966ff9c35e55cae067178a5b89de6db4e031bab5f4"
+    },
+    "sab19_central.tar.gcm": {
+      "bytes": 10268,
+      "sha256": "991fc94c60e8cb1eb8a1cc79d307200f627ee62f1e68bd558244f6baf97ffbbb"
+    }
+  },
+  "source_pause": "PHP pausado y sesiones controladas antes y después de la captura",
+  "extended_statistics": 0,
+  "timestamp": "2026-12-28T21:33:14.049226+00:00",
+  "counts": {
+    "sab19_a": {
+      "relations": 352,
+      "sequences": 304,
+      "rows": 360,
+      "file_entries": 1,
+      "files": 0,
+      "extended": 0
+    },
+    "sab19_b": {
+      "relations": 352,
+      "sequences": 304,
+      "rows": 360,
+      "file_entries": 1,
+      "files": 0,
+      "extended": 0
+    },
+    "sab19_central": {
+      "relations": 48,
+      "sequences": 44,
+      "rows": 363,
+      "file_entries": 10,
+      "files": 0,
+      "extended": 0
+    }
+  },
+  "verified_copies": 2,
+  "altered_ciphertexts_rejected": 8,
+  "functional_recovery_seconds": 51.71,
+  "data_recovery_seconds": 46.53,
+  "functional_probes": {
+    "http": {
+      "a": [
+        200,
+        200
+      ],
+      "b": [
+        200,
+        200
+      ],
+      "unknown": 404
+    },
+    "queue": [
+      "A",
+      "B",
+      "A",
+      "B"
+    ],
+    "connections_allowed": 3,
+    "connections_denied": 6,
+    "failed_activation_restored": true,
+    "network": "none"
+  },
+  "local_objectives": {
+    "RTO_seconds": 900,
+    "RPO_max_hours": 24,
+    "snapshot_write_loss": 0,
+    "scheduled": false
+  }
+}

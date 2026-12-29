@@ -27,10 +27,16 @@ class DatabaseSeeder extends Seeder
     }
     private function seedInitialData(): void
     {
-        User::firstOrCreate(['email'=>'admin@gmail.com'], [
-            'name' => 'Administrador',
-            'email' => 'admin@gmail.com',
-            'password' => bcrypt('123456'),
+        $adminEmail = env('SAB_INITIAL_ADMIN_EMAIL');
+        $adminPassword = env('SAB_INITIAL_ADMIN_PASSWORD');
+        if (!is_string($adminEmail) || !filter_var($adminEmail, FILTER_VALIDATE_EMAIL)
+            || !is_string($adminPassword) || strlen($adminPassword) < 32) {
+            throw new \RuntimeException('Faltan las credenciales privadas del administrador inicial de SAB.');
+        }
+        User::firstOrCreate(['email'=>$adminEmail], [
+            'name' => 'Administrador local SAB19',
+            'email' => $adminEmail,
+            'password' => bcrypt($adminPassword),
             'api_token' => Str::random(60),
         ]);
 

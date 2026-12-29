@@ -42,6 +42,15 @@ class WebsiteRepository
             && $this->connection->system($website)->getDriverName() !== 'pgsql') {
             throw new \LogicException('El aprovisionamiento automático requiere PostgreSQL.');
         }
+        if (config('tenancy.db.preallocated')) {
+            if (!TenantOnboarding::active() || !auth('admin')->user()?->isSystemMaster()) {
+                throw new \LogicException('Alta reservada al administrador central.');
+            }
+            $config = $this->connection->generateConfigurationArray($website);
+            $website->saveOrFail();
+            TenantOnboarding::track(null, $website->id, $config);
+            return $website;
+        }
         $website->saveOrFail();
 
         if (config('tenancy.db.auto-create-tenant-database', true)
@@ -67,6 +76,9 @@ class WebsiteRepository
         if (!$website->exists) {
             return $this->create($website);
         }
+        if (config('tenancy.db.preallocated') && $website->isDirty('uuid')) {
+            throw new \LogicException('La base local asignada es inmutable.');
+        }
         $oldUuid = $website->getOriginal('uuid');
         if ($website->isDirty('uuid') && $oldUuid && config('tenancy.db.tenant-division-mode') === 'database') {
             $previous = clone $website;
@@ -87,6 +99,9 @@ class WebsiteRepository
 
     public function delete(Website $website, bool $hard = false): Website
     {
+        if (config('tenancy.db.preallocated')) {
+            throw new \LogicException('No se permite retirar una base asignada.');
+        }
         if (config('tenancy.db.auto-delete-tenant-database') && config('tenancy.db.tenant-division-mode') === 'database') {
             if (app(Environment::class)->tenant()?->getKey() === $website->getKey()) {
                 app(Environment::class)->switchTenant(null);

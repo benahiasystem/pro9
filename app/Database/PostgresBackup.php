@@ -10,7 +10,7 @@ final class PostgresBackup
     private function process(string $tool, array $config, array $arguments): Process
     {
         PostgresBootstrap::identifier($config['database']);
-        $process = new Process(array_merge(['/usr/lib/postgresql/17/bin/'.$tool], $arguments), null, [
+        $process = new Process(array_merge(['/usr/lib/postgresql/19/bin/'.$tool], $arguments), null, [
             'PGHOST' => (string) $config['host'], 'PGPORT' => (string) ($config['port'] ?? 5432),
             'PGDATABASE' => $config['database'], 'PGUSER' => $config['username'],
             'PGPASSWORD' => $config['password'], 'PGSSLMODE' => $config['sslmode'] ?? 'prefer',
@@ -24,9 +24,9 @@ final class PostgresBackup
         $process->run();
         if (!$process->isSuccessful()) throw new \RuntimeException('Falló la herramienta PostgreSQL: '.trim($process->getErrorOutput()));
     }
-    public function dump(array $config, string $path): void
+    public function dump(array $config, string $path): string
     {
-        $this->assertVersion($config);
+        $version = $this->assertVersion($config);
         if (!is_dir(dirname($path))) mkdir(dirname($path), 0700, true);
         $partial = $path.'.partial-'.bin2hex(random_bytes(6));
         try {
@@ -34,17 +34,17 @@ final class PostgresBackup
             chmod($partial, 0600);
             if (!rename($partial, $path)) throw new \RuntimeException('No se pudo publicar el respaldo.');
         } finally { if (is_file($partial)) unlink($partial); }
+        return $version;
     }
     /** Restore only into an independently provisioned, empty database. */
     public function restore(array $config, string $path): void
     {
         if (!is_file($path) || file_get_contents($path, false, null, 0, 5) !== 'PGDMP') throw new \InvalidArgumentException('Respaldo PostgreSQL incompleto o incompatible.');
-        $this->assertVersion($config);
         $pdo = new \PDO('pgsql:host='.$config['host'].';port='.($config['port'] ?? 5432).';dbname='.$config['database'], $config['username'], $config['password'], [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        PostgresBootstrap::assertTarget($pdo);
         if ($pdo->query("SELECT count(*) FROM pg_tables WHERE schemaname='public'")->fetchColumn() != 0) throw new \LogicException('La restauración requiere una base independiente vacía.');
         $pdo = null;
-        // Supabase owns managed extensions even when a tenant may install them.
-        // Keep all application comments, excluding only comments on managed extensions.
+        // Los comentarios sobre extensiones requieren la propiedad de la extensión.
         $list = $this->process('pg_restore', $config, ['--list', $path]);
         $this->execute($list);
         $toc = tempnam(sys_get_temp_dir(), 'sab-pg-toc-');
@@ -62,10 +62,10 @@ final class PostgresBackup
             if (!preg_match('/\\bTABLE public '.preg_quote($table,'/').'\\s/',$list->getOutput())) throw new \InvalidArgumentException('El respaldo no contiene la tabla requerida '.$table.'.');
         }
     }
-    private function assertVersion(array $config): void
+    private function assertVersion(array $config): string
     {
         $pdo = new \PDO('pgsql:host='.$config['host'].';port='.($config['port'] ?? 5432).';dbname='.$config['database'], $config['username'], $config['password'], [\PDO::ATTR_ERRMODE=>\PDO::ERRMODE_EXCEPTION]);
-        if ((int)$pdo->query('SHOW server_version_num')->fetchColumn() !== 170011) throw new \RuntimeException('El respaldo requiere servidor PostgreSQL 17.11.');
+        return PostgresBootstrap::assertTarget($pdo);
     }
     /** Extract only manifest-verified entries to a new private directory. */
     public function extract(string $package, string $prefix, string $directory): void
@@ -93,7 +93,7 @@ final class PostgresBackup
     {
         if (!$dumps) throw new \InvalidArgumentException('El respaldo debe contener al menos una base.');
         if (!is_dir(dirname($destination))) mkdir(dirname($destination),0700,true);
-        $manifest = array_merge($metadata, ['format_version' => 1, 'engine' => 'postgresql', 'server_version' => '17.11', 'created_at' => gmdate('c'), 'databases' => array_keys($dumps), 'files' => []]);
+        $manifest = array_merge($metadata, ['format_version' => 1, 'engine' => 'postgresql', 'server_version' => $metadata['server_version'] ?? throw new \LogicException('Falta identificar el servidor del volcado.'), 'created_at' => gmdate('c'), 'databases' => array_keys($dumps), 'files' => []]);
         $partial = $destination.'.partial-'.bin2hex(random_bytes(6));
         $zip = new \ZipArchive();
         $open = false;
@@ -136,7 +136,7 @@ final class PostgresBackup
         if ($zip->open($path, \ZipArchive::RDONLY) !== true) throw new \InvalidArgumentException('ZIP de respaldo inválido.');
         try {
             $manifest = json_decode($zip->getFromName('manifest.json') ?: '', true, 512, JSON_THROW_ON_ERROR);
-            if (($manifest['format_version'] ?? null) !== 1 || ($manifest['engine'] ?? null) !== 'postgresql' || ($manifest['server_version'] ?? null) !== '17.11') throw new \InvalidArgumentException('Formato o versión incompatible.');
+            if (($manifest['format_version'] ?? null) !== 1 || ($manifest['engine'] ?? null) !== 'postgresql' || !is_string($manifest['server_version'] ?? null) || !preg_match('/^19\.[0-9]+$/D', $manifest['server_version'])) throw new \InvalidArgumentException('Formato o versión incompatible.');
             if (empty($manifest['databases']) || !is_array($manifest['files'] ?? null)) throw new \InvalidArgumentException('Manifiesto incompleto.');
             foreach ($manifest['databases'] as $database) {
                 PostgresBootstrap::identifier($database);

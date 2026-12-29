@@ -23,7 +23,7 @@ def main():
     if not re.fullmatch(r"sab-pgtest-[a-f0-9]{12}", args.run):
         parser.error("La ejecución no es una instancia privada reconocida.")
     root = Path(__file__).resolve().parents[1]
-    evidence = root / "informes/evidencias/postgresql_17_implementacion/resultados"
+    evidence = root / "informes/evidencias/postgresql_19_implementacion/resultados"
     completed = json.loads((evidence / (args.run + ".json")).read_text())
     if completed["exit_code"] != 0 or not completed["source_unchanged"] or not completed["cleanup_ok"]:
         raise RuntimeError("La prueba no terminó correctamente con fuente fija y limpieza.")

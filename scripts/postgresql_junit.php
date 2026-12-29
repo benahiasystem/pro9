@@ -143,7 +143,7 @@ function postgresqlMergeJunit(array $phases, string $output, ?array $expectedInv
     $merged->formatOutput=true;
     $root=$merged->appendChild($merged->createElement('testsuites'));
     $suite=$root->appendChild($merged->createElement('testsuite'));
-    $suite->setAttribute('name', 'PostgreSQL 17.11: fases aisladas');
+    $suite->setAttribute('name', 'PostgreSQL 19: fases aisladas');
     $totals=['tests'=>0, 'assertions'=>0, 'errors'=>0, 'warnings'=>0, 'failures'=>0, 'skipped'=>0, 'time'=>0.0];
     $seen=[];
     foreach ($phases as $name=>$path) {

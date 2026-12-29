@@ -11,6 +11,12 @@ final class SabPwaOrigin
 {
     public static function company(string $host): ?string
     {
+        if (config('tenant.app_url_base') === 'sab19.localhost'
+            && parse_url(config('app.url'), PHP_URL_HOST) === 'sab19.localhost'
+            && preg_match('/^([ab])\.sab19\.localhost$/D', $host, $local)) {
+            return $local[1];
+        }
+
         if (!preg_match('/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.(benahia\.com|localhost)$/D', $host, $match)) {
             return null;
         }
@@ -28,7 +34,7 @@ final class SabPwaOrigin
         $host = $request->getHost();
         $hostname = app(CurrentHostname::class);
         // Chrome treats loopback subdomains as trustworthy. Keep the isolated Secure cookie.
-        $local = str_ends_with($host, '.localhost') && $request->getPort() === 80;
+        $local = str_ends_with($host, '.localhost') && $request->getPort() === (parse_url(config('app.url'), PHP_URL_PORT) ?? 80);
         abort_unless(($request->isSecure() || $local) && $hostname?->fqdn === $host && $hostname->website?->uuid
             && self::company($host) && $host !== config('tenant.app_url_base'), 404);
         abort_unless($request->header('X-SAB-PWA') === '1'

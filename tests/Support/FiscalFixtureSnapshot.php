@@ -18,7 +18,7 @@ final class FiscalFixtureSnapshot
     {
         $files = array_merge(glob(database_path('migrations/tenant/*.php')), glob(database_path('seeders/*.php')), glob(database_path('seeders/data/*.php')));
         $files = array_merge($files, glob(app_path('Database/*.php')));
-        sort($files); $hash=hash_init('sha256');hash_update($hash,'PostgreSQL 17.11');
+        sort($files); $hash=hash_init('sha256');hash_update($hash,'PostgreSQL 19');
         foreach ($files as $file) hash_update($hash,basename($file).hash_file('sha256',$file));
         return hash_final($hash);
     }

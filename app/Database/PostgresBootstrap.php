@@ -7,12 +7,32 @@ use Illuminate\Database\Connection;
 // ########## INICIO CAMBIO POSTGRESQL 17
 final class PostgresBootstrap
 {
+    public static function assertServer(Connection $db): void
+    {
+        if ($db->getDriverName() !== 'pgsql') throw new \LogicException('Se requiere PostgreSQL 19.');
+        $db->reconnectIfMissingConnection();
+        self::assertTarget($db->getPdo());
+    }
+
+    public static function assertTarget(\PDO $pdo): string
+    {
+        $server = $pdo->query("SELECT current_setting('server_version_num'), current_setting('cluster_name'),
+            current_setting('sab.test_run', true)")->fetch(\PDO::FETCH_NUM);
+        [$version, $cluster, $run] = $server;
+        if (intdiv((int) $version, 10000) !== 19) throw new \RuntimeException('Se requiere PostgreSQL 19.');
+        $expected = getenv('SAB_POSTGRES_RUN_ID') ?: getenv('SAB_RECOVERY_PROJECT');
+        if ($expected) {
+            if (!preg_match('/^sab-(?:pgtest-[a-f0-9]{12}|infra-[a-f0-9]{12}(?:-destination)?)$/D', $expected)
+                || !hash_equals($expected, (string) $run)) throw new \LogicException('Destino temporal incorrecto.');
+        } elseif (getenv('SAB_POSTGRES_TESTS') === '1' || $cluster !== 'sab19-dev' || $run) {
+            throw new \LogicException('Destino ajeno al proyecto sab19-dev.');
+        }
+        return '19.'.((int) $version % 10000);
+    }
+
     public static function install(Connection $db): void
     {
-        if ($db->getDriverName() !== 'pgsql') throw new \LogicException('Esta instalación requiere PostgreSQL 17.11.');
-        if ((int) $db->selectOne('SHOW server_version_num')->server_version_num !== 170011) {
-            throw new \RuntimeException('La versión requerida es PostgreSQL 17.11.');
-        }
+        self::assertServer($db);
         $db->statement('CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public');
         $schema = $db->selectOne("SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='unaccent'")->nspname;
         if ($schema !== 'public') throw new \RuntimeException('unaccent debe estar instalado en public para las búsquedas de Sab.');

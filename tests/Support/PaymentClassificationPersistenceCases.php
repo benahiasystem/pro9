@@ -8299,7 +8299,7 @@ trait PaymentClassificationPersistenceCases
                     self::assertMatchesRegularExpression('/MOCK-ITEM-VES-001\s+2\s+UND/u',$text);
                     self::assertStringContainsString('232.00',$text);
                 }
-                $pdf=new \Mpdf\Mpdf(['mode'=>'utf-8','format'=>$format === 'ticket' ? [78,200] : strtoupper($format)]);
+                $pdf=new \Mpdf\Mpdf(['tempDir'=>sys_get_temp_dir(),'mode'=>'utf-8','format'=>$format === 'ticket' ? [78,200] : strtoupper($format)]);
                 $pdf->WriteHTML(file_get_contents(app_path("CoreFacturalo/Templates/pdf/$design/style.css")), \Mpdf\HTMLParserMode::HEADER_CSS);
                 $pdf->WriteHTML($html, \Mpdf\HTMLParserMode::HTML_BODY);
                 $bytes=$pdf->Output('', 'S');
@@ -8329,7 +8329,7 @@ trait PaymentClassificationPersistenceCases
                 self::assertStringContainsString('20% Oferta QA',$text,"$design $format");
                 self::assertMatchesRegularExpression('/SALDO:\s*Bs\.\s*145\.60/u',$text,"$design $format");
                 self::assertStringContainsString('Bs. 10.00 (5%) Cargo QA',$text,"$design $format");
-                $pdf=new \Mpdf\Mpdf(['mode'=>'utf-8','format'=>$format === 'ticket' ? [78,200] : strtoupper($format)]);
+                $pdf=new \Mpdf\Mpdf(['tempDir'=>sys_get_temp_dir(),'mode'=>'utf-8','format'=>$format === 'ticket' ? [78,200] : strtoupper($format)]);
                 $pdf->WriteHTML(file_get_contents(app_path("CoreFacturalo/Templates/pdf/$design/style.css")), \Mpdf\HTMLParserMode::HEADER_CSS);
                 $pdf->WriteHTML($html, \Mpdf\HTMLParserMode::HTML_BODY);
                 $bytes=$pdf->Output('', 'S');

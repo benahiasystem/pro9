@@ -3,40 +3,45 @@
 /** Exercise the deployable Compose and its real init script, never an existing project. */
 declare(strict_types=1);
 $root=dirname(__DIR__,2);
+if (is_file($root.'/.env') || is_file($root.'/bootstrap/cache/config.php')) {
+    throw new LogicException('El arnés PG19 requiere un worktree sin entorno ni configuración almacenada.');
+}
 require_once $root.'/scripts/postgresql_source_manifest.php';
 $recovery=$argv===[$argv[0],'--recovery'];
 if (!$recovery && count($argv)!==1) throw new InvalidArgumentException('Use --recovery para ensayar una restauración integral.');
 $name='sab-infra-'.bin2hex(random_bytes(6));
-$directory=(getenv('HOME') ?: sys_get_temp_dir()).'/.cache/sab-postgres-tests/'.$name;
-$image=$name.'-php:17.11';
+$directory=dirname($root).'/.sab19-tests/'.$name;
+if (is_link(dirname($directory)) || !mkdir($directory,0700,true)) throw new RuntimeException('Destino temporal ocupado o ajeno.');
+$image=$name.'-php:19';
 $source=postgresqlSourceManifest($root);
 function prepareInfraProject(string $root,string $name,string $directory,string $image,string $database): array {
-    foreach (['data','storage/framework/views','storage/framework/cache/data','storage/framework/sessions','storage/logs','storage/app','bootstrap-cache','bcv','php-build/docker','transfer'] as $path) mkdir($directory.'/'.$path,0700,true);
+    foreach (['data','storage/framework/views','storage/framework/cache/data','storage/framework/sessions','storage/logs','storage/app','bootstrap-cache','php-build/docker','transfer'] as $path) mkdir($directory.'/'.$path,0700,true);
     chmod($directory.'/transfer',0755); // The private destination mount is read by the Artisan user.
-    file_put_contents($directory.'/bcv/.env',"API_TOKEN=fictional-test-only\n");
     $buildInputs=[];
     foreach (['docker/php.Dockerfile','docker/php-entrypoint.sh'] as $file) {
         if (!copy($root.'/'.$file,$directory.'/php-build/'.$file)) throw new RuntimeException('No se pudo preparar el contexto mínimo PHP.');
         if (!chmod($directory.'/php-build/'.$file,fileperms($root.'/'.$file) & 0777)) throw new RuntimeException('No se pudieron conservar los permisos del contexto PHP.');
         $buildInputs[$file]=hash_file('sha256',$directory.'/php-build/'.$file);
     }
-    $environment=getenv();foreach (['SUPABASE_POSTGRES_PASSWORD','DB_PASSWORD','DB_MIGRATOR_PASSWORD','DB_PROVISIONER_PASSWORD','CENTRIFUGO_API_KEY','CENTRIFUGO_TOKEN_HMAC_SECRET_KEY'] as $variable) $environment[$variable]=bin2hex(random_bytes(24));
+    $environment=['HOME'=>getenv('HOME'),'PATH'=>getenv('PATH'),'DOCKER_HOST'=>'unix:///var/run/docker.sock'];foreach (['SAB_INFRA_ADMIN_PASSWORD','DB_PASSWORD','DB_MIGRATOR_PASSWORD','DB_PROVISIONER_PASSWORD','CENTRIFUGO_API_KEY','CENTRIFUGO_TOKEN_HMAC_SECRET_KEY'] as $variable) $environment[$variable]=bin2hex(random_bytes(24));
     $environment=array_merge($environment,['DB_DATABASE'=>$database,'DB_USERNAME'=>'sab_infra_runtime','DB_MIGRATOR_USERNAME'=>'sab_infra_owner','DB_PROVISIONER_USERNAME'=>'sab_infra_provisioner']);
     $environment['SAB_INFRA_STDERR']=$directory.'/stderr.log';
+    $environment['SAB_INFRA_RUN']=$name;
     $environment['SAB_INFRA_PHP_IMAGE']=$image;
-    $environment['API_BCV_PATH']=$directory.'/bcv';$environment['SAB_APP_ENV_FILE']=$directory.'/app.env';
+    $environment['SAB_INFRA_PHP_CONTEXT']=$directory.'/php-build';
+    $environment['SAB_APP_ENV_FILE']=$directory.'/app.env';
     $env=['APP_ENV'=>'testing','APP_URL'=>'http://central.recovery.example.test','APP_URL_BASE'=>'recovery.example.test','PREFIX_URL'=>'central','PREFIX_DATABASE'=>'sab_recovery','SAB_RECOVERY_PROJECT'=>$name,'APP_KEY'=>'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=','TENANCY_KEY'=>'infrastructure-test-only','DB_CONNECTION'=>'system','DB_HOST'=>'postgres','DB_PORT'=>'5432','DB_PROVISIONER_DATABASE'=>'postgres','CACHE_DRIVER'=>'array','MAIL_MAILER'=>'array','SESSION_DRIVER'=>'array','QUEUE_CONNECTION'=>'sync'];
     foreach (['DB_DATABASE','DB_USERNAME','DB_PASSWORD','DB_MIGRATOR_USERNAME','DB_MIGRATOR_PASSWORD','DB_PROVISIONER_USERNAME','DB_PROVISIONER_PASSWORD','CENTRIFUGO_API_KEY','CENTRIFUGO_TOKEN_HMAC_SECRET_KEY'] as $variable) $env[$variable]=$environment[$variable];
     file_put_contents($directory.'/app.env',implode("\n",array_map(static fn($key,$value)=>$key.'='.$value,array_keys($env),$env))."\n");chmod($directory.'/app.env',0644); // Fictional credentials; the parent directory stays private. FPM must read this bind-mounted file.
     file_put_contents($directory.'/override.json',json_encode(['services'=>[
-        'postgres'=>['command'=>['postgres','-D','/etc/postgresql','-c','sab.test_run='.$name],'mem_limit'=>'768m','cpus'=>2,'volumes'=>[$directory.'/data:/var/lib/postgresql/data']],
+        'postgres'=>['command'=>['postgres','-c','sab.test_run='.$name],'mem_limit'=>'768m','cpus'=>2],
         'php'=>['image'=>$environment['SAB_INFRA_PHP_IMAGE'],'build'=>['context'=>$directory.'/php-build','dockerfile'=>'docker/php.Dockerfile'],'mem_limit'=>'1536m','cpus'=>2,'volumes'=>[
             $root.':/var/www/sab:ro',$directory.'/storage:/var/www/sab/storage',
             $directory.'/bootstrap-cache:/var/www/sab/bootstrap/cache',
             $directory.'/transfer:/sab-transfer:ro']],
         'nginx'=>['mem_limit'=>'128m','cpus'=>1],'redis'=>['mem_limit'=>'128m','cpus'=>1]],
-        'networks'=>['default'=>['internal'=>true],'bcv'=>['internal'=>true]]],JSON_UNESCAPED_SLASHES));
-    $compose=['docker','compose','-p',$name,'--env-file',$directory.'/app.env','-f',$root.'/docker-compose.yml','-f',$directory.'/override.json'];
+        'networks'=>['default'=>['internal'=>true]]],JSON_UNESCAPED_SLASHES));
+    $compose=['docker','--host','unix:///var/run/docker.sock','compose','-p',$name,'--env-file','/dev/null','-f',$root.'/docker-compose.pg19.infra.yml','-f',$directory.'/override.json'];
     return [$compose,$environment,$buildInputs];
 }
 [$compose,$environment,$buildInputs]=prepareInfraProject($root,$name,$directory,$image,'sab_infra_central');
@@ -98,7 +103,7 @@ try {
     runInfra(array_merge($compose,['build','php']),$environment);$imageBuilt=true;
     runInfra(array_merge($compose,['up','-d','--no-deps','--wait','--wait-timeout','150','postgres']),$environment);
     $sql=static fn($query)=>runInfra(array_merge($compose,['exec','-T','postgres','psql','--no-psqlrc','-U','supabase_admin','-d','sab_infra_central','-Atc',$query]),$environment);
-    $version=$sql('SELECT version()');if (!str_contains($version,'PostgreSQL 17.11 on x86_64') || !str_contains($version,'15.2.0')) throw new RuntimeException('La versión o arquitectura no coincide.');
+    $version=$sql('SELECT version()');if (!preg_match('/^PostgreSQL 19\.[0-9]+ .*on x86_64/', $version)) throw new RuntimeException('La versión o arquitectura no coincide.');
     $roles=$sql("SELECT rolname||':'||rolsuper||':'||rolcreatedb||':'||rolcreaterole FROM pg_roles WHERE rolname LIKE 'sab_infra_%' ORDER BY rolname");
     if (!str_contains($roles,'sab_infra_runtime:false:false:false') || !str_contains($roles,'sab_infra_provisioner:false:true:true')) throw new RuntimeException('Privilegios incorrectos.');
     if ($recovery) {
@@ -159,8 +164,8 @@ finally {
     if ($cleanupOk) {
         try {
             if ($imageBuilt) runInfra(['docker','image','rm',$environment['SAB_INFRA_PHP_IMAGE']],$environment);
-            runInfra(['docker','run','--rm','--entrypoint','sh','-v',$directory.':/sab_test_cleanup',
-                'supabase/postgres:17.11.0.019@sha256:eca9f664ced0c453ae499e75bb503283831c94f2eef69fc2e69bf86f70278ddc',
+            runInfra(['docker','--host','unix:///var/run/docker.sock','run','--rm','--network=none','--entrypoint','sh','-v',$directory.':/sab_test_cleanup',
+                'postgres:19-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b',
                 '-c','find /sab_test_cleanup -mindepth 1 -delete'],$environment);
             if (!rmdir($directory)) throw new RuntimeException('El directorio temporal no quedó vacío.');
         } catch (Throwable $error) {$cleanupOk=false;fwrite(STDERR,'No se completó la limpieza: '.$error->getMessage()."\n");}
@@ -172,7 +177,7 @@ $report['source_unchanged']=$source['sha256']===postgresqlSourceManifest($root)[
 if (!$report['source_unchanged']) $code=1;
 $report['build_inputs_sha256']=$buildInputs;
 $report['cleanup_ok']=$cleanupOk;$report['exit_code']=$code;$report['finished_at']=date(DATE_ATOM);
-$output=$root.'/informes/evidencias/postgresql_17_implementacion/resultados';if (!is_dir($output)) mkdir($output,0755,true);
+$output=$root.'/informes/evidencias/postgresql_19_implementacion/resultados';if (!is_dir($output)) mkdir($output,0755,true);
 file_put_contents($output.'/'.$name.'.json',json_encode($report,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n");
 echo json_encode($report,JSON_THROW_ON_ERROR)."\n";
 exit($code);

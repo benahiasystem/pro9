@@ -83,7 +83,7 @@ class Connection implements ProvidesConfiguration
 
         $configuration['uuid'] = $website->uuid;
         $mode = config('tenancy.db.tenant-division-mode', 'database');
-        if ($mode === 'bypass') {
+        if ($mode === 'bypass' && !config('tenancy.db.preallocated')) {
             return $configuration;
         }
         if ($mode !== 'database') {
@@ -93,7 +93,12 @@ class Connection implements ProvidesConfiguration
             throw new \LogicException('El identificador PostgreSQL de la empresa no es válido.');
         }
 
-        $configuration['password'] = self::legacyPassword($website, config('tenancy.key'), config('app.key'));
+        $slots = config('tenancy.db.preallocated', []);
+        if ($slots && (!app()->environment('local') || empty($slots[$website->uuid])
+            || $configuration['database'] !== 'sab19_central')) {
+            throw new \LogicException('Destino local no autorizado.');
+        }
+        $configuration['password'] = $slots[$website->uuid] ?? self::legacyPassword($website, config('tenancy.key'), config('app.key'));
         $configuration['database'] = $configuration['username'] = $website->uuid;
         unset($configuration['url'], $configuration['read'], $configuration['write']);
 

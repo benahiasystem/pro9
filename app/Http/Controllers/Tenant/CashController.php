@@ -59,6 +59,11 @@ class CashController extends Controller
 
     public function records(Request $request)
     {
+        $request->validate([
+            'column' => ['required', \Illuminate\Validation\Rule::in(array_keys($this->columns()))],
+            'value' => 'nullable|string',
+        ]);
+
         $query = Cash::withOut(['cash_documents'])
                 ->whereTypeUser();
 

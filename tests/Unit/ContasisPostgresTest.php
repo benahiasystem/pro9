@@ -52,8 +52,13 @@ final class ContasisPostgresTest extends \PHPUnit\Framework\TestCase
         $db->table('documents')->where('id',$document->id)->update($columns);
         $project=new \ReflectionMethod(AccountController::class,'getStructureContasis');
         foreach (['VES'=>['S','701','101'],'USD'=>['D','702','102']] as $currency=>[$label,$taxed,$total]) {
-            $db->table('documents')->where('id',$document->id)->update(['currency_type_id'=>$currency]);
             $persisted=$document->fresh();
+            self::assertSame('VES', $persisted->currency_type_id);
+            // La tabla fiscal admite solo VES. El formato histórico en USD
+            // se proyecta en memoria a partir de los mismos importes persistidos.
+            if ($currency === 'USD') {
+                $persisted->setAttribute('currency_type_id', $currency);
+            }
             $row=$project->invoke(new AccountController(),collect([$persisted]))->first();
             foreach (['total_exportation'=>'0.10','total_taxed'=>'0.33','total_exonerated'=>'0.00',
                 'total_unaffected'=>'0.00','total_igv'=>'1.00','total_other_taxes'=>'0.29',

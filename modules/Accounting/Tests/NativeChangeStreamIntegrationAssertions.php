@@ -883,8 +883,8 @@ trait NativeChangeStreamIntegrationAssertions
             }
             $sourceReadiness = $readiness->verify($hostname, 'scheduled', $epoch, $seed, null);
             $this->assertSame('checks_passed', $sourceReadiness['state']);
-            $backup->dump($source, $directory . '/after.dump');
-            $backup->pack([$source['database'] => $directory . '/after.dump'], $files, $directory . '/after.zip', [], $digests);
+            $serverVersion = $backup->dump($source, $directory . '/after.dump');
+            $backup->pack([$source['database'] => $directory . '/after.dump'], $files, $directory . '/after.zip', ['server_version' => $serverVersion], $digests);
             $backup->extract($directory . '/after.zip', 'databases/', $directory . '/restored-dumps');
             config(['accounting.private_storage' => $directory . '/restored-private']);
 
@@ -1164,10 +1164,10 @@ trait NativeChangeStreamIntegrationAssertions
             $this->assertSame($seal['retention_opening_hash'], $expected['native']['retention_opening_recovery']['manifest_hash']);
             $this->assertSame(hash('sha256', $seal['receipt_hash']), $expected['native']['retention_opening_recovery']['receipts_sha256']);
             $archivePath = 'accounting/' . $record->organization_id . '/' . $record->company_id . '/' . $record->path;
-            $backup->dump($source, $directory . '/native.dump');
+            $serverVersion = $backup->dump($source, $directory . '/native.dump');
             $package = $directory . '/native.zip';
             $backup->pack([$source['database'] => $directory . '/native.dump'],
-                [$archivePath => $attachmentStorage->require($record)], $package, [], [$archivePath => $record->sha256]);
+                [$archivePath => $attachmentStorage->require($record)], $package, ['server_version' => $serverVersion], [$archivePath => $record->sha256]);
             $backup->extract($package, 'databases/', $directory . '/restored-dumps');
             config(['accounting.private_storage' => $directory . '/restored-private']);
             $backup->extract($package, 'accounting/', $storage::tenantRoot($database));

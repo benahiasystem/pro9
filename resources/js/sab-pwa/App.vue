@@ -199,8 +199,8 @@ export default {
             }
             this.saveCompany()
             if (!this.sameCompany) {
-                const protocol = this.suffix === '.localhost' ? location.protocol : 'https:'
-                location.assign(protocol + '//' + label + this.suffix + '/sab-pwa/')
+                const protocol = this.suffix.endsWith('.localhost') ? location.protocol : 'https:'
+                location.assign(protocol + '//' + label + this.suffix + (this.suffix.endsWith('.localhost') && location.port ? ':' + location.port : '') + '/sab-pwa/')
                 return
             }
             if (!this.ready) return

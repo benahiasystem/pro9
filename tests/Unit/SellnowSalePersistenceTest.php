@@ -624,7 +624,7 @@ class SellnowSalePersistenceTest extends TestCase
                 $body=curl_exec($curl);$status=curl_getinfo($curl,CURLINFO_HTTP_CODE);$error=curl_error($curl);curl_close($curl);
                 if ($body === false) throw new \RuntimeException($error);
                 if ($status >= 500) {
-                    $report=base_path('informes/evidencias/postgresql_17_implementacion/resultados/'.getenv('SAB_POSTGRES_RUN_ID').'-sellnow-http-500');
+                    $report=base_path('informes/evidencias/postgresql_19_implementacion/resultados/'.getenv('SAB_POSTGRES_RUN_ID').'-sellnow-http-500');
                     $details=json_decode($body,true);
                     file_put_contents($report.'.json',json_encode(['status'=>$status,'message'=>$details['message'] ?? null,'exception'=>$details['exception'] ?? null],JSON_THROW_ON_ERROR));
                     foreach (['server.log','logs/laravel.log'] as $log) if (is_file($temp.'/'.$log)) copy($temp.'/'.$log,$report.'-'.basename($log));

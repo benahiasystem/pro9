@@ -44,7 +44,7 @@ try {
         }
         $permissionDenied = str_contains(implode("\n", $warnings), 'Permission denied');
         if (!$permissionDenied) throw new RuntimeException('The operating system did not report EACCES.');
-        (new PostgresBackup())->pack(['sab_temporary_backup_probe' => $source], [], $destination);
+        (new PostgresBackup())->pack(['sab_temporary_backup_probe' => $source], [], $destination, ['server_version' => '19.0']);
         throw new RuntimeException('The unprivileged child unexpectedly published a package.');
     } catch (RuntimeException $error) {
         $stage = match ($error->getMessage()) {

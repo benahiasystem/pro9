@@ -3,6 +3,9 @@
 /** Host entrypoint: PHP needs neither PDO PostgreSQL nor access to any real .env database. */
 declare(strict_types=1);
 $root=dirname(__DIR__);chdir($root);
+if (is_file($root.'/.env') || is_file($root.'/bootstrap/cache/config.php')) {
+    throw new LogicException('El arnés PG19 requiere un worktree sin entorno ni configuración almacenada.');
+}
 require __DIR__.'/postgresql_source_manifest.php';
 require __DIR__.'/postgresql_junit.php';
 $source=postgresqlSourceManifest($root);
@@ -53,9 +56,18 @@ if ($suite === 'reference' && ($phpunit || $source['revision'] !== '9d7d61dea246
     exit(2);
 }
 $runId='sab-pgtest-'.bin2hex(random_bytes(6));
-$cache=(getenv('XDG_CACHE_HOME') ?: (getenv('HOME').'/.cache')).'/sab-postgres-tests/'.$runId;
+$cache=dirname($root).'/.sab19-tests/'.$runId;
+if (is_link(dirname($cache)) || !mkdir($cache,0700,true)) throw new RuntimeException('Ruta temporal ocupada o ajena.');
 foreach (['data','storage/framework/cache/data','storage/framework/views','storage/framework/sessions','storage/logs','storage/app','bootstrap-cache'] as $directory) if (!mkdir($cache.'/'.$directory,0700,true) && !is_dir($cache.'/'.$directory)) throw new RuntimeException('No se pudo preparar la ejecución temporal.');
-$environment=getenv();$environment['SAB_POSTGRES_RUN_ID']=$runId;$environment['SAB_POSTGRES_PASSWORD']=bin2hex(random_bytes(24));
+$environment=getenv();
+foreach (array_keys($environment) as $key) {
+    if (preg_match('/^(?:COMPOSE_|DOCKER_|PG|DB_|REDIS_|SAB_POSTGRES_)/', $key)) {
+        unset($environment[$key]);
+        putenv($key);
+    }
+}
+$environment['DOCKER_HOST']='unix:///var/run/docker.sock';$environment['SAB_POSTGRES_RUN_ID']=$runId;$environment['SAB_POSTGRES_PASSWORD']=bin2hex(random_bytes(24));
+$environment['SAB_POSTGRES_INITIAL_PASSWORD']=bin2hex(random_bytes(32));
 $environment['SAB_POSTGRES_DATA']=$cache.'/data';$environment['SAB_TEST_STORAGE']=$cache.'/storage';$environment['SAB_TEST_BOOTSTRAP_CACHE']=$cache.'/bootstrap-cache';
 $environment['SAB_POSTGRES_AV_DEFINITIONS']=$cache.'/scanner-signatures';
 if ($withoutAccounting) $environment['SAB_FISCAL_EXCLUDE_ACCOUNTING']='1';
@@ -65,8 +77,8 @@ if ($vesInvoicesOnly) {
     $environment['SAB_TEST_INVOICES_VES_ONLY']='1';
 }
 $excludedGroups = ['browser-fixture', 'accounting-attachments'];
-$compose=['docker','compose','--env-file','/dev/null','--project-name',$runId,'--file',$root.'/docker-compose.postgresql.test.yml'];
-$report=$root.'/informes/evidencias/postgresql_17_implementacion/resultados';if (!is_dir($report)) mkdir($report,0755,true);
+$compose=['docker','--host','unix:///var/run/docker.sock','compose','--env-file','/dev/null','--project-name',$runId,'--file',$root.'/docker-compose.postgresql.test.yml'];
+$report=$root.'/informes/evidencias/postgresql_19_implementacion/resultados';if (!is_dir($report)) mkdir($report,0755,true);
 file_put_contents($report.'/'.$runId.'-fuentes.json',json_encode($source,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR).PHP_EOL);
 function command(array $command,array $environment,?string $output=null): int {
     // Preserve the host's inherited environment exactly. Reconstructing it from
@@ -109,20 +121,27 @@ $cleanup=static function () use (&$cleaned,&$started,&$cleanupOk,$compose,$envir
     if ($cleaned) return $cleanupOk;$cleaned=true;
     if ($started && command(array_merge($compose,['down','--volumes','--remove-orphans','--timeout','10']),$environment)!==0) $cleanupOk=false;
     // The database directory is owned by PostgreSQL inside the private test mount.
-    if (command(['docker','run','--rm','--entrypoint','sh','-v',$cache.':/sab_test_cleanup','supabase/postgres:17.11.0.019@sha256:eca9f664ced0c453ae499e75bb503283831c94f2eef69fc2e69bf86f70278ddc','-c','find /sab_test_cleanup -mindepth 1 -delete'],$environment)!==0) $cleanupOk=false;
+    if (command(['docker','run','--rm','--network=none','--entrypoint','sh','-v',$cache.':/sab_test_cleanup','postgres:19-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b','-c','find /sab_test_cleanup -mindepth 1 -delete'],$environment)!==0) $cleanupOk=false;
     if (!@rmdir($cache)) $cleanupOk=false;return $cleanupOk;
 };
 register_shutdown_function($cleanup);
 if (function_exists('pcntl_async_signals')) {pcntl_async_signals(true);foreach ([SIGINT,SIGTERM] as $signal) pcntl_signal($signal,static function () use ($cleanup): void {$cleanup();exit(130);});}
-$code=1;$checks=[];$failure=null;$phases=[];
+$serverVersion=null;$code=1;$checks=[];$failure=null;$phases=[];
 try {
     if (!$skipBuild && command(array_merge($compose,['build','php']),$environment)!==0) throw new RuntimeException('Falló la construcción PHP.');
     $started=true;
-    if (command(array_merge($compose,['up','--detach','--wait','--wait-timeout','180','postgres']),$environment)!==0) throw new RuntimeException('PostgreSQL temporal no llegó a estar disponible.');
+    if (command(array_merge($compose,['up','--detach','--wait','--wait-timeout','180','postgres']),$environment)!==0) {command(array_merge($compose,['logs','--tail=15','postgres']),$environment);throw new RuntimeException('PostgreSQL temporal no llegó a estar disponible.');}
+    $versionFile = $cache.'/server-version';
+    if (command(array_merge($compose,['exec','-T','postgres','psql','-XAtw','-U','supabase_admin','-d','postgres','-c',
+        "SELECT current_setting('server_version_num') WHERE current_setting('sab.test_run') = '".$runId."'"]),$environment,$versionFile)!==0
+        || !preg_match('/^19([0-9]{4})$/D', trim(file_get_contents($versionFile)), $parts)) {
+        throw new RuntimeException('Servidor temporal o versión incorrectos.');
+    }
+    $serverVersion='19.'.(int)$parts[1];
     $runtime=array_merge($compose,['run','--rm','--no-deps','php','php','-d','memory_limit=768M']);
     $filters=['install'=>'PostgresImplementationTest|FiscalEmissionSchemaTest::test_fresh|FiscalEmissionSchemaTest::test_central','concurrency'=>'Concurrency|concurrent|parallel','http'=>'ExactHttpAcceptanceTest','backup'=>'PostgresImplementationTest|fixture_snapshot','performance'=>'PostgresPerformanceTest','accounting'=>postgresqlFunctionalFilters()['accounting']];
     $tests=['vendor/bin/phpunit','--exclude-group',implode(',', $excludedGroups),'--printer','Tests\Support\FiscalProgressPrinter'];
-    $junitDirectory='/var/www/sab/informes/evidencias/postgresql_17_implementacion/resultados/';
+    $junitDirectory='/var/www/sab/informes/evidencias/postgresql_19_implementacion/resultados/';
     if ($suite === 'reference') {
         $measurements = [
             'single' => ['benchmark_postgresql_http.php', 'http_documents', 'sales_report'],
@@ -300,7 +319,7 @@ finally {
     try {$unchanged=hash_equals($source['sha256'],postgresqlSourceManifest($root)['sha256']);}
     catch (Throwable $error) {$unchanged=false;$failure=$error->getMessage();}
     if (!$unchanged) {$code=1;fwrite(STDERR,"Cambió el código durante las pruebas; es necesario repetirlas.\n");}
-    file_put_contents($report.'/'.$runId.'.json',json_encode(['run_id'=>$runId,'suite'=>$suite,'server_version'=>'17.11','platform'=>'linux/amd64',
+    file_put_contents($report.'/'.$runId.'.json',json_encode(['run_id'=>$runId,'suite'=>$suite,'server_version'=>$serverVersion,'platform'=>'linux/amd64',
         'exit_code'=>$code,'databases'=>'temporary only','source_sha256'=>$source['sha256'],'source_unchanged'=>$unchanged,
         'private_scanner'=>false,'excluded_groups'=>$excludedGroups,
         'cleanup_ok'=>$cleanupOk,'phases'=>$phases,'checks'=>$checks,'error'=>$failure,'finished_at'=>date(DATE_ATOM)],JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR).PHP_EOL);

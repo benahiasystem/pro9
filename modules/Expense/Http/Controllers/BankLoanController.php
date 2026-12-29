@@ -81,8 +81,8 @@
          */
         public function records(Request $request)
         {
+            $request->validate(['column' => 'required|in:number,date_of_issue', 'value' => 'nullable|string|max:75']);
             if (SabPwaWeb::requested($request)) {
-                $request->validate(['column' => 'required|in:number,date_of_issue', 'value' => 'nullable|string|max:75']);
                 $records = SabPwaBankLoans::records($request)->select(['id', 'date_of_issue', 'number', 'bank', 'currency_type_id',
                     'state_type_id', 'total', 'created_at', 'updated_at'])
                     ->where($request->column, 'like', "%{$request->value}%")->latest();

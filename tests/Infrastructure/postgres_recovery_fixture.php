@@ -58,7 +58,7 @@ $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $runtime = DB::connection('system');
 $marker = $runtime->selectOne("SELECT current_setting('sab.test_run', true) AS marker, current_setting('server_version_num') AS version");
-verifyRecovery($marker->marker === $project && (int) $marker->version === 170011, 'La conexión no pertenece al sondeo temporal previsto.');
+verifyRecovery($marker->marker === $project && intdiv((int) $marker->version, 10000) === 19, 'La conexión no pertenece al sondeo temporal previsto.');
 $destination = str_ends_with($project, '-destination');
 $central = DB::connection('central_migrator');
 $companies = ['one' => 'J123456789', 'two' => 'J987654321'];

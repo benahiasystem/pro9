@@ -9,6 +9,10 @@ test('La empresa es una sola etiqueta y el origen pertenece al tenant', () => {
     assert.equal(company(' Empresa-1 '), 'empresa-1')
     assert.equal(currentCompany('uno.benahia.com'), 'uno')
     assert.equal(currentCompany('uno.localhost'), 'uno')
+    assert.equal(currentCompany('a.sab19.localhost'), 'a')
+    assert.equal(currentCompany('b.sab19.localhost'), 'b')
+    assert.equal(currentCompany('sab19.localhost'), '')
+    assert.equal(currentCompany('a.sab19.localhost.example'), '')
     for (const bad of ['', 'admin', 'www', '-uno', 'uno-', 'a'.repeat(64), 'a.b', 'a/b', 'a@b', 'a:80', 'https://a']) {
         assert.equal(company(bad), '')
     }

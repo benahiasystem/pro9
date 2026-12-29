@@ -189,7 +189,8 @@ def validate_postgres_package(path):
         require(len(data) <= MAX_MANIFEST, "El manifiesto PostgreSQL excede su límite.")
         manifest = read_json(data)
         require(manifest.get("format_version") == 1 and manifest.get("engine") == "postgresql" and
-                manifest.get("server_version") == "17.11" and manifest.get("global_coherent") is True and
+                isinstance(manifest.get("server_version"), str) and
+                re.fullmatch(r"19\.[0-9]+", manifest["server_version"]) and manifest.get("global_coherent") is True and
                 manifest.get("consistency") == "quiesced",
                 "El respaldo externo requiere un ZIP de PostgreSQL generado con --quiesced.")
         databases = manifest.get("databases")

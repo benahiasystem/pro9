@@ -10,11 +10,18 @@ use Illuminate\Support\Str;
 // ########## INICIO CAMBIO POSTGRESQL 17
 final class TenantProvisioning
 {
-    private function control() { return DB::connection('provisioner'); }
+    private function control()
+    {
+        $db = DB::connection('provisioner');
+        PostgresBootstrap::assertServer($db);
+        return $db;
+    }
     private function ledger()
     {
         if (!config('database.connections.provisioning_ledger')) config(['database.connections.provisioning_ledger' => config('database.connections.system')]);
-        return DB::connection('provisioning_ledger');
+        $db = DB::connection('provisioning_ledger');
+        PostgresBootstrap::assertServer($db);
+        return $db;
     }
     private function update(string $id, string $state, array $resources, ?string $error = null): void
     {
@@ -88,6 +95,7 @@ final class TenantProvisioning
             config(['database.connections.sab_provisioning_target' => $config]);
             DB::purge('sab_provisioning_target');
             $target = DB::connection('sab_provisioning_target');
+            PostgresBootstrap::assertServer($target);
             $target->statement('REVOKE ALL ON SCHEMA public FROM PUBLIC');
             if ($bootstrap) PostgresBootstrap::install($target);
             DB::purge('sab_provisioning_target');

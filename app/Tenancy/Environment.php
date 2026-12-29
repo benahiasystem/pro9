@@ -84,7 +84,11 @@ class Environment
         config(['filesystems.disks.tenant' => $website && $disk !== false ? $filesystem : []]);
 
         if (config('cache.default') === 'redis') {
-            $this->app['cache']->store('redis')->setPrefix($website?->uuid ?? config('cache.prefix'));
+            $prefix = $website?->uuid ?? config('cache.prefix');
+            if (config('session.isolate_hosts') && $website) {
+                $prefix = config('cache.prefix').':tenant:'.$website->uuid.':';
+            }
+            $this->app['cache']->store('redis')->setPrefix($prefix);
         }
     }
 

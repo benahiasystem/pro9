@@ -14,7 +14,11 @@ final class SqlErrors
         return '';
     }
     public static function duplicate(\Throwable $error): bool { return self::state($error) === '23505'; }
-    public static function reference(\Throwable $error): bool { return self::state($error) === '23503'; }
+    public static function reference(\Throwable $error): bool
+    {
+        // PostgreSQL 19 diferencia RESTRICT sobre la fila padre de una FK inválida.
+        return in_array(self::state($error), ['23503', '23001'], true);
+    }
     public static function retryable(\Throwable $error): bool { return in_array(self::state($error), ['40001', '40P01'], true); }
     public static function transaction($db, callable $operation)
     {

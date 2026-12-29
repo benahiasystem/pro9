@@ -54,7 +54,7 @@ test('El primer montaje conserva la configuración inicial y los siguientes leen
     const vm = require('node:vm')
     const initial = fs.readFileSync(path.join(root, 'resources/js/store/state.js'), 'utf8')
     const actions = fs.readFileSync(path.join(root, 'resources/js/store/actions.js'), 'utf8')
-    const state = vm.runInNewContext(initial.replace('export default', 'const state =') + '\nstate')
+    const state = vm.runInNewContext(initial.replace('export const initialTenantState', 'const initialTenantState').replace('export default', 'const state =') + '\nstate')
     const data = new Map()
     const { loadConfiguration } = vm.runInNewContext(
         actions.replace("import state from './state'", '').replace('export default', 'const actions =') + '\nactions',

@@ -124,6 +124,7 @@ final class PostgresBackupManager
         if ($quiesced && !app()->isDownForMaintenance()) throw new \LogicException('El corte integral requiere mantenimiento y workers/scheduler detenidos.');
         $directory = sys_get_temp_dir().'/sab-pgdump-'.bin2hex(random_bytes(8));
         mkdir($directory, 0700);
+        $serverVersion = null;
         $backup = new PostgresBackup(); $dumps = []; $files = []; $expectedDigests = [];
         try {
             foreach (array_unique($databases) as $database) {
@@ -134,7 +135,11 @@ final class PostgresBackupManager
                     if ($query->fetchColumn() > 0) throw new \LogicException('Existen operaciones activas durante el corte integral.');
                 }
                 $dumps[$database] = $directory.'/'.$database.'.dump';
-                $backup->dump($config, $dumps[$database]);
+                $version = $backup->dump($config, $dumps[$database]);
+                if ($serverVersion !== null && $serverVersion !== $version) {
+                    throw new \LogicException('Versiones diferentes en el mismo paquete.');
+                }
+                $serverVersion = $version;
                 $tenantFiles = $this->files($database);
                 $files += $tenantFiles;
                 if ($quiesced && $database !== config('database.connections.system.database')) {
@@ -148,6 +153,7 @@ final class PostgresBackupManager
             }
             if (!is_dir(dirname($destination))) mkdir(dirname($destination), 0700, true);
             return $backup->pack($dumps, $files, $destination, [
+                'server_version' => $serverVersion,
                 'application_revision' => config('app.revision', 'unknown'),
                 'global_coherent' => $quiesced,
                 'consistency' => $quiesced ? 'quiesced' : 'per-database',

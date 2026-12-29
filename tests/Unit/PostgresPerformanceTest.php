@@ -115,7 +115,7 @@ final class PostgresPerformanceTest extends TestCase
 
     private function writeCaseResults(string $label, array $report, array $comparisons, string $reference, string $hash): void
     {
-        $directory = dirname(__DIR__, 2).'/informes/evidencias/postgresql_17_implementacion/resultados';
+        $directory = dirname(__DIR__, 2).'/informes/evidencias/postgresql_19_implementacion/resultados';
         self::assertSame($hash, hash_file('sha256', $reference), 'La referencia no debe cambiar durante la medición.');
         file_put_contents($directory.'/rendimiento-'.getenv('SAB_POSTGRES_RUN_ID').'-'.$label.'.json', json_encode($report + [
             'reference_sha256' => $hash, 'comparisons' => $comparisons,

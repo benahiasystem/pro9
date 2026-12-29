@@ -78,7 +78,7 @@ final class BillingPdfDiscountPostgresTest extends TestCase
 
             $run = getenv('SAB_POSTGRES_RUN_ID');
             self::assertMatchesRegularExpression(\Tests\Support\PostgresTestEnvironment::RUN_ID_PATTERN, $run);
-            $directory = base_path('informes/evidencias/postgresql_17_implementacion/resultados/billing-discount-'.$run);
+            $directory = base_path('informes/evidencias/postgresql_19_implementacion/resultados/billing-discount-'.$run);
             self::assertTrue(mkdir($directory, 0755, true));
             foreach (['a4', 'a5'] as $format) {
                 $path = "$directory/invoice-$format.pdf";

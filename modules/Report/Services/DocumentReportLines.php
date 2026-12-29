@@ -57,6 +57,8 @@ final class DocumentReportLines
             $unit=trim((string)data_get($line,'item.unit_type_id')) ?: 'sin unidad';
             $quantities[$unit]=($quantities[$unit] ?? D::of(0))->plus(D::readRequired($line,'quantity'));
         }
+        // La consulta de partidas puede devolver unidades en distinto orden.
+        ksort($quantities, SORT_STRING);
         return $quantities;
     }
 

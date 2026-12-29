@@ -1,0 +1,92 @@
+name: sab19-dev
+services:
+  postgres:
+    image: postgres:19-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b
+    platform: linux/amd64
+    command: [postgres, -c, "cluster_name=sab19-dev", -c, "password_encryption=scram-sha-256"]
+    environment:
+      POSTGRES_USER: sab19_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+      POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8 --locale=C.UTF-8
+      PGDATA: /var/lib/postgresql/19/docker
+    secrets: [admin]
+    volumes: [pgdata:/var/lib/postgresql]
+    networks: [datos]
+    shm_size: 256mb
+    healthcheck:
+      test: [CMD-SHELL, 'PGPASSWORD="$$(cat /run/secrets/admin)" psql -Xw -h 127.0.0.1 -U sab19_admin -d postgres -Atqc "SHOW cluster_name" | grep -qx sab19-dev']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
+    command: [redis-server, /run/secrets/redis_conf]
+    secrets: [redis_conf, redis_pass]
+    volumes: [redis:/data]
+    networks: [datos]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$(cat /run/secrets/redis_pass)" redis-cli ping | grep -qx PONG']
+      interval: 3s
+      retries: 10
+  nginx:
+    image: nginx:stable-alpine@sha256:aed99734248e851764f1f2146835ecad42b5f994081fa6631cc5d79240891ec9
+    read_only: true
+    tmpfs: [/var/cache/nginx, /var/run]
+    networks: [web]
+    volumes:
+      - ../.sab19-dev/socket:/run/sab19
+      - ./docker/pg19/${SAB19_NGINX_CONFIG:-nginx.conf}:/etc/nginx/conf.d/default.conf:ro
+      - ./public:/var/www/sab/public:ro
+  php:
+    image: sab19-dev-php:19
+    working_dir: /var/www/sab
+    env_file: [../.sab19-dev/app.env]
+    networks: [web, datos]
+    read_only: true
+    tmpfs: [/tmp, /usr/local/var/run]
+    volumes:
+      - ./app:/var/www/sab/app:ro
+      - ./config:/var/www/sab/config:ro
+      - ./database:/var/www/sab/database:ro
+      - ./modules:/var/www/sab/modules:ro
+      - ./resources:/var/www/sab/resources:ro
+      - ./routes:/var/www/sab/routes:ro
+      - ./bootstrap/app.php:/var/www/sab/bootstrap/app.php:ro
+      - ./artisan:/var/www/sab/artisan:ro
+      - ./composer.json:/var/www/sab/composer.json:ro
+      - ./composer.lock:/var/www/sab/composer.lock:ro
+      - ./modules_statuses.json:/var/www/sab/modules_statuses.json:ro
+      - ./public:/var/www/sab/public:ro
+      - storage:/var/www/sab/storage
+      - bootstrap_cache:/var/www/sab/bootstrap/cache
+      - backups:/sab-backups
+    healthcheck:
+      test: [CMD, php, -r, "exit(extension_loaded('pdo_pgsql') && @fsockopen('127.0.0.1',9000) ? 0 : 1);"]
+      interval: 4s
+      retries: 12
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  centrifugo:
+    image: centrifugo/centrifugo:v6.10.3@sha256:33fdbbce7d195dde316cbde17bc1d2a17b9e345de82799d1ec3c2bb8916e3803
+    command: ["centrifugo", "-c", "/run/secrets/centrifugo_config.json"]
+    secrets: [centrifugo_config.json]
+    networks: [web]
+secrets:
+  admin: {file: ../.sab19-dev/admin}
+  redis_conf: {file: ../.sab19-dev/redis.conf}
+  redis_pass: {file: ../.sab19-dev/redis_pass}
+  centrifugo_config.json: {file: ../.sab19-dev/centrifugo.json}
+volumes:
+  pgdata: {}
+  redis: {}
+  storage: {}
+  bootstrap_cache: {}
+  backups: {}
+networks:
+  datos: &private
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  web: *private

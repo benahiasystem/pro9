@@ -14,7 +14,7 @@ final class PostgresTestEnvironment
         if (getenv('SAB_POSTGRES_TESTS')!=='1' || !is_string($runId) || !preg_match(self::RUN_ID_PATTERN,$runId)) {
             throw new \LogicException('Utilice el ejecutor PostgreSQL temporal para identificar las fuentes.');
         }
-        $path=($root ?? dirname(__DIR__,2)).'/informes/evidencias/postgresql_17_implementacion/resultados/'.$runId.'-fuentes.json';
+        $path=($root ?? dirname(__DIR__,2)).'/informes/evidencias/postgresql_19_implementacion/resultados/'.$runId.'-fuentes.json';
         if (!is_file($path)) throw new \RuntimeException('Falta el inventario de fuentes de esta ejecución.');
         $source=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
         if (!is_array($source) || !is_array($source['files'] ?? null) || !$source['files']
@@ -44,7 +44,7 @@ final class PostgresTestEnvironment
     {
         $marker = $db->selectOne("SELECT current_setting('sab.test_run', true) AS marker")->marker;
         if (!$marker || !hash_equals(getenv('SAB_POSTGRES_RUN_ID'), $marker)) throw new \LogicException('El servidor no pertenece a esta ejecución temporal.');
-        if ((int) $db->selectOne('SHOW server_version_num')->server_version_num !== 170011) throw new \LogicException('Se requiere PostgreSQL 17.11.');
+        if (intdiv((int) $db->selectOne('SHOW server_version_num')->server_version_num, 10000) !== 19) throw new \LogicException('Se requiere PostgreSQL 19.');
     }
 }
 // ######### FIN CAMBIO POSTGRESQL 17

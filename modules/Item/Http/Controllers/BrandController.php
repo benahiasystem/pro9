@@ -28,6 +28,11 @@ class BrandController extends Controller
 
     public function records(Request $request)
     {
+        $request->validate([
+            'column' => ['required', \Illuminate\Validation\Rule::in(array_keys($this->columns()))],
+            'value' => 'nullable|string',
+        ]);
+
         $records = Brand::where($request->column, 'like', "%{$request->value}%")
                             ->latest();
 

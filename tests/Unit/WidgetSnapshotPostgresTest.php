@@ -190,7 +190,7 @@ final class WidgetSnapshotPostgresTest extends \PHPUnit\Framework\TestCase
         $export['api']['/dashboard/monthly-comparison']=['data'=>$kpi->monthlyComparison($range+['period'=>'today'])];
         $export['api']['/dashboard/sales-growth']=['data'=>$kpi->salesGrowth($range)];
         $json=json_encode($export,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
-        $path=base_path('informes/evidencias/postgresql_17_implementacion/resultados/'.$run.'-dashboard-fixture.json');
+        $path=base_path('informes/evidencias/postgresql_19_implementacion/resultados/'.$run.'-dashboard-fixture.json');
         self::assertSame(strlen($json),file_put_contents($path,$json));
     }
 }

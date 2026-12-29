@@ -5,7 +5,7 @@ namespace Modules\Accounting\Tests;
 use Illuminate\Support\Str;
 use Modules\Accounting\Domain\{ApiProblem, CompanyContext};
 use Modules\Accounting\Models\{ReconciliationTask, ReconciliationTaskReview, JournalEntry, SourceDocument, SourceVersion, OperationResult};
-use Modules\Accounting\Services\{ReconciliationTaskService, ReconciliationService, DocumentService, OperationService};
+use Modules\Accounting\Services\{CompanyService, ReconciliationTaskService, ReconciliationService, DocumentService, OperationService};
 use Modules\Accounting\Support\TenantDB as DB;
 
 trait ReconciliationTaskIntegrationAssertions
@@ -220,6 +220,7 @@ trait ReconciliationTaskIntegrationAssertions
             'source_confirmed' => true, 'tax_components' => $f['config']['input']['tax_components'],
         ], $this->admin->id);
         $entries = app(\Modules\Accounting\Services\EntryService::class);
+        app(CompanyService::class)->createYear((int) substr($last, 0, 4));
         \Illuminate\Support\Facades\Date::setTestNow($last . ' 12:00:00');
         try {
             $posted = $this->postPrepared($documents->propose($invoice->id, $invoice->version, $later,
@@ -302,6 +303,7 @@ trait ReconciliationTaskIntegrationAssertions
             return collect($cut['records'])->firstWhere('identity', 'documents:' . $f['id']);
         };
         $entries = app(\Modules\Accounting\Services\EntryService::class);
+        app(CompanyService::class)->createYear((int) substr($openingReversal, 0, 4));
         \Illuminate\Support\Facades\Date::setTestNow($openingReversal . ' 12:00:00');
         try {
             $opening = $this->postPrepared(app(\Modules\Accounting\Services\OpeningService::class)->prepare([

@@ -658,12 +658,7 @@ final class SabPwaWeb
                     'id', 'enabled_yape', 'enabled_mp', 'enabled_izipay', 'has_access_token_mp',
                 ]))];
             }
-            foreach (['api_service_token', 'qrchat_app_key', 'qrchat_auth_key', 'smtp_password',
-                'integrated_query_client_secret', 'integrated_query_client_id', 'smtp_user', 'qr_api_key_ws',
-                'smtp_host', 'smtp_port', 'smtp_encryption', 'qr_api_url_ws', 'qr_api_waha_server_key', 'evolution_waha_server_key', 'token_apiruc', 'url_apiruc', 'token_server', 'url_server'] as $secret) {
-                unset($payload[$secret], $payload['data'][$secret]);
-            }
-            $response->setData($payload);
+            $response->setData(self::withoutCredentials($payload));
         }
         // Claims dialogs also use these catalogs. A lookup must not grant the administration payload.
         if (in_array('claims', $pages, true) && $user->type === 'admin') {
@@ -697,5 +692,15 @@ final class SabPwaWeb
             $response->headers->set('X-SAB-View', 'tenant');
         }
         return $response;
+    }
+
+    public static function withoutCredentials(array $payload): array
+    {
+        foreach (['api_service_token', 'qrchat_app_key', 'qrchat_auth_key', 'smtp_password',
+            'integrated_query_client_secret', 'integrated_query_client_id', 'smtp_user', 'qr_api_key_ws',
+            'smtp_host', 'smtp_port', 'smtp_encryption', 'qr_api_url_ws', 'qr_api_waha_server_key', 'evolution_waha_server_key', 'token_apiruc', 'url_apiruc', 'token_server', 'url_server'] as $secret) {
+            unset($payload[$secret], $payload['data'][$secret]);
+        }
+        return $payload;
     }
 }

@@ -27,7 +27,6 @@
     use App\Tenancy\Models\Hostname;
     use App\Tenancy\Models\Website;
     use Illuminate\Http\Request;
-    use Illuminate\Support\Collection;
     use Illuminate\Support\Facades\DB;
     use Modules\Document\Helpers\DocumentHelper;
     use Modules\MobileApp\Models\System\AppModule;
@@ -490,15 +489,7 @@ use Illuminate\Support\Facades\Mail;
         public function update(ClientUpdateRequest $request)
         // ######### FIN CAMBIO RIF SUPER ADMIN
         {
-            /**
-             * @var Collection $valueModules
-             * @var Collection $valueLevels
-             */
             $user_id = 1;
-            $array_modules = [];
-            $array_levels = [];
-
-
             $smtp_host = ($request->has('smtp_host')) ? $request->smtp_host : null;
             $smtp_password = ($request->has('smtp_password')) ? $request->smtp_password : null;
             $smtp_port = ($request->has('smtp_port')) ? $request->smtp_port : null;
@@ -518,7 +509,7 @@ use Illuminate\Support\Facades\Mail;
                 }
 
                 return DB::connection('system')->transaction(fn () => DB::connection('tenant')->transaction(
-                    function () use ($request, $client, $user_id, &$array_modules, &$array_levels, $smtp_host, $smtp_port, $smtp_user, $smtp_password, $smtp_encryption) {
+                    function () use ($request, $client, $user_id, $smtp_host, $smtp_port, $smtp_user, $smtp_password, $smtp_encryption) {
                         $plan = Plan::find($request->plan_id);
                         $selected_business = $request->input('business', data_get($plan->module_permissions ?? [], 'business'));
                         $selected_business = is_null($selected_business) ? null : (int) $selected_business;
@@ -586,68 +577,26 @@ use Illuminate\Support\Facades\Mail;
                             ]);
 
 
-                        //modules
-                        DB::connection('tenant')
-                            ->table('module_user')
-                            ->where('user_id', $user_id)
-                            ->delete();
-                        DB::connection('tenant')
-                            ->table('module_level_user')
-                            ->where('user_id', $user_id)
-                            ->delete();
+                        // Los ID de la central y de la empresa pueden ser distintos.
+                        $array_modules = $this->tenantPermissions('modules', $request->modules, 'module_id', $user_id);
+                        $array_levels = $this->tenantPermissions('module_levels', $request->levels ?? [], 'module_level_id', $user_id);
 
-                        // Obtenemos los value de las tablas
-                        $valueModules = DB::connection('system')
-                            ->table('modules')
-                            ->wherein('id', $request->modules)
-                            ->get()
-                            ->pluck('value');
-                        $valueLevels = DB::connection('system')
-                            ->table('module_levels')
-                            ->wherein('id', $request->levels)
-                            ->get()
-                            ->pluck('value');
+                        // El formulario local solo administra las opciones del catálogo central.
+                        // No conceder permisos adicionales ni borrar los exclusivos de esta empresa.
+                        if (config('tenancy.db.preallocated')) {
+                            $array_modules = $this->keepLocalAssignments('modules', 'module_user', 'module_id', $user_id, $array_modules);
+                            $array_levels = $this->keepLocalAssignments('module_levels', 'module_level_user', 'module_level_id', $user_id, $array_levels);
+                        }
 
-                        // Obtenemos el modelo del modulo, asi se obtendrá el id del elemento
-                        DB::connection('tenant')
-                            ->table('modules')
-                            ->wherein('value', $valueModules)
-                            ->select(
-                                'id as module_id',
-                                DB::raw(" CONCAT($user_id) as user_id")
-                            )
-                            ->get()
-                            ->transform(function ($module) use (&$array_modules) {
-                                $array_modules[] = (array)$module;
-                            });
-                        DB::connection('tenant')
-                            ->table('module_levels')
-                            ->wherein('value', $valueLevels)
-                            ->select(
-                                'id as module_level_id',
-                                DB::raw(" CONCAT($user_id) as user_id")
-                            )
-                            ->get()
-                            ->transform(function ($level) use (&$array_levels) {
-                                $array_levels[] = (array)$level;
-                            });
+                        DB::connection('tenant')->table('module_user')->where('user_id', $user_id)->delete();
+                        DB::connection('tenant')->table('module_level_user')->where('user_id', $user_id)->delete();
+                        DB::connection('tenant')->table('module_user')->insert($array_modules);
+                        DB::connection('tenant')->table('module_level_user')->insert($array_levels);
 
-                        // Se actualiza las tablas de permisos
-                        DB::connection('tenant')
-                            ->table('module_user')
-                            ->insert($array_modules);
-                        DB::connection('tenant')
-                            ->table('module_level_user')
-                            ->insert($array_levels);
-
-                        // Actualiza el modulo de farmacia.
-                        $config = (array)DB::connection('tenant')
-                            ->table('configurations')
-                            ->first();
-                        $config['is_pharmacy'] = (self::EnablePharmacy($user_id)) ? 1 : 0;
                         DB::connection('tenant')
                             ->table('configurations')
-                            ->update($config);
+                            ->where('id', 1)
+                            ->update(['is_pharmacy' => self::EnablePharmacy($user_id)]);
                         if ($accountingEnabled !== null) {
                             $owner = \App\Models\Tenant\User::findOrFail($user_id);
                             app(TenantAccountingAccess::class)->setEnabled($accountingEnabled, $owner);
@@ -673,32 +622,61 @@ use Illuminate\Support\Facades\Mail;
 
         }
 
-        /**
-         * Devuelve la informacion si el modulo de farmacia esta habilitado o no para activar la configuracion
-         * correspondiente
-         *
-         * @param int $user_id
-         *
-         * @return bool
-         */
-        public static function EnablePharmacy($user_id = 0)
+        private function keepLocalAssignments(string $table, string $pivot, string $key, int $userId, array $selected): array
         {
-            $modulo_id = DB::connection('tenant')
-                ->table('modules')
-                ->where('value', 'digemid')
-                ->first()->id;
-            $modulo = DB::connection('tenant')
+            $visible = DB::connection('system')->table($table);
+            if ($table === 'modules') {
+                $visible->where('value', '!=', 'production_app');
+            }
+
+            $existing = DB::connection('tenant')->table($pivot)
+                ->join($table, $table.'.id', '=', $pivot.'.'.$key)
+                ->where('user_id', $userId)
+                ->whereNotIn($table.'.value', $visible->pluck('value'))
+                ->whereNotIn($pivot.'.'.$key, array_column($selected, $key))
+                ->pluck($pivot.'.'.$key);
+            foreach ($existing as $id) {
+                $selected[] = [$key => $id, 'user_id' => $userId];
+            }
+
+            return $selected;
+        }
+
+        private function tenantPermissions(string $table, array $selected, string $key, int $userId): array
+        {
+            if (!$selected) {
+                return [];
+            }
+
+            $ids = array_unique($selected);
+            $values = DB::connection('system')->table($table)->whereIn('id', $ids)->pluck('value');
+            $local = DB::connection('tenant')->table($table)->whereIn('value', $values)->pluck('id');
+
+            if ($values->count() !== count($ids) || $local->count() !== $values->count()) {
+                throw ValidationException::withMessages([
+                    $table === 'modules' ? 'modules' : 'levels' => 'Hay permisos que no están disponibles en esta empresa. Revisa el catálogo de módulos antes de guardar.',
+                ]);
+            }
+
+            return $local->map(static fn ($id) => [$key => $id, 'user_id' => $userId])->all();
+        }
+
+        public static function EnablePharmacy($user_id = 0): bool
+        {
+            return DB::connection('tenant')
                 ->table('module_user')
-                ->where('module_id', $modulo_id)
-                ->where('user_id', $user_id)
-                ->first();
-
-            return ($modulo == null) ? false : true;
-
+                ->join('modules', 'modules.id', '=', 'module_user.module_id')
+                ->where('module_user.user_id', $user_id)
+                ->where('modules.value', 'digemid')
+                ->exists();
         }
 
         public function store(ClientRequest $request)
         {
+            if (config('tenancy.db.preallocated')) {
+                abort_unless(auth('admin')->user()?->isSystemMaster() && !$request->input('from_guest_register'), 403);
+            }
+
             $accountingEnabled = $this->requestedAccounting($request) === true;
             if ($accountingEnabled && $request->input('type') !== 'admin') {
                 throw ValidationException::withMessages(['benahiacontable_enabled' => 'La empresa necesita un administrador para iniciar BenahiaContable.']);
@@ -890,7 +868,7 @@ use Illuminate\Support\Facades\Mail;
                 'quantity_documents' => 0,
                 'login' => json_encode([
                     'type' => 'image',
-                    'image' => $http.$fqdn.'/images/fondo-sab.svg',
+                    'image' => (str_ends_with($fqdn, '.localhost') ? '' : $http.$fqdn).'/images/fondo-sab.svg',
                     'position_form' => 'right',
                     'show_logo_in_form' => false,
                     'position_logo' => 'top-left',
@@ -986,18 +964,8 @@ use Illuminate\Support\Facades\Mail;
 
             \Log::info('Configurando módulos y permisos...');
             if ($request->input('type') == 'admin') {
-                $array_modules = [];
-                $array_levels = [];
-                foreach ($request->modules as $module) {
-                    array_push($array_modules, [
-                        'module_id' => $module, 'user_id' => $user_id
-                    ]);
-                }
-                foreach ($request->levels as $level) {
-                    array_push($array_levels, [
-                        'module_level_id' => $level, 'user_id' => $user_id
-                    ]);
-                }
+                $array_modules = $this->tenantPermissions('modules', $request->modules, 'module_id', $user_id);
+                $array_levels = $this->tenantPermissions('module_levels', $request->levels ?? [], 'module_level_id', $user_id);
                 \Log::info('Insertando módulos de usuario...');
                 DB::connection('tenant')->table('module_user')->insert($array_modules);
                 \Log::info('Insertando niveles de usuario...');
@@ -1217,6 +1185,10 @@ use Illuminate\Support\Facades\Mail;
          */
         public function destroy($id, $input_validate)
         {
+            if (config('tenancy.db.preallocated')) {
+                return response()->json(['success' => false, 'message' => 'Las empresas locales reservadas no se pueden eliminar.'], 409);
+            }
+
             $client = Client::findOrFail($id);
 
             $check_input_validate_delete = $this->checkInputValidateDelete($client, $input_validate);

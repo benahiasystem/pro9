@@ -1,27 +1,28 @@
 # ########## INICIO CAMBIO POSTGRESQL 17
 services:
   postgres:
-    image: supabase/postgres:17.11.0.019@sha256:eca9f664ced0c453ae499e75bb503283831c94f2eef69fc2e69bf86f70278ddc
+    image: postgres:19-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b
     platform: linux/amd64
     cpus: 2
     mem_limit: 768m
     shm_size: 256mb
-    command: ["postgres", "-D", "/etc/postgresql", "-c", "sab.test_run=${SAB_POSTGRES_RUN_ID}"]
+    command: ["postgres", "-c", "sab.test_run=${SAB_POSTGRES_RUN_ID}"]
     environment:
+      SAB_POSTGRES_RUN_ID: ${SAB_POSTGRES_RUN_ID:?Falta marcador temporal}
       POSTGRES_USER: supabase_admin
       POSTGRES_DB: postgres
-      POSTGRES_PASSWORD: ${SAB_POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+      POSTGRES_PASSWORD: ${SAB_POSTGRES_PASSWORD:?Credencial temporal obligatoria}
     volumes:
-      - ${SAB_POSTGRES_DATA}:/var/lib/postgresql/data
-      - postgres_config:/etc/postgresql-custom
+      - ${SAB_POSTGRES_DATA}:/var/lib/postgresql/19/docker
     networks: [test]
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "supabase_admin", "-d", "postgres"]
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -Xwh 127.0.0.1 -U supabase_admin -d postgres -Atqc \"SELECT current_setting('sab.test_run')\" | grep -Fxq \"$$SAB_POSTGRES_RUN_ID\""]
       interval: 2s
       timeout: 2s
       retries: 60
   php:
-    image: sab-postgres-php-test:17.11
+    image: sab19-pgtest-php:19
     build:
       context: .
       dockerfile: docker/php.Dockerfile
@@ -33,6 +34,8 @@ services:
       - /sab-backup-faults:rw,nosuid,noexec,size=1m,mode=1777
     environment:
       APP_ENV: testing
+      SAB_INITIAL_ADMIN_EMAIL: admin@example.test
+      SAB_INITIAL_ADMIN_PASSWORD: ${SAB_POSTGRES_INITIAL_PASSWORD:?Falta clave de administrador de prueba}
       LC_ALL: C
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       TENANCY_KEY: postgresql-test-only
@@ -59,7 +62,8 @@ services:
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
     volumes:
-      - ./:/var/www/sab
+      - ./:/var/www/sab:ro
+      - ./informes/evidencias/postgresql_19_implementacion/resultados:/var/www/sab/informes/evidencias/postgresql_19_implementacion/resultados
       - ${SAB_TEST_STORAGE}:/var/www/sab/storage
       - ${SAB_TEST_BOOTSTRAP_CACHE}:/var/www/sab/bootstrap/cache
     networks: [test]
@@ -86,9 +90,9 @@ services:
       interval: 2s
       timeout: 3s
       retries: 90
-volumes:
-  postgres_config:
 networks:
   test:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
 # ######### FIN CAMBIO POSTGRESQL 17

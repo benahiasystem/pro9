@@ -9,7 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && install -d /usr/share/postgresql-common/pgdg \
     && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
     && echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
-    && apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 \
+    && apt-get update && apt-get install -y --no-install-recommends postgresql-client-19 \
+    && /usr/lib/postgresql/19/bin/pg_dump --version && /usr/lib/postgresql/19/bin/pg_restore --version \
     && rm -rf /var/lib/apt/lists/*
 RUN docker-php-ext-configure gd --with-avif --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j2 pdo_pgsql pgsql pdo_sqlite bcmath intl zip gd mbstring pcntl exif sockets \
@@ -18,9 +19,12 @@ RUN docker-php-ext-configure gd --with-avif --with-freetype --with-jpeg --with-w
 COPY --from=composer:2.8@sha256:5248900ab8b5f7f880c2d62180e40960cd87f60149ec9a1abfd62ac72a02577c /usr/bin/composer /usr/local/bin/composer
 RUN useradd --create-home --uid 1000 ubuntu
 COPY docker/php-entrypoint.sh /usr/local/bin/sab-entrypoint
+RUN chmod 0755 /usr/local/bin/sab-entrypoint
 ENTRYPOINT ["sab-entrypoint"]
 WORKDIR /var/www/sab
-RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
+COPY composer.json composer.lock ./
+RUN composer install --no-interaction --prefer-dist --no-scripts --no-dev \
+    && cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
 CMD ["php-fpm"]
 
 # The PHP/JavaScript parity tests invoke Node from PHP. Keep it in the test
