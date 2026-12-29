@@ -58,8 +58,9 @@ class IncomeController extends Controller
 
     public function records(Request $request)
     {
+        $request->mergeIfMissing(['column' => 'number']);
+        $request->validate(['column' => 'required|in:number,date_of_issue', 'value' => 'nullable|string|max:80']);
         if (SabPwaWeb::requested($request)) {
-            $request->validate(['column' => 'required|in:number,date_of_issue', 'value' => 'nullable|string|max:80']);
             $records = SabPwaIncome::visible($request)->with(['income_type','income_reason'])
                 ->where($request->column, 'like', "%{$request->value}%")->latest();
             return new IncomeCollection($records->paginate(config('tenant.items_per_page')));

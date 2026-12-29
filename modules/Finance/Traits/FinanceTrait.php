@@ -284,11 +284,11 @@
         public function getDatesOfPeriod($request)
         {
 
-            $period = $request['period'];
-            $date_start = $request['date_start'];
-            $date_end = $request['date_end'];
-            $month_start = $request['month_start'];
-            $month_end = $request['month_end'];
+            $period = $request['period'] ?? 'date';
+            $date_start = $request['date_start'] ?? today()->toDateString();
+            $date_end = $request['date_end'] ?? $date_start;
+            $month_start = $request['month_start'] ?? today()->format('Y-m');
+            $month_end = $request['month_end'] ?? $month_start;
 
             $d_start = null;
             $d_end = null;

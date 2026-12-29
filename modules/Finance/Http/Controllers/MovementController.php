@@ -58,9 +58,9 @@ class MovementController extends Controller
     public function getRecords($request, $model){
 
         $data_of_period = $this->getDatesOfPeriod($request);
-        $payment_type = $request['payment_type'];
-        $destination_type = $request['destination_type'];
-        $last_cash_opening = $request['last_cash_opening'];
+        $payment_type = $request['payment_type'] ?? null;
+        $destination_type = $request['destination_type'] ?? null;
+        $last_cash_opening = $request['last_cash_opening'] ?? null;
 
         $params = (object)[
             'date_start' => $data_of_period['d_start'],

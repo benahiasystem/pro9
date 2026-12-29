@@ -75,8 +75,8 @@ class GlobalPaymentController extends Controller
     public function getRecords($request, $model)
     {
         $data_of_period = $this->getDatesOfPeriod($request);
-        $payment_type = $request['payment_type'];
-        $destination_type = $request['destination_type'];
+        $payment_type = $request['payment_type'] ?? null;
+        $destination_type = $request['destination_type'] ?? null;
         $id = 0;
         $position = strpos($destination_type ?? '', BankAccount::class.'::');
         if ($position !== false) {

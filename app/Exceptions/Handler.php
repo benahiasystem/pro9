@@ -148,6 +148,10 @@ class Handler extends ExceptionHandler
         }
 
 
+        if ($exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException && $request->expectsJson()) {
+            return response()->json(['success' => false, 'message' => 'Registro no encontrado.'], 404);
+        }
+
         if($exception instanceof NotFoundHttpException)
         {
             if ($request->expectsJson())
