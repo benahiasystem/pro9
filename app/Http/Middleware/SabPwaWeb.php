@@ -102,6 +102,16 @@ final class SabPwaWeb
         $screens = SabPwaAccess::screens($user, $permissions);
         $pages = SabPwaPages::allowed($user, $permissions);
         abort_unless($pages, 403);
+        $webRead = SabPwaPages::webRead($request, $user, $permissions);
+        $listPage = match ($action) {
+            'GET restaurant/cash/records' => 'restaurant/cash/pos',
+            'GET claims/records' => 'claims',
+            'POST configurations/webhooks/records' => 'configurations/webhooks',
+            default => null,
+        };
+        if ($webRead && $listPage && !in_array($listPage, $pages, true)) {
+            $request->attributes->set('sabPwaReadOnlyList', true);
+        }
         if (str_starts_with($uri, 'hotels/rooms') || str_starts_with($uri, 'hotels/reception')) {
             $branch = $user->establishment_id;
             abort_unless($branch, 403);
@@ -548,7 +558,7 @@ final class SabPwaWeb
             return response()->json(['success' => true, 'message' => 'Configuración offline actualizada']);
         }
         if (str_starts_with($uri, 'configurations/webhooks/')) {
-            abort_unless($user->type === 'admin' && in_array('configurations/webhooks', $pages, true), 403);
+            abort_unless($user->type === 'admin' && ($webRead || in_array('configurations/webhooks', $pages, true)), 403);
             if (in_array($action, ['POST configurations/webhooks/store', 'DELETE configurations/webhooks/destroy/{id}'], true)) {
                 return SabPwaWebhooks::draft($request, $next);
             }
@@ -621,7 +631,7 @@ final class SabPwaWeb
         $visual = $action === 'POST configurations/visual_settings'
             && in_array('configuration.configuration_visual', $permissions, true);
         abort_unless($action === 'GET purchase-settlements/record/{document}' || $preferences || $companyForm || $appColors || $visual || SabPwaPurchaseOrders::allows($request, $pages) || SabPwaIncome::allows($request, $pages) || SabPwaExpenses::allows($request, $pages) || SabPwaBankLoans::allows($request, $pages) || SabPwaRestaurant::allows($request, $pages) || SabPwaProduction::allows($request, $pages)
-            || SabPwaSaleNotes::allows($request, $pages) || SabPwaDeliveries::allows($request, $pages) || SabPwaInvoices::allows($request, $pages) || $hotelItem || $quotation || $report || $read || SabPwaPages::auxiliary($request, $pages)
+            || SabPwaSaleNotes::allows($request, $pages) || SabPwaDeliveries::allows($request, $pages) || SabPwaInvoices::allows($request, $pages) || $hotelItem || $quotation || $report || $read || $webRead || SabPwaPages::auxiliary($request, $pages)
             || in_array($parent, $pages, true) || array_intersect([...$screens, '@session'], $required), 403);
         $effective = array_diff($request->route()->middleware(), $request->route()->excludedMiddleware());
         if ($request->isMethod('GET') && $request->headers->has('X-SAB-Module')

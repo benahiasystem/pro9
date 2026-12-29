@@ -421,6 +421,10 @@ JS;
      */
     public function records(Request $request)
     {
+        if ($request->attributes->get('sabPwaReadOnlyList')) {
+            // Avoid indirect searches for fields hidden from this list.
+            $request->replace($request->only('date_from', 'date_to', 'status_claim_id', 'claim_type', 'channel', 'show_closed', 'page'));
+        }
         $query = Claim::with('statusClaim', 'identityDocumentType')
             ->orderBy('created_at', 'desc');
 

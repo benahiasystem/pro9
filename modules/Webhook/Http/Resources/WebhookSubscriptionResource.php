@@ -16,12 +16,13 @@ class WebhookSubscriptionResource extends JsonResource
      */
     public function toArray($request)
     {
+        $readOnly = $request->attributes->get('sabPwaReadOnlyList');
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'url' => $this->url,
+            'url' => $readOnly ? parse_url($this->url, PHP_URL_HOST) : $this->url,
             // en el listado solo se expone una pista del secret
-            'secret_hint' => Str::limit($this->secret, 12),
+            'secret_hint' => $this->when(!$readOnly, fn () => Str::limit($this->secret, 12)),
             'events' => $this->events,
             'event_labels' => collect($this->events)
                 ->map(fn ($event) => WebhookEvents::label($event) ?? $event)

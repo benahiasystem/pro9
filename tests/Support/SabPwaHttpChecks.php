@@ -627,10 +627,14 @@ final class SabPwaHttpChecks
         $advanceGrant = ['user_id' => $userId, 'module_level_id' => $advanceLevel];
         $hadAdvance = $db->table('module_level_user')->where($advanceGrant)->exists();
         $db->table('module_level_user')->where($advanceGrant)->delete();
+        $send('/configurations/webhooks/records', 403, []);
         $send('/company_accounts/record', 403);
         $send('/company_accounts', 403, []);
         $send('/inventories/configuration', 403, []);
         $db->table('module_level_user')->insert($advanceGrant);
+        $send('/configurations/webhooks/records', 200, []);
+        $send('/configurations/webhooks/store', 403, []);
+        $send('/configurations/webhooks/destroy/1', 403, [], 'piloto', 'DELETE');
         $codes = $send('/company_accounts/record', 200)['data'];
         $changedCodes = array_replace($codes, ['total_pen' => '008765', 'unaffected' => 123]);
         $send('/company_accounts', 403, ['id' => 999999] + $codes);
@@ -957,6 +961,8 @@ final class SabPwaHttpChecks
         $actor = $db->table('users')->where('id', $userId);
         $originalType = $actor->value('type');
         $actor->update(['type' => 'seller']);
+        $send('/configurations/webhooks', 403);
+        $send('/claims', 403);
         $send($loginSettings, 403, $loginOptions);
         $send('/login-page/upload-bg-image', 403, []);
         $send('/companies', 403, $companyForm);

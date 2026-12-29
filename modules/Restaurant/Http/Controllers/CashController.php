@@ -60,6 +60,10 @@ class CashController extends Controller
                         ->orderBy('time_closed', 'DESC');
 
 
+        if ($request->attributes->get('sabPwaReadOnlyList')) {
+            $records->whereHas('user', fn ($query) => $query->where('establishment_id', $request->user('web')->establishment_id));
+        }
+
         return new CashCollection($records->paginate(config('tenant.items_per_page')));
     }
 

@@ -387,6 +387,43 @@ final class SabPwaPages
         return false;
     }
 
+    /**
+     * Some Web screens use a different gate from the module shown in the menu.
+     * Match only their initial reads. Adding them to allowed() would also grant
+     * writes, access by record ID and unrelated routes under the same prefix.
+     */
+    public static function webRead(Request $request, User $user, array $permissions): bool
+    {
+        if (!$user->isAdmin() || !$permissions) {
+            return false;
+        }
+
+        // Web checks these two level assignments directly (RedirectModuleLevel).
+        // They remain distinct from a module grant, even on legacy profiles.
+        return match ($request->method().' '.$request->path()) {
+            'GET bank_loan', 'GET bank_loan/create', 'GET bank_loan/columns',
+            'GET bank_loan/records', 'GET bank_loan/tables' => in_array('purchases', $permissions, true)
+                && in_array('finance', $permissions, true) && $user->establishment_id,
+            'GET contingencies', 'GET contingencies/create', 'GET contingencies/columns',
+            'GET contingencies/records' => in_array('documents', $permissions, true)
+                && $user->searchLevel('document_contingengy'),
+            'GET voided', 'GET voided/columns', 'GET voided/records' => in_array('documents', $permissions, true)
+                && $user->searchLevel('summary_voided'),
+            'GET configurations/webhooks', 'GET configurations/webhooks/events',
+            'POST configurations/webhooks/records' => in_array('configuration.configuration_advance', $permissions, true),
+            'GET claims', 'GET claims/tables', 'GET claims/records', 'GET claims/metrics'
+                => in_array('establishments.users', $permissions, true)
+                    && in_array('configuration.configuration_advance', $permissions, true),
+            'GET digemid', 'GET item-production', 'GET item-sets/columns', 'GET item-sets/records', 'GET item-sets/tables'
+                => in_array('items.items', $permissions, true),
+            'GET order-forms/create', 'POST order-forms/tables' => in_array('guia.dispatches', $permissions, true),
+            'GET restaurant/cash/pos', 'GET restaurant/cash/columns', 'GET restaurant/cash/records'
+                => in_array('finance.cash', $permissions, true) && $user->establishment_id,
+            'GET lista', 'GET live-app' => true,
+            default => false,
+        };
+    }
+
     public static function canRead(Request $request, array $pages): bool
     {
         $path = $request->path();
