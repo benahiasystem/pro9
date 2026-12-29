@@ -65,6 +65,13 @@ class Handler extends ExceptionHandler
     */
     public function render($request, Throwable $exception)
     {
+        if ($request->is('api/*') && $exception instanceof \Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Demasiadas solicitudes. Inténtalo de nuevo en unos segundos.',
+            ], 429, $exception->getHeaders());
+        }
+
         if ($request->is('sab-ui/*') || \App\Http\Middleware\SabPwaWeb::requested($request)) {
             if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
                 if ($exception instanceof ValidationException) {
