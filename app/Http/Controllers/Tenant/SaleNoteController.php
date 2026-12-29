@@ -178,6 +178,9 @@ class SaleNoteController extends Controller
      * @return \Illuminate\Database\Eloquent\Builder
      */
     private function getRecords($request){
+        if (!$request->filled('column')) {
+            $request->merge(['column' => 'date_of_issue']);
+        }
         $records = SaleNote::whereTypeUser();
         // Solo devuelve matriculas
         if($request != null && $request->has('onlySuscription') && (bool)$request->onlySuscription == true){

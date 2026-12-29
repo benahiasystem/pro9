@@ -69,9 +69,9 @@ class ReportCommercialAnalysisController extends Controller
 
     private function data($request, $model)
     {
-        $number = $request['number'];
-        $person_type_id = $request['person_type_id'];
-        $category_id = $request['category_id'];
+        $number = $request['number'] ?? '';
+        $person_type_id = $request['person_type_id'] ?? 'all';
+        $category_id = $request['category_id'] ?? null;
 
         $data = $model::whereType('customers')
             ->where('number', 'like', '%' . $number . '%');

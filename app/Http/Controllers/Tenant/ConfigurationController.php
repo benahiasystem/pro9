@@ -166,9 +166,9 @@ class ConfigurationController extends Controller
 
     public function addSeeder()
     {
-        // Both original template screens call this GET automatically on mount.
-        // The installed app only reloads the tenant's configured formats.
-        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+        // Ambos formularios consultan los formatos al abrir. Los catálogos locales
+        // se instalan durante la preparación, sin permisos DDL en la sesión web.
+        if (config('tenancy.db.preallocated') || \App\Http\Middleware\SabPwaWeb::requested(request())) {
             return [
                 'success' => true,
                 'message' => 'Formatos configurados disponibles: '.FormatTemplate::count(),
