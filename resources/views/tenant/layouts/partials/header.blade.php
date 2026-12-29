@@ -13,10 +13,6 @@
             </div>
         @endif
 
-        <!-- @if(config('configuration.multi_user_enabled'))
-            <tenant-multi-users-change-client></tenant-multi-users-change-client>
-        @endif -->
-
         <div class="logo-container-mobile">
             <a href="{{route('tenant.dashboard.index')}}" class="logo pt-2 pt-md-0">
                 @if($vc_company->logo)
@@ -196,7 +192,9 @@
                 $headerVisual = optional(App\Models\Tenant\Configuration::first())->visual;
 
                 $headerMultiUserCount = 0;
-                if (config('configuration.multi_user_enabled')) {
+                $headerMultiUserEnabled = config('configuration.multi_user_enabled')
+                    && !\App\Http\Middleware\SabPwaWeb::requested(request());
+                if ($headerMultiUserEnabled) {
                     try {
                         $headerWebsite = app(\App\Tenancy\Environment::class)->tenant();
                         $headerCurrentClient = \App\Models\System\Client::currentClientByWebsite($headerWebsite)->first();
@@ -219,7 +217,7 @@
                         $headerMultiUserCount = 0;
                     }
                 }
-                $headerShowMultiUser = $headerMultiUserCount > 1 && config('configuration.multi_user_enabled');
+                $headerShowMultiUser = $headerMultiUserCount > 1;
                 $headerDefaultSidebarVisibility = (count($establishments) > 1) || $headerShowMultiUser;
 
                 if (is_object($headerVisual) && property_exists($headerVisual, 'branch_selector_in_sidebar')) {
@@ -230,8 +228,7 @@
                     $branchSelectorInSidebar = $headerDefaultSidebarVisibility;
                 }
 
-                $headerMultiUserPresent = config('configuration.multi_user_enabled') && $headerShowMultiUser;
-                $headerMultiUserVisible = $headerMultiUserPresent && !$branchSelectorInSidebar;
+                $headerMultiUserVisible = $headerShowMultiUser && !$branchSelectorInSidebar;
                 $headerBranchVisible = (auth()->user()->type == 'admin') && !$branchSelectorInSidebar;
                 $headerSectionVisible = $headerMultiUserVisible || $headerBranchVisible;
             @endphp
@@ -239,7 +236,7 @@
             <li id="multi-user-content-divider" class="divider my-2" @if(!$headerSectionVisible) style="display: none;" @endif></li>
 
             <li id="multi-user-content-li" class="multi-user-content px-4 pb-1" data-branch-in-sidebar="{{ $branchSelectorInSidebar ? '1' : '0' }}" @if(!$headerSectionVisible) style="display: none;" @endif>
-                @if(config('configuration.multi_user_enabled'))
+                @if($headerMultiUserEnabled)
                     <div id="header-multi-user-selector-container" style="display: {{ $branchSelectorInSidebar ? 'none' : 'block' }};">
                         <tenant-multi-users-change-client></tenant-multi-users-change-client>
                     </div>

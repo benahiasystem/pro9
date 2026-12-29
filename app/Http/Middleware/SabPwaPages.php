@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Tenant\Item;
 use App\Models\Tenant\User;
 use Illuminate\Http\Request;
 
@@ -394,6 +395,10 @@ final class SabPwaPages
         }
         // Do not grant cross-record access merely because a list is visible.
         if ($request->user('web')->type === 'admin') {
+            if (preg_match('~^items/(?:record|show-item-detail)/([1-9][0-9]{0,17})$~D', $path, $match)) {
+                $unit = Item::withoutEagerLoads()->whereKey($match[1])->value('unit_type_id');
+                return $unit !== null && in_array($unit === Item::SERVICE_UNIT_TYPE ? 'services' : 'items', $pages, true);
+            }
             $parent = match (true) {
                 (bool) preg_match('~^(?:companies/[1-9][0-9]*/rif-document|fiscal-profiles/company/[1-9][0-9]*)$~D', $path)
                     && (int) $request->route('id') === (int) \App\Models\Tenant\Company::query()->value('id') => 'companies/create',
@@ -408,9 +413,6 @@ final class SabPwaPages
                 (bool) preg_match('~^documents/note/[1-9][0-9]{0,17}$~D', $path)
                     && \App\Models\Tenant\Document::withoutEagerLoads()->whereTypeUser()->where('establishment_id', $request->user('web')->establishment_id)
                         ->where('document_type_id', '01')->whereKey(basename($path))->exists() => 'documents/create',
-                (bool) preg_match('~^items/record/[1-9][0-9]*$~D', $path)
-                    && \App\Models\Tenant\Item::whereKey(basename($path))->whereIsNotService()->exists() => 'items',
-                (bool) preg_match('~^items/show-item-detail/[1-9][0-9]*$~D', $path) => 'items',
                 (bool) preg_match('~^full_suscription/plans/[1-9][0-9]*$~D', $path) => 'full_suscription/plans',
                 (bool) preg_match('~^hotels/reception/[1-9][0-9]*/rent(?:/products|/checkout)?$~D', $path) => 'hotels/reception',
                 (bool) preg_match('~^order-forms/dispatch-create/[1-9][0-9]*$~D', $path)

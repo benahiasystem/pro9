@@ -17,7 +17,7 @@ $showInSidebar = null; // will be resolved after multi-user calculation
 $establishments = App\Models\Tenant\Establishment::select('id', 'description')->get();
 
 $multiUserCount = 0;
-if(config('configuration.multi_user_enabled')) {
+if (config('configuration.multi_user_enabled') && !\App\Http\Middleware\SabPwaWeb::requested(request())) {
     try {
         $website = app(\App\Tenancy\Environment::class)->tenant();
         $currentClient = \App\Models\System\Client::currentClientByWebsite($website)->first();
@@ -44,7 +44,7 @@ if(config('configuration.multi_user_enabled')) {
         $multiUserCount = 0;
     }
 }
-$showMultiUser = $multiUserCount > 1 && config('configuration.multi_user_enabled');
+$showMultiUser = $multiUserCount > 1;
 
 // Si hay múltiples sucursales o multiempresa disponible,
 // el selector debe permanecer visible en sidebar para evitar perder acceso.

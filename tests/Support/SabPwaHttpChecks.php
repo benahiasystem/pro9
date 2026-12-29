@@ -93,7 +93,7 @@ final class SabPwaHttpChecks
             }
             $web = str_starts_with($path, '/');
             $target = $web ? $path : '/sab-ui/'.$path;
-            $view = $web && !str_starts_with($path, '/dashboard/') && !str_starts_with($path, '/consigneds/search_by_customer/')
+            $view = $web && !str_starts_with($path, '/items/record/') && !str_starts_with($path, '/dashboard/') && !str_starts_with($path, '/consigneds/search_by_customer/')
                 && !str_starts_with($path, '/claims/') && !str_starts_with($path, '/claimChannels/')
                 && !str_starts_with($path, '/statusClaim/') && !in_array($path, ['/users/records', '/establishments/records'], true)
                 && !str_starts_with($path, '/transfers/') && !str_starts_with($path, '/devolutions/search-items')
@@ -167,6 +167,10 @@ final class SabPwaHttpChecks
         Assert::assertSame('/dashboard', $login['start']);
         $dashboard = $send('/dashboard', 200);
         Assert::assertNotEmpty($dashboard);
+        Assert::assertStringNotContainsString('<tenant-multi-users-change-client', $dashboard);
+        $send('/multi-users/records', 403);
+        $send('/sale-notes/columns2', 200);
+        $send('/certificates-qztray/digital', 403);
         Assert::assertDoesNotMatchRegularExpression("/openBenahiaPosApp\\('[^']+'\\)/", $dashboard);
         $config = $send('/configurations/record', 200)['data'];
         Assert::assertArrayHasKey('company', $config);
@@ -1120,6 +1124,9 @@ final class SabPwaHttpChecks
         $services = $send('servicios', 200, ['q' => 'MOCK-SERV-VES-001'])['rows'];
         Assert::assertCount(1, $services);
         Assert::assertSame('MOCK-SERV-VES-001', $services[0]['code']);
+        foreach ([$services[0]['id'], $rows[0]['id']] as $itemId) {
+            Assert::assertSame($itemId, $send("/items/record/$itemId", 200)['data']['id']);
+        }
         $send('productos', 422, ['page' => 0]);
         $item = $db->table('items')->where('id', $rows[0]['id']);
         foreach (['active' => false, 'hidden_search' => true, 'is_set' => true] as $field => $value) {
@@ -1133,6 +1140,9 @@ final class SabPwaHttpChecks
         $send('productos', 403);
         $send('/items', 403);
         $send('/items/records?type=PRODUCTS', 403);
+        $send('/items/record/'.$rows[0]['id'], 403);
+        $send('/items/show-item-detail/'.$rows[0]['id'], 403);
+        $send('/items/record/'.$services[0]['id'], 200);
         $send('/users', 403);
         $send('logout', 204, []);
         $csrf = $send('contexto', 200)['csrf'];
