@@ -54,6 +54,8 @@ class ReportUserCommissionController extends Controller
 
     public function getRecords($request, $model){
 
+        $request += ['document_type_id' => null, 'establishment_id' => null, 'date_start' => null,
+            'date_end' => null, 'month_start' => null, 'month_end' => null];
         $document_type_id = $request['document_type_id'];
         $establishment_id = $request['establishment_id'];
         $period = $request['period'];

@@ -74,7 +74,9 @@ class ReportPurchaseItemController extends Controller
      */
     public function records(Request $request)
     {
-        $records = $this->getRecords($request->all(), PurchaseItem::class);
+        // Apply document filters to the parent purchase, just like the PDF and spreadsheet.
+        $purchases = $this->getRecords($request->all(), Purchase::class)->reorder()->select('purchases.id');
+        $records = PurchaseItem::whereIn('purchase_id', $purchases)->orderByDesc('id');
 
         return new PurchaseItemCollection($records->paginate(config('tenant.items_per_page')));
     }

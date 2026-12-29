@@ -59,7 +59,13 @@ class ReportOrderNoteConsolidatedController extends Controller
      */
     public function getRecordsOrderNotes($request,  $model){
 
-        // dd($request);
+        $request += ['date_range_type_id' => 'date_of_issue', 'order_state_type_id' => null,
+            'person_id' => null, 'seller_id' => null, 'date_start' => null, 'date_end' => null];
+        if (!in_array($request['date_range_type_id'], array_column($this->getDateRangeTypes(), 'id'), true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'date_range_type_id' => 'Seleccione un campo de fecha permitido.',
+            ]);
+        }
 
         $records = $this->dataOrderNotes($request, $model)->orderBy('order_note_items.id');
 

@@ -75,6 +75,8 @@ class ExpenseController extends Controller
 
     public function getRecords($request, $model){
 
+        $request += ['period' => 'date', 'date_start' => today()->toDateString(), 'date_end' => null,
+            'month_start' => today()->format('Y-m'), 'month_end' => today()->format('Y-m')];
         $period = $request['period'];
         $date_start = $request['date_start'];
         $date_end = $request['date_end'];

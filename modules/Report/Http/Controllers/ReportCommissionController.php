@@ -56,6 +56,9 @@
         public function getRecords($request, $model)
         {
 
+            validator($request, ['user_type' => 'nullable|in:user_id,seller_id'])->validate();
+            $request += ['establishment_id' => null, 'period' => null, 'date_start' => null, 'date_end' => null,
+                'month_start' => null, 'month_end' => null, 'user_type' => 'user_id'];
             $establishment_id = $request['establishment_id'];
             $period = $request['period'];
             $date_start = $request['date_start'];
