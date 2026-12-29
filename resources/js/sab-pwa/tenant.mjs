@@ -101,6 +101,7 @@ export function reportDownload(path, type) {
     if (/^\/downloads\/document\/pdf\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\/a[45])?$/i.test(path)) {
         return 'Factura.pdf'
     }
+    if (path === '/accounting_ledger/excel' || path === '/accounting_ledger/excel/') return 'Libro_Mayor.xlsx'
     if (path === '/account/download') {
         if (type === 'siscont') return 'Reporte_Siscont_Ventas.txt'
         if (['concar','concar_simple','siscont_excel','foxcont','contasis','adsoft','sumerius','ejb_excel'].includes(type)) {

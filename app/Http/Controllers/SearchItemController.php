@@ -764,7 +764,7 @@
         public static function pwaOrderItems(?Request $request = null)
         {
             $warehouse = Warehouse::where('establishment_id', auth()->user()->establishment_id)->firstOrFail();
-            $products = Item::whereIsActive()->whereNotIsSet()
+            $products = Item::whereIsActive()->whereNotHiddenSearch()->whereNotIsSet()
                 ->where(fn ($query) => $query->where('unit_type_id', Item::SERVICE_UNIT_TYPE)
                     ->orWhereHas('warehouses', fn ($rows) => $rows->where('warehouse_id', $warehouse->id)))
                 ->with(['warehouses' => fn ($rows) => $rows->where('warehouse_id', $warehouse->id),

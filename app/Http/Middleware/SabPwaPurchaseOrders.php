@@ -29,7 +29,7 @@ final class SabPwaPurchaseOrders
     public static function catalog(Request $request, bool $search = false)
     {
         $warehouse = Warehouse::where('establishment_id', $request->user('web')->establishment_id)->firstOrFail();
-        $products = self::products($warehouse->id)->with([
+        $products = self::products($warehouse->id)->whereNotHiddenSearch()->with([
             'warehouses'=>fn ($rows) => $rows->where('warehouse_id', $warehouse->id),
             'item_unit_types.prices', 'purchase_affectation_igv_type'
         ]);

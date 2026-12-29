@@ -163,6 +163,9 @@ test('El hotel conserva el método y el identificador de la vista original', () 
 
 test('Las descargas conservan el formato y solo aceptan informes autorizados', () => {
     assert.equal(reportDownload('/account/summary-report/format/download'), 'Reporte_Resumido_Ventas.xlsx')
+    assert.equal(reportDownload('/accounting_ledger/excel/'), 'Libro_Mayor.xlsx')
+    assert.equal(reportDownload('/accounting_ledger/excel'), 'Libro_Mayor.xlsx')
+    assert.equal(reportDownload('/accounting_ledger/excel/1'), null)
     assert.equal(reportDownload('/account/summary-report/format/download/1'), null)
     assert.equal(reportDownload('/account/download','concar'), 'Reporte_Concar_Ventas.xlsx')
     assert.equal(reportDownload('/account/download','siscont'), 'Reporte_Siscont_Ventas.txt')

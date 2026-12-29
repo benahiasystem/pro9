@@ -2,7 +2,6 @@
 
     namespace Modules\Account\Models;
 
-    use App\Models\Tenant\Item;
     use App\Models\Tenant\ModelTenant;
     use Carbon\Carbon;
     use App\Tenancy\Traits\UsesTenantConnection;
@@ -72,14 +71,25 @@
          */
         public static function saveData(Carbon $month): array
         {
+            $db = (new self())->getConnection();
+            return $db->transaction(function () use ($db, $month) {
+                if ($db->getDriverName() === 'pgsql') {
+                    $db->selectOne('SELECT pg_advisory_xact_lock(hashtext(?))', ['accounting_ledger:'.$month->format('Y-m')]);
+                }
+                return self::saveMonth($month);
+            });
+        }
+
+        private static function saveMonth(Carbon $month): array
+        {
 
             $request = new Request();
 
 
             $cMon = $month->format('Y-m');
             $request->merge([
-                'date_end' => $month->lastOfMonth(),
-                'date_start' => $month->firstOfMonth(),
+                'date_end' => $month->copy()->lastOfMonth(),
+                'date_start' => $month->copy()->firstOfMonth(),
                 'month_end' => $cMon,
                 'month_start' => $cMon,
                 'period' => 'month',
@@ -87,28 +97,16 @@
             $requestArray = $request->all();
             $requestArray['stablishmentKardexAll'] = 1;
             $kardex = new ReportValuedKardexController();
-            $totalSaleKardex = 0;
-            $totalPurchasesKardex = 0;
-            $finalTotalKardex = 0;
-            $kardex
-                ->getRecords($requestArray)
-                ->get()
-                ->transform(function (Item $row) use (
-                    $totalSaleKardex,
-                    $totalPurchasesKardex,
-                    $finalTotalKardex
-                ) {
-                    $data = $row->getReportValuedKardexCollection();
-                    $data['total_sales'] = $data['total_sales'] ?? 0;
-                    $totalSaleKardex += abs((float)$data['total_sales']);
-
-                    $data['item_cost'] = $data['item_cost'] ?? 0;
-                    $totalPurchasesKardex += abs((float)$data['item_cost']);
-
-                    $data['valued_unit'] = $data['valued_unit'] ?? 0;
-                    $finalTotalKardex += abs((float)$data['valued_unit']);
-                    return $data;
-                });
+            $totalSaleKardex = $totalPurchasesKardex = $finalTotalKardex = \Brick\Math\BigDecimal::zero();
+            foreach ($kardex->getRecords($requestArray)->get() as $row) {
+                $data = $row->getReportValuedKardexCollection();
+                $totalSaleKardex = $totalSaleKardex->plus(\Brick\Math\BigDecimal::of($data['total_sales'] ?? 0)->abs());
+                $totalPurchasesKardex = $totalPurchasesKardex->plus(\Brick\Math\BigDecimal::of($data['item_cost'] ?? 0)->abs());
+                $finalTotalKardex = $finalTotalKardex->plus(\Brick\Math\BigDecimal::of($data['valued_unit'] ?? 0)->abs());
+            }
+            $totalSaleKardex = (string) $totalSaleKardex;
+            $totalPurchasesKardex = (string) $totalPurchasesKardex;
+            $finalTotalKardex = (string) $finalTotalKardex;
 
             $record = [];
             $items = [];
@@ -252,6 +250,9 @@
                 ])->first();
                 if ($find == null) {
                     $find = new AccountingLedger($acount);
+                } elseif ($cMon === now()->format('Y-m')) {
+                    // Las operaciones del mes actual pueden cambiar entre exportaciones.
+                    $find->fill($acount);
                 }
                 $find->push();
                 $records [] = $find->toArray();
@@ -278,7 +279,7 @@
             $month = $model->month;
             $year = $model->year;
 
-            $date = Carbon::createFromFormat('Y-m', "$year-$month")->addMonth(-1);
+            $date = Carbon::create($year, $month, 1)->subMonth();
             $account = self::where([
                 'code_account' => $model->code_account,
                 'month' => $date->format('m'),

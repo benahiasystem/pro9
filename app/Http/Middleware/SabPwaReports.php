@@ -10,6 +10,16 @@ final class SabPwaReports
     public static function prepare(Request $request, array $pages): bool
     {
         $uri = $request->route()->uri();
+        if ($request->isMethod('GET') && $uri === 'accounting_ledger/excel') {
+            // El mayor consolida toda la empresa. Evitar exponer otros locales.
+            $user = $request->user('web');
+            abort_unless(in_array('accounting_ledger', $pages, true) && $user->type === 'admin'
+                && $user->establishment_id && \App\Models\Tenant\Establishment::query()->count() === 1
+                && \App\Models\Tenant\Establishment::whereKey($user->establishment_id)->exists(), 403);
+            $request->validate(['month_end' => 'required|date_format:Y-m']);
+            $request->replace($request->only('month_end'));
+            return true;
+        }
         $reload = $request->isMethod('POST') && $request->path() === 'documentary-procedure/file/reload';
         $stats = $request->isMethod('POST') && $uri === 'documentary-procedure/stadistic';
         if ($reload || $stats || ($request->isMethod('GET') && in_array($uri, [
