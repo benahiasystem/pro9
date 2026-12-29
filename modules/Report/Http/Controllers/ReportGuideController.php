@@ -137,12 +137,12 @@
          * @return \App\Models\Tenant\DispatchItem
          */
         public function getRecordsDispachesItem($request = []) {
-            $document_type_id = $request['document_type_id'];
+            $document_type_id = $request['document_type_id'] ?? null;
             $period = $request['period'];
-            $date_start = $request['date_start'];
-            $date_end = $request['date_end'];
-            $month_start = $request['month_start'];
-            $month_end = $request['month_end'];
+            $date_start = $request['date_start'] ?? null;
+            $date_end = $request['date_end'] ?? null;
+            $month_start = $request['month_start'] ?? null;
+            $month_end = $request['month_end'] ?? null;
             $item_id = isset($request['item_id']) ? (int)$request['item_id'] : 0;
             $web_platform_id = isset($request['web_platform_id']) ? (int)$request['web_platform_id'] : 0;
             $user_id = isset($request['user_id']) ? (int)$request['user_id'] : 0;
@@ -153,12 +153,6 @@
             $d_start = null;
             $d_end = null;
 
-            /** @todo: Eliminar periodo, fechas y cambiar por
-
-            $date_start = $request['date_start'];
-            $date_end = $request['date_end'];
-            \App\CoreFacturalo\Helpers\Functions\FunctionsHelper\FunctionsHelper::setDateInPeriod($request, $date_start, $date_end);
-             */
             switch ($period) {
                 case 'month':
                     $d_start = Carbon::parse($month_start.'-01')->format('Y-m-d');

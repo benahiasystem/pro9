@@ -64,7 +64,7 @@ class ReportQuotationController extends Controller
         $company = Company::first();
         $establishment = ($request->establishment_id) ? Establishment::findOrFail($request->establishment_id) : auth()->user()->establishment;
         $records = $this->getRecords($request->all(), Quotation::class)->get();
-        $filters = $request->all();
+        $filters = $request->all() + ['seller_id' => null, 'person_id' => null, 'user_type' => 'CREADOR'];
 
         $pdf = PDF::loadView('report::quotations.report_pdf', compact("records", "company", "establishment", "filters"))->setPaper('a4', 'landscape');
 
@@ -83,7 +83,7 @@ class ReportQuotationController extends Controller
         $establishment = ($request->establishment_id) ? Establishment::findOrFail($request->establishment_id) : auth()->user()->establishment;
 
         $records = $this->getRecords($request->all(), Quotation::class)->get();
-        $filters = $request->all();
+        $filters = $request->all() + ['seller_id' => null, 'person_id' => null, 'user_type' => 'CREADOR'];
 
         return (new QuotationExport)
                 ->records($records)

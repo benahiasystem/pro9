@@ -37,7 +37,6 @@ use App\Traits\JobReportTrait;
 use App\Tenancy\Models\Hostname;
 use Illuminate\Bus\Batch;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
 use Modules\Inventory\Http\Resources\ReportTemporaryKardexCollection;
@@ -134,59 +133,11 @@ class ReportKardexController extends Controller
 
     public function records(Request $request)
     {
-        if ($request->attributes->has('sabReportBranch')) {
-            return \App\Support\Exact\ReadSnapshot::run((new InventoryKardex)->getConnection(),
-                fn () => $this->sessionRecords($request));
-        }
-        $records = $this->getDataRecords($request);
-        $balance = 0;
-        if($request->date_start){
-            $balanceRequest = $request->duplicate();
-            $dateStartInitial = Carbon::parse($request->date_start)->subDay()->format('Y-m-d');
-            $balanceRequest->merge([
-                'date_end' => $dateStartInitial,
-                'date_start' => null,
-            ]);
-            $dataBalance = $this->getDataRecords($balanceRequest);
-            $balance = $this->getFirstBalanceKardex($dataBalance);
-        }
-
-        TemporaryKardexRecord::truncate();
-
-        $callback = function(Collection $documents) use (&$balance, $request) {
-            $rows = [];
-            // $now = now();
-            // $columns = (new TemporaryKardexRecord())->getFillable();
-            // $columns[] = 'created_at';
-            // $columns[] = 'updated_at';
-
-            foreach($documents as $row){
-                $rowKardex = $row->getKardexReportCollection($balance, $request->warehouse_id);
-                $rowKardex["inventory_kardex_id"] = ($rowKardex["id"])??0;
-                unset($rowKardex["id"]);
-                // $rowKardex['created_at'] = $now;
-                // $rowKardex['updated_at'] = $now;
-
-                // $rows[] = collect($columns)
-                //     ->mapWithKeys(function ($column) use ($rowKardex) {
-                //         return [$column => $rowKardex[$column] ?? null];
-                //     })
-                //     ->all();
-
-                $rows[] = $rowKardex;
-            }
-
-            TemporaryKardexRecord::insert($rows);
-        } ;
-
-
-        $records->chunk(500, $callback);
-
-        return new ReportTemporaryKardexCollection(TemporaryKardexRecord::paginate(config('tenant.items_per_page')));
+        return \App\Support\Exact\ReadSnapshot::run((new InventoryKardex)->getConnection(),
+            fn () => $this->sessionRecords($request));
     }
 
     // Accumulate preceding movements in order, keeping only the requested page.
-    // The shared temporary table belongs to the legacy web report.
     private function sessionRecords(Request $request)
     {
         $balance = 0;
@@ -211,7 +162,7 @@ class ReportKardexController extends Controller
                 if (count($rows) === $size) break;
             }
         }
-        // Apply the same column types as the web report without writing the shared rows.
+        // Preserve database column types without writing shared report rows.
         $connection = (new TemporaryKardexRecord)->getConnection();
         if ($rows && $connection->getDriverName() === 'pgsql') {
             $rows = $connection->select(

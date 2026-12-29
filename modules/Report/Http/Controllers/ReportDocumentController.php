@@ -116,7 +116,7 @@ class ReportDocumentController extends Controller
         $records = $this->getRecords($request->all(), $classType);
         $records= $records->get();
 
-        $filters = $request->all();
+        $filters = $request->all() + ['seller_id' => null, 'person_id' => null, 'user_type' => 'CREADOR'];
 
         $pdf = PDF::loadView('report::documents.report_pdf_standard', compact("records", "company", "establishment", "filters"))
             ->setPaper('a4', 'landscape');
@@ -146,7 +146,7 @@ class ReportDocumentController extends Controller
         $records = $this->getRecords($request->all(), $classType);
         $records= $records->get();
 
-        $filters = $request->all();
+        $filters = $request->all() + ['seller_id' => null, 'person_id' => null, 'user_type' => 'CREADOR'];
 
         $pdf = PDF::loadView('report::documents.report_pdf_simple', compact("records", "company", "establishment", "filters"))
             ->setPaper('a4', 'landscape');
@@ -176,7 +176,7 @@ class ReportDocumentController extends Controller
         $classType = $documentType->getCurrentRelatiomClass();
         $records = $this->getRecords($request->all(), $classType);
         $records= $records->get();
-        $filters = $request->all();
+        $filters = $request->all() + ['seller_id' => null, 'person_id' => null, 'user_type' => 'CREADOR'];
 
         //get categories
         $categories = [];
@@ -218,7 +218,7 @@ class ReportDocumentController extends Controller
         $user = $this->getCurrentUser();
         $tray = $this->createDownloadTray($user->id, 'REPORT', $request->input('format'), 'Reporte Documentos - Ventas');
 
-        $filters = $request->all();
+        $filters = $request->all() + ['seller_id' => null, 'person_id' => null, 'user_type' => 'CREADOR'];
         $this->setFiltersForJobReport($filters, $user, $request);
 
         ProcessDocumentReport::dispatch($tray->id, $website->id, $filters, $columns);

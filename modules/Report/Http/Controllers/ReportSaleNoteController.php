@@ -80,7 +80,7 @@ class ReportSaleNoteController extends Controller
         $company = Company::first();
         $establishment = ($request->establishment_id) ? Establishment::findOrFail($request->establishment_id) : auth()->user()->establishment;
         $records = $this->getRecords($request->all(), SaleNote::class)->orderByDesc('id')->get();
-        $filters = $request->all();
+        $filters = $request->all() + ['seller_id' => null, 'person_id' => null, 'user_type' => 'CREADOR'];
         $pdf = PDF::loadView('report::sale_notes.report_pdf', compact("records", "company", "establishment", "filters"))->setPaper('a4', 'landscape');
         $filename = 'Reporte_Nota_Ventas_'.date('YmdHis');
         return $pdf->download($filename.'.pdf');
@@ -99,7 +99,7 @@ class ReportSaleNoteController extends Controller
         $establishment = ($request->establishment_id) ? Establishment::findOrFail($request->establishment_id) : auth()->user()->establishment;
 
         $records = $this->getRecords($request->all(), SaleNote::class)->orderByDesc('id')->get();
-        $filters = $request->all();
+        $filters = $request->all() + ['seller_id' => null, 'person_id' => null, 'user_type' => 'CREADOR'];
         $SaleNoteExport = new SaleNoteExport();
 
         $SaleNoteExport

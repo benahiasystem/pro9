@@ -86,7 +86,20 @@ class OrderController extends Controller
 
     public function records(Request $request)
     {
-        $records = Order::where('apply_restaurant', 1)->where($request->column, 'like', "%{$request->value}%")->latest();
+        $request->validate([
+            'column' => ['nullable', \Illuminate\Validation\Rule::in(array_keys($this->columns()))],
+            'value' => 'nullable|string|max:255',
+        ]);
+        $records = Order::where('apply_restaurant', 1);
+        if ($request->filled('value')) {
+            $column = $request->input('column') ?: 'id';
+            if ($column === 'id') {
+                $records->whereRaw('CAST(id AS TEXT) LIKE ?', ['%'.$request->input('value').'%']);
+            } else {
+                $records->where($column, 'like', '%'.$request->input('value').'%');
+            }
+        }
+        $records->latest();
 
         return new OrderCollection($records->paginate(config('tenant.items_per_page')));
     }

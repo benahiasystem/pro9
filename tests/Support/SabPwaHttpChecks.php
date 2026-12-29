@@ -126,6 +126,10 @@ final class SabPwaHttpChecks
                     $cookie = $match[1];
                 }
             }
+            if ($status === 200 && preg_match('~^/reports/(sales|quotations|sale-notes)/(excel|pdf)\?~', $path, $report)) {
+                Assert::assertStringStartsWith($report[2] === 'excel' ? 'PK' : '%PDF-', $data);
+                return [];
+            }
             if ($status === 200 && str_contains($path, '/download?') && str_starts_with($path, '/account/')) {
                 Assert::assertStringContainsString('content-disposition: attachment', strtolower(implode(' ', $http_response_header)));
                 Assert::assertStringStartsWith('PK', $data);
@@ -253,6 +257,10 @@ final class SabPwaHttpChecks
             $send("$prefix/excel?$query&establishment_id=999999", 403);
             $send("$prefix/pdf?$query&session_user_id=2", 403);
             $send("$prefix/records?period=month&month_start=not-a-month", 422);
+        }
+        foreach (['sales', 'quotations', 'sale-notes'] as $report) {
+            $send("/reports/$report/excel?$query", 200);
+            $send("/reports/$report/pdf?$query", 200);
         }
         $send("/reports/sales/pdf-simple?$query&session_user_id=2", 403);
         foreach (['customers', 'suppliers'] as $type) {
