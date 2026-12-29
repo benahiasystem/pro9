@@ -7467,7 +7467,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame(['0.90','0.90','0.90'],$resource->pluck('total')->all());
         self::assertSame('VES',$resource->first()['currency_type_id']);
         self::assertSame(['n'=>'9','d'=>'10'],$resource->first()['calculation_snapshot']['values']['total_sale']);
-        $request=\Illuminate\Http\Request::create('/','GET',['order_state_type_id'=>'all','date_range_type_id'=>'date_of_issue',
+        $request=\Illuminate\Http\Request::create('/','GET',['order_state_type_id'=>'all_states','date_range_type_id'=>'date_of_issue',
             'date_start'=>'2026-09-10','date_end'=>'2026-09-10','person_id'=>null,'seller_id'=>$input['user_id']]);
         config(['tenant.items_per_page'=>2]);
         $page=(new \Modules\Report\Http\Controllers\ReportOrderNoteConsolidatedController())->records($request)->toArray($request);
