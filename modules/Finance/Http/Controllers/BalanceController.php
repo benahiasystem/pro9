@@ -122,7 +122,11 @@
         {
             // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
             $currency=$request['currency_type_id'] ?? 'VES';
-            abort_unless(in_array($currency,['VES','USD'],true),422,'Moneda de reporte inválida.');
+            if (!in_array($currency, ['VES', 'USD'], true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'currency_type_id' => 'Moneda de reporte inválida.',
+                ]);
+            }
             return \App\Support\Exact\ReadSnapshot::run(\Illuminate\Support\Facades\DB::connection('tenant'),function() use($request,$currency) {
                 $dates=$this->getDatesOfPeriod($request);
                 $groups=array_values(array_filter(\App\Services\Payments\FinancialReport::groups($dates['d_start'],$dates['d_end']),fn($row)=>$row['currency_type_id']===$currency));
