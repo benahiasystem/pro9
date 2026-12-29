@@ -3,6 +3,8 @@
     namespace Modules\Account\Models;
 
     use App\Models\Tenant\ModelTenant;
+    use App\Support\Exact\DashboardSales;
+    use App\Support\Exact\Decimal;
     use Carbon\Carbon;
     use App\Tenancy\Traits\UsesTenantConnection;
     use Illuminate\Http\Request;
@@ -93,6 +95,7 @@
                 'month_end' => $cMon,
                 'month_start' => $cMon,
                 'period' => 'month',
+                'currency_type_id' => 'VES',
             ]);
             $requestArray = $request->all();
             $requestArray['stablishmentKardexAll'] = 1;
@@ -119,7 +122,7 @@
 
 
             $dates = explode('-', $requestArray['month_start']);
-            $date_of_report = Carbon::createFromFormat('m-Y', $dates[1] . "-" . $dates[0]);
+            $date_of_report = $month->copy()->startOfMonth();
             // Cuentas por pagar
             $requestArray['stablishmentUnpaidAll'] = 1;
             $cuentasPorCobrar = DashboardView::getUnpaidFilterUser($requestArray);
@@ -200,9 +203,6 @@
                     */
 
 
-            $debsSale = 0;
-            $creditsSale = 0;
-
             foreach ($activos as $index => $items) {
                 $target = ($items['id'] == 'cash') ? 1 : 2;
                 $currentValue = ($items['id'] == 'cash') ? 1 : (int)$items['id'];
@@ -220,10 +220,20 @@
                     'serialize_data' => serialize($items),
                 ];
                 $record["$plan_cuenta"] = $temp;
-                $creditsSale += abs($temp['credits']);
-                $debsSale += abs($temp['debs']);
             }
-            // esta mal, debe ser la sumatoria de los documentos NV y factura/boleta
+
+            // Las ventas y sus notas se reconocen por fecha de emisión, incluso a crédito.
+            $creditsSale = $debsSale = Decimal::of(0);
+            $sales = DashboardSales::dataset(null, $month->copy()->startOfMonth()->toDateString(),
+                $month->copy()->endOfMonth()->toDateString());
+            foreach ($sales as $sale) {
+                $amount = Decimal::readRequired($sale, 'amount');
+                if ($amount->isNegative()) {
+                    $debsSale = $debsSale->plus($amount->abs())->simplified();
+                } else {
+                    $creditsSale = $creditsSale->plus($amount)->simplified();
+                }
+            }
             $pc = "4.1.1";
             $pcName = 'Ventas';
             $record[$pc] = [
@@ -231,9 +241,9 @@
                 'year' => $dates[0],
                 'code_account' => $pc,
                 // 'last_month_total' => $items['initial_balance'] ?? 0,
-                'credits' => $creditsSale,
-                'debs' => $debsSale,
-                'final_total' => ($creditsSale - $debsSale),
+                'credits' => Decimal::represent($creditsSale),
+                'debs' => Decimal::represent($debsSale),
+                'final_total' => Decimal::represent($creditsSale->minus($debsSale)),
                 'date_of_report' => $requestArray['date_end'],
                 'name' => AccountingLedgerCodeAccount::getNameByCodeAcount($pc, $pcName),
             ];
@@ -241,7 +251,10 @@
 
             $records = [];
 
-            foreach ($record as $code => $acount) {
+            // Primero guardar las cuentas de detalle que se suman en las cuentas principales.
+            $parents = array_flip($cuentasContables->pluck('code_account')->all());
+            $ordered = array_diff_key($record, $parents) + array_intersect_key($record, $parents);
+            foreach ($ordered as $code => $acount) {
                 $acount['date_of_report'] = $date_of_report->format('Y-m-d');
                 $find = self::where([
                     "month" => $acount['month'],
@@ -303,8 +316,8 @@
                 $excludeaAccounts = AccountingLedgerCodeAccount::query()->select('code_account')->get()->pluck('code_account'); // Se omiten las cuentas principales
                 $acoounts = self::where(
                     'code_account', 'like', $model->code_account . ".%")->where([
-                    'month' => $date->format('m'),
-                    'year' => $date->format('Y'),
+                    'month' => $month,
+                    'year' => $year,
                 ])
                     ->whereNotIn('code_account', $excludeaAccounts)
                     ->get();
