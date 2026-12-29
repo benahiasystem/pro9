@@ -728,7 +728,8 @@
         public function scopeWherePendingState(Builder $query, $params = [])
         {
             $query->whereHas('order_note', function ($q) use ($params) {
-                $q->whereBetween($params['date_range_type_id'], [$params['date_start'], $params['date_end']]);
+                $q->doesntHave('documents')
+                    ->whereBetween($params['date_range_type_id'], [$params['date_start'], $params['date_end']]);
                 if ($params['person_id']) {
                     $q->where('customer_id', $params['person_id']);
                 } else {
@@ -773,6 +774,10 @@
         public function scopeWhereDefaultState(Builder $query, $params = [])
         {
             $query->whereHas('order_note', function ($q) use ($params) {
+                $state = $params['order_state_type_id'] ?? null;
+                if ($state !== null && $state !== 'all_states') {
+                    $q->where('state_type_id', $state);
+                }
                 $q->whereBetween($params['date_range_type_id'], [$params['date_start'], $params['date_end']]);
                 if ($params['person_id']) {
                     $q->where('customer_id', $params['person_id']);

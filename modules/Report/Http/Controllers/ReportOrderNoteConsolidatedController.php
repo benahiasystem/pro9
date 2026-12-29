@@ -62,6 +62,9 @@ class ReportOrderNoteConsolidatedController extends Controller
         $request += ['date_range_type_id' => 'date_of_issue', 'order_state_type_id' => null,
             'person_id' => null, 'seller_id' => null];
         validator($request, [
+            'order_state_type_id' => ['nullable', \Illuminate\Validation\Rule::in([
+                'pending', 'processed', ...array_column($this->getOrderStateTypes(), 'id'),
+            ])],
             'person_id' => 'nullable|required_without:seller_id|integer|min:1',
             'seller_id' => 'nullable|required_without:person_id|integer|min:1',
             'date_range_type_id' => ['required', \Illuminate\Validation\Rule::in(array_column($this->getDateRangeTypes(), 'id'))],
