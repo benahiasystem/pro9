@@ -1,25 +1,16 @@
-<!DOCTYPE html>
 @php
     $path = explode('/', request()->path());
-    $path[1] = (array_key_exists(1, $path) > 0) ? $path[1] : '';
-    $path[2] = (array_key_exists(2, $path) > 0) ? $path[2] : '';
+    $path[1] = $path[1] ?? '';
+    $path[2] = $path[2] ?? '';
     $path[0] = ($path[0] === '') ? 'documents' : $path[0];
     $visual->sidebar_theme = property_exists($visual, 'sidebar_theme') ? $visual->sidebar_theme : '';
     $visual->sidebar_margin = property_exists($visual, 'sidebar_margin') ? (bool)$visual->sidebar_margin : true;
     $sidebar_mode = isset($vc_compact_sidebar) ? ($vc_compact_sidebar->sidebar_mode ?? 'light') : 'light';
-@endphp
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="tenant-app-layout fixed no-mobile-device custom-scroll
-        sidebar-white sidebar-light {{ $sidebar_mode === 'dark' ? 'sidebarMode-dark' : 'sidebarMode-light' }}
-        {{ $visual->sidebar_margin ? 'sidebar-left-floating' : 'sidebar-left-fixed' }}
-        {{$vc_compact_sidebar->compact_sidebar == true
+    $compactSidebar = $vc_compact_sidebar->compact_sidebar == true
     || $path[0] === 'pos'
     || $path[0] === 'pos' && $path[1] === 'fast'
-    || $path[0] === 'documents' && $path[1] === 'create' ? 'sidebar-left-collapsed' : ''}}
-        {{-- header-{{$visual->navbar ?? 'fixed'}} --}}
-        {{-- {{$visual->header == 'dark' ? 'header-dark' : ''}} --}}
-        {{-- {{$visual->sidebars == 'dark' ? '' : 'sidebar-light'}} --}}
-        {{$visual->bg == 'dark' ? 'dark' : ''}}
-        {{ ($path[0] === 'documents' && $path[1] === 'create'
+    || $path[0] === 'documents' && $path[1] === 'create';
+    $invoiceScreen = ($path[0] === 'documents' && $path[1] === 'create'
     || $path[0] === 'documents' && $path[1] === 'note'
     || $path[0] === 'quotations' && $path[1] === 'create'
     || $path[0] === 'sale-opportunities' && $path[1] === 'create'
@@ -28,7 +19,22 @@
     || $path[0] === 'purchase-quotations' && $path[1] === 'create'
     || $path[0] === 'purchase-orders' && $path[1] === 'create'
     || $path[0] === 'dispatches' && $path[1] === 'create'
-    || $path[0] === 'purchases' && $path[1] === 'create') ? 'newinvoice' : ''}}
+    || $path[0] === 'purchases' && $path[1] === 'create');
+    $sabModule = request()->attributes->get('sabPwaModule');
+    if ($sabModule && $sabModule->prepare($__env, request(), $compactSidebar, $invoiceScreen)) {
+        return;
+    }
+@endphp
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="tenant-app-layout fixed no-mobile-device custom-scroll
+        sidebar-white sidebar-light {{ $sidebar_mode === 'dark' ? 'sidebarMode-dark' : 'sidebarMode-light' }}
+        {{ $visual->sidebar_margin ? 'sidebar-left-floating' : 'sidebar-left-fixed' }}
+        {{ $compactSidebar ? 'sidebar-left-collapsed' : '' }}
+        {{-- header-{{$visual->navbar ?? 'fixed'}} --}}
+        {{-- {{$visual->header == 'dark' ? 'header-dark' : ''}} --}}
+        {{-- {{$visual->sidebars == 'dark' ? '' : 'sidebar-light'}} --}}
+        {{$visual->bg == 'dark' ? 'dark' : ''}}
+        {{ $invoiceScreen ? 'newinvoice' : '' }}
         {{ $path[0] === 'home' ? 'page-home' : '' }}
         ">
 
@@ -59,6 +65,9 @@
     </script>
 
     <meta name="sab-outstanding-user" content="{{ auth()->id() }}">
+    @if($sabModule?->reusable && is_file(public_path('build/sab-module-styles.json')))
+        <script id="sab-module-styles" type="application/json">{!! file_get_contents(public_path('build/sab-module-styles.json')) !!}</script>
+    @endif
     @include('tenant.layouts.partials.vite')
 
     <link rel="preconnect" href="https://fonts.gstatic.com">
@@ -232,7 +241,11 @@
             <!-- end: sidebar -->
             <section role="main" class="content-body" id="main-wrapper">
                 @include('tenant.layouts.partials.header')
-                @yield('content')
+                @if($sabModule?->reusable)
+                    <sab-pwa-outlet layout="{{ $sabModule->layout }}" welcome="{{ $sabModule->welcome }}">@yield('content')</sab-pwa-outlet>
+                @else
+                    @yield('content')
+                @endif
                 @include('tenant.layouts.partials.sidebar_styles')
                 {{-- @include('tenant.layouts.partials.sidebar_establishment') --}}
 

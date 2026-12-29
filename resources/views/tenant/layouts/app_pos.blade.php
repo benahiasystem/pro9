@@ -1,3 +1,8 @@
+@php
+    if (request()->attributes->get('sabPwaModule')?->prepare($__env, request(), (bool) $vc_compact_sidebar->compact_sidebar, false, 'pos')) {
+        return;
+    }
+@endphp
 <!DOCTYPE html>
     @if($vc_compact_sidebar->compact_sidebar)
         <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="fixed sidebar-light no-mobile-device custom-scroll sidebar-left-collapsed">

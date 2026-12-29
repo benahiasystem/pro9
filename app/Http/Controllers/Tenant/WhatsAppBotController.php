@@ -87,6 +87,12 @@ class WhatsAppBotController extends Controller
 
     public function configuration()
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            $fields = ['bot_trigger_command', 'bot_pause_command', 'bot_exit_command', 'whatsapp_bot_enabled'];
+            $configuration = Configuration::query()->firstOrFail($fields)->only($fields);
+            return view('tenant.whatsapp_bot.configuration', compact('configuration'));
+        }
+
         $configuration = Configuration::first();
         if ($configuration && empty($configuration->evolution_webhook_token)) {
             $configuration->evolution_webhook_token = Str::random(40);

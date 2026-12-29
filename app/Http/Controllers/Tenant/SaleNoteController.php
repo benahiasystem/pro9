@@ -229,12 +229,14 @@ class SaleNoteController extends Controller
     public function searchCustomers(Request $request)
     {
 
-        $customers = Person::where(function ($query) use ($request): void {
-                                $query->where('number','like', "%{$request->input}%")
-                                    ->orWhere('name','like', "%{$request->input}%");
-                            })->whereType('customers')->whereSalesIdentityActive()->orderBy('name')
-                            ->whereIsEnabled()
-                            ->get()->transform(function(Person $row) {
+        $customers = \App\Http\Middleware\SabPwaWeb::requested($request)
+            ? \App\Http\Middleware\SabPwaQuotations::searchCustomers($request->input)
+            : Person::where(function ($query) use ($request): void {
+                    $query->where('number','like', "%{$request->input}%")
+                        ->orWhere('name','like', "%{$request->input}%");
+                })->whereType('customers')->whereSalesIdentityActive()->orderBy('name')
+                ->whereIsEnabled();
+        $customers = $customers->get()->transform(function(Person $row) {
                                 return $row->getCollectionData();
                                 return [
                                     'id' => $row->id,
@@ -323,6 +325,21 @@ class SaleNoteController extends Controller
 
     public function record($id)
     {
+        if ($note = request()->attributes->get('sabSaleNote')) {
+            if (request()->has('preview')) {
+                $format = request()->query('preview');
+                abort_unless(in_array($format, ['a4', 'a5', 'ticket', 'ticket_58'], true), 404);
+                return $this->toPrint($note->external_id, $format)->deleteFileAfterSend();
+            }
+            $result = [
+                'id' => $note->id, 'serie' => $note->series, 'number' => $note->number,
+                'number_full' => $note->number_full, 'total' => $note->total, 'pwa_preview' => true,
+            ];
+            foreach (['a4','a5','ticket','ticket_58'] as $format) {
+                $result['print_'.$format] = '/sale-notes/record/'.$note->id.'?preview='.$format;
+            }
+            return ['data' => $result];
+        }
         $record = new SaleNoteResource(SaleNote::whereTypeUser()->findOrFail($id));
 
         return $record; //record
@@ -517,6 +534,9 @@ class SaleNoteController extends Controller
             $this->saveFee($this->sale_note, $data['fee'] ?? []);
 
             \App\Services\Payments\CalculationExpectation::verify($this->sale_note,$inputs);
+            if (request()->attributes->get('sabPwaCashNote') === true) {
+                \App\Http\Middleware\SabPwaSaleNotes::confirmCashSale($this->sale_note, $inputs);
+            }
             foreach ($this->deferredPaymentFiles as [$fileInput,$receipt]) $this->saveFilesFromPayments($fileInput,$receipt,'sale_notes');
             $this->deferredPaymentFiles = [];
 

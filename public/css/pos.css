@@ -97,6 +97,17 @@ html.sidebar-light:not(.dark) .page-header h2 {
 }
 
 @media only screen and (min-width: 768px) {
+    /* Let the original fast POS header reserve space when the rate wraps. */
+    html.fixed .inner-wrapper:has(.fast > .page-header) {
+        padding-top: 60px;
+    }
+    html.fixed .fast > .page-header {
+        position: relative;
+        top: auto;
+        inset-inline: auto;
+        width: 100%;
+        margin: 0;
+    }
     html.fixed .inner-wrapper:has(.pos-payment) {
         padding-top: 60px;
     }

@@ -16,6 +16,8 @@ use Modules\Expense\Http\Resources\ExpenseCollection;
 use Modules\Expense\Http\Resources\ExpenseResource;
 use Modules\Expense\Http\Requests\ExpenseRequest;
 use Illuminate\Support\Str;
+use App\Http\Middleware\SabPwaExpenses;
+use App\Http\Middleware\SabPwaWeb;
 use App\Models\Tenant\Person;
 use App\Models\Tenant\Catalogs\CurrencyType;
 use App\CoreFacturalo\Requests\Inputs\Common\PersonInput;
@@ -58,6 +60,9 @@ class ExpenseController extends Controller
     public function records(Request $request)
     {
         $records = $this->getRecords($request->all(), Expense::class);
+        if (SabPwaWeb::requested($request)) {
+            $records->where('establishment_id', $request->user('web')->establishment_id);
+        }
 
         return new ExpenseCollection($records->paginate(config('tenant.items_per_page')));
 
@@ -130,6 +135,16 @@ class ExpenseController extends Controller
 
     public function record($id)
     {
+        if (SabPwaWeb::requested(request())) {
+            $expense = SabPwaExpenses::visible(request())->with('items')->findOrFail($id);
+            $data = $expense->only(['id', 'external_id', 'number', 'supplier_id', 'currency_type_id', 'total']);
+            $data['items'] = $expense->items->map->only(['description', 'total']);
+            $data['date_of_issue'] = $expense->date_of_issue->format('Y-m-d');
+            $data['expense'] = $data + ['state_type_id' => $expense->state_type_id,
+                'exchange_rate_sale' => $expense->exchange_rate_sale,
+                'supplier' => \Illuminate\Support\Arr::only((array) $expense->supplier, ['name', 'number'])];
+            return ['data' => $data];
+        }
         $record = new ExpenseResource(Expense::findOrFail($id));
 
         return $record;
@@ -154,7 +169,8 @@ class ExpenseController extends Controller
         $expense = DB::connection('tenant')->transaction(function () use ($data) {
 
             // $doc = Expense::create($data);
-            $doc = Expense::updateOrCreate(['id' => $data['id']], $data);
+            $doc = SabPwaWeb::requested(request()) ? Expense::create($data)
+                : Expense::updateOrCreate(['id' => $data['id']], $data);
 
             $doc->items()->delete();
 
@@ -205,6 +221,12 @@ class ExpenseController extends Controller
      */
     public function toPrint($external_id, $format = 'a4') 
     {
+        if (SabPwaWeb::requested(request())) {
+            $record = SabPwaExpenses::visible(request())->with('items')->where('external_id', $external_id)->firstOrFail();
+            $pdf = GeneralPdfHelper::getBasicPdf('expense', $record, 'a4');
+            return response($pdf, 200, ['Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="Gasto.pdf"']);
+        }
         $record = Expense::where('external_id', $external_id)->first();
 
         if (!$record) throw new Exception("El código {$external_id} es inválido, no se encontro el registro relacionado");

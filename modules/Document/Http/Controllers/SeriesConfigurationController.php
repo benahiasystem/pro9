@@ -33,7 +33,10 @@ class SeriesConfigurationController extends Controller
 
     public function getRecords(){
 
-        $records = SeriesConfiguration::get()->transform(function($row, $key) {
+        $records = SeriesConfiguration::query()
+            ->when(\App\Http\Middleware\SabPwaWeb::requested(request()), fn ($query) =>
+                $query->whereHas('relationSeries', fn ($series) => $series->where('establishment_id', auth()->user()->establishment_id)))
+            ->get()->transform(function($row, $key) {
 
             $quantity_documents = \App\Services\SeriesNumbering::used($row->relationSeries) ? 1 : 0;
 

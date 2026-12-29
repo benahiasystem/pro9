@@ -28,7 +28,10 @@ class DriverController extends Controller
 
     public function records(Request $request)
     {
-        $records = Driver::where($request->column, 'like', "%{$request->value}%")
+        $columns = $this->columns();
+        $column = is_string($request->column) && isset($columns[$request->column])
+            ? $request->column : array_key_first($columns);
+        $records = Driver::where($column, 'like', "%{$request->value}%")
                             ->orderBy('name');
 
         return new DriverCollection($records->paginate(config('tenant.items_per_page')));

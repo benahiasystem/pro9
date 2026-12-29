@@ -89,6 +89,9 @@ class SaleOpportunityController extends Controller
 
     private function getRecords($request){
 
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            $request->validate(['column' => 'required|in:user_name,customer_name,date_of_issue', 'value' => 'nullable|string|max:255']);
+        }
         if($request->column == 'user_name'){
 
             $records = SaleOpportunity::whereHas('user', function($query) use($request){
@@ -113,16 +116,21 @@ class SaleOpportunityController extends Controller
 
         }
 
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            $records->where('establishment_id', $request->user('web')->establishment_id);
+        }
         return $records;
     }
 
     public function searchCustomers(Request $request)
     {
 
-        $customers = Person::where('number','like', "%{$request->input}%")
+        $customers = \App\Http\Middleware\SabPwaWeb::requested($request)
+            ? \App\Http\Middleware\SabPwaQuotations::searchCustomers($request->input)
+            : Person::where('number','like', "%{$request->input}%")
                             ->orWhere('name','like', "%{$request->input}%")
-                            ->whereType('customers')->orderBy('name')
-                            ->get()->transform(function($row) {
+                            ->whereType('customers')->orderBy('name');
+        $customers = $customers->get()->transform(function($row) {
                                 return [
                                     'id' => $row->id,
                                     'description' => $row->number.' - '.$row->name,
@@ -143,6 +151,9 @@ class SaleOpportunityController extends Controller
         $currency_types = CurrencyType::whereActive()->get();
         $company = Company::active();
 
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            $company = $company->only(['name', 'logo', 'logo_dark']);
+        }
         return compact('customers', 'establishments','currency_types','company');
     }
 
@@ -215,9 +226,21 @@ class SaleOpportunityController extends Controller
 
         DB::connection('tenant')->transaction(function () use ($request) {
 
+            $existing = null;
+            if (\App\Http\Middleware\SabPwaWeb::requested($request) && $request->filled('id')) {
+                $existing = \App\Http\Middleware\SabPwaQuotations::editableOpportunity($request)
+                    ->whereKey($request->input('id'))->where('external_id', $request->attributes->get('sabOpportunityUuid'))
+                    ->lockForUpdate()->firstOrFail();
+            }
             $data = $this->mergeData($request);
-
-            $this->sale_opportunity =  SaleOpportunity::updateOrCreate( ['id' => $request->input('id')], $data);
+            if ($existing) {
+                $data['external_id'] = $existing->external_id;
+                $data['user_id'] = $existing->user_id;
+                $existing->update($data);
+                $this->sale_opportunity = $existing;
+            } else {
+                $this->sale_opportunity = SaleOpportunity::updateOrCreate(['id' => $request->input('id')], $data);
+            }
 
             $this->sale_opportunity->items()->delete();
             $this->sale_opportunity->files()->delete();
@@ -272,12 +295,14 @@ class SaleOpportunityController extends Controller
     }
 
 
-    public function table($table)
+    public function table($table, ?array $search = null)
     {
         switch ($table) {
             case 'customers':
 
-                $customers = Person::whereType('customers')->orderBy('name')->take(20)->get()->transform(function($row) {
+                $query = \App\Http\Middleware\SabPwaWeb::requested(request())
+                    ? \App\Http\Middleware\SabPwaQuotations::customers() : Person::whereType('customers');
+                $customers = $query->orderBy('name')->take(20)->get()->transform(function($row) {
                     return [
                         'id' => $row->id,
                         'description' => $row->number.' - '.$row->name,
@@ -293,13 +318,25 @@ class SaleOpportunityController extends Controller
 
             case 'items':
 
-                $warehouse = Warehouse::where('establishment_id', auth()->user()->establishment_id)->first();
-
                 $items = Item::orderBy('description')->whereIsActive()->whereNotIsSet()
                     ->with('item_unit_types.prices')
-                    // ->with(['warehouses' => function($query) use($warehouse){
-                    //     return $query->where('warehouse_id', $warehouse->id);
-                    // }])
+                    ->when($search, function ($query) use ($search) {
+                        $value = $search['input'];
+                        $query->where(function ($matches) use ($search, $value) {
+                            $matches->where('barcode', $value);
+                            if (empty($search['search_by_barcode'])) {
+                                $matches->orWhere('internal_id', 'like', '%'.$value.'%')
+                                    ->orWhere('description', 'like', '%'.$value.'%')
+                                    ->orWhere('text_filter', 'like', '%'.$value.'%');
+                            }
+                        })->limit(config('extra.number_items_in_search', 250));
+                    })
+                    ->when(\App\Http\Middleware\SabPwaWeb::requested(request()), function ($query) {
+                        $warehouses = Warehouse::where('establishment_id', auth()->user()->establishment_id)->pluck('id');
+                        $query->where(fn ($items) => $items->where('unit_type_id', 'SERV')
+                            ->orWhereHas('warehouses', fn ($rows) => $rows->whereIn('warehouse_id', $warehouses)))
+                            ->with(['warehouses' => fn ($rows) => $rows->whereIn('warehouse_id', $warehouses)]);
+                    })
                     ->get()->transform(function($row) {
                     $full_description = $this->getFullDescription($row);
                     // $full_description = ($row->internal_id)?$row->internal_id.' - '.$row->description:$row->description;
@@ -311,7 +348,7 @@ class SaleOpportunityController extends Controller
                         'currency_type_id' => $row->currency_type_id,
                         'currency_type_symbol' => $row->currency_type->symbol,
                         'sale_unit_price' => $row->sale_unit_price,
-                        'purchase_unit_price' => $row->purchase_unit_price,
+                        'purchase_unit_price' => \App\Http\Middleware\SabPwaWeb::requested(request()) ? null : $row->purchase_unit_price,
                         'unit_type_id' => $row->unit_type_id,
                         'sale_affectation_igv_type_id' => $row->sale_affectation_igv_type_id,
                         'purchase_affectation_igv_type_id' => $row->purchase_affectation_igv_type_id,
@@ -372,7 +409,10 @@ class SaleOpportunityController extends Controller
     }
 
 
-    public function toPrint($external_id, $format) {
+    public function toPrint($external_id, $format = 'a4') {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            return $this->download($external_id, $format);
+        }
         $sale_opportunity = SaleOpportunity::where('external_id', $external_id)->first();
 
         if (!$sale_opportunity) throw new Exception("El código {$external_id} es inválido, no se encontro el pedido relacionado");

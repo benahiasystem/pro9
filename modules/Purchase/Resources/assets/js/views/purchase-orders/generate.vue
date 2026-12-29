@@ -417,7 +417,13 @@ export default {
             this.calculateTotal()
         },
         async inputUnitPrice(index) {
-            const found = _.find(this.items, {'id': this.form.items[index].item_id});
+            const row = this.form.items[index]
+            row.price_input = {
+                amount: String(row.unit_price || 0),
+                currency_type_id: this.form.currency_type_id,
+                includes_iva: true
+            }
+            const found = _.find(this.items, {'id': row.item_id});
             if (found) {
                 this.form.items[index].item = found;
                 this.form.items[index].affectation_igv_type_id = found.purchase_affectation_igv_type_id;
@@ -432,7 +438,7 @@ export default {
                 this.form.items[index].item.presentation = [];
                 this.form.items[index].affectation_igv_type = _.find(this.affectation_igv_types, {'id': this.form.items[index].affectation_igv_type_id})
                 this.row = await calculateRowItem(this.form.items[index], this.form.currency_type_id, this.exchangeRateSale, this.percentage_igv)
-                this.form.items[index] = this.sanitizeRow(this.row)
+                this.$set(this.form.items, index, this.sanitizeRow(this.row))
                 await this.calculateTotal()
             } catch(e) {
                 console.error('clickAddItem error index', index, e)

@@ -620,7 +620,9 @@ use Illuminate\Support\Facades\DB;
             }
             $seller = User::find($this->seller_id);
             if(!empty($seller)){
-                $seller = $seller->getCollectionData();
+                $seller = \App\Http\Middleware\SabPwaWeb::requested(request())
+                    ? $seller->only(['id', 'name'])
+                    : $seller->getCollectionData();
             }
 
             $data = [

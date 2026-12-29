@@ -25,15 +25,8 @@
 
         <span slot="footer"
               class="dialog-footer">
-            <div class="row">
-                <div class="col-6">&nbsp;</div>
-            <div class=" col-md-3">
-                <el-button @click.prevent="save()">Guardar</el-button>
-            </div>
-            <div class="col-md-3">
-                <el-button @click="clickClose">Cerrar</el-button>
-            </div>
-            </div>
+            <el-button @click.prevent="save()">Guardar</el-button>
+            <el-button @click="clickClose">Cerrar</el-button>
         </span>
     </el-dialog>
 </template>
@@ -139,13 +132,11 @@ export default {
             let param = this.ccolor;
             this.$http.post(`/extra_info_items/${this.resource}/save/${id}`, {param})
                 .then((response) => {
-                    this.ccolor = response;
+                    this.ccolor = response.data;
+                    return this.clickClose()
                 })
-                .catch((error) => {
-                    console.error(error)
-                })
-                .then(()=>{
-                    this.clickClose()
+                .catch(error => {
+                    this.$message.error(error.response?.data?.message || 'No se pudo guardar el registro.')
                 })
             return null;
         },

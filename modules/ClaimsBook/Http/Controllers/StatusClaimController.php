@@ -65,6 +65,14 @@ class StatusClaimController extends Controller
             'assigned_user_id'  => 'nullable|integer',
         ]);
 
+        // is_initial e is_final son mutuamente excluyentes
+        if ($request->boolean('is_initial') && $request->boolean('is_final')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Un estado no puede ser inicial y final al mismo tiempo',
+            ], 422);
+        }
+
         // Garantizar unicidad de is_initial
         if ($request->boolean('is_initial')) {
             StatusClaim::where('is_initial', true)->update(['is_initial' => false]);
@@ -73,14 +81,6 @@ class StatusClaimController extends Controller
         // Garantizar unicidad de is_final
         if ($request->boolean('is_final')) {
             StatusClaim::where('is_final', true)->update(['is_final' => false]);
-        }
-
-        // is_initial e is_final son mutuamente excluyentes
-        if ($request->boolean('is_initial') && $request->boolean('is_final')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Un estado no puede ser inicial y final al mismo tiempo',
-            ], 422);
         }
 
         $nextSortOrder = (StatusClaim::max('sort_order') ?? -1) + 1;

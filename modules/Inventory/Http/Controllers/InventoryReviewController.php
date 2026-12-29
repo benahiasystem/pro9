@@ -4,6 +4,7 @@ namespace Modules\Inventory\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Http\Middleware\SabPwaWeb;
 use Modules\Inventory\Models\{
     Warehouse,
     ItemWarehouse,
@@ -36,6 +37,11 @@ class InventoryReviewController extends Controller
     public function filters()
     {
         $warehouses = Warehouse::getDataForFilters();
+        if (SabPwaWeb::requested(request())) {
+            $branch = auth()->user()->establishment_id;
+            abort_unless($branch, 403);
+            $warehouses = $warehouses->where('establishment_id', $branch)->values();
+        }
         $categories = Category::getDataForFilters();
         $item_sizes = CatItemSize::get();
         $item_colors = CatColorsItem::get();
@@ -51,6 +57,19 @@ class InventoryReviewController extends Controller
      */
     public function records(Request $request)
     {
+        if (SabPwaWeb::requested($request)) {
+            $request->validate([
+                'warehouse_id' => 'required|integer|min:1',
+                'establishment_id' => 'required|integer|min:1',
+                'category_id' => 'nullable|integer|min:1',
+                'item_color_id' => 'nullable|integer|min:1',
+                'item_size_id' => 'nullable|integer|min:1',
+                'filter_by_variants' => 'sometimes|in:true,false',
+            ]);
+            $branch = auth()->user()->establishment_id;
+            abort_unless($branch && (int) $request->input('establishment_id') === (int) $branch
+                && Warehouse::where('establishment_id', $branch)->whereKey($request->input('warehouse_id'))->exists(), 403);
+        }
         $filter_by_variants = $request->has('filter_by_variants') && $request->filter_by_variants === 'true';
 
         $records = ItemWarehouse::with([

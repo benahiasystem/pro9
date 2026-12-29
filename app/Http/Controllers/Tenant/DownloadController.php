@@ -28,6 +28,12 @@ class DownloadController extends Controller
     }
 
     public function downloadExternal($model, $type, $external_id, $format = null) {
+        if ($invoice = request()->attributes->get('sabInvoicePdf')) {
+            // Render from the authorized invoice without updating terms or stored files.
+            $bytes = \App\Services\Fiscal\CurrentLocalInvoicePdf::bytesIfApplicable($invoice, $format ?? 'a4');
+            abort_if($bytes === null, 403);
+            return $this->localCurrentPdf($invoice, $bytes, true);
+        }
         // ########## INICIO CAMBIO SIN XML CDR SUNAT
         if (LocalFiscalDocumentPolicy::enabled() && in_array($type, ['xml', 'cdr', 'cdr_xml'], true)) {
             abort(404);

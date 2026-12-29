@@ -15,8 +15,14 @@ class DiscountCampaignController extends Controller
 {
     public function records()
     {
-        DiscountCampaign::deactivateExpired();
-        $records = DiscountCampaign::with(['products:id', 'categories:id'])->latest()->get()->map(function (DiscountCampaign $campaign) {
+        $readOnly = \App\Http\Middleware\SabPwaWeb::requested(request());
+        if (!$readOnly) {
+            DiscountCampaign::deactivateExpired();
+        }
+        $records = DiscountCampaign::with(['products:id', 'categories:id'])->latest()->get()->map(function (DiscountCampaign $campaign) use ($readOnly) {
+            if ($readOnly && $campaign->expires_at && $campaign->expires_at->lte(now())) {
+                $campaign->is_active = false;
+            }
             return $this->serialize($campaign);
         });
 

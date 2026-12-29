@@ -47,6 +47,7 @@
 
         public function records(Request $request)
         {
+            $window = $request->attributes->has('sabReportBranch');
             $request = $request->all();
             $request['date_start'] = $request['date_start'] ?? null;
             $request['date_end'] = $request['date_end'] ?? null;
@@ -54,9 +55,14 @@
             $date_end = null;
             FunctionsHelper::setDateInPeriod($request, $date_start, $date_end);
             $statistic = [];
-            $data = DocumentaryFile::whereBetween('created_at', [$date_start, $date_end])
+            $files = DocumentaryFile::query();
+            if ($window) {
+                $files->forPwaWindow(auth('web')->user())->select('created_at', 'is_completed', 'is_archive');
+                $date_end = \Carbon\Carbon::parse($date_end)->endOfDay();
+            }
+            $data = $files->whereBetween('created_at', [$date_start, $date_end])
                 ->get()
-                ->transform(function (DocumentaryFile $row) use (&$statistic) {
+                ->transform(function (DocumentaryFile $row) use (&$statistic, $window) {
                     $m = $row->created_at->format('m');
                     $y = $row->created_at->format('Y');
 
@@ -77,11 +83,11 @@
                         ++$statistic["$y-$m"]['process'];
                     }
                     ++$statistic["$y-$m"]['total'];
-                    return $row->getCollectionData();
+                    return $window ? null : $row->getCollectionData();
                 });
 
             return [
-                'items' => $data,
+                'items' => $window ? [] : $data,
                 'statistic' => $statistic,
                 'total' => $data->count(),
             ];

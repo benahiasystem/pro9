@@ -24,7 +24,7 @@ class DiscountCouponController extends Controller
      */
     public function index()
     {
-        return view('ecommerce::configuration_digital_coupon.index');
+        return redirect()->route('tenant_ecommerce_configuration')->withFragment('discount-coupons');
     }
 
     /**

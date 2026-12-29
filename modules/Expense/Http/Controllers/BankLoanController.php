@@ -4,6 +4,8 @@
     namespace Modules\Expense\Http\Controllers;
 
     use App\CoreFacturalo\Requests\Inputs\Common\BankInput;
+    use App\Http\Middleware\SabPwaBankLoans;
+    use App\Http\Middleware\SabPwaWeb;
     use App\Models\Tenant\Bank;
     use App\Models\Tenant\BankAccount;
     use App\Models\Tenant\Catalogs\CurrencyType;
@@ -79,6 +81,13 @@
          */
         public function records(Request $request)
         {
+            if (SabPwaWeb::requested($request)) {
+                $request->validate(['column' => 'required|in:number,date_of_issue', 'value' => 'nullable|string|max:75']);
+                $records = SabPwaBankLoans::records($request)->select(['id', 'date_of_issue', 'number', 'bank', 'currency_type_id',
+                    'state_type_id', 'total', 'created_at', 'updated_at'])
+                    ->where($request->column, 'like', "%{$request->value}%")->latest();
+                return new BankLoanCollection($records->paginate(config('tenant.items_per_page')));
+            }
             $records = BankLoan::
             where($request->column, 'like', "%{$request->value}%")
                 ->whereTypeUser()
@@ -91,6 +100,23 @@
          */
         public function tables()
         {
+            if (SabPwaWeb::requested(request())) {
+                $branch = auth()->user()->establishment_id;
+                abort_unless($branch, 403);
+                $accounts = SabPwaBankLoans::accounts($branch)->with('bank')->get();
+                $methods = $accounts->map(fn ($row) => [
+                    'id' => $row->id, 'currency_type_id' => $row->currency_type_id,
+                    'description' => $row->bank->description.' - '.$row->currency_type_id.' - '.$row->description,
+                ]);
+                return [
+                    'accounts' => $accounts->map(fn ($row) => $row->only(['id', 'bank_id', 'currency_type_id', 'description'])),
+                    'banks' => $accounts->pluck('bank')->unique('id')->values()->map->only(['id', 'description']),
+                    'establishment' => Establishment::withMyEstablishment()->firstOrFail()->only(['id', 'description']),
+                    'currency_types' => CurrencyType::whereActive()->whereIn('id', $accounts->pluck('currency_type_id'))->get(),
+                    'bank_loan_types' => BankLoanType::all(), 'bank_loan_reasons' => BankLoanReason::all(),
+                    'bank_loan_method_types' => $methods, 'payment_destinations' => $methods,
+                ];
+            }
             /** @var Collection $currenys */
             $currenys = collect([]);
             $allAccounts = collect([]);
@@ -174,6 +200,13 @@
          */
         public function record($id)
         {
+            if (SabPwaWeb::requested(request())) {
+                $loan = SabPwaBankLoans::records(request())->with(['fee', 'items'])->findOrFail($id);
+                $data = $loan->only(['id', 'number', 'currency_type_id', 'total', 'total_interest', 'total_ingress']);
+                $data['fee'] = $loan->fee->map->only(['date', 'amount', 'currency_type_id']);
+                $data['items'] = $loan->items->map->only(['description', 'total', 'total_ingress', 'total_interest']);
+                return ['data' => $data];
+            }
             $record = new BankLoanResource(BankLoan::findOrFail($id));
             return $record;
         }
@@ -192,7 +225,8 @@
 
             $loan = DB::connection('tenant')->transaction(function () use ($data) {
                 // $doc = BankLoan::create($data);
-                $doc = BankLoan::updateOrCreate(['id' => $data['id']], $data);
+                $doc = SabPwaWeb::requested(request()) ? BankLoan::create($data)
+                    : BankLoan::updateOrCreate(['id' => $data['id']], $data);
                 $doc->items()->delete();
                 foreach ($data['items'] as $row) {
                     $doc->items()->create($row);

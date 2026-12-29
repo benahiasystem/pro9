@@ -1,3 +1,8 @@
+@php
+    if (request()->is('items/show-item-detail/*') && request()->attributes->get('sabPwaModule')?->prepare($__env, request(), false, false, 'detail')) {
+        return;
+    }
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="sidebar-light sidebar-left-big-icons">
 <head>
@@ -35,23 +40,7 @@
 
 
 
-    <style>
-        html{
-            background-color: #fff;
-        }
-
-        .body-web {
-            height: 100%;
-            background-color: #fff;
-        }
-        #main-wrapper {
-            height: 100%;
-        }
-        /* Las pestañas recortan los márgenes negativos de la cuadrícula. */
-        .invoice .el-tab-pane > .row {
-            margin-inline: 0;
-        }
-    </style>
+    <style>@include('tenant.layouts.partials.page-detail')</style>
 </head>
 <body class="body-web">
     <div id="main-wrapper">

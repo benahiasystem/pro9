@@ -1,75 +1,48 @@
 <?php
+
 namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Tenant\ChargeDiscountRequest;
-use App\Http\Resources\Tenant\ChargeDiscountCollection;
-use App\Http\Resources\Tenant\ChargeDiscountResource;
-use App\Models\Tenant\Catalogs\Code;
-use App\Models\Tenant\ChargeDiscount;
+use App\Models\Tenant\Catalogs\ChargeDiscountType;
 
 class ChargeDiscountController extends Controller
 {
     public function index()
     {
-        return view('tenant.charge_discounts.index');
-    }
-
-    public function records($type)
-    {
-        $records = ChargeDiscount::where('type', $type)->get();
-
-        return new ChargeDiscountCollection($records);
+        return view('tenant.settings.charge_discounts', [
+            'types' => ChargeDiscountType::whereActive()->orderBy('id')->get(),
+        ]);
     }
 
     public function create()
     {
-        return view('tenant.charge_discounts.form');
+        return redirect()->route('tenant.charge_discounts.index');
     }
 
-    public function tables($type)
+    public function records(string $type)
     {
-        $charge_discount_types = collect(Code::where('catalog_id', '53')
-                                        ->where('type', $type)
-                                        ->where('active', true)
-                                        ->get())->transform(function($row) {
-            return [
-                'id' => $row->id,
-                'description' => $row->description.' - '.ucfirst($row->level),
-            ];
-        });
+        abort_unless(in_array($type, ['charge', 'discount'], true), 404);
 
-        return compact('charge_discount_types');
+        return ['data' => ChargeDiscountType::whereActive()->whereType($type)
+            ->orderBy('id')->get(['id', 'description', 'level', 'base', 'type'])];
     }
 
-    public function record($id)
+    public function tables(string $type)
     {
-        $record = new ChargeDiscountResource(ChargeDiscount::findOrFail($id));
-
-        return $record;
+        return ['charge_discount_types' => $this->records($type)['data']];
     }
 
-    public function store(ChargeDiscountRequest $request)
+    public function record(string $id)
     {
-        $id = $request->input('id');
-        $discount = ChargeDiscount::firstOrNew(['id' => $id]);
-        $discount->fill($request->all());
-        $discount->save();
-
-        return [
-            'success' => true,
-            'message' => ($id)?'Descuento editado con éxito':'Descuento registrado con éxito'
-        ];
+        return ['data' => ChargeDiscountType::whereActive()->findOrFail($id)];
     }
 
-    public function destroy($id)
+    // The current tenant schema has a type catalog, not custom percentage rules.
+    public function unsupportedRule()
     {
-        $discount = ChargeDiscount::findOrFail($id);
-        $discount->delete();
-
-        return [
-            'success' => true,
-            'message' => 'Descuento eliminado con éxito'
-        ];
+        return response()->json([
+            'success' => false,
+            'message' => 'El catálogo de cargos y descuentos es de solo lectura. No se guardó ningún cambio.',
+        ], 409);
     }
 }

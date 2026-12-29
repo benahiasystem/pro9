@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\SabPwaWeb;
 use App\Http\Requests\Tenant\SearchRequest;
 use App\Http\Resources\Tenant\SearchResource;
 use App\Models\Tenant\Catalogs\DocumentType;
@@ -21,7 +22,7 @@ class SearchController extends Controller
         $document_types = DocumentType::whereIn('id', ['01', '03', '07', '08'])->get();
         $establishments = \App\Models\Tenant\Establishment::select('id', 'description');
         $user = auth()->user();
-        if ($user && $user->type !== 'admin') $establishments->where('id', $user->establishment_id);
+        if ($user && ($user->type !== 'admin' || SabPwaWeb::requested(request()))) $establishments->where('id', $user->establishment_id);
         $establishments = $establishments->get();
         return compact('document_types', 'establishments');
     }
@@ -51,7 +52,12 @@ class SearchController extends Controller
                             ->where('number', (int) $request->input('number'))
                             ->where('total', $request->input('total'))
                             ->where('customer_id', $customer->id);
-        if ($series === '') $query->where('establishment_id', $branch);
+        if (SabPwaWeb::requested($request)) {
+            abort_unless($user && $user->establishment_id, 403);
+            $query->whereTypeUser()->where('establishment_id', $user->establishment_id);
+        } elseif ($series === '') {
+            $query->where('establishment_id', $branch);
+        }
         $document = $query->first();
         if ($document) {
             return [

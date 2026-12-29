@@ -15,22 +15,23 @@ class OrderResource extends JsonResource
      */
     public function toArray($request)
     {
+        $contact = $this->storefrontContact();
         return [
             'id' => $this->id,
             'external_id' => $this->external_id,
-            'customer_email' => $this->customer->correo_electronico,
+            'customer_email' => $contact['email'],
             'print_ticket' => url('')."/orders/print/{$this->external_id}/ticket",
             'print_a4' => url('')."/orders/print/{$this->external_id}/a4",
             'print_a5' => url('')."/orders/print/{$this->external_id}/a5",
-            'customer_telephone' => $this->customer->telefono,
+            'customer_telephone' => $contact['telephone'],
             'message_text' => "Su pedido {$this->number_full} ha sido generado correctamente, puede revisarlo en el siguiente enlace: ".url('')."/print/document/{$this->external_id}/".(optional(Configuration::first())->qr_api_pdf_format === 'a4' ? 'a4' : 'ticket')."",
-            'address' => $this->customer->direccion,
+            'address' => $contact['address'],
 
             
             'number_document' => $this->number_document,
             'order_id' => $this->publicNumber(),
             'order_code' => $this->order_code,
-            'customer' => $this->customer->apellidos_y_nombres_o_razon_social,
+            'customer' => $contact['name'],
             
             'items' => $this->items,
             'total' => $this->total,

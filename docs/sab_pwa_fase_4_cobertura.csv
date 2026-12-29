@@ -1,0 +1,340 @@
+area,vista,tipo,estado,pantalla_pwa,observacion
+Account,account::account.format,Pantalla,Interacción en Chrome,/account/format,"HTTP 200. Consulta mediante Generar, archivos verificados de sale, purchase, garage-gll"
+Account,account::account.index,Pantalla,Sin ruta propia,,AccountController usa accounting.index en /account
+Account,account::accounting.index,Pantalla,Interacción en Chrome,/account,"HTTP 200. Consulta mediante Generar, archivos verificados de concar, concar_simple, siscont, siscont_excel, foxcont, contasis, adsoft, sumerius, ejb_excel"
+Account,account::accounting_ledger.index,Pantalla,Interacción en Chrome,/accounting_ledger,"HTTP 200. Cotejo de períodos con el servidor y selección del primero, sin exportación"
+Account,account::company_accounts.form,Pantalla,Interacción en Chrome,/company_accounts/create,"HTTP 200. Guardado de código con ceros iniciales y restauración, ocho campos comprobados tras cada recarga"
+Account,account::summary_report.index,Pantalla,Interacción en Chrome,/account/summary-report,"HTTP 200. Consulta mediante Buscar, cotejo de la serie y del importe de 232 Bs en Excel"
+Account,account::system.accounting.index,Sistema,"Central, sesión separada",,
+BusinessTurn,businessturn::configurations.index,Pantalla,Interacción en Chrome,/bussiness_turns,"HTTP 200. Recorrido de pestañas y cambio reversible del giro, relectura después de cada guardado"
+ClaimsBook,claimsbook::index,Pantalla,Interacción en Chrome,/claims,"HTTP 200. Filtro y limpieza, alta y baja de canal, alta, edición y baja de estado y restauración de visibilidad de empresa"
+CustomField,customfield::index,Pantalla,Interacción en Chrome,/configurations/custom-fields,HTTP 200. Creación de campo de texto y comprobación en el listado
+Dashboard,dashboard::index,Pantalla,Comparación web y PWA,/dashboard,"HTTP 200. Enlaces y estilos, Cambio al panel clásico, consulta de seis indicadores y retorno al panel de widgets"
+Dashboard,dashboard::sales_by_product,Pantalla,Interacción en Chrome,/dashboard/sales-by-product,"HTTP 200. Consulta mediante Ordenar por movimientos, restauración y cotejo de 1 filas"
+Dashboard,dashboard::seller,Pantalla,Interacción en Chrome,/dashboard,Inicio de vendedor. Usuarios oculto y acceso directo denegado. Cierre de sesión.
+Digemid,digemid::index,Pantalla,Interacción en Chrome,/digemid,"HTTP 200. Filtro y limpieza por description en /items/records, lista inicialmente vacía, sin coincidencia positiva"
+Document,document::series_configurations.index,Pantalla,Interacción en Chrome,/series-configurations,"HTTP 200. Alta del correlativo inicial 7102 en serie de ensayo sin emisiones, relectura y eliminación de la configuración creada"
+DocumentaryProcedure,documentaryprocedure::actions,Pantalla,Interacción en Chrome,/documentary-procedure/actions,"HTTP 200. Alta, edición y eliminación, Filtro de nombre sin coincidencia, con coincidencia y limpieza"
+DocumentaryProcedure,documentaryprocedure::documents,Pantalla,Interacción en Chrome,/documentary-procedure/documents,"HTTP 200. Alta, edición y eliminación, Filtro de nombre sin coincidencia, con coincidencia y limpieza"
+DocumentaryProcedure,documentaryprocedure::files,Pantalla,Interacción en Chrome,/documentary-procedure/files,"HTTP 200. Consulta mediante número de expediente, exclusión de otra sucursal y limpieza del filtro"
+DocumentaryProcedure,documentaryprocedure::files_simplify,Pantalla,Interacción en Chrome,/documentary-procedure/files_simplify,"HTTP 200. Consulta mediante número de expediente, exclusión de otra sucursal y limpieza del filtro"
+DocumentaryProcedure,documentaryprocedure::files_simplify_form,Pantalla,Interacción en Chrome,/documentary-procedure/files_simplify/create,"HTTP 200. Consulta mediante alta de expediente con etapa, responsable y verificación en la lista"
+DocumentaryProcedure,documentaryprocedure::offices,Pantalla,Interacción en Chrome,/documentary-procedure/offices,"HTTP 200. Consulta mediante filtro de nombre y limpieza, 4 filas recuperadas"
+DocumentaryProcedure,documentaryprocedure::process,Pantalla,Interacción en Chrome,/documentary-procedure/processes,"HTTP 200. Consulta mediante filtro de nombre y limpieza, 1 filas recuperadas"
+DocumentaryProcedure,documentaryprocedure::requirements,Pantalla,Interacción en Chrome,/documentary-procedure/requirements,"HTTP 200. Alta, edición y eliminación"
+DocumentaryProcedure,documentaryprocedure::statistic,Pantalla,Interacción en Chrome,/documentary-procedure/stadistic,"HTTP 200. Consulta mediante Buscar, total de la sucursal sin datos personales"
+DocumentaryProcedure,documentaryprocedure::status,Pantalla,Interacción en Chrome,/documentary-procedure/status,HTTP 200. Alta y edición
+Ecommerce,ecommerce::cart.detail,Pantalla,Web separada,,guest /ecommerce/detail_cart HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::cart.detail2,Pantalla,Sin ruta propia,,EcommerceController usa cart.detail en /ecommerce/detail_cart
+Ecommerce,ecommerce::cart.order_tracking,Pantalla,Web separada,,guest /ecommerce/seguimiento HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::cart.pay,Pantalla,Web separada,,guest /ecommerce/pay_cart HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::cart.thank_you,Pantalla,Web separada,,guest /ecommerce/thanks/11111111-1111-4111-8111-111111111111 HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::configuration.index,Pantalla,Interacción en Chrome,/ecommerce/configuration,HTTP 200. Recorrido de pestañas y retorno al inicio
+Ecommerce,ecommerce::configuration_digital_coupon.index,Referencia,Referencia resuelta,/ecommerce/configuration,DiscountCouponController@index redirige a la pestaña discount-coupons. Destino con HTTP 200 en Chrome. Referencia revisada en código.
+Ecommerce,ecommerce::document_list.account,Pantalla,Web separada,,client /ecommerce/account HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::document_list.document,Pantalla,Web separada,,client /ecommerce/document_list HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::document_list.order,Pantalla,Web separada,,client /ecommerce/order_list HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::document_list.order_detail,Pantalla,Web separada,,Detalle abierto en el portal de clientes.
+Ecommerce,ecommerce::document_list.quotation,Pantalla,Web separada,,client /ecommerce/quotation_list HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::document_list.quotation_detail,Pantalla,Web separada,,Detalle abierto en el portal de clientes.
+Ecommerce,ecommerce::index,Pantalla,Web separada,,guest /ecommerce HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::item_sets.index,Pantalla,Interacción en Chrome,/ecommerce/item-sets,"HTTP 200. Filtro y limpieza por description en /ecommerce/item-sets/records, lista inicialmente vacía, sin coincidencia positiva"
+Ecommerce,ecommerce::items.index,Pantalla,Web separada,,guest /ecommerce/items HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::items.record,Pantalla,Web separada,/ecommerce/item/2/mock-producto-venezuela,Sesión de empleado HTTP 403. Acceso web separado HTTP 200.
+Ecommerce,ecommerce::pages_fields.about_us,Pantalla,Web separada,,guest /ecommerce/nosotros HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::pages_fields.claims_book,Pantalla,Web separada,,guest /libro-de-reclamaciones HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::pages_fields.privacy_policy,Pantalla,Web separada,,guest /ecommerce/politica-de-privacidad HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Ecommerce,ecommerce::pages_fields.terms_conditions,Pantalla,Web separada,,guest /ecommerce/terminos-y-condiciones HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Expense,expense::bank_loans.form,Pantalla,Interacción en Chrome,/bank_loan/create,"HTTP 200. Registro de préstamo de ensayo y lectura posterior de capital de 100 Bs, interés de 0,01 Bs y tres cuotas por 100,01 Bs"
+Expense,expense::bank_loans.index,Pantalla,Interacción en Chrome,/bank_loan,"HTTP 200. Filtro y limpieza por date_of_issue en /bank_loan/records, lista inicialmente vacía, sin coincidencia positiva, Recarga desde la confirmación del alta y cotejo de número y monto en la fila del mismo identificador"
+Expense,expense::expenses.form,Pantalla,Interacción en Chrome,/expenses/create,"HTTP 200. Búsqueda de proveedor, registro sin pago de una partida por 17,25 Bs, consulta y verificación de la descripción en PDF A4"
+Expense,expense::expenses.index,Pantalla,Interacción en Chrome,/expenses,"HTTP 200. Nuevo desde el listado, registro de 17,25 Bs, verificación del PDF y apertura de la misma fila en el panel de detalle con su importe"
+ExtraServices,extraservices::index,Sistema,"Central, sesión separada",,
+Finance,finance::balance.index,Pantalla,Interacción en Chrome,/finances/balance,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Finance,finance::global_payments.index,Pantalla,Interacción en Chrome,/finances/global-payments,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Finance,finance::income.form,Pantalla,Interacción en Chrome,/finances/income/create,"HTTP 200. Alta y relectura de un ingreso por 23,15 Bs con una partida, un cobro en caja y descarga del PDF A4"
+Finance,finance::income.index,Pantalla,Interacción en Chrome,/finances/income,"HTTP 200. Filtro y limpieza por number en /finances/income/records, lista inicialmente vacía, sin coincidencia positiva, Recarga desde la confirmación del alta y cotejo de número y monto en la fila del mismo identificador"
+Finance,finance::movements.index,Pantalla,Interacción en Chrome,/finances/movements,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Finance,finance::payment_method_types.index,Pantalla,Interacción en Chrome,/finances/payment-method-types,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Finance,finance::to_pay.index,Pantalla,Interacción en Chrome,/finances/to-pay,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Finance,finance::unpaid.index,Pantalla,Interacción en Chrome,/finances/unpaid,"HTTP 200. Consulta mediante Estado Vigente, sin filas en la muestra"
+FullSuscription,full_suscription::clients.index,Pantalla,Interacción en Chrome,/full_suscription/client,"HTTP 200. Apertura de Nuevo Cliente, edición del nombre y cancelación"
+FullSuscription,full_suscription::clients.index_child,Pantalla,Interacción en Chrome,/full_suscription/client/childrens,"HTTP 200. Apertura de Nuevo Cliente, edición del nombre y cancelación"
+FullSuscription,full_suscription::enrollments.index,Pantalla,Sin ruta propia,,Sin acción en FullSuscription/Routes/web.php
+FullSuscription,full_suscription::mp.index,Pantalla,Sin ruta propia,,Sin acción en FullSuscription/Routes/web.php
+FullSuscription,full_suscription::payment-reminders.index,Pantalla,Interacción en Chrome,/full-suscription/payment-reminders,"HTTP 200. Guardar tres días de anticipación y verificar el valor tras recargar, sin notificaciones"
+FullSuscription,full_suscription::payment_receipt.index,Pantalla,Interacción en Chrome,/full-suscription/receipts,HTTP 200. Cambio y restauración de visibilidad de columna
+FullSuscription,full_suscription::payments.index,Pantalla,Interacción en Chrome,/full_suscription/payments,HTTP 200. Filtro remoto de suscripción y recuperación del listado
+FullSuscription,full_suscription::pending_payments.index,Pantalla,Interacción en Chrome,/full-suscription/pending-payments,HTTP 200. Edición y limpieza de filtros locales de cliente y plan
+FullSuscription,full_suscription::pending_payments.view-order,Pantalla,Web separada,,guest /full-suscription/pending-payments/order/QA0001 HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+FullSuscription,full_suscription::plans.client,Pantalla,Interacción en Chrome,/full_suscription/plans/1,"HTTP 200. Datos de ensayo y selección de RIF, sin iniciar pago"
+FullSuscription,full_suscription::plans.index,Pantalla,Interacción en Chrome,/full_suscription/plans,HTTP 200. Filtro remoto de suscripción y recuperación del listado
+FullSuscription,full_suscription::receipts.index,Pantalla,Sin ruta propia,,PaymentReceiptFullSuscriptionController usa payment_receipt.index en /full-suscription/receipts
+FullSuscription,full_suscription::services.index,Pantalla,Interacción en Chrome,/full_suscription/service,"HTTP 200. Filtro y limpieza por description en /items/records, 0 y recuperación de 2 filas"
+Hotel,hotel::categories.index,Pantalla,Interacción en Chrome,/hotels/categories,"HTTP 200. Alta, edición y eliminación en el formulario original"
+Hotel,hotel::floors.index,Pantalla,Interacción en Chrome,/hotels/floors,"HTTP 200. Alta, edición y eliminación en el formulario original"
+Hotel,hotel::rates.index,Pantalla,Interacción en Chrome,/hotels/rates,"HTTP 200. Alta, edición y eliminación en el formulario original"
+Hotel,hotel::rooms.add-product-to-room,Pantalla,Interacción en Chrome,/hotels/reception/1/rent/products,"HTTP 200. Cargo pendiente de 100 Bs a la habitación, relectura tras recargar, reintento y comprobación del importe"
+Hotel,hotel::rooms.checkout,Pantalla,Interacción en Chrome,/hotels/reception/1/rent/checkout,"HTTP 200. Recargo de 2,25 Bs y restauración, nota de venta de 232 Bs, estancia pagada, caja y comprobación del mismo cierre al reintentar"
+Hotel,hotel::rooms.index,Pantalla,Interacción en Chrome,/hotels/rooms,"HTTP 200. Consulta mediante filtro de habitación, cero resultados, una coincidencia y recuperación de dos filas"
+Hotel,hotel::rooms.reception,Pantalla,Interacción en Chrome,/hotels/reception,"HTTP 200. Consulta mediante filtro de habitación, cero resultados, una coincidencia y recuperación de dos filas"
+Hotel,hotel::rooms.rent,Pantalla,Interacción en Chrome,/hotels/reception/1/rent,"HTTP 200. Consulta mediante retorno desde habitación ocupada, selección de disponible y registro del huésped con deuda de 116 Bs y regreso a Recepción sin habitaciones disponibles"
+Inventory,inventory::colors.form,Pantalla,Sin ruta propia,,ColorController usa el diálogo de /extra_info_items/colors
+Inventory,inventory::colors.index,Pantalla,Interacción en Chrome,/extra_info_items/colors,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::config.index,Pantalla,Interacción en Chrome,/inventories/configuration,"HTTP 200. Comparación web, cambio y restauración de Revisión de inventario con recargas"
+Inventory,inventory::devolutions.form,Pantalla,Interacción en Chrome,/devolutions/create,HTTP 200. Búsqueda vacía y selección de producto con cierre del diálogo
+Inventory,inventory::devolutions.index,Pantalla,Interacción en Chrome,/devolutions,"HTTP 200. Filtro y limpieza por date_of_issue en /devolutions/records, lista inicialmente vacía, sin coincidencia positiva"
+Inventory,inventory::extra_info.index,Pantalla,Comparación web y PWA,/extra_info_items,HTTP 200. Cotejo de 32 textos y 32 elementos con sus estilos y enlaces
+Inventory,inventory::extra_info.item_mold_cavity.index,Pantalla,Interacción en Chrome,/extra_info_items/item-mold-cavities,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::extra_info.item_mold_property.index,Pantalla,Interacción en Chrome,/extra_info_items/item-mold-property,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::extra_info.item_package_measurements.index,Pantalla,Interacción en Chrome,/extra_info_items/item-package-measurements,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::extra_info.item_property_family.index,Pantalla,Interacción en Chrome,/extra_info_items/item-prodcut-family,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::extra_info.item_size.index,Pantalla,Interacción en Chrome,/extra_info_items/item-size,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::extra_info.item_status.index,Pantalla,Interacción en Chrome,/extra_info_items/item-status,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::extra_info.item_unit_business.index,Pantalla,Interacción en Chrome,/extra_info_items/item-units-business,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::extra_info.item_unit_per_package.index,Pantalla,Interacción en Chrome,/extra_info_items/item-units-per-package,"HTTP 200. Alta, reapertura y edición con el mismo identificador y recarga de la tabla"
+Inventory,inventory::inventory-review.index,Pantalla,Interacción en Chrome,/inventory-review,HTTP 200. Consulta de almacén con y sin variantes y recuperación del recuento inicial
+Inventory,inventory::inventory.index,Pantalla,Interacción en Chrome,/inventory,"HTTP 200. Filtro y limpieza por description en /inventory/records, 0 y recuperación de 1 fila"
+Inventory,inventory::moves.index,Pantalla,Interacción en Chrome,/inventory/moves,"HTTP 200. Filtro y limpieza por description en /moves/records, lista inicialmente vacía, sin coincidencia positiva"
+Inventory,inventory::reports.inventory.index,Pantalla,Interacción en Chrome,/reports/inventory,"HTTP 200. Consulta mediante almacén y filtro de stock positivo (1 de 1), regreso a Todos"
+Inventory,inventory::reports.inventory.indexback,Pantalla,Sin ruta propia,,Copia de /reports/inventory. ReportInventoryController usa index
+Inventory,inventory::reports.kardex.index,Pantalla,Interacción en Chrome,/reports/kardex,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Inventory,inventory::reports.valued_kardex.index,Pantalla,Interacción en Chrome,/reports/valued-kardex,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Inventory,inventory::transfers.form,Pantalla,Interacción en Chrome,/transfers/create,HTTP 200. Búsqueda vacía y selección de producto con consulta de stock
+Inventory,inventory::transfers.index,Pantalla,Interacción en Chrome,/transfers,"HTTP 200. Filtro y limpieza por created_at en /transfers/records, lista inicialmente vacía, sin coincidencia positiva"
+Inventory,inventory::warehouses.index,Pantalla,Interacción en Chrome,/warehouses,"HTTP 200. Filtro y limpieza por description en /warehouses/records, 0 y recuperación de 1 fila"
+Item,item::brands.index,Pantalla,Interacción en Chrome,/brands,"HTTP 200. Alta, edición y eliminación de marca"
+Item,item::categories.index,Pantalla,Interacción en Chrome,/categories,"HTTP 200. Alta, edición y eliminación"
+Item,item::editor-tag.index,Pantalla,Interacción en Chrome,/item-editor-tag,"HTTP 200. Acercar y alejar, recuperación del porcentaje y ancho de la etiqueta"
+Item,item::incentives.index,Pantalla,Interacción en Chrome,/incentives,"HTTP 200. Filtro y limpieza por description en /incentives/records, 0 y recuperación de 3 filas"
+Item,item::item-lots.index,Pantalla,Interacción en Chrome,/item-lots,HTTP 200. Búsqueda por serie de lote y restauración del filtro
+Item,item::items.item-detail,Pantalla,Interacción en Chrome,/items/show-item-detail/2,"HTTP 200. Almacenes y Presentaciones, regreso a General sin cambiar la descripción"
+Item,item::product-variables.index,Pantalla,Interacción en Chrome,/configurations/product-variables,HTTP 200. Creación de variable con dos valores y comprobación en el listado
+Item,item::web-platforms.index,Pantalla,Interacción en Chrome,/web-platforms,HTTP 200. Alta y edición
+Item,item::zones.index,Pantalla,Interacción en Chrome,/zones,"HTTP 200. Filtro y limpieza por name en /zones/records, lista inicialmente vacía, sin coincidencia positiva"
+LevelAccess,levelaccess::index,Pantalla,Sin ruta propia,,Plantilla inicial Hello World sin ruta web activa
+LevelAccess,levelaccess::system_activity_logs.generals.index,Pantalla,Interacción en Chrome,/system-activity-logs/generals,"HTTP 200. Filtro y limpieza por date en /system-activity-logs/generals/records, 0 y recuperación de 5 filas"
+LevelAccess,levelaccess::system_activity_logs.transactions.index,Pantalla,Interacción en Chrome,/system-activity-logs/transactions,"HTTP 200. Filtro y limpieza por date_of_issue en /system-activity-logs/transactions/records, 0 y recuperación de 1 fila"
+Marketplace,marketplace::admin.index,Sistema,"Central, sesión separada",,
+Marketplace,marketplace::public.index,Sistema,"Central, sesión separada",,
+Marketplace,marketplace::public.unavailable,Sistema,"Central, sesión separada",,
+MercadoPago,mercadopago::index,Pantalla,Sin ruta propia,,Plantilla inicial Hello World sin ruta web activa
+MobileApp,mobileapp::configuration.index,Pantalla,Interacción en Chrome,/app/configuration,"HTTP 200. Cambio de tema desde el selector, relectura, restauración y cotejo de la configuración completa"
+MobileApp,mobileapp::mobile_app.index,Pantalla,Interacción en Chrome,/live-app,HTTP 200. Escritura y borrado del correo de ensayo
+MobileApp,mobileapp::mobile_app_white.index,Pantalla,Sin ruta propia,,LiveAppController usa mobile_app.index en /live-app
+MultiUser,multiuser::system.multi-users.index,Sistema,"Central, sesión separada",,
+Offline,offline::offline_configurations.index,Pantalla,Interacción en Chrome,/offline-configurations,"HTTP 200. Activación, relectura y restauración del modo cliente sin exponer dirección ni token del servidor"
+Order,order::mi_tienda_pe.index,Pantalla,Interacción en Chrome,/mi_tienda_pe,"HTTP 200. Sucursal de sesión, moneda VES, guardado y relectura tras recargar con generación automática inactiva"
+Order,order::order_forms.create,Pantalla,Interacción en Chrome,/order-forms/dispatch-create/1,"HTTP 200. Orden de entrega desde pedido TT01-00000102, motivo 22, transporte público, consulta y reintento con la misma clave sin descuento de existencias"
+Order,order::order_forms.form,Pantalla,Interacción en Chrome,/order-forms/create,HTTP 200. Selección local del cliente de ensayo
+Order,order::order_forms.index,Pantalla,Interacción en Chrome,/order-forms,"HTTP 200. Filtro y limpieza por date_of_issue en /order-forms/records, 0 y recuperación de 1 fila"
+Order,order::order_notes.form,Pantalla,Interacción en Chrome,/order-notes/create,"HTTP 200. Dos pedidos distintos por 116 Bs cada uno, confirmación y relectura de una partida por pedido, uno sin anticipo y otro con anticipo en efectivo por el total"
+Order,order::order_notes.form_edit,Pantalla,Interacción en Chrome,/order-notes/edit/1,"HTTP 200. Búsqueda remota sin coincidencias y selección de un cliente, Edición y relectura de dos pedidos de ensayo, uno por 116 Bs con anticipo conservado y otro de 1,16 a 2 unidades por 200 Bs"
+Order,order::order_notes.index,Pantalla,Interacción en Chrome,/order-notes,"HTTP 200. Filtro y limpieza por date_of_issue en /order-notes/records, 0 y recuperación de 1 fila"
+OrderNote,ordernote::index,Pantalla,Sin ruta propia,,Plantilla inicial Hello World sin ruta web activa
+Padron,padron::index,Pantalla,Sin ruta propia,,Plantilla inicial Hello World sin ruta web activa
+Payment,payment::payment_configurations.index,Pantalla,Sin ruta propia,,"Componente incluido en tenant/companies/form, /companies/create"
+Payment,payment::payment_links.index,Pantalla,Interacción en Chrome,/payment-links,"HTTP 200. Filtro y limpieza por uuid en /payment-links/records, 0 y recuperación de 1 fila"
+Payment,payment::payment_links.public.index,Pantalla,Web separada,,guest /pagos/22222222-2222-4222-8222-222222222222/01/1 HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Pos,pos::index,Pantalla,Sin ruta propia,,Plantilla inicial Hello World sin ruta web activa
+Production,production::index,Pantalla,Sin ruta propia,,Plantilla inicial Hello World sin ruta web activa
+Production,production::item_production.form,Pantalla,Sin ruta propia,,Archivo vacío. Formulario en /item-production
+Production,production::item_production.index,Pantalla,Interacción en Chrome,/item-production,"HTTP 200. Filtro y limpieza por description en /item-sets/records, lista inicialmente vacía, sin coincidencia positiva"
+Production,production::machine.form,Pantalla,Interacción en Chrome,/machine-production/create,"HTTP 200. Selección del tipo, alta de máquina y verificación del nombre en el listado"
+Production,production::machine.form_type,Pantalla,Interacción en Chrome,/machine-type-production/create,HTTP 200. Alta de tipo activo y consulta del listado
+Production,production::machine.index,Pantalla,Interacción en Chrome,/machine-production,"HTTP 200. Filtro y limpieza por name en /machine-production/records, lista inicialmente vacía, sin coincidencia positiva"
+Production,production::machine.index_type,Pantalla,Interacción en Chrome,/machine-type-production,"HTTP 200. Filtro y limpieza por name en /machine-type-production/records, lista inicialmente vacía, sin coincidencia positiva"
+Production,production::mill.form,Pantalla,Interacción en Chrome,/mill-production/create,"HTTP 200. Selección del insumo, ingreso de 12 unidades, rendimiento de 10 y confirmación del movimiento de almacén"
+Production,production::mill.index,Pantalla,Interacción en Chrome,/mill-production,HTTP 200. Cambio de mes a fecha y consulta de registros
+Production,production::packaging.form,Pantalla,Interacción en Chrome,/packaging/create,"HTTP 200. Búsqueda sin coincidencias y recuperación del producto sintético, sin alterar inventario"
+Production,production::packaging.index,Pantalla,Interacción en Chrome,/packaging,HTTP 200. Apertura del formulario con Nuevo y comprobación del selector
+Production,production::production.form,Pantalla,Interacción en Chrome,/production/create,"HTTP 200. Búsqueda sin coincidencias y recuperación del producto sintético, sin alterar inventario"
+Production,production::production.index,Pantalla,Interacción en Chrome,/production,HTTP 200. Cambio de mes a fecha y consulta de registros
+Production,production::workers.index,Pantalla,Interacción en Chrome,/workers,"HTTP 200. Filtro y limpieza por name en /workers/records, lista inicialmente vacía, sin coincidencia positiva"
+Purchase,purchase::fixed_asset_items.index,Pantalla,Interacción en Chrome,/fixed-asset/items,"HTTP 200. Alta, relectura, edición y eliminación del artículo temporal de activo fijo, Filtro y limpieza por name en /fixed-asset/items/records, 0 y recuperación de 1 fila, Filtro por nombre exacto del activo de ensayo con una coincidencia visible"
+Purchase,purchase::fixed_asset_purchases.form,Pantalla,Interacción en Chrome,/fixed-asset/purchases/create,"HTTP 200. Compra de activo por 50 Bs, confirmación del número, cantidad, precio y total mediante relectura"
+Purchase,purchase::fixed_asset_purchases.index,Pantalla,Interacción en Chrome,/fixed-asset/purchases,"HTTP 200. Filtro y limpieza por number en /fixed-asset/purchases/records, 0 y recuperación de 4 filas"
+Purchase,purchase::purchase-orders.form,Pantalla,Interacción en Chrome,/purchase-orders/create,"HTTP 200. Proveedor y artículo por búsqueda, creación de OC-00000002 por 55,25 Bs y verificación de la partida y del PDF A4"
+Purchase,purchase::purchase-orders.generate,Pantalla,Interacción en Chrome,/purchase-orders/generate/1,"HTTP 200. Generación desde COTC-2, cambio de precio a 40 Bs y relectura de la orden 1 con tres unidades por 120 Bs"
+Purchase,purchase::purchase-orders.index,Pantalla,Interacción en Chrome,/purchase-orders,"HTTP 200. Filtro y limpieza por date_of_issue en /purchase-orders/records, lista inicialmente vacía, sin coincidencia positiva"
+Purchase,purchase::purchase-quotations.form,Pantalla,Interacción en Chrome,/purchase-quotations/create,"HTTP 200. Creación de COTC-2 con un proveedor de ensayo y tres unidades, relectura y cotejo del artículo en PDF"
+Purchase,purchase::purchase-quotations.index,Pantalla,Interacción en Chrome,/purchase-quotations,"HTTP 200. Filtro y limpieza por date_of_issue en /purchase-quotations/records, 0 y recuperación de 1 fila"
+QrApi,qrapi::index,Pantalla,Sin ruta propia,,Plantilla inicial Hello World sin ruta web activa
+QrChatBuho,qrchatbuho::index,Pantalla,Sin ruta propia,,Plantilla inicial Hello World sin ruta web activa
+Report,hotel::report_hotels.index,Referencia,Referencia resuelta,/reports/report_hotels,ReportHotelController@index devuelve report::report_hotels.index antes del retorno antiguo si el giro está activo. Destino con HTTP 200 en Chrome. Referencia revisada en código.
+Report,report::cash.index,Pantalla,Interacción en Chrome,/reports/cash,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::commercial_analysis.index,Pantalla,Interacción en Chrome,/reports/commercial-analysis,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Report,report::commissions.index,Pantalla,Interacción en Chrome,/reports/commissions,"HTTP 200. Consulta mediante Buscar, 2 filas"
+Report,report::commissions_detail.index,Pantalla,Interacción en Chrome,/reports/commissions-detail,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::customers.index,Pantalla,Interacción en Chrome,/reports/customers,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::document_hotels.index,Pantalla,Interacción en Chrome,/reports/document-hotels,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Report,report::documents.index,Pantalla,Interacción en Chrome,/reports/sales,HTTP 200. Consulta y descargas PDF y XLSX y PDF simple
+Report,report::download-tray.index,Pantalla,Interacción en Chrome,/reports/download-tray,"HTTP 200. Consulta mediante recarga de la bandeja, paginación y aislamiento entre usuarios"
+Report,report::fixed-asset-purchases.index,Pantalla,Interacción en Chrome,/reports/fixed-asset-purchases,HTTP 200. Consulta y descargas PDF y XLSX
+Report,report::general_items.index,Pantalla,Interacción en Chrome,/reports/general-items,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::guides.index,Pantalla,Interacción en Chrome,/reports/guides/general-items,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Report,report::items.index,Pantalla,Interacción en Chrome,/reports/items,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::items.index_extra,Pantalla,Interacción en Chrome,/reports/extra-general-items/items,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::massive-downloads.index,Pantalla,Interacción en Chrome,/reports/massive-downloads,"HTTP 200. Consulta mediante Buscar, contador de documentos verificado (1)"
+Report,report::order_notes_consolidated.index,Pantalla,Interacción en Chrome,/reports/order-notes-consolidated,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::order_notes_general.index,Pantalla,Interacción en Chrome,/reports/order-notes-general,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::pending-account-commissions.index,Pantalla,Interacción en Chrome,/reports/pending-account-commissions,"HTTP 200. Consulta mediante Buscar, 2 filas"
+Report,report::purchases.index,Pantalla,Interacción en Chrome,/reports/purchases,HTTP 200. Consulta y descargas PDF y XLSX
+Report,report::purchases_items.index,Pantalla,Interacción en Chrome,/reports/purchases/items,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::quotations.index,Pantalla,Interacción en Chrome,/reports/quotations,HTTP 200. Consulta y descargas PDF y XLSX
+Report,report::report_hotels.index,Pantalla,Interacción en Chrome,/reports/report_hotels,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::sale_notes.index,Pantalla,Interacción en Chrome,/reports/sale-notes,HTTP 200. Consulta y descargas PDF y XLSX
+Report,report::sales_by_brand.index,Pantalla,Interacción en Chrome,/reports/sales-by-brand,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::sales_consolidated.index,Pantalla,Interacción en Chrome,/reports/sales-consolidated,"HTTP 200. Consulta mediante Buscar, 1 fila"
+Report,report::state_account.index,Pantalla,Interacción en Chrome,/reports/state-account,"HTTP 200. Consulta mediante Buscar, 2 filas"
+Report,report::status_client.index,Pantalla,Sin ruta propia,,Componente de /reports/sales. ReportCustomerController en /reports/customers
+Report,report::system.list_reports,Sistema,"Central, sesión separada",,
+Report,report::system.system_activity_logs.login_lockout.index,Sistema,"Central, sesión separada",,
+Report,report::system.user_not_change_password.index,Sistema,"Central, sesión separada",,
+Report,report::tips.index,Pantalla,Interacción en Chrome,/reports/tips,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Report,report::user_commissions.index,Pantalla,Interacción en Chrome,/reports/user-commissions,"HTTP 200. Consulta mediante Buscar, sin filas en la muestra"
+Restaurant,restaurant::benahiapos.html,Externa,PWA independiente,,
+Restaurant,restaurant::benahiapos.index,Pantalla,PWA independiente,,
+Restaurant,restaurant::cart.detail,Pantalla,Web separada,,guest /restaurant/cart HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Restaurant,restaurant::cash.filter_pos,Pantalla,Interacción en Chrome,/restaurant/cash/pos,"HTTP 200. Filtro y limpieza por income en /restaurant/cash/records, lista inicialmente vacía, sin coincidencia positiva"
+Restaurant,restaurant::cash.index,Pantalla,Interacción en Chrome,/restaurant/cash,"HTTP 200. Filtro y limpieza por income en /restaurant/cash/records, lista inicialmente vacía, sin coincidencia positiva"
+Restaurant,restaurant::configuration.index,Pantalla,Interacción en Chrome,/restaurant/configuration,"HTTP 200. Navegación por Usuarios, Notas rápidas y Ambientes"
+Restaurant,restaurant::index,Pantalla,Web separada,,guest /pedidos HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Restaurant,restaurant::items.index,Pantalla,Interacción en Chrome,/restaurant/list/items,"HTTP 200. Filtro y limpieza por description en /items/records, 0 y recuperación de 3 filas"
+Restaurant,restaurant::items.record,Pantalla,Web separada,,guest /restaurant/item/2/mock-producto-venezuela HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Restaurant,restaurant::lista,Pantalla,Comparación web y PWA,/lista,HTTP 200. Cotejo de 6 textos y 7 elementos con sus estilos y enlaces
+Restaurant,restaurant::modifier_groups.index,Pantalla,Interacción en Chrome,/restaurant/modifier-groups,HTTP 200. Alta de modificador con opción manual y comprobación en el listado
+Restaurant,restaurant::mozo.entrar,Pantalla,PWA independiente,,
+Restaurant,restaurant::mozo.html,Externa,PWA independiente,,
+Restaurant,restaurant::mozo.index,Pantalla,PWA independiente,,
+Restaurant,restaurant::orders.index,Pantalla,Interacción en Chrome,/restaurant/orders,"HTTP 200. Filtro y limpieza por id en /restaurant/orders/records, lista inicialmente vacía, sin coincidencia positiva"
+Restaurant,restaurant::promotion.index,Pantalla,Interacción en Chrome,/restaurant/promotions,"HTTP 200. Apertura de Nuevo Banner, edición de nombre y cancelación"
+Restaurant,restaurant::supplies.index,Pantalla,Interacción en Chrome,/restaurant/supplies,HTTP 200. Alta de insumo con unidad y costo y comprobación en el listado
+Sale,sale::agents.index,Pantalla,Interacción en Chrome,/agents,"HTTP 200. Filtro y limpieza por name en /agents/records, lista inicialmente vacía, sin coincidencia positiva"
+Sale,sale::contracts.form,Pantalla,Interacción en Chrome,/contracts/create,"HTTP 200. Alta de CNT-00000003 por 116 Bs sin cobro, consulta y verificación del PDF con Imprimir A4 y Descargar A4"
+Sale,sale::contracts.index,Pantalla,Interacción en Chrome,/contracts,"HTTP 200. Filtro y limpieza por date_of_issue en /contracts/records, lista inicialmente vacía, sin coincidencia positiva"
+Sale,sale::pending-accounts.index,Pantalla,Interacción en Chrome,/pending-account-commissions,"HTTP 200. Filtro y limpieza por id en /pending-account-commissions/records, lista inicialmente vacía, sin coincidencia positiva"
+Sale,sale::production_orders.index,Pantalla,Interacción en Chrome,/production-orders,"HTTP 200. Filtro y limpieza por delivery_date en /production-orders/records, lista inicialmente vacía, sin coincidencia positiva"
+Sale,sale::sale_opportunities.form,Pantalla,Interacción en Chrome,/sale-opportunities/create,"HTTP 200. Alta de CASO-00000001 por 116,00, descarga de PDF A4, cotejo del listado y edición conservando número, UUID y total"
+Sale,sale::sale_opportunities.index,Pantalla,Interacción en Chrome,/sale-opportunities,"HTTP 200. Filtro y limpieza por date_of_issue en /sale-opportunities/records, lista inicialmente vacía, sin coincidencia positiva"
+Sale,sale::technical-services.index,Pantalla,Interacción en Chrome,/technical-services,"HTTP 200. Filtro y limpieza por id en /technical-services/records, lista inicialmente vacía, sin coincidencia positiva"
+Sale,sale::user-commissions.index,Pantalla,Interacción en Chrome,/user-commissions,"HTTP 200. Filtro y limpieza por id en /user-commissions/records, lista inicialmente vacía, sin coincidencia positiva"
+Suscription,suscription::clients.index,Pantalla,Interacción en Chrome,/suscription/client,"HTTP 200. Filtro y limpieza por name en /suscription/client/records, 0 y recuperación de 2 filas"
+Suscription,suscription::clients.index_child,Pantalla,Interacción en Chrome,/suscription/client/childrens,"HTTP 200. Filtro y limpieza por name en /suscription/client/records, lista inicialmente vacía, sin coincidencia positiva"
+Suscription,suscription::grade_section.index,Pantalla,Interacción en Chrome,/suscription/grade_section,"HTTP 200. Alta, edición y eliminación"
+Suscription,suscription::payment_receipt.index,Pantalla,Interacción en Chrome,/suscription/payment_receipt,"HTTP 200. Filtro y limpieza por date_of_issue en /sale-notes/records, lista inicialmente vacía, sin coincidencia positiva"
+Suscription,suscription::payments.index,Pantalla,Interacción en Chrome,/suscription/payments,"HTTP 200. Filtro y limpieza por name en /suscription/payments/records, 0 y recuperación de 1 fila"
+Suscription,suscription::plans.index,Pantalla,Interacción en Chrome,/suscription/plans,"HTTP 200. Filtro y limpieza por name en /suscription/plans/records, 0 y recuperación de 1 fila"
+Suscription,suscription::services.index,Pantalla,Interacción en Chrome,/suscription/service,"HTTP 200. Filtro y limpieza por description en /items/records, 0 y recuperación de 2 filas"
+Template,template::index,Referencia,Referencia resuelta,/advanced,TemplateController@index redirige a la configuración avanzada. Destino con HTTP 200 en Chrome. Referencia revisada en código.
+Tenant,tenant.account.configuration,Pantalla,Comparación web y PWA,/cuenta/configuration,HTTP 200. Cotejo de 37 textos y 26 elementos con sus estilos y enlaces
+Tenant,tenant.account.payment_index,Pantalla,Comparación web y PWA,/cuenta/payment_index,HTTP 200. Cotejo de 38 textos y 30 elementos con sus estilos y enlaces
+Tenant,tenant.advanced.index,Pantalla,Interacción en Chrome,/advanced,"HTTP 200. PDF, POS y Visual, cambio y restauración de los decimales de precio y dos relecturas"
+Tenant,tenant.advanced.pdf_guide_templates,Pantalla,Interacción en Chrome,/configurations/pdf_guide_templates,HTTP 200. Actualización del listado y comprobación del aviso sin vistas previas de guías
+Tenant,tenant.advanced.pdf_preprinted_templates,Pantalla,Interacción en Chrome,/configurations/pdf_preprinted_templates,"HTTP 200. Vista previa, descarga y extracción de los campos de salida, llegada y peso del PDF de Orden de entrega"
+Tenant,tenant.advanced.pdf_templates,Pantalla,Interacción en Chrome,/configurations/pdf_templates,"HTTP 200. Decodificación de la vista previa, selección de Plantilla_personalizable, recarga, restauración y relectura de default en la misma sucursal"
+Tenant,tenant.advanced.pdf_ticket_templates,Pantalla,Interacción en Chrome,/configurations/pdf_templates/ticket,"HTTP 200. Decodificación de la vista previa, selección de Plantilla_personalizable, recarga, restauración y relectura de default en la misma sucursal"
+Tenant,tenant.auth.login,Pantalla,Interacción en Chrome,/sab-ui/acceso,"Formulario Blade original, sesión y cierre."
+Tenant,tenant.auth.passwords.email,Pantalla,Web separada,,guest /password/reset HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Tenant,tenant.auth.passwords.reset,Pantalla,Web separada,,guest /password/reset/demo HTTP 200. Recursos bloqueados: 0. Sin sesión de empleado.
+Tenant,tenant.auth.register,Pantalla,Sin ruta propia,,Auth::routes sin register en routes/web.php
+Tenant,tenant.auth.verify,Pantalla,Sin ruta propia,,Auth::routes sin verify en routes/web.php
+Tenant,tenant.bank_accounts.form,Pantalla,Sin ruta propia,,Formulario anterior. /list-bank-accounts usa diálogo
+Tenant,tenant.bank_accounts.index,Referencia,Referencia resuelta,/list-bank-accounts,BankAccountController@index y create redirigen al listado de cuentas. Destino con HTTP 200 en Chrome. Referencia revisada en código.
+Tenant,tenant.cash.index,Pantalla,Interacción en Chrome,/cash,"HTTP 200. Filtro y limpieza por income en /cash/records, 0 y recuperación de 1 fila"
+Tenant,tenant.catalogs.index,Pantalla,Sin ruta propia,,GET /catalogs comentado en routes/web.php
+Tenant,tenant.charge_discounts.form,Referencia,Referencia resuelta,/charge_discounts,ChargeDiscountController@create redirige al índice de reglas fiscales. Destino con HTTP 200 en Chrome. Referencia revisada en código.
+Tenant,tenant.charge_discounts.index,Referencia,Referencia resuelta,/charge_discounts,El índice usa tenant.settings.charge_discounts. Destino con HTTP 200 en Chrome. Referencia revisada en código.
+Tenant,tenant.companies.form,Pantalla,Interacción en Chrome,/companies/create,"HTTP 200. Cambio del nombre comercial, relectura, restauración y comprobación de la ficha de la empresa"
+Tenant,tenant.configurations.form,Referencia,Referencia resuelta,/advanced,ConfigurationController@create redirige a la configuración avanzada. Destino con HTTP 200 en Chrome. Referencia revisada en código.
+Tenant,tenant.contingencies.form,Pantalla,Sin ruta propia,,ContingencyController sirve documents.form en /contingencies/create
+Tenant,tenant.contingencies.index,Pantalla,Interacción en Chrome,/contingencies,"HTTP 200. Filtro y limpieza por number en /contingencies/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.contingencies.note,Pantalla,Sin ruta propia,,NoteController sirve documents.note
+Tenant,tenant.dashboard,Pantalla,Sin ruta propia,,Pantalla de muestra. DashboardController usa dashboard::index
+Tenant,tenant.dashboard.index,Pantalla,Sin ruta propia,,DashboardController usa dashboard::index o seller
+Tenant,tenant.dashboard.sales_by_product,Pantalla,Sin ruta propia,,DashboardController usa dashboard::sales_by_product
+Tenant,tenant.dispatches.create,Pantalla,Interacción en Chrome,/dispatches/create,"HTTP 200. Orden de entrega directa TT01-00000100, motivo 22, transporte público, consulta y reintento con la misma clave sin descuento de existencias"
+Tenant,tenant.dispatches.dispatch-addresses.index,Pantalla,Interacción en Chrome,/dispatch_addresses,"HTTP 200. Filtro y limpieza por address en /dispatch_addresses/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.dispatches.dispatchers.index,Pantalla,Interacción en Chrome,/dispatchers,"HTTP 200. Alta, edición y eliminación"
+Tenant,tenant.dispatches.drivers.index,Pantalla,Interacción en Chrome,/drivers,"HTTP 200. Alta, edición y eliminación"
+Tenant,tenant.dispatches.form,Pantalla,Interacción en Chrome,/dispatches/create_new/quotation/1,"HTTP 200. Orden de entrega desde cotización TT01-00000101, motivo 22, transporte público, consulta y reintento con la misma clave sin descuento de existencias"
+Tenant,tenant.dispatches.index,Pantalla,Interacción en Chrome,/dispatches,"HTTP 200. Filtro y limpieza por number en /dispatches/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.dispatches.origin_addresses.index,Pantalla,Interacción en Chrome,/origin_addresses,"HTTP 200. Filtro y limpieza por address en /origin_addresses/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.dispatches.transports.index,Pantalla,Interacción en Chrome,/transports,"HTTP 200. Alta, edición y eliminación"
+Tenant,tenant.documents.form,Pantalla,Interacción en Chrome,/contingencies/create,"HTTP 200. Búsqueda remota sin coincidencias y selección de un cliente, Factura de 100 Bs en caja, número confirmado en pantalla, seis rechazos y reenvío 409, serie de contingencia 0071"
+Tenant,tenant.documents.form_tensu,Pantalla,Interacción en Chrome,/documents/create_tensu,HTTP 200. Búsqueda remota y selección del cliente. El formulario Tensu original detiene el envío en submit()
+Tenant,tenant.documents.index,Pantalla,Interacción en Chrome,/documents,"HTTP 200. Filtro y limpieza por number en /documents/records, 0 y recuperación de 1 fila, Apertura del detalle, cotejo de producto y cierre del panel, Descarga PDF desde el panel y verificación de páginas con pdfinfo"
+Tenant,tenant.documents.note,Pantalla,Interacción en Chrome,/documents/note/1,"HTTP 200. Crédito y débito de 1,25 Bs cada uno, relectura desde la factura, siete rechazos por nota y reintento con el mismo identificador"
+Tenant,tenant.documents.recreate,Pantalla,Sin ruta propia,,"Recreación es una operación de escritura, sin esta pantalla"
+Tenant,tenant.ecommerce.cart.detail,Pantalla,Sin ruta propia,,EcommerceController /ecommerce/detail_cart
+Tenant,tenant.ecommerce.cart.detail2,Pantalla,Sin ruta propia,,EcommerceController /ecommerce/detail_cart
+Tenant,tenant.ecommerce.cart.pay,Pantalla,Sin ruta propia,,EcommerceController /ecommerce/pay_cart
+Tenant,tenant.ecommerce.index,Pantalla,Sin ruta propia,,EcommerceController /ecommerce
+Tenant,tenant.ecommerce.items.index,Pantalla,Sin ruta propia,,EcommerceController /ecommerce/items
+Tenant,tenant.ecommerce.items.record,Pantalla,Sin ruta propia,,EcommerceController /ecommerce/item/{id}/{slug?}
+Tenant,tenant.ecommerce.user.login,Pantalla,Sin ruta propia,,Modal en Ecommerce layouts/partials_ecommerce/footer
+Tenant,tenant.ecommerce.user.register,Pantalla,Sin ruta propia,,Archivo vacío. Registro en modal de Ecommerce
+Tenant,tenant.establishments.form,Pantalla,Interacción en Chrome,/establishments,HTTP 200. Alta cancelada tras editar descripción y abrir Dirección secundaria
+Tenant,tenant.establishments.index,Pantalla,Interacción en Chrome,/establishments,HTTP 200. Alta cancelada tras editar descripción y abrir Dirección secundaria
+Tenant,tenant.guest-register.not-verified-email.index,Pantalla,Web separada,/guest-register/not-verified-email,Sesión de empleado HTTP 403. Acceso web separado HTTP 200.
+Tenant,tenant.guest-register.pending-payment.index,Pantalla,Comparación web y PWA,/guest-register/pending-payment,HTTP 200. Cotejo de 27 textos y 24 elementos con sus estilos y enlaces
+Tenant,tenant.inventories.index,Pantalla,Sin ruta propia,,InventoryController del módulo usa inventory::inventory.index
+Tenant,tenant.item_sets.index,Pantalla,Interacción en Chrome,/item-sets,"HTTP 200. Filtro y limpieza por description en /item-sets/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.items.form,Referencia,Referencia resuelta,/cash,El único GET de esta referencia en el inventario es /cash/create. CashController@create redirige a Caja. Los demás métodos carecen de GET asociado. Destino con HTTP 200 en Chrome. Referencia revisada en código.
+Tenant,tenant.items.index,Pantalla,Comparación web y PWA,/items,"HTTP 200. Enlaces y estilos, Exportación XLSX"
+Tenant,tenant.items_ecommerce.index,Pantalla,Interacción en Chrome,/items_ecommerce,"HTTP 200. Filtro y limpieza por description en /items/records, 0 y recuperación de 3 filas"
+Tenant,tenant.login_page.index,Pantalla,Interacción en Chrome,/login-page,"HTTP 200. Guardado y restauración de enlace, carga de fondo y verificación de imagen tras recargar"
+Tenant,tenant.orders.index,Pantalla,Interacción en Chrome,/orders,"HTTP 200. Filtro y limpieza por id en /orders/records, 0 y recuperación de 2 filas"
+Tenant,tenant.person_types.index,Pantalla,Interacción en Chrome,/person-types,"HTTP 200. Alta, edición y eliminación"
+Tenant,tenant.persons.index,Pantalla,Interacción en Chrome,/persons/customers,"HTTP 200. Alta, apertura de la ficha, edición y recarga del listado"
+Tenant,tenant.pos.fast,Pantalla,Interacción en Chrome,/pos/fast,"HTTP 200. Búsqueda sin coincidencias, producto por código y recuperación del catálogo, Consultas de ambos historiales desde Chrome, sin interacción con los diálogos"
+Tenant,tenant.pos.garage,Pantalla,Interacción en Chrome,/pos/garage,"HTTP 200. Búsqueda sin coincidencias, producto por código y recuperación del catálogo, Factura de 100 Bs en caja, número confirmado en pantalla, seis rechazos y reenvío 409"
+Tenant,tenant.pos.index,Pantalla,Interacción en Chrome,/pos,"HTTP 200. Búsqueda sin coincidencias, producto por código y recuperación del catálogo"
+Tenant,tenant.pos.index_full,Pantalla,Interacción en Chrome,/pos?fullscreen=1,"HTTP 200. Búsqueda sin coincidencias, producto por código y recuperación del catálogo"
+Tenant,tenant.pos.payment,Pantalla,Comparación web y PWA,/pos/payment,HTTP 200. Cotejo de 62 textos y 27 elementos con sus estilos y enlaces
+Tenant,tenant.promotion.index,Pantalla,Sin ruta propia,,GET /promotions comentado en routes/web.php
+Tenant,tenant.purchase-settlements.form,Pantalla,Interacción en Chrome,/purchase-settlements/create,"HTTP 200. Borrador de 50 Bs, aviso fiscal y botón inactivo, rechazo del tipo retirado y de su sustitución"
+Tenant,tenant.purchase-settlements.index,Pantalla,Interacción en Chrome,/purchase-settlements,"HTTP 200. Filtro y limpieza por number en /purchase-settlements/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.purchases.form,Pantalla,Interacción en Chrome,/purchases/create,"HTTP 200. Compra 7 de 50 Bs sin pagos, PDF A4, edición de observación y relectura de la partida original"
+Tenant,tenant.purchases.form_edit,Pantalla,Interacción en Chrome,/purchases/edit/1,"HTTP 200. Búsqueda de proveedor local sin resultados y selección por nombre, Edición directa de la compra de ensayo 7 con relectura de observación, partida y total"
+Tenant,tenant.purchases.index,Pantalla,Interacción en Chrome,/purchases,"HTTP 200. Filtro y limpieza por number en /purchases/records, 0 y recuperación de 1 fila"
+Tenant,tenant.quotations.form,Pantalla,Interacción en Chrome,/quotations/create,"HTTP 200. Alta sin cobros, edición y relectura de observación, partida e importe"
+Tenant,tenant.quotations.form_edit,Pantalla,Interacción en Chrome,/quotations/edit/1,"HTTP 200. Búsqueda remota sin coincidencias y selección de un cliente, Guardado desde edición directa de una cotización de ensayo y relectura de observación, partida y total"
+Tenant,tenant.quotations.index,Pantalla,Interacción en Chrome,/quotations,"HTTP 200. Filtro y limpieza por customer en /quotations/records, 0 y recuperación de 1 fila"
+Tenant,tenant.reports.consistency-documents.index,Pantalla,Interacción en Chrome,/reports/consistency-documents,"HTTP 200. Consulta mediante Buscar, 8 filas"
+Tenant,tenant.reports.index,Pantalla,Sin ruta propia,,SettingController sirve /list-reports
+Tenant,tenant.reports.inventories.index,Pantalla,Sin ruta propia,,Inventory /reports/inventory
+Tenant,tenant.reports.kardex.index,Pantalla,Sin ruta propia,,Inventory /reports/kardex
+Tenant,tenant.reports.list,Pantalla,Interacción en Chrome,/list-reports,HTTP 200. Navegación a /reports/consistency-documents y contraste de 29 destinos internos con las pruebas HTTP
+Tenant,tenant.reports.purchases.index,Pantalla,Sin ruta propia,,Report /reports/purchases
+Tenant,tenant.reports.quotations.index,Pantalla,Sin ruta propia,,Report /reports/quotations
+Tenant,tenant.reports.sale_notes.index,Pantalla,Sin ruta propia,,Report /reports/sale-notes
+Tenant,tenant.retentions.form,Pantalla,Deshabilitada en origen,,
+Tenant,tenant.retentions.index,Pantalla,Interacción en Chrome,/retentions,"HTTP 200. Filtro y limpieza por number en /retentions/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.sale_notes.form,Pantalla,Interacción en Chrome,/sale-notes/create,"HTTP 200. Cliente, consignatario y dirección, emisión al contado por 100 Bs, vínculo de caja y PDF A4 privado"
+Tenant,tenant.sale_notes.index,Pantalla,Interacción en Chrome,/sale-notes,"HTTP 200. Filtro y limpieza por number en /sale-notes/records, 0 y recuperación de 1 fila"
+Tenant,tenant.search.index,Pantalla,Interacción en Chrome,/search,HTTP 200. Factura FF01-100 rechazada con importe 231 y encontrada con 232 Bs
+Tenant,tenant.series.form,Pantalla,Interacción en Chrome,/establishments,HTTP 200. Alta cancelada tras editar descripción y abrir Dirección secundaria
+Tenant,tenant.settings.list_account_banks,Pantalla,Interacción en Chrome,/list-bank-accounts,"HTTP 200. Alta, edición y eliminación de cuenta sin saldo"
+Tenant,tenant.settings.list_attributes,Pantalla,Interacción en Chrome,/list-attributes,"HTTP 200. Alta, edición y eliminación de atributo de ensayo"
+Tenant,tenant.settings.list_banks,Pantalla,Interacción en Chrome,/list-banks,"HTTP 200. Alta, edición y eliminación"
+Tenant,tenant.settings.list_currencies,Pantalla,Interacción en Chrome,/list-currencies,"HTTP 200. Edición y restauración de VES, símbolo y estado conservados"
+Tenant,tenant.settings.list_extras,Pantalla,Interacción en Chrome,/list-extras,"HTTP 200. Recarga por cabecera y comparación de 10 tarjetas, sin abrir enlaces externos"
+Tenant,tenant.settings.list_incomes,Pantalla,Interacción en Chrome,/list-incomes,"HTTP 200. Alta, edición y eliminación en ambos formularios"
+Tenant,tenant.settings.list_item_affectations,Pantalla,Interacción en Chrome,/list-item-affectations,HTTP 200. Rechazo de desactivación y nueva consulta de Gravado
+Tenant,tenant.settings.list_operation_types,Pantalla,Interacción en Chrome,/list-operation-types,HTTP 200. Cambio y restauración del interruptor 0101 con recarga tras cada guardado
+Tenant,tenant.settings.list_payment_methods,Pantalla,Interacción en Chrome,/list-payment-methods,"HTTP 200. Alta, edición y eliminación en ambos formularios"
+Tenant,tenant.settings.list_platforms,Pantalla,Interacción en Chrome,/list-platforms,HTTP 200. Alta y edición desde Configuración
+Tenant,tenant.settings.list_settings,Pantalla,Interacción en Chrome,/list-settings,"HTTP 200. Navegación a /list-bank-accounts y contraste de 34 destinos internos con las pruebas HTTP, Tema Marino y cambio del menú lateral verificados al recargar"
+Tenant,tenant.settings.list_transfer_reason_types,Pantalla,Interacción en Chrome,/list-transfer-reason-types,HTTP 200. Cambio y restauración del interruptor 21 con recarga tras cada guardado
+Tenant,tenant.settings.list_units,Pantalla,Interacción en Chrome,/list-units,HTTP 200. Cambio y restauración del interruptor KG con recarga tras cada guardado
+Tenant,tenant.settings.list_vouchers_type,Pantalla,Interacción en Chrome,/list-vouchers-type,"HTTP 200. Alta, edición y eliminación en ambos formularios"
+Tenant,tenant.tags.index,Pantalla,Interacción en Chrome,/tags,"HTTP 200. Filtro y limpieza por description en /tags/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.task.index,Pantalla,Interacción en Chrome,/tasks,"HTTP 200. Programación de la tarea local de estadísticas del servidor a las 23:51, relectura y eliminación antes de ejecutarse"
+Tenant,tenant.users.index,Pantalla,Interacción en Chrome,/users,"HTTP 200. Alta cancelada tras editar nombre y abrir Permisos, sin tokens de API"
+Tenant,tenant.voided.index,Pantalla,Interacción en Chrome,/voided,"HTTP 200. Filtro y limpieza por date_of_issue en /voided/records, lista inicialmente vacía, sin coincidencia positiva"
+Tenant,tenant.whatsapp_bot.configuration,Pantalla,Interacción en Chrome,/whatsapp-bot/configuration,"HTTP 200. Navegación por tres pestañas, modificación y restauración de un comando local con dos recargas"
+Webhook,webhook::index,Pantalla,Interacción en Chrome,/configurations/webhooks,"HTTP 200. Alta inactiva, secreto de una sola lectura, edición, eliminación y recargas con dominio reservado de prueba"
+Tenant,Instalación,Piloto,Piloto previo,,
+Tenant,Acceso,Piloto,Piloto previo,,
+Tenant,Productos,Piloto,Piloto previo,,

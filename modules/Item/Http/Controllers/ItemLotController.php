@@ -36,7 +36,17 @@ class ItemLotController extends Controller
     public function records(Request $request)
     {
         
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            $request->validate(['column' => 'required|string|in:'.implode(',', array_keys($this->columns())),
+                'value' => 'nullable|string|max:150']);
+        }
         $records = $this->getRecords($request);
+
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            $branch = auth()->user()->establishment_id;
+            abort_unless($branch, 403);
+            $records->whereIn('warehouse_id', \Modules\Inventory\Models\Warehouse::where('establishment_id', $branch)->select('id'));
+        }
 
         return new ItemLotCollection($records->paginate(config('tenant.items_per_page')));
     

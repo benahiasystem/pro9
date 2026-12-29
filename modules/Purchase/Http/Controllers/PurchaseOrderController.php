@@ -2,6 +2,8 @@
 
 namespace Modules\Purchase\Http\Controllers;
 
+use App\Http\Middleware\SabPwaPurchaseOrders;
+use App\Http\Middleware\SabPwaWeb;
 use App\Http\Controllers\SearchItemController;
 use App\Http\Controllers\Tenant\EmailController;
 use App\Models\Tenant\Catalogs\OperationType;
@@ -66,6 +68,19 @@ class PurchaseOrderController extends Controller
 
     public function generate($id)
     {
+        if (SabPwaWeb::requested(request())) {
+            abort_unless(auth()->user()->canAccessSuppliers(true), 403);
+            $quote = SabPwaPurchaseOrders::visibleQuotations(request())->with('items')->findOrFail($id);
+            $purchase_quotation = $quote->only(['id', 'time_of_issue']);
+            $purchase_quotation['date_of_issue'] = $quote->date_of_issue->format('Y-m-d');
+            $purchase_quotation['suppliers'] = collect((array) $quote->suppliers)
+                ->map(fn ($supplier) => ['supplier_id' => $supplier->supplier_id, 'name' => $supplier->name]);
+            $purchase_quotation['items'] = $quote->items->map(function ($line) {
+                return ['item_id' => $line->item_id, 'quantity' => $line->getRawOriginal('quantity'),
+                    'item' => \Illuminate\Support\Arr::only((array) $line->item, ['id','description','internal_id','unit_type_id'])];
+            });
+            return view('purchase::purchase-orders.generate', compact('purchase_quotation'));
+        }
         $purchase_quotation = PurchaseQuotation::with(['items'])->findOrFail($id);
 
         return view('purchase::purchase-orders.generate', compact('purchase_quotation'));
@@ -113,7 +128,8 @@ class PurchaseOrderController extends Controller
     {
 
         // $items = $this->table('items');
-        $items =  SearchItemController::getItemToPurchaseOrder();
+        $pwa = SabPwaWeb::requested(request());
+        $items = $pwa ? SabPwaPurchaseOrders::catalog(request()) : SearchItemController::getItemToPurchaseOrder();
 
         $categories = [];
         $affectation_igv_types = AffectationIgvType::whereActive()->get();
@@ -121,7 +137,8 @@ class PurchaseOrderController extends Controller
         $discount_types = ChargeDiscountType::whereType('discount')->whereLevel('item')->get();
         $charge_types = ChargeDiscountType::whereType('charge')->whereLevel('item')->get();
         $attribute_types = AttributeType::whereActive()->orderByDescription()->get();
-        $warehouses = Warehouse::all();
+        $warehouses = $pwa ? Warehouse::where('establishment_id', auth()->user()->establishment_id)->get(['id','description'])
+            : Warehouse::all();
 
         $operation_types = OperationType::whereActive()->get();
         $is_client = $this->getIsClient();
@@ -148,6 +165,12 @@ class PurchaseOrderController extends Controller
 
     public function record($id)
     {
+        if (SabPwaWeb::requested(request())) {
+            $order = SabPwaPurchaseOrders::visible(request())->with('items')->findOrFail($id);
+            $data = $order->only(['id','external_id','number_full','purchase_quotation_id','supplier_id','currency_type_id','total']);
+            $data['items'] = $order->items->map->only(['item_id','quantity','unit_price','total','warehouse_id']);
+            return ['data' => $data];
+        }
         $record = new PurchaseOrderResource(PurchaseOrder::findOrFail($id));
 
         return $record;
@@ -174,7 +197,8 @@ class PurchaseOrderController extends Controller
 
             $id = $request->input('id');
 
-            $this->purchase_order =  PurchaseOrder::updateOrCreate( ['id' => $id], $data);
+            $this->purchase_order = SabPwaWeb::requested($request) ? PurchaseOrder::create($data)
+                : PurchaseOrder::updateOrCreate(['id' => $id], $data);
 
             $this->purchase_order->items()->delete();
 
@@ -271,7 +295,8 @@ class PurchaseOrderController extends Controller
         switch ($table) {
             case 'suppliers':
 
-                $suppliers = Person::whereType('suppliers')->orderBy('name')->get()->transform(function($row) {
+                $suppliers = Person::whereType('suppliers')->when(SabPwaWeb::requested(request()),
+                    fn ($people) => $people->whereIsEnabled()->limit(20))->orderBy('name')->get()->transform(function($row) {
                     return [
                         'id' => $row->id,
                         'description' => $row->number.' - '.$row->name,
@@ -359,6 +384,11 @@ class PurchaseOrderController extends Controller
 
     public function toPrint($external_id, $format) {
 
+        if (SabPwaWeb::requested(request())) {
+            $order = SabPwaPurchaseOrders::visible(request())->where('external_id', $external_id)->firstOrFail();
+            $this->reloadPDF($order, $format, $order->filename);
+            return $this->downloadStorage($order->filename, 'purchase_order');
+        }
         $purchase_order = PurchaseOrder::where('external_id', $external_id)->first();
 
         if (!$purchase_order) throw new Exception("El código {$external_id} es inválido, no se encontro la cotización de compra relacionada");
@@ -556,7 +586,8 @@ class PurchaseOrderController extends Controller
      */
     public function searchItems(Request $request)
     {
-        $items = SearchItemController::getItemToPurchaseOrder($request);
+        $items = SabPwaWeb::requested($request) ? SabPwaPurchaseOrders::catalog($request, true)
+            : SearchItemController::getItemToPurchaseOrder($request);
 
         return compact('items');
     }

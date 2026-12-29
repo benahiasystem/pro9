@@ -384,7 +384,7 @@
 
 <script>
 // ######## INICIO TASAS OCHO DECIMALES ########
-import { exactAmount } from "../../../../../../../resources/js/helpers/exchange-rate-math"
+import { allocateExact, exactAmount, exactSum } from "../../../../../../../resources/js/helpers/exchange-rate-math"
 // ######## FIN TASAS OCHO DECIMALES ########
 
 
@@ -437,7 +437,7 @@ export default {
             accounts: [],
             accounts_by_bank: [],
             banks: [],
-            // establishment: {},
+            establishmentId: null,
             currency_type: {},
             bank_loan_method_types: [],
             // payment_destinations: [],
@@ -459,11 +459,11 @@ export default {
                 this.accounts = data.accounts
                 // this.currency_types = data.currency_types
                 this.$store.commit('setCurrencyTypes', data.currency_types);
-                // this.establishment = data.establishment
                 this.$store.commit('setEstablishment', data.establishment);
                 this.banks = data.banks
                 this.form.currency_type_id = (this.currency_types.length > 0) ? this.currency_types[0].id : null
-                this.form.establishment_id = (this.establishment.id) ? this.establishment.id : null
+                this.establishmentId = data.establishment?.id ?? null
+                this.form.establishment_id = this.establishmentId
                 this.form.bank_loan_type_id = (this.bank_loan_types.length > 0) ? this.bank_loan_types[0].id : null
                 this.form.loan_reason_id = (this.bank_loan_reasons.length > 0) ? this.bank_loan_reasons[0].id : null
                 this.$store.commit('setPaymentMethodTypes', data.payment_destinations)
@@ -474,7 +474,7 @@ export default {
             })
             .then(() => {
 
-                this.getDataFromLoan()
+                if (this.id) this.getDataFromLoan()
             }).finally(() => {
             if (this.form.fee.length < 1) {
                 this.addFee()
@@ -488,10 +488,10 @@ export default {
         this.loadConfiguration()
         // await
         this.initForm()
-        if (this.config.currency_type_id !== undefined) {
+        if (this.config?.currency_type_id != null) {
             this.form.currency_type_id = this.config.currency_type_id
         }
-        if (this.config.establishment !== undefined) {
+        if (this.config?.establishment) {
             this.form.establishment_id = this.config.establishment.id
         }
 
@@ -585,7 +585,7 @@ export default {
         resetForm() {
             this.initForm()
             this.form.currency_type_id = (this.currency_types.length > 0) ? this.currency_types[0].id : null
-            this.form.establishment_id = (this.config.establishment !== undefined) ? this.config.establishment.id : null;
+            this.form.establishment_id = this.establishmentId
             this.form.bank_loan_type_id = (this.bank_loan_types.length > 0) ? this.bank_loan_types[0].id : null
             this.form.loan_reason_id = (this.bank_loan_reasons.length > 0) ? this.bank_loan_reasons[0].id : null
 
@@ -766,27 +766,12 @@ export default {
             }
         },
         calculateFee() {
-
-            let total = 0
-            this.form.items.forEach((row) => {
-                total += parseFloat(row.total)
-            });
-            this.form.total = _.round(total, 2)
-            let fee_count = this.form.fee.length;
-
-
-            if (isNaN(total)) total = 0;
-
-            let accumulated = 0;
-            let amount = _.round(total / fee_count, 2);
-
-            _.forEach(this.form.fee, row => {
-                accumulated += amount;
-                if (total - accumulated < 0) {
-                    amount = _.round(total - accumulated + amount, 2);
-                }
-                row.amount = amount;
-
+            const total = exactSum(this.form.items.map(row => row.total))
+            this.form.total = total.final(2)
+            const amounts = allocateExact(total, this.form.fee.map(() => '1'), 2)
+            this.form.fee.forEach((row, index) => {
+                row.amount = amounts[index]
+                row.currency_type_id = this.form.currency_type_id
             })
         },
     }

@@ -188,9 +188,12 @@ class DevolutionController extends Controller
     public function searchItems(Request $request)
     {
 
-        $query_items = Item::where('description','like', "%{$request->input}%")
-                            ->orWhere('internal_id','like', "%{$request->input}%")
-                            ->whereWarehouse()
+        $query_items = Item::where(fn ($query) => $query->where('description', 'like', "%{$request->input}%")
+                            ->orWhere('internal_id', 'like', "%{$request->input}%"))
+                            ->where(fn ($query) => $query->whereWarehouse())
+                            ->when(\App\Http\Middleware\SabPwaWeb::requested($request),
+                                fn ($query) => $query->whereHas('warehouses', fn ($stock) => $stock->whereIn('warehouse_id',
+                                    \Modules\Inventory\Models\Warehouse::where('establishment_id', auth()->user()->establishment_id)->select('id'))))
                             ->whereNotIsSet()
                             ->whereIsActive()
                             ->orderBy('description')

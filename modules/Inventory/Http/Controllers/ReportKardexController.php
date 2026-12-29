@@ -77,6 +77,7 @@ class ReportKardexController extends Controller
                 'name' => 'Todos'
             ];
             $records = Warehouse::query()
+                ->when(request()->attributes->get('sabReportBranch'), fn ($q, $branch) => $q->where('establishment_id', $branch))
                 ->get();
         } else {
             $records = Warehouse::query()
@@ -102,6 +103,10 @@ class ReportKardexController extends Controller
             ->with('warehouses')
             ->where([['item_type_id', '01'], ['unit_type_id', '!=', 'SERV']]);
 
+        if ($branch = request()->attributes->get('sabReportBranch')) {
+            $scope = fn ($q) => $q->whereIn('warehouse_id', Warehouse::where('establishment_id', $branch)->select('id'));
+            $query->with(['warehouses' => $scope])->whereHas('warehouses', $scope);
+        }
         if ($warehouse_id !== 'all') {
             $query->whereHas('warehouses', function ($query) use ($warehouse_id) {
                 return $query->where('warehouse_id', $warehouse_id);
@@ -129,6 +134,10 @@ class ReportKardexController extends Controller
 
     public function records(Request $request)
     {
+        if ($request->attributes->has('sabReportBranch')) {
+            return \App\Support\Exact\ReadSnapshot::run((new InventoryKardex)->getConnection(),
+                fn () => $this->sessionRecords($request));
+        }
         $records = $this->getDataRecords($request);
         $balance = 0;
         if($request->date_start){
@@ -174,6 +183,45 @@ class ReportKardexController extends Controller
         $records->chunk(500, $callback);
 
         return new ReportTemporaryKardexCollection(TemporaryKardexRecord::paginate(config('tenant.items_per_page')));
+    }
+
+    // Accumulate preceding movements in order, keeping only the requested page.
+    // The shared temporary table belongs to the legacy web report.
+    private function sessionRecords(Request $request)
+    {
+        $balance = 0;
+        if ($request->date_start) {
+            $prior = $request->duplicate();
+            $prior->merge(['date_start' => null, 'date_end' => Carbon::parse($request->date_start)->subDay()->format('Y-m-d')]);
+            foreach ($this->getDataRecords($prior)->lazy(500) as $movement) {
+                $movement->getKardexReportCollection($balance);
+            }
+        }
+        $records = $this->getDataRecords($request);
+        $total = (clone $records)->count();
+        $page = (int) $request->input('page', 1);
+        $size = max(1, (int) config('tenant.items_per_page'));
+        $rows = [];
+        if (($page - 1) * $size < $total) {
+            foreach ($records->lazy(500) as $index => $movement) {
+                $row = $movement->getKardexReportCollection($balance, $request->warehouse_id);
+                if ($index < ($page - 1) * $size) continue;
+                $row['inventory_kardex_id'] = $row['id'];
+                $rows[] = (object) $row;
+                if (count($rows) === $size) break;
+            }
+        }
+        // Apply the same column types as the web report without writing the shared rows.
+        $connection = (new TemporaryKardexRecord)->getConnection();
+        if ($rows && $connection->getDriverName() === 'pgsql') {
+            $rows = $connection->select(
+                'select * from json_populate_recordset(null::temporary_kardex_records, ?::json)',
+                [json_encode($rows, JSON_THROW_ON_ERROR)]
+            );
+        }
+        return new ReportTemporaryKardexCollection(new \Illuminate\Pagination\LengthAwarePaginator(
+            $rows, $total, $size, $page, ['path' => $request->url()]
+        ));
     }
 
     public function getFirstBalanceKardex($records)
@@ -432,6 +480,9 @@ class ReportKardexController extends Controller
 
         $query =  $this->kardex_query();
 
+        if ($branch = $request->attributes->get('sabReportBranch')) {
+            $query->whereIn('warehouse_id', Warehouse::where('establishment_id', $branch)->select('id'));
+        }
         if ($warehouse_id!='all') {
             $query->where('warehouse_id', $warehouse_id);
         }

@@ -132,11 +132,13 @@ class ContractController extends Controller
     public function searchCustomers(Request $request)
     {
 
-        $customers = Person::where('number','like', "%{$request->input}%")
-                            ->orWhere('name','like', "%{$request->input}%")
-                            ->whereType('customers')->orderBy('name')
-                            ->whereIsEnabled()
-                            ->get()->transform(function($row) {
+        $customers = \App\Http\Middleware\SabPwaWeb::requested($request)
+            ? \App\Http\Middleware\SabPwaQuotations::searchCustomers($request->input)
+            : Person::where('number','like', "%{$request->input}%")
+                ->orWhere('name','like', "%{$request->input}%")
+                ->whereType('customers')->orderBy('name')
+                ->whereIsEnabled();
+        $customers = $customers->get()->transform(function($row) {
                                 return [
                                     'id' => $row->id,
                                     'description' => $row->number.' - '.$row->name,
@@ -217,6 +219,11 @@ class ContractController extends Controller
 
     public function record($id)
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            $contract = \App\Http\Middleware\SabPwaQuotations::visibleContracts(request())->findOrFail($id);
+            return ['data' => $contract->only(['id', 'external_id', 'identifier', 'number_full', 'customer_id',
+                'currency_type_id', 'total'])];
+        }
         $contract = Contract::with([
             'seller',
             'person.identity_document_type',
@@ -326,12 +333,15 @@ class ContractController extends Controller
     }
 
 
-    public function table($table)
+    public function table($table, ?Request $search = null)
     {
         switch ($table) {
             case 'customers':
 
-                $customers = Person::whereType('customers')->whereIsEnabled()->orderBy('name')->take(20)->get()->transform(function($row) {
+                $query = \App\Http\Middleware\SabPwaWeb::requested(request())
+                    ? \App\Http\Middleware\SabPwaQuotations::customers()
+                    : Person::whereType('customers')->whereIsEnabled();
+                $customers = $query->orderBy('name')->take(20)->get()->transform(function($row) {
                     return [
                         'id' => $row->id,
                         'description' => $row->number.' - '.$row->name,
@@ -349,21 +359,41 @@ class ContractController extends Controller
 
                 $warehouse = Warehouse::where('establishment_id', auth()->user()->establishment_id)->first();
 
+                $pwa = \App\Http\Middleware\SabPwaWeb::requested(request());
                 $items = Item::orderBy('description')->whereIsActive()
+                    ->when($pwa, function ($query) use ($warehouse, $search) {
+                        abort_unless($warehouse, 404);
+                        $query->whereNotIsSet()->where(fn ($items) => $items->where('unit_type_id', Item::SERVICE_UNIT_TYPE)
+                            ->orWhereHas('warehouses', fn ($rows) => $rows->where('warehouse_id', $warehouse->id)))
+                            ->with(['warehouses' => fn ($rows) => $rows->where('warehouse_id', $warehouse->id),
+                                'item_unit_types.prices'])->limit(config('extra.number_items_in_search', 250));
+                        if ($search) {
+                            $query->where(function ($matches) use ($search) {
+                                $term = $search->input('input');
+                                $matches->where('barcode', $term);
+                                if (!$search->boolean('search_by_barcode')) {
+                                    $matches->orWhere('internal_id', 'like', '%'.$term.'%')
+                                        ->orWhere('description', 'like', '%'.$term.'%')
+                                        ->orWhere('text_filter', 'like', '%'.$term.'%');
+                                }
+                            });
+                        }
+                    })
                     // ->with(['warehouses' => function($query) use($warehouse){
                     //     return $query->where('warehouse_id', $warehouse->id);
                     // }])
-                    ->get()->transform(function($row) use ($warehouse) {
+                    ->get()->transform(function($row) use ($warehouse, $pwa) {
                     $full_description = $this->getFullDescription($row);
                     // $full_description = ($row->internal_id)?$row->internal_id.' - '.$row->description:$row->description;
                     return [
                         'id' => $row->id,
+                        ...($pwa ? ['internal_id' => $row->internal_id] : []),
                         'full_description' => $full_description,
                         'description' => $row->description,
                         'currency_type_id' => $row->currency_type_id,
                         'currency_type_symbol' => $row->currency_type->symbol,
                         'sale_unit_price' => round($row::getSaleUnitPriceByWarehouse($row, $warehouse->id), 2),
-                        'purchase_unit_price' => $row->purchase_unit_price,
+                        'purchase_unit_price' => $pwa ? null : $row->purchase_unit_price,
                         'unit_type_id' => $row->unit_type_id,
                         'sale_affectation_igv_type_id' => $row->sale_affectation_igv_type_id,
                         'purchase_affectation_igv_type_id' => $row->purchase_affectation_igv_type_id,
@@ -414,7 +444,9 @@ class ContractController extends Controller
 
 
     public function download($external_id, $format) {
-        $contract = Contract::where('external_id', $external_id)->first();
+        $query = \App\Http\Middleware\SabPwaWeb::requested(request())
+            ? \App\Http\Middleware\SabPwaQuotations::visibleContracts(request())->with('items') : Contract::query();
+        $contract = $query->where('external_id', $external_id)->first();
 
         if (!$contract) throw new Exception("El código {$external_id} es inválido, no se encontro la cotización relacionada");
 
@@ -425,6 +457,9 @@ class ContractController extends Controller
 
 
     public function toPrint($external_id, $format) {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            return $this->download($external_id, $format);
+        }
         $contract = Contract::where('external_id', $external_id)->first();
 
         if (!$contract) throw new Exception("El código {$external_id} es inválido, no se encontro la cotización relacionada");
@@ -643,7 +678,8 @@ class ContractController extends Controller
      */
     public function searchItems(Request $request)
     {
-        $items = SearchItemController::getItemToContract($request);
+        $items = \App\Http\Middleware\SabPwaWeb::requested($request)
+            ? $this->table('items', $request) : SearchItemController::getItemToContract($request);
         return compact('items');
     }
 }

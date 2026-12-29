@@ -15,7 +15,7 @@ class SeriesController extends Controller
 {
     public function create()
     {
-        return view('tenant.series.form');
+        return redirect()->route('tenant.establishments.index');
     }
 
     /**

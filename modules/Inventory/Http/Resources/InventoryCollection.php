@@ -22,8 +22,8 @@ class InventoryCollection extends ResourceCollection
                 'item_fulldescription' => ($row->item->internal_id) ? "{$row->item->internal_id} - {$row->item->description}" :$row->item->description,
                 'warehouse_description' => $row->warehouse->description,
                 'stock' => $row->stock,
-                'created_at' => $row->created_at->format('Y-m-d H:i:s'),
-                'updated_at' => $row->updated_at->format('Y-m-d H:i:s'),
+                'created_at' => $row->created_at?->format('Y-m-d H:i:s'),
+                'updated_at' => $row->updated_at?->format('Y-m-d H:i:s'),
             ];
         });
     }

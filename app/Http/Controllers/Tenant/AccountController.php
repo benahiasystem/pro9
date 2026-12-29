@@ -57,7 +57,7 @@ class AccountController extends Controller
                 ->get()
                 ->map(function ($order) {
                     $data = $order->getCollectionData();
-                    $data['payment_url'] = $this->publicPaymentUrl($order->uuid);
+                    $data['payment_url'] = $order->publicPaymentUrl();
                     return $data;
                 })
             : collect();
@@ -89,16 +89,6 @@ class AccountController extends Controller
         }
 
         return Client::where('number', $company->number)->first();
-    }
-
-    private function publicPaymentUrl(string $uuid): string
-    {
-        $prefix = env('PREFIX_URL');
-        $prefix = !empty($prefix) ? $prefix . '.' : '';
-        $host = $prefix . env('APP_URL_BASE');
-        $scheme = request()->isSecure() ? 'https' : 'http';
-
-        return sprintf('%s://%s/pago/%s', $scheme, $host, $uuid);
     }
 
     private function mapLegacyToOrderShape(AccountPayment $row)
@@ -204,7 +194,7 @@ class AccountController extends Controller
         return [
             'success' => true,
             'order_uuid' => $order->uuid,
-            'payment_url' => $this->publicPaymentUrl($order->uuid),
+            'payment_url' => $order->publicPaymentUrl(),
         ];
     }
 

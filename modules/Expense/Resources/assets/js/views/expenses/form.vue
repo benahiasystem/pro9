@@ -278,7 +278,7 @@ import { exactAmount } from "../../../../../../../resources/js/helpers/exchange-
                 showDialogOptions: false,
                 loading_submit: false,
                 errors: {},
-                form: {},
+                form: { items: [], payments: [] },
                 aux_supplier_id:null,
                 expense_types: [],
                 currency_types: [],

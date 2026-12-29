@@ -34,13 +34,7 @@
                                 <div v-if="config.establishment.address != '-'">
                                     {{ config.establishment.address }},
                                 </div>
-                                {{ config.establishment.district.description }},
-                                {{ config.establishment.province.description }},
-                                {{
-                                    config.establishment.department.description
-                                }}
-                                -
-                                {{ config.establishment.country.description }}
+                                {{ establishmentLocation }}
                                 <br />
                                 {{ config.establishment.email }} -
                                 <span
@@ -1797,6 +1791,11 @@ export default {
         },
         // ######## FIN MONEDA DOCUMENTAL DE VENTAS ########
         ...mapState(["config", "company", "establishment"]),
+        establishmentLocation() {
+            const { district, province, department, country } = this.config.establishment || {};
+            const locality = [district, province, department].map(area => area && area.description).filter(Boolean).join(', ');
+            return [locality, country && country.description].filter(Boolean).join(' - ');
+        },
         computedStablishment: function() {
             return this.config.establishment;
         },

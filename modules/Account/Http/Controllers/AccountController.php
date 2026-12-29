@@ -83,7 +83,7 @@ class AccountController extends Controller
                 }
                 fclose($file);
 
-                return response()->download($temp, $filename . '.txt');
+                return response()->download($temp, $filename . '.txt')->deleteFileAfterSend();
 
             case 'foxcont':
 
@@ -313,6 +313,9 @@ class AccountController extends Controller
     private function getDocuments($d_start, $d_end)
     {
         return Document::query()
+            ->when(request()->attributes->get('sabReportBranch'), fn ($q, $branch) => $q
+                ->where('establishment_id', $branch)
+                ->whereDoesntHave('note.affected_document', fn ($ref) => $ref->where('establishment_id', '<>', $branch)))
             ->with('payments.global_payment')
             ->whereBetween('date_of_issue', [$d_start, $d_end])
             ->whereIn('document_type_id', ['01'])
@@ -326,6 +329,9 @@ class AccountController extends Controller
     private function getAllDocuments($d_start, $d_end)
     {
         return Document::query()
+            ->when(request()->attributes->get('sabReportBranch'), fn ($q, $branch) => $q
+                ->where('establishment_id', $branch)
+                ->whereDoesntHave('note.affected_document', fn ($ref) => $ref->where('establishment_id', '<>', $branch)))
             ->whereBetween('date_of_issue', [$d_start, $d_end])
             ->whereIn('currency_type_id', ['VES', 'USD'])
             ->orderBy('series')
@@ -383,6 +389,9 @@ class AccountController extends Controller
     private function getDocumentsEjb($d_start, $d_end)
     {
         return Document::query()
+            ->when(request()->attributes->get('sabReportBranch'), fn ($q, $branch) => $q
+                ->where('establishment_id', $branch)
+                ->whereDoesntHave('note.affected_document', fn ($ref) => $ref->where('establishment_id', '<>', $branch)))
             ->with(['invoice', 'items', 'note.affected_document', 'payments.global_payment'])
             ->whereBetween('date_of_issue', [$d_start, $d_end])
             ->whereIn('document_type_id', ['01', '07', '08'])

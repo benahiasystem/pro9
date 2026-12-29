@@ -71,7 +71,7 @@
     @include('ecommerce::layouts.partials_ecommerce.primary_color_style')
 
     <!-- Element UI CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <link rel="stylesheet" href="{{ asset('build/vendor/element-ui/theme-chalk/index.css') }}">
 
     @stack('styles')
 
@@ -127,9 +127,9 @@
     <script src="{{ asset('porto-ecommerce/assets/js/axios.min.js') }}"></script>
 
     <!-- Element UI JavaScript -->
-    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="{{ asset('build/vendor/element-ui/index.js') }}"></script>
     <!-- Element UI Spanish Locale -->
-    <script src="https://unpkg.com/element-ui/lib/umd/locale/es.js"></script>
+    <script src="{{ asset('build/vendor/element-ui/umd/locale/es.js') }}"></script>
 
     @stack('scripts')
 </body>

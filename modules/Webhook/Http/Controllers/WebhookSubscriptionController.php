@@ -95,7 +95,8 @@ class WebhookSubscriptionController extends Controller
 
         return [
             'success' => true,
-            'message' => ($id) ? 'Webhook editado con éxito' : 'Webhook registrado con éxito',
+            'message' => $request->attributes->get('sabWebhookDraft')
+                ? 'Webhook guardado como inactivo' : (($id) ? 'Webhook editado con éxito' : 'Webhook registrado con éxito'),
             'data' => new WebhookSubscriptionResource($record),
             // el secret solo se muestra completo al momento de crear
             'secret' => $isNew ? $record->secret : null,

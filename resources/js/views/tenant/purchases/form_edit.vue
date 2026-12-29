@@ -875,6 +875,7 @@ export default {
                     this.form.id = dato.id
                     this.form.document_type_id = dato.document_type_id
                     this.form.series = dato.series
+                    this.form.observation = dato.observation || null
                     this.form.number = dato.number
                     this.form.date_of_due = dato.date_of_due
                     this.form.date_of_issue = dato.date_of_issue

@@ -2855,15 +2855,11 @@ class Item extends ModelTenant
      * @return mixed
      */
     public function scopeProductSupply(Builder $query){
-        $sup = ItemSupply::select('individual_item_id')->distinct()->pluck('individual_item_id');
-        return $query->where([
-            ['unit_type_id', '!=', self::SERVICE_UNIT_TYPE],
-        ])
-            ->wherein('id',$sup)
+        // IN preserves one row per product without comparing PostgreSQL JSON columns.
+        return $query->where('unit_type_id', '!=', self::SERVICE_UNIT_TYPE)
+            ->whereIn('id', ItemSupply::select('individual_item_id'))
             ->with('supplies_items')
-            ->whereNotIsSet()
-            // ->join('items', 'item_supplies.individual_item_id', '=', 'items.id')
-            ->distinct();
+            ->whereNotIsSet();
     }
 
 

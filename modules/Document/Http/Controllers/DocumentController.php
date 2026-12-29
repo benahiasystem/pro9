@@ -109,6 +109,9 @@ class DocumentController extends Controller
 
     public function searchItems(Request $request)
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            return ['items' => SearchItemController::pwaOrderItems($request)];
+        }
         $requestedItems = $request->input('items_id');
         if ($requestedItems !== null) {
             if (!is_array($requestedItems)) {

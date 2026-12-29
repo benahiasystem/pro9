@@ -194,7 +194,14 @@ class DispatchController extends Controller
         }
 
         abort_unless($query,404);
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            abort_unless($parentTable === 'quotation', 403);
+            $query = \App\Http\Middleware\SabPwaQuotations::visible(request());
+        }
         $document = $query->findOrFail($parentId);
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            \App\Http\Middleware\SabPwaDeliveries::customer($document->customer_id);
+        }
         \App\Services\Fiscal\DeliveryOrderInput::authorize((int)$document->establishment_id);
         if ($parentTable==='dispatch') \App\Services\Fiscal\DeliveryOrderPersistence::assertEditable($document);
         if ($parentTable === 'document') {

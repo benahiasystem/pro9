@@ -1,0 +1,50 @@
+area,vistas_web_de_origen,estado_fase_4,rutas_originales_en_prueba,observacion,montajes_sin_incidencias,con_incidencias,referencia_web_previa,consultas_auxiliares_pwa_200
+Tenant,102,"Parcial, ver matriz de rutas",/advanced /cash /companies/create /configurations/pdf_guide_templates /configurations/pdf_preprinted_templates /configurations/pdf_templates /configurations/pdf_templates/ticket /contingencies /contingencies/create /cuenta/configuration /cuenta/payment_index /dispatch_addresses /dispatchers /dispatches /dispatches/create /dispatches/create_new/quotation/1 /documents /documents/create_tensu /documents/note/1 /drivers /establishments /guest-register/pending-payment /item-sets /items /items_ecommerce /list-attributes /list-bank-accounts /list-banks /list-currencies /list-extras /list-incomes /list-item-affectations /list-operation-types /list-payment-methods /list-platforms /list-reports /list-settings /list-transfer-reason-types /list-units /list-vouchers-type /login-page /orders /origin_addresses /person-types /persons/customers /pos /pos/fast /pos/garage /pos/payment /pos?fullscreen=1 /purchase-settlements /purchase-settlements/create /purchases /purchases/create /purchases/edit/1 /quotations /quotations/create /quotations/edit/1 /reports/consistency-documents /retentions /sale-notes /sale-notes/create /search /tags /tasks /transports /users /voided /whatsapp-bot/configuration,Incluye vistas que usan controladores de otros módulos.,69,0,Piloto separado y pruebas del módulo central. Consulta y sesión con datos sintéticos,
+Account,6,"Parcial, ver matriz de rutas",/account /account/format /account/summary-report /accounting_ledger /company_accounts/create,,5,0,,
+Accounting,0,Sin ruta propia verificada en PWA,,BenahiaContable ya tiene PWA propia. Revisar solo la integración.,0,0,"403 inactivo, 200 health tras habilitar con administrador sintético, 403 companies requiere segundo factor. CoreIntegrationTest 4/4",
+ApiPeruDev,0,Consulta auxiliar en Chrome,,,0,0,GET /service/exchange/2026-12-27 200 compra y venta locales,GET /service/exchange/2026-12-27
+BusinessTurn,1,"Parcial, ver matriz de rutas",/bussiness_turns,,1,0,,
+CashReport,0,Consulta auxiliar en Chrome,,,0,0,GET /cash-reports/catalog 200 cuatro entradas,GET /cash-reports/catalog
+ClaimsBook,1,"Parcial, ver matriz de rutas",/claims,,1,0,,
+Company,0,Sin ruta propia verificada en PWA,,,0,0,"CompanyMtcRemovalTest, lectura y serialización",
+CustomField,1,"Parcial, ver matriz de rutas",/configurations/custom-fields,,1,0,,
+Dashboard,3,"Parcial, ver matriz de rutas",/dashboard /dashboard/sales-by-product,,2,0,,
+Digemid,1,"Parcial, ver matriz de rutas",/digemid,,1,0,,
+Dispatch,0,Consulta auxiliar en Chrome,,Las vistas de origen pertenecen a Tenant.,0,0,GET /drivers/columns 200 nombre y número,GET /drivers/columns
+Document,1,"Parcial, ver matriz de rutas",/series-configurations,,1,0,,
+DocumentFormLayout,0,Consulta auxiliar en Chrome,,,0,0,GET /document-form-layout/invoice 200 success y data,GET /document-form-layout/invoice
+DocumentaryProcedure,10,"Parcial, ver matriz de rutas",/documentary-procedure/actions /documentary-procedure/documents /documentary-procedure/files /documentary-procedure/files_simplify /documentary-procedure/files_simplify/create /documentary-procedure/offices /documentary-procedure/processes /documentary-procedure/requirements /documentary-procedure/stadistic /documentary-procedure/status,,10,0,,
+Ecommerce,20,"Parcial, ver matriz de rutas",/ecommerce/configuration /ecommerce/item-sets,,2,0,,
+Expense,4,"Parcial, ver matriz de rutas",/bank_loan /bank_loan/create /expenses /expenses/create,,4,0,,
+ExtraServices,0,Sin ruta propia verificada en PWA,,Requiere sesión central separada.,0,0,GET central /extra-services y /extra-services/records 200. PostgresImplementationTest,
+Finance,8,"Parcial, ver matriz de rutas",/finances/balance /finances/global-payments /finances/income /finances/income/create /finances/movements /finances/payment-method-types /finances/to-pay /finances/unpaid,,8,0,,
+FullSuscription,13,"Parcial, ver matriz de rutas",/full-suscription/payment-reminders /full-suscription/pending-payments /full-suscription/receipts /full_suscription/client /full_suscription/client/childrens /full_suscription/payments /full_suscription/plans /full_suscription/plans/1 /full_suscription/service,,9,0,,
+Hotel,8,"Parcial, ver matriz de rutas",/hotels/categories /hotels/floors /hotels/rates /hotels/reception /hotels/reception/1/rent /hotels/reception/1/rent/checkout /hotels/reception/1/rent/products /hotels/rooms,,8,0,Giro activo. HotelCheckoutPostgresTest y HotelOperationKeysPostgresTest,
+Inventory,24,"Parcial, ver matriz de rutas",/devolutions /devolutions/create /extra_info_items /extra_info_items/colors /extra_info_items/item-mold-cavities /extra_info_items/item-mold-property /extra_info_items/item-package-measurements /extra_info_items/item-prodcut-family /extra_info_items/item-size /extra_info_items/item-status /extra_info_items/item-units-business /extra_info_items/item-units-per-package /inventories/configuration /inventory /inventory-review /inventory/moves /reports/inventory /reports/kardex /reports/valued-kardex /transfers /transfers/create /warehouses,,22,0,Inventario con fechas nulas y diálogo de colores,
+Item,9,"Parcial, ver matriz de rutas",/brands /categories /configurations/product-variables /incentives /item-editor-tag /item-lots /items/show-item-detail/2 /web-platforms /zones,,9,0,,
+ItemFormLayout,0,Consulta auxiliar en Chrome,,,0,0,GET /item-form-layout/standard 200 success y data,GET /item-form-layout/standard
+LevelAccess,3,"Parcial, ver matriz de rutas",/system-activity-logs/generals /system-activity-logs/transactions,,2,0,"GET /api/user-permissions/1 sin token 401, con token 200 permisos y módulos",
+Marketplace,0,Sin ruta propia verificada en PWA,,Requiere sesión central separada.,0,0,Instalación central. 503 apagado y 200 habilitado con feed y admin. MarketplacePostgresTest,
+MercadoPago,1,Sin ruta propia verificada en PWA,,,0,0,,
+MobileApp,3,"Parcial, ver matriz de rutas",/app/configuration /live-app,,2,0,GET /api/categories-records y /api/items/records con token 200. Sin plugins ni dispositivo móvil,
+MultiUser,0,Sin ruta propia verificada en PWA,,La sesión usa la sincronización existente. Falta verificar la administración.,0,0,GET /multi-users/records 200. MultiUserAccessSecurityTest y rutas centrales,
+Offline,1,"Parcial, ver matriz de rutas",/offline-configurations,,1,0,,
+Order,7,"Parcial, ver matriz de rutas",/mi_tienda_pe /order-forms /order-forms/create /order-forms/dispatch-create/1 /order-notes /order-notes/create /order-notes/edit/1,,7,0,"Control positivo, ID inexistente 404 y perfil sin nivel 403",
+OrderNote,1,Consulta auxiliar en Chrome,,,0,0,,GET /order-notes/records
+Padron,1,Sin ruta propia verificada en PWA,,,0,0,,
+Payment,3,"Parcial, ver matriz de rutas",/payment-links,,1,0,,
+Pos,1,Consulta auxiliar en Chrome,,El POS interno sigue dentro del alcance.,0,0,,GET /pos/history-purchases/records GET /pos/history-sales/records
+Production,14,"Parcial, ver matriz de rutas",/item-production /machine-production /machine-production/create /machine-type-production /machine-type-production/create /mill-production /mill-production/create /packaging /packaging/create /production /production/create /workers,,12,0,GET /mill-production/item/tables 200 con un insumo compartido,
+Purchase,8,"Parcial, ver matriz de rutas",/fixed-asset/items /fixed-asset/purchases /fixed-asset/purchases/create /purchase-orders /purchase-orders/create /purchase-orders/generate/1 /purchase-quotations /purchase-quotations/create,,8,0,,
+QrApi,1,Consulta auxiliar en Chrome,,,0,0,,GET /qrapi/configuration
+QrChatBuho,1,Sin ruta propia verificada en PWA,,,0,0,,
+Report,28,"Parcial, ver matriz de rutas",/reports/cash /reports/commercial-analysis /reports/commissions /reports/commissions-detail /reports/customers /reports/document-hotels /reports/download-tray /reports/extra-general-items/items /reports/fixed-asset-purchases /reports/general-items /reports/guides/general-items /reports/items /reports/massive-downloads /reports/order-notes-consolidated /reports/order-notes-general /reports/pending-account-commissions /reports/purchases /reports/purchases/general_items /reports/purchases/items /reports/quotations /reports/report_hotels /reports/sale-notes /reports/sales /reports/sales-by-brand /reports/sales-consolidated /reports/state-account /reports/tips /reports/user-commissions,,28,0,,
+Restaurant,15,"Parcial, ver matriz de rutas",/lista /restaurant/cash /restaurant/cash/pos /restaurant/configuration /restaurant/list/items /restaurant/modifier-groups /restaurant/orders /restaurant/promotions /restaurant/supplies,"BenahiaPOS, vendeya y Mozo fuera de la migración. Queda la administración.",9,0,BenahiaPOS y Mozo como clientes externos. Sin ventas ni operación en tiempo real,
+Sale,9,"Parcial, ver matriz de rutas",/agents /contracts /contracts/create /pending-account-commissions /production-orders /sale-opportunities /sale-opportunities/create /technical-services /user-commissions,,9,0,,
+Services,0,Consulta auxiliar en Chrome,,,0,0,GET /services/exchange/2026-12-27 200 compra y venta locales,GET /services/exchange/2026-12-27 GET /services/exchange/2026-12-28
+Store,0,Consulta auxiliar en Chrome,,,0,0,GET /documents/create/quotations/1 200 con cotización de ensayo,POST /store/get_igv
+Suscription,7,"Parcial, ver matriz de rutas",/suscription/client /suscription/client/childrens /suscription/grade_section /suscription/payment_receipt /suscription/payments /suscription/plans /suscription/service,,7,0,,
+Template,0,Sin ruta propia verificada en PWA,,,0,0,GET /template 302 a /advanced 200. Sin índice propio,
+Webhook,1,"Parcial, ver matriz de rutas",/configurations/webhooks,,1,0,,
+WhatsAppApi,0,Sin ruta propia verificada en PWA,,,0,0,POST local vacío 422. Texto y documento sin credenciales 200 success=false. Red interna sin envío,
+WhatsAppBot,0,Sin ruta propia verificada en PWA,,,0,0,Webhook sin autorización 401. WhatsAppDraftPricingTest y WhatsAppInvoiceSummaryPostgresTest,

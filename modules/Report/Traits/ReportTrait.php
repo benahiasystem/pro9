@@ -335,7 +335,9 @@ trait ReportTrait
      */
     public function getPersons($type){
 
-        $persons = Person::whereType($type)->orderBy('name')->take(20)->get()->transform(function($row) {
+        $persons = Person::whereType($type)
+            ->when(\App\Http\Middleware\SabPwaWeb::requested(request()), fn ($query) => $query->whereFilterCustomerBySeller($type))
+            ->orderBy('name')->take(20)->get()->transform(function($row) {
             return [
                 'id' => $row->id,
                 'description' => $row->number.' - '.$row->name,
@@ -359,6 +361,8 @@ trait ReportTrait
     public function getDataTablePerson($type, $request) {
 
         $persons = Person::whereType($type)
+                            ->when(\App\Http\Middleware\SabPwaWeb::requested($request),
+                                fn ($query) => $query->whereFilterCustomerBySeller($type))
                             ->where(function ($query) use ($request) {
                                 $query->where('number', 'like', "%{$request->input}%")
                                     ->orWhere('name', 'like', "%{$request->input}%");

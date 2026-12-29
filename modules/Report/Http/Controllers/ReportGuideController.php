@@ -52,13 +52,22 @@
                 $q->wherenotnull('user_id');
                 $q->wherenotnull('establishment_id');
             });
+            $branch = request()->attributes->get('sabReportBranch');
+            $itemsQuery = DispatchItem::whereNotNull('item_id');
+            if ($branch) {
+                $dispatch->where('establishment_id', $branch);
+                if (auth()->user()->type !== 'admin') {
+                    $dispatch->where('user_id', auth()->id());
+                }
+                $itemsQuery->whereIn('dispatch_id', (clone $dispatch)->select('id'));
+            }
             $dispatch_customer_id = $dispatch->select('customer_id')->get()
                                              ->pluck('customer_id');
             $dispatch_user_id = $dispatch->select('user_id')->get()->pluck('user_id');
 
             $dispatch_establishment_id = $dispatch->select('establishment_id')->get()
                                                   ->pluck('establishment_id');
-            $dispatch_item_ids = DispatchItem::wherenotnull('item_id')->select('item_id')->get()->pluck('item_id');
+            $dispatch_item_ids = $itemsQuery->pluck('item_id');
 
             $customers = Person::with('addresses')
                                ->whereType('customers')
@@ -70,7 +79,8 @@
                     /** @var Person $row */
                     return $row->getCollectionData();
                 });
-            $users = User::wherein('id', $dispatch_user_id)->get();
+            $users = User::whereIn('id', $dispatch_user_id);
+            $users = $branch ? $users->withoutEagerLoads()->get(['id', 'name']) : $users->get();
 
             $items = $this->getItems('items', $dispatch_item_ids)->get();
             $establishments = Establishment::wherein('id', $dispatch_establishment_id)->get();

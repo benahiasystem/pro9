@@ -6,6 +6,8 @@ namespace Modules\Finance\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
+use App\Http\Middleware\SabPwaIncome;
+use App\Http\Middleware\SabPwaWeb;
 use Modules\Finance\Models\Income;
 use Modules\Finance\Models\IncomeReason;
 use Modules\Finance\Models\IncomePayment;
@@ -56,6 +58,12 @@ class IncomeController extends Controller
 
     public function records(Request $request)
     {
+        if (SabPwaWeb::requested($request)) {
+            $request->validate(['column' => 'required|in:number,date_of_issue', 'value' => 'nullable|string|max:80']);
+            $records = SabPwaIncome::visible($request)->with(['income_type','income_reason'])
+                ->where($request->column, 'like', "%{$request->value}%")->latest();
+            return new IncomeCollection($records->paginate(config('tenant.items_per_page')));
+        }
         $records = Income::where($request->column, 'like', "%{$request->value}%")
                             ->whereTypeUser()
                             ->latest();
@@ -79,6 +87,17 @@ class IncomeController extends Controller
 
     public function record($id)
     {
+        if (SabPwaWeb::requested(request())) {
+            $income = SabPwaIncome::visible(request())->with(['items', 'payments.global_payment'])->findOrFail($id);
+            $data = $income->only(['id', 'number', 'external_id', 'currency_type_id', 'total', 'customer']);
+            $data['items'] = $income->items->map->only(['description', 'total']);
+            $data['payments'] = $income->payments->map(fn ($payment) => [
+                'payment' => $payment->payment, 'currency_type_id' => $payment->currency_type_id,
+                'cash' => $payment->global_payment?->destination_type === \App\Models\Tenant\Cash::class
+                    && $payment->global_payment->user_id === auth()->id(),
+            ]);
+            return ['data' => $data];
+        }
         $record = new IncomeResource(Income::findOrFail($id));
 
         return $record;
@@ -87,10 +106,14 @@ class IncomeController extends Controller
     public function store(IncomeRequest $request)
     {
 
-        $data = self::merge_inputs($request);
-
-        $income = DB::connection('tenant')->transaction(function () use ($data) {
-
+        $pwa = SabPwaWeb::requested($request);
+        $income = DB::connection('tenant')->transaction(function () use ($request, $pwa) {
+            if ($pwa) {
+                $user = $request->user('web');
+                \App\Models\Tenant\Cash::where('user_id', $user->id)->where('state', true)->lockForUpdate()->firstOrFail();
+                Company::active()->lockForUpdate()->firstOrFail();
+            }
+            $data = self::merge_inputs($request);
             $doc = Income::create($data);
 
             foreach ($data['items'] as $row)
@@ -139,6 +162,11 @@ class IncomeController extends Controller
      */
     public function toPrint($external_id, $format = 'a4') 
     {
+        if (SabPwaWeb::requested(request())) {
+            $income = SabPwaIncome::visible(request())->with(['items', 'payments'])->where('external_id', $external_id)->firstOrFail();
+            return response(GeneralPdfHelper::getBasicPdf('income', $income, 'a4'), 200,
+                ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="Ingreso.pdf"']);
+        }
         $record = Income::where('external_id', $external_id)->first();
 
         if (!$record) throw new Exception("El código {$external_id} es inválido, no se encontro el registro relacionado");

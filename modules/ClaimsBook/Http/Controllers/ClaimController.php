@@ -710,6 +710,13 @@ JS;
 
         $data = $claim->getDetailData();
         $data['channel_establishment'] = $channelEstablishment;
+        if ($channelEstablishment && \App\Http\Middleware\SabPwaWeb::requested(request())) {
+            $contact = $channelEstablishment->only(['address', 'telephone', 'email', 'district_id', 'province_id', 'department_id']);
+            foreach (['district', 'province', 'department'] as $level) {
+                $contact[$level] = $channelEstablishment->$level?->only(['id', 'description']);
+            }
+            $data['channel_establishment'] = $contact;
+        }
         $data['channel_description']   = $channelDescription;
 
         return response()->json($data);

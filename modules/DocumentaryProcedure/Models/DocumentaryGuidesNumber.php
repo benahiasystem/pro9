@@ -166,9 +166,11 @@
         public function getCollectionData(){
 
 
-            $this->files = DocumentaryFilesArchives::where('documentary_guides_number_id',$this->id)->get()->transform( function (DocumentaryFilesArchives $row){
-                return $row->getCollectionData();
-            });
+            // An empty guide must never collect unrelated attachments with a null foreign key.
+            $this->files = $this->exists
+                ? DocumentaryFilesArchives::where('documentary_guides_number_id', $this->id)->get()
+                    ->map(fn (DocumentaryFilesArchives $row) => $row->getCollectionData())
+                : collect();
             $this->office = $this->doc_office ;
             $class = 'badge bg-secondary text-white font-14 ';
 

@@ -675,7 +675,7 @@ use Illuminate\Support\Facades\Log;
                 $hiddenFilenames = $hiddenSystem->flatMap(fn($s) => array_filter([$s->filename, $s->custom_filename]))->unique();
             } catch (\Throwable $e) {}
             $skins = Skin::all()->filter(fn($s) => !$hiddenFilenames->contains($s->filename))->values();
-            return [
+            $data = [
                 'id' => $this->id,
                 'company' => $company,
                 'establishment' => $establishment,
@@ -863,6 +863,16 @@ use Illuminate\Support\Facades\Log;
                 'smtp_encryption' => $this->smtp_encryption,
                 'enabled_guarantee_fund' => $this->enabled_guarantee_fund,
             ];
+            if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+                $data['company'] = $company?->only(['id', 'number', 'name', 'trade_name',
+                    'logo', 'logo_dark', 'logo_store', 'favicon', 'fiscal_profile']);
+                $data['establishment'] = $establishment?->only(['id', 'code', 'description', 'address',
+                    'district_id', 'province_id', 'department_id', 'country_id', 'email', 'telephone']);
+                unset($data['api_service_token'], $data['qrchat_app_key'], $data['qrchat_auth_key'],
+                    $data['smtp_user'], $data['smtp_password'], $data['smtp_host'], $data['smtp_port'],
+                    $data['smtp_encryption'], $data['qrchat_url']);
+            }
+            return $data;
         }
 
 

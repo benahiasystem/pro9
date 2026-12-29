@@ -3,7 +3,11 @@
 namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\SabPwaWeb;
 use App\Models\Tenant\Configuration;
+use App\Services\System\LoginSvgSanitizer;
+use App\Services\System\WebImageProcessor;
+use Illuminate\Support\Facades\Storage;
 use Modules\Finance\Helpers\UploadFileHelper;
 
 
@@ -13,6 +17,15 @@ class LoginConfigurationController extends Controller
     {
         $user = auth()->user();
         $config = Configuration::first();
+
+        if (SabPwaWeb::requested(request())) {
+            $user = (object) ['type' => $user->type];
+            $config = (object) ['login' => $config->login];
+            return view('tenant.login_page.index', [
+                'user' => json_encode($user, JSON_THROW_ON_ERROR),
+                'config' => json_encode($config, JSON_THROW_ON_ERROR),
+            ]);
+        }
 
         return view('tenant.login_page.index', compact('user', 'config'));
     }
@@ -26,15 +39,22 @@ class LoginConfigurationController extends Controller
         $config = Configuration::first();
         if (request()->hasFile('image') && request()->file('image')->isValid()) {
             $file = request()->file('image');
-            $ext = $file->getClientOriginalExtension();
-            $name = time() . '.' . $ext;
+            $name = SabPwaWeb::requested(request())
+                ? $file->hashName()
+                : time().'.'.$file->getClientOriginalExtension();
             $path = 'public/uploads/login';
 
-            UploadFileHelper::checkIfValidFile($name, $file->getPathName(), true);
+            if (SabPwaWeb::requested(request()) && $file->getMimeType() === 'image/svg+xml') {
+                $clean = app(LoginSvgSanitizer::class)->sanitize($file->get());
+                abort_unless(Storage::put($path.'/'.$name, $clean), 500);
+            } elseif (SabPwaWeb::requested(request()) && $file->getMimeType() === 'image/webp') {
+                abort_unless(Storage::put($path.'/'.$name, app(WebImageProcessor::class)->encode($file)), 500);
+            } else {
+                UploadFileHelper::checkIfValidFile($name, $file->getPathName(), true);
+                abort_unless($file->storeAs($path, $name), 500);
+            }
 
-            $file->storeAs($path, $name);
-
-            $loginConfig = $config->login;
+            $loginConfig = $config->login ?? new \stdClass();
             $loginConfig->type = 'image';
             $loginConfig->image = asset('storage/uploads/login/' . $name);
             $config->login = $loginConfig;
@@ -64,7 +84,7 @@ class LoginConfigurationController extends Controller
         ]);
 
         $config = Configuration::first();
-        $loginConfig = $config->login;
+        $loginConfig = $config->login ?? new \stdClass();
         foreach(request()->all() as $key => $option) {
             $loginConfig->$key = $option;
         }

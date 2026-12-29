@@ -40,16 +40,17 @@ class OrderCollection extends ResourceCollection
                 ? ($documentTypeDescriptions->get($documentTypeId) ?? null)
                 : null;
 
+            $contact = $row->storefrontContact();
             return [
                 'id' => $row->id,
                 'external_id' => $row->external_id,
                 'number_document' => $row->number_document,
                 'order_id' => $row->publicNumber(),
                 'order_code' => $row->order_code,
-                'customer' => $row->customer->apellidos_y_nombres_o_razon_social,
-                'customer_email' => $row->customer->correo_electronico,
-                'customer_telefono' => $row->customer->telefono,
-                'customer_direccion' => $row->customer->direccion,
+                'customer' => $contact['name'],
+                'customer_email' => $contact['email'],
+                'customer_telefono' => $contact['telephone'],
+                'customer_direccion' => $contact['address'],
                 'customer_document_number' => $documentNumber !== '' ? $documentNumber : null,
                 'customer_document_type' => $documentType,
                 'is_guest' => $row->isGuestCheckout(),

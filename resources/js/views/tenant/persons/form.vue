@@ -901,9 +901,9 @@ export default {
                 this.countries = response.data.countries
                 this.zones = response.data.zones
                 this.sellers = response.data.sellers
-                this.all_departments = response.data.departments;
-                this.all_provinces = response.data.provinces;
-                this.all_districts = response.data.districts;
+                this.all_departments = response.data.departments || [];
+                this.all_provinces = response.data.provinces || [];
+                this.all_districts = response.data.districts || [];
                 this.identity_document_types = response.data.identity_document_types.filter(option => this.type === 'customers' || option.id !== 'ND');
                 this.locations = response.data.locations;
                 this.person_types = response.data.person_types;
@@ -1135,8 +1135,7 @@ export default {
                         )
                         this.normalizeFormAddresses()
                         this.clearLocationForExemptDocument()
-                        this.filterProvinces()
-                        this.filterDistricts()
+                        // El selector territorial usa locations y location_id, también al editar.
                     }).then(() => {
                     this.updateEmail()
 

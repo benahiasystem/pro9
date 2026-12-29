@@ -130,7 +130,7 @@
                             <td class="text-right">{{ index + 1 }}</td>
                             <td>{{ item.invoice }}</td>
                             <td>{{ item.date_register }} - {{ item.time_register }}</td>
-                            <td>{{ item.sender.name }}</td>
+                            <td>{{ item.sender && item.sender.name }}</td>
                             <td>
                                 <span
                                     v-if=" item.documentary_process !== undefined && item.documentary_process.name !== undefined ">
@@ -158,7 +158,7 @@
 
                             </td>
                             <td>
-                                <div v-if="item.last_complete.end_date" :class="item.last_complete.class">
+                                <div v-if="item.last_complete && item.last_complete.end_date" :class="item.last_complete.class">
                                     {{ item.last_complete.end_date }}
                                 </div>
                             </td>
@@ -395,7 +395,7 @@ export default {
             this.$http
                 .post(`/documentary-procedure/file/reload`, this.filter)
                 .then((result) => {
-                    let files = result.data;
+                    const files = result.data.data;
                     this.$store.commit('setFiles', files)
                     this.items = this.files
                     this.loading = false;

@@ -34,6 +34,7 @@ use App\Models\Tenant\Warehouse;
 use App\Traits\OfflineTrait;
 use Exception;
 use Illuminate\Http\Request;
+use App\Http\Middleware\{SabPwaWeb, SabPwaQuotations};
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -123,7 +124,7 @@ class QuotationController extends Controller
     {
         $column = $request->input('column');
         $value = $request->input('value');
-        $query = Quotation::query();
+        $query = SabPwaWeb::requested($request) ? SabPwaQuotations::visible($request) : Quotation::query();
 
         $form = json_decode($request->form ?: '{}');
         // Vista unificada por defecto: empresa + tienda virtual (distinción vía source / badges)
@@ -183,14 +184,14 @@ class QuotationController extends Controller
     public function searchCustomers(Request $request)
     {
 
-        $customers = Person::whereType('customers')
-            ->orderBy('name')
-            ->whereIsEnabled();
+        $customers = SabPwaWeb::requested($request) ? SabPwaQuotations::customers()
+            : Person::whereType('customers')->whereIsEnabled();
+        $customers->orderBy('name');
         if ($request->has('customer_id')) {
             $customers->where('id', $request->customer_id);
         } else {
-            $customers->where('number', 'like', "%{$request->input}%")
-                ->orWhere('name', 'like', "%{$request->input}%");
+            $customers->where(fn ($q) => $q->where('number', 'like', "%{$request->input}%")
+                ->orWhere('name', 'like', "%{$request->input}%"));
         }
         $customers = $customers->get()->transform(function ($row) {
             /** @var Person $row */
@@ -221,6 +222,9 @@ class QuotationController extends Controller
         $discount_types = ChargeDiscountType::whereType('discount')->whereLevel('item')->get();
         $charge_types = ChargeDiscountType::whereType('charge')->whereLevel('item')->get();
         $company = Company::active();
+        if (SabPwaWeb::requested(request())) {
+            $company = $company->only(['id', 'name', 'number', 'logo', 'logo_dark', 'trade_name']);
+        }
         $document_type_03_filter = config('tenant.document_type_03_filter');
         $payment_method_types = PaymentMethodType::active()->orderBy('id', 'desc')->get();
         $payment_destinations = $this->getPaymentDestinations();
@@ -239,6 +243,10 @@ class QuotationController extends Controller
         */
         $sellers = User::GetSellers(false)->get()
             ->each(fn (User $seller) => $seller->makeHidden(['api_token', 'password']));
+        if (SabPwaWeb::requested(request())) {
+            $sellers = $sellers->where('establishment_id', auth()->user()->establishment_id)
+                ->map(fn (User $seller) => $seller->only(['id', 'name']))->values();
+        }
         $seller_id = auth()->user()->id;
 
         return compact('customers','enabled_discount_global' ,'establishments','global_discount_types',  'currency_types', 'discount_types', 'charge_types', 'configuration',
@@ -263,6 +271,10 @@ class QuotationController extends Controller
         // $sellers = User::GetSellers(true)->get();
         $sellers = User::where('establishment_id', auth()->user()->establishment_id)->whereIn('type', ['seller', 'admin'])->orWhere('id', auth()->user()->id)->get()
             ->each(fn (User $seller) => $seller->makeHidden(['api_token', 'password']));
+        if (SabPwaWeb::requested(request())) {
+            $sellers = $sellers->where('establishment_id', auth()->user()->establishment_id)
+                ->map(fn (User $seller) => $seller->only(['id', 'name']))->values();
+        }
 
         return compact('series', 'document_types_invoice', 'payment_method_types', 'payment_destinations', 'sellers');
     }
@@ -366,7 +378,14 @@ class QuotationController extends Controller
             $request['terms_condition'] = $this->getTermsCondition();
 
             // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
-            $this->quotation = Quotation::withoutEagerLoads()->lockForUpdate()->findOrFail($request['id']);
+            $pwa = SabPwaWeb::requested($request);
+            $query = $pwa ? SabPwaQuotations::visible($request) : Quotation::withoutEagerLoads();
+            $this->quotation = $query->lockForUpdate()->findOrFail($request['id']);
+            if ($pwa) {
+                abort_if($this->quotation->state_type_id === '11' || $this->quotation->isFromEcommerce()
+                    || $this->quotation->documents()->exists() || $this->quotation->sale_notes()->exists()
+                    || $this->quotation->payments()->exists(), 409);
+            }
             $previousCurrency = $this->quotation->currency_type_id;
             // ######## FIN MONEDA DEL MEDIO DE COBRO ########
             if ($this->quotation->sales_rate_claim_id) {
@@ -493,7 +512,9 @@ class QuotationController extends Controller
         switch ($table) {
             case 'customers':
 
-                $customers = Person::whereType('customers')->whereIsEnabled()->orderBy('name')->take(20)->get()->transform(function ($row) {
+                $visible = SabPwaWeb::requested(request()) ? SabPwaQuotations::customers()
+                    : Person::whereType('customers')->whereIsEnabled();
+                $customers = $visible->orderBy('name')->take(20)->get()->transform(function ($row) {
                     /** @var Person $row */
                     return $row->getCollectionData();
                     /** Se ha movido al modelo */

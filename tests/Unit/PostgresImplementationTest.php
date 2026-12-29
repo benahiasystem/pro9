@@ -72,6 +72,34 @@ final class PostgresImplementationTest extends \Tests\TestCase
         }
     }
 
+    public function test_sab_module_central_pages_on_temporary_installation(): void
+    {
+        if (getenv('SAB_MODULE_HTTP_CHECKS') !== '1' || getenv('APP_URL_BASE') !== 'localhost'
+            || getenv('PREFIX_URL') !== 'qa-central' || !config('marketplace.enabled')) {
+            self::markTestSkipped('Solo con el laboratorio central de módulos.');
+        }
+        $this->install();
+        app()->instance('marketplace.cache', new \Illuminate\Cache\Repository(new \Illuminate\Cache\ArrayStore()));
+        $root = 'http://qa-central.localhost';
+        $admin = \App\Models\System\User::whereNull('reseller_id')->firstOrFail();
+        $this->get($root.'/extra-services')->assertRedirect();
+        $this->actingAs($admin, 'admin');
+        foreach (['accounting', 'extra-services', 'multi-users', 'reports/list',
+            'reports/report-login-lockout', 'reports/user-not-change-password', 'marketplace/admin'] as $path) {
+            $this->get($root.'/'.$path)->assertOk();
+        }
+        foreach (['multi-users/columns', 'reports/report-login-lockout/columns',
+            'reports/user-not-change-password/columns', 'extra-services/records'] as $path) {
+            $this->getJson($root.'/'.$path)->assertOk();
+        }
+        \Modules\Marketplace\Services\Settings::set('is_enabled', false);
+        $this->get($root.'/marketplace')->assertStatus(503);
+        \Modules\Marketplace\Services\Settings::set('is_enabled', true);
+        $this->get($root.'/marketplace')->assertOk();
+        $this->getJson($root.'/marketplace/feed')->assertOk();
+        \Modules\Marketplace\Services\Settings::forget();
+    }
+
     public function test_extra_services_reads_its_public_configuration_from_postgresql(): void
     {
         $this->install();

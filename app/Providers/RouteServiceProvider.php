@@ -55,6 +55,13 @@ class RouteServiceProvider extends ServiceProvider
         // Hyn identifica el tenant al terminar el arranque de la aplicación.
         // Cargar antes este archivo omite todas las rutas comerciales del tenant.
         $this->app->booted(function () {
+            $hostname = app(\App\Tenancy\Contracts\CurrentHostname::class);
+            if ($hostname) {
+                Route::domain($hostname->fqdn)->prefix('sab-ui')
+                    ->middleware([\App\Http\Middleware\SabPwaOrigin::class, 'web'])
+                    ->group(base_path('routes/sab_pwa.php'));
+            }
+
             Route::middleware('web')
                  ->namespace($this->namespace)
                  ->group(base_path('routes/web.php'));

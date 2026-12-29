@@ -3,10 +3,14 @@
 // Test-only front controller. It is never installed in public/ or production routes.
 // Browser fixtures serve static assets only from the public document root.
 if (getenv('SAB_BROWSER_FIXTURE') === '1' && realpath($_SERVER['DOCUMENT_ROOT'] ?? '') === realpath(dirname(__DIR__,2).'/public')) {
+    // php -S can treat an existing directory (e.g. /mozo) as the script base.
+    // Match a front controller at the document root for nested Laravel routes.
+    $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = '/index.php';
+    $_SERVER['SCRIPT_FILENAME'] = $_SERVER['DOCUMENT_ROOT'].'/index.php';
     $path=parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH);
     $file=realpath(dirname(__DIR__,2).'/public/'.$path);
     $root=realpath(dirname(__DIR__,2).'/public').DIRECTORY_SEPARATOR;
-    if (preg_match('~^/(?:build|porto-light|js|css|images|img|fonts|json|vendor)/[^?]*$~',$path)
+    if (preg_match('~^/(?:build|porto-light|logo|js|css|images|img|fonts|json|vendor)/[^?]*$~',$path)
         && !preg_match('~(?:^|/)\.~',$path) && $file && str_starts_with($file,$root)
         && is_file($file) && strtolower(pathinfo($file,PATHINFO_EXTENSION)) !== 'php') return false;
 }
@@ -23,6 +27,16 @@ if ($benchmarkCentral !== null && (getenv('SAB_POSTGRES_TESTS')!=='1'
     || ($benchmarkCentral['driver'] ?? null)!==$fixture['connection']['driver']
     || !preg_match('/^[a-f0-9]{64}$/D',$fixture['benchmark_tenancy_key'] ?? ''))) {
     http_response_code(503);exit;
+}
+// Mirror only the synthetic login backgrounds under the temporary public storage link.
+if (getenv('SAB_BROWSER_FIXTURE') === '1' && isset($path)
+    && preg_match('~^/storage/uploads/login/([a-zA-Z0-9]{40}[.](png|svg|webp))$~D', $path, $match)) {
+    $imagePath = $fixture['storage'].'/app/public/uploads/login/'.$match[1];
+    if (!is_file($imagePath)) { http_response_code(404); exit; }
+    header('Content-Type: '.($match[2] === 'svg' ? 'image/svg+xml' : 'image/'.$match[2]));
+    header('Cache-Control: no-store');
+    readfile($imagePath);
+    exit;
 }
 require dirname(__DIR__,2).'/vendor/autoload.php';
 if (isset($fixture['controller_reference'])) require $fixture['controller_reference'];

@@ -28,6 +28,9 @@ class DownloadTrayController extends Controller
     public function records(Request $request)
     {
         $records = DownloadTray::latest();
+        if ($request->attributes->has('sabTrayOwner')) {
+            $records->where('user_id', $request->attributes->get('sabTrayOwner'));
+        }
 
         return new DownloadTrayCollecion($records->paginate(config('tenant.items_per_page')));
     }

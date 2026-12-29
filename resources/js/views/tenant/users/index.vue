@@ -58,6 +58,7 @@
                                 </span>
                             
                                 <button
+                                    v-if="row.api_token"
                                     class="btn-view-token"
                                     @click.prevent="openTokenModal(row)"
                                 >
@@ -69,6 +70,7 @@
                                 </button>
                             
                                 <button
+                                    v-if="row.api_token"
                                     class="btn-copy-token"
                                     @click.prevent="clickCopy(row)"
                                     :class="{ copied: row.copied }"

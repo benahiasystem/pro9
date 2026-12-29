@@ -232,6 +232,7 @@ export default {
         };
     },
     created() {
+        this.changePeriod()
         this.$store.commit('setConfiguration', this.configuration);
         this.loadConfiguration()
     },

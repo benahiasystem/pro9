@@ -2,6 +2,7 @@
 
 namespace Modules\Pos\Http\Controllers;
 
+use App\Http\Middleware\SabPwaWeb;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
@@ -45,6 +46,16 @@ class HistoryController extends Controller
                                     ->join('persons', 'persons.id', '=', 'documents.customer_id')->select(DB::raw('document_items.id as id, documents.series as series, documents.number as number,
                                     document_items.unit_price as price, documents.date_of_issue as date_of_issue,persons.name as name'));
 
+        if (SabPwaWeb::requested($request)) {
+            $user = $request->user();
+            foreach (['documents' => $documents, 'sale_notes' => $sale_notes] as $table => $query) {
+                $query->where($table.'.establishment_id', $user->establishment_id);
+                if ($user->type !== 'admin') {
+                    $query->where($table.'.user_id', $user->id);
+                }
+            }
+        }
+
         $records = $documents->union($sale_notes)->orderBy('date_of_issue', 'desc');
 
         return new HistorySalesCollection($records->paginate(config('tenant.items_per_page_simple_d_table_params')));
@@ -68,7 +79,10 @@ class HistoryController extends Controller
                                     ->join('purchases', 'purchase_items.purchase_id', '=', 'purchases.id')
                                     ->select(DB::raw("purchase_items.id as id, purchases.series as series, purchases.number as number,
                                     purchases.supplier as supplier,purchase_items.unit_price as price, purchases.date_of_issue as date_of_issue"))
-                                    ->orderBy('created_at', 'desc');
+                                    ->orderBy('purchase_items.created_at', 'desc');
+        if (SabPwaWeb::requested($request)) {
+            $purchases->where('purchases.establishment_id', $request->user()->establishment_id);
+        }
  
 
         $records = $purchases->orderBy('date_of_issue','desc')->orderBy('number','desc');

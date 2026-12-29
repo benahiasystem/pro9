@@ -1,3 +1,9 @@
+@php
+    $sabMenu = request()->is('lista') ? request()->attributes->get('sabPwaModule') : null;
+    if ($sabMenu?->prepare($__env, request(), false, false, 'menu')) {
+        return;
+    }
+@endphp
 <!DOCTYPE html>
 <html lang="en">
 

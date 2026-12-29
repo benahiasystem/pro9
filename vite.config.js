@@ -16,6 +16,34 @@ export default defineConfig({
   },
   plugins: [
     {
+      name: 'sab-module-css-order',
+      apply: 'build',
+      async generateBundle(_, bundle) {
+        // Follow the same dependency-first cascade as Vite's lazy importer. Reuse the Vue registry.
+        const registry = path.resolve(__dirname, 'resources/js/tenant-components.js');
+        const source = fs.readFileSync(registry, 'utf8');
+        const entries = Object.values(bundle).filter(entry => entry.type === 'chunk');
+        const bySource = new Map(entries.map(chunk => [chunk.facadeModuleId, chunk]));
+        const styles = {};
+        for (const [, tag, specifier] of source.matchAll(/Vue\.component\(['"]([\w-]+)['"],\s*\(\)\s*=>\s*import\(['"]([^'"]+)['"]\)/g)) {
+          const target = await this.resolve(specifier, registry, { skipSelf: true });
+          const chunk = bySource.get(target?.id);
+          if (!chunk) continue;
+          const files = new Set();
+          const seen = new Set();
+          function collect(entry) {
+            if (!entry || seen.has(entry.fileName)) return;
+            seen.add(entry.fileName);
+            entry.imports.forEach(name => collect(bundle[name]));
+            for (const css of entry.viteMetadata.importedCss) files.add('/build/' + css);
+          }
+          collect(chunk);
+          if (files.size) styles[tag] = [...files];
+        }
+        this.emitFile({type: 'asset', fileName:'sab-module-styles.json', source:JSON.stringify(styles)});
+      },
+    },
+    {
       name: 'sab-frontend-source-manifest',
       apply: 'build',
       generateBundle() {
@@ -30,6 +58,19 @@ export default defineConfig({
           createHash('sha256').update(fs.readFileSync(path.resolve(__dirname, filename))).digest('hex')]));
         this.emitFile({type: 'asset', fileName: 'frontend-sources.json',
           source: JSON.stringify({version: 1, files}, null, 2) + '\n'});
+      },
+    },
+    {
+      // These classic scripts must run before the account pages initialise window.Vue.
+      name: 'sab-storefront-element-ui',
+      apply: 'build',
+      buildStart() {
+        const files = ['index.js', 'umd/locale/es.js', 'theme-chalk/index.css',
+          'theme-chalk/fonts/element-icons.woff', 'theme-chalk/fonts/element-icons.ttf'];
+        for (const file of files) {
+          this.emitFile({ type: 'asset', fileName: 'vendor/element-ui/' + file,
+            source: fs.readFileSync(path.resolve(__dirname, 'node_modules/element-ui/lib', file)) });
+        }
       },
     },
     laravel({

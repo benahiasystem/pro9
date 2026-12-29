@@ -47,7 +47,7 @@ class PaymentRemindersFullSuscriptionController extends Controller
     public function saveConfiguration(Request $request)
     {
         $validated = $request->validate([
-            'before_day_creation_suscription_order' => 'required|integer|min:0',
+            'before_day_creation_suscription_order' => 'required|integer|min:0|max:2147483647',
         ]);
 
         $cfg = Configuration::first();

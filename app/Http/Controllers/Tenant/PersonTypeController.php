@@ -33,7 +33,7 @@ class PersonTypeController extends Controller
     public function records(Request $request)
     {
 
-        $records = PersonType::where($request->column, 'like', "%{$request->value}%")
+        $records = PersonType::where('description', 'like', "%{$request->value}%")
                             ->latest();
 
         return new PersonTypeCollection($records->paginate(config('tenant.items_per_page')));

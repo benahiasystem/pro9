@@ -1,3 +1,8 @@
+@php
+    if (request()->is('live-app') && request()->attributes->get('sabPwaModule')?->prepare($__env, request(), false, false, 'mobile')) {
+        return;
+    }
+@endphp
 {{-- añadido assets de laravel --}}
 <!doctype html>
 <html>
@@ -14,7 +19,9 @@
         <link href="{{ asset('liveapp/assets/styles.css') }}" rel=stylesheet>
     </head>
     <body>
-        <script src=cordova.js></script>
+        @if (is_file(public_path('cordova.js')))
+            <script src=cordova.js></script>
+        @endif
         <div id=app></div>
         <script src="{{ asset('liveapp\assets\cd174bd79d34f661ab10.main.js') }}"></script>
     </body>

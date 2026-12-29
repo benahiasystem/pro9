@@ -2349,7 +2349,8 @@ export default {
 
                         this.resetForm();
                         this.quotationNewId = response.data.data.id;
-                        this.saveCashDocument(this.quotationNewId);
+                        // Sin cobros no hay ningún movimiento que asociar a caja.
+                        if (payments.length) this.saveCashDocument(this.quotationNewId);
 
                         if (this.saleOpportunityId) {
                             this.$message.success(

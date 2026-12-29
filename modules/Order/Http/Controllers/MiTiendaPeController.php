@@ -52,7 +52,10 @@
         public function index()
         {
             // use App\Models\Tenant\Establishment;
-            $establishments = Establishment::all()->transform(function (Establishment $row) {
+            $establishments = Establishment::query()
+                ->when(\App\Http\Middleware\SabPwaWeb::requested(request()),
+                    fn ($query) => $query->whereKey(auth()->user()->establishment_id))
+                ->get()->transform(function (Establishment $row) {
                 return [
                     'id' => $row->id,
                     'name' => $row->description
@@ -79,6 +82,12 @@
             }
 
 
+            if (\App\Http\Middleware\SabPwaWeb::requested($request)
+                && $configurationMiTienda->establishment_id !== null
+                && (int) $configurationMiTienda->establishment_id !== (int) auth()->user()->establishment_id) {
+                $configurationMiTienda = new ConfigurationMiTiendaPe();
+            }
+
             $seriesInvoice = app(SeriesResolver::class)->applyContext(Series::where([
                 'establishment_id' => $configurationMiTienda->establishment_id,
                 'document_type_id' => '01',
@@ -86,12 +95,13 @@
             $currencys = CurrencyType::where('active', 1)->get();
             $payment_destinations = [];
             $payment_destinations_temp = $this->getPaymentDestinations()->transform(function ($row) use (&$payment_destinations) {
-                if (($row['id'] != 'cash')) {
+                if ($row['id'] !== 'cash' && (!\App\Http\Middleware\SabPwaWeb::requested(request())
+                    || (int) $row['establishment_id'] === (int) auth()->user()->establishment_id)) {
                     $payment_destinations[] = $row;
                 }
                 return $row;
             });
-            $configurationMiTienda = $configurationMiTienda->toArray();
+            $configurationMiTienda = $configurationMiTienda->toArray() + ['establishment_id' => null];
 
 
             $data = [
@@ -115,7 +125,8 @@
             $currencys = CurrencyType::where('active', 1)->get();
             $payment_destinations = [];
             $payment_destinations_temp = $this->getPaymentDestinations()->transform(function ($row) use (&$payment_destinations) {
-                if (($row['id'] != 'cash')) {
+                if ($row['id'] !== 'cash' && (!\App\Http\Middleware\SabPwaWeb::requested(request())
+                    || (int) $row['establishment_id'] === (int) auth()->user()->establishment_id)) {
                     $payment_destinations[] = $row;
                 }
                 return $row;

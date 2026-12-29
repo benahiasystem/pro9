@@ -680,7 +680,8 @@
       showTitle () {
         // Oculta el título cuando se ejecuta dentro de un iframe (p. ej. diálogo) o cuando la ruta es /items
         const inIframe = (typeof window !== 'undefined') && window.self !== window.top
-        if (inIframe) return false
+        // The installed PWA also uses a frame, but this route is a complete editor, not the item dialog.
+        if (inIframe && this.$parent?.$options.name !== 'SabPwaOutlet') return false
         const path = (this.$route && this.$route.path) || (typeof window !== 'undefined' && window.location && window.location.pathname) || ''
         return path !== '/items'
       },

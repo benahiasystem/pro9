@@ -107,7 +107,10 @@ use App\Models\Tenant\{
          */
         private function getSaleGarageGll($d_start, $d_end)
         {
-            return DocumentItem::filterSaleGarageGLL($d_start, $d_end)->get();
+            return DocumentItem::filterSaleGarageGLL($d_start, $d_end)
+                ->when(request()->attributes->get('sabReportBranch'), fn ($q, $branch) => $q
+                    ->whereHas('document', fn ($doc) => $doc->where('establishment_id', $branch)))
+                ->get();
         }
 
 
@@ -119,6 +122,9 @@ use App\Models\Tenant\{
          */
         private function getSaleDocuments($d_start, $d_end) {
             $data = Document::query()
+            ->when(request()->attributes->get('sabReportBranch'), fn ($q, $branch) => $q
+                ->where('establishment_id', $branch)
+                ->whereDoesntHave('note.affected_document', fn ($ref) => $ref->where('establishment_id', '<>', $branch)))
                             ->whereBetween('date_of_issue', [$d_start, $d_end])
                 // ->whereIn('document_type_id', ['01', '03'])
                 // ->whereIn('currency_type_id', ['VES', 'USD'])
@@ -135,7 +141,9 @@ use App\Models\Tenant\{
                                         $row = $this->AdjustValueToReportByDocumentTypeAndStateType($row, 1);
                                     } elseif (!empty($row->note->data_affected_document)) {
                                         $data_affected_document = (array)$row->note->data_affected_document;
-                                        $note_affected_document = Document::where([
+                                        $note_affected_document = Document::query()
+                                            ->when(request()->attributes->get('sabReportBranch'), fn ($q, $branch) => $q->where('establishment_id', $branch))
+                                            ->where([
                                                                                       'number'           => $data_affected_document['number'],
                                                                                       'series'           => $data_affected_document['series'],
                                                                                       'document_type_id' => $data_affected_document['document_type_id'],
@@ -282,6 +290,7 @@ use App\Models\Tenant\{
          */
         private function getPurchaseDocuments($d_start, $d_end) {
             $data = Purchase::query()
+            ->when(request()->attributes->get('sabReportBranch'), fn ($q, $branch) => $q->where('establishment_id', $branch))
             ->whereBetween('date_of_issue', [$d_start, $d_end])
             ->whereIn('document_type_id', ['01', '14'])
                 // ->whereIn('currency_type_id', ['VES','USD'])
@@ -305,7 +314,7 @@ use App\Models\Tenant\{
 
                 return [
                     'date_of_issue' => $row->date_of_issue->format('d/m/Y'),
-                    'date_of_due' => $row->date_of_due->format('d/m/Y'),
+                    'date_of_due' => $row->date_of_due?->format('d/m/Y'),
                     'state_type_id' => $row->state_type_id,
                     'document_type_id' => $row->document_type_id,
                     'series' => $row->series,

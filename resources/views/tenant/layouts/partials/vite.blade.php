@@ -4,7 +4,7 @@
     $tenantVite = clone app(\Illuminate\Foundation\Vite::class);
     $origin = request()->getSchemeAndHttpHost();
     $tenantVite->useStyleTagAttributes(static fn ($source, $url) =>
-        str_starts_with($url, $origin.'/build/') ? ['href' => substr($url, strlen($origin))] : []
+        str_starts_with($url, $origin.'/build/') ? ['href' => substr($url, strlen($origin)), 'data-sab-global' => isset($sabModule) ? '1' : false] : []
     );
 @endphp
 {{ $tenantVite(['resources/js/app.js']) }}

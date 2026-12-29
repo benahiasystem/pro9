@@ -58,6 +58,9 @@ class QuotationResource extends JsonResource
         }
 
         $quotationArray = $quotation->toArray();
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            unset($quotationArray['user'], $quotationArray['person'], $quotationArray['seller']);
+        }
         $quotationArray['date_of_issue'] = $this->formatDateValue($quotation->date_of_issue);
         $quotationArray['date_of_due'] = $this->formatDateValue($quotation->date_of_due);
         $quotationArray['delivery_date'] = $this->formatDateValue($quotation->delivery_date);

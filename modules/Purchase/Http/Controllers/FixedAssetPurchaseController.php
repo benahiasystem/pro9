@@ -60,7 +60,15 @@ class FixedAssetPurchaseController extends Controller
 
     public function searchItems(Request $request)
     {
-        $fixed_asset_items = FixedAssetItem::orderBy('description')->where('name', 'like', "%{$request->input}%")->get();
+        $query = FixedAssetItem::query()->orderBy('description');
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            abort_unless($request->user('web')->canAccessSuppliers(true)
+                && $request->user('web')->establishment_id, 403);
+            abort_if(array_diff(array_keys($request->all()), ['input']), 403);
+            $request->validate(['input' => 'required|string|min:3|max:150']);
+            $query->limit(100);
+        }
+        $fixed_asset_items = $query->where('name', 'like', "%{$request->input}%")->get();
         $items =  $fixed_asset_items->transform(function($row) {
                     $full_description = ($row->internal_id) ? $row->internal_id.' - '.$row->name:$row->name;
                             return [
@@ -132,6 +140,13 @@ class FixedAssetPurchaseController extends Controller
     public function record($id)
     {
 
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            $record = \App\Http\Middleware\SabPwaPurchaseOrders::visibleAssets(request())->with('items')->findOrFail($id);
+            return ['data' => [
+                'id' => $record->id, 'number_full' => $record->number_full, 'total' => $record->total,
+                'items' => $record->items->map->only(['fixed_asset_item_id', 'quantity', 'unit_price', 'total']),
+            ]];
+        }
         $record = new FixedAssetPurchaseResource(FixedAssetPurchase::findOrFail($id));
 
         return $record;
@@ -192,6 +207,12 @@ class FixedAssetPurchaseController extends Controller
                 }
                 foreach ($existing as $line) if (!isset($seen[$line->id])) $line->delete();
             });
+            if (\App\Http\Middleware\SabPwaWeb::requested($request)
+                && !\App\Support\Exact\Decimal::of($doc->getRawOriginal('total'))->isEqualTo($data['total'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'total' => 'La compra de activo no coincide con el cálculo de las partidas.',
+                ]);
+            }
             return $doc;
         });
 

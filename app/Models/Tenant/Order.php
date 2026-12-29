@@ -15,6 +15,31 @@ class Order extends ModelTenant
 {
     use SoftDeletes;
 
+    /** Match the same two contact formats as order tracking, never arbitrary JSON text. */
+    public function scopeForStorefrontEmail($query, ?string $email)
+    {
+        $email = strtolower(trim((string) $email));
+        if ($email === '') {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereRaw(
+            "lower(coalesce(nullif(trim(customer->>'correo_electronico'), ''), trim(customer->>'email'))) = ?",
+            [$email]
+        );
+    }
+
+    public function storefrontContact(): array
+    {
+        $customer = $this->customer;
+        return [
+            'name' => $customer->apellidos_y_nombres_o_razon_social ?? $customer->name ?? null,
+            'email' => $customer->correo_electronico ?? $customer->email ?? null,
+            'telephone' => $customer->telefono ?? $customer->telephone ?? null,
+            'address' => $customer->direccion ?? $customer->address ?? null,
+        ];
+    }
+
     protected $fillable = [
         'external_id',
         'order_code',
@@ -160,16 +185,17 @@ class Order extends ModelTenant
      */
     public function getCollectionData()
     {
+        $contact = $this->storefrontContact();
         $data = [
             'id' => $this->id,
             'external_id' => $this->external_id,
             'number_document' => $this->number_document,
             'order_id' => $this->publicNumber(),
             'order_code' => $this->order_code,
-            'customer' => $this->customer->apellidos_y_nombres_o_razon_social,
-            'customer_email' => $this->customer->correo_electronico,
-            'customer_telefono' => $this->customer->telefono,
-            'customer_direccion' => $this->customer->direccion,
+            'customer' => $contact['name'],
+            'customer_email' => $contact['email'],
+            'customer_telefono' => $contact['telephone'],
+            'customer_direccion' => $contact['address'],
             'is_guest' => $this->isGuestCheckout(),
             'items' => $this->items,
             'total' => $this->total,

@@ -734,7 +734,7 @@ export default {
   },
   data() {
     return {
-      activeConfigTab: '0',
+      activeConfigTab: window.location.hash === '#discount-coupons' ? 'discount-coupons' : '0',
       loading_submit: false,
       resource: "ecommerce",
       errors: {},

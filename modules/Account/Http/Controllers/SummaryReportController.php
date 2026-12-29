@@ -99,13 +99,32 @@ class SummaryReportController extends Controller
 
     }
 
+    // Series::documents depends on instance fields unavailable during eager loading.
+    private function branchSeries(Request $request, string $state)
+    {
+        $branch = $request->attributes->get('sabReportBranch');
+        $series = Series::query()->where('establishment_id', $branch)
+            ->where('document_type_id', '01')->get(['number', 'document_type_id']);
+        $documents = Document::query()->where('establishment_id', $branch)
+            ->where('document_type_id', '01')->whereIn('series', $series->pluck('number'))
+            ->whereBetween('date_of_issue', [$request->date_start, $request->date_end])
+            ->where('state_type_id', $state)->orderBy('number')
+            ->get(['series', 'number', 'total_igv', 'total_value', 'total', 'currency_type_id', 'exchange_rate_sale'])
+            ->groupBy('series');
+
+        return $series->filter(fn ($row) => $documents->has($row->number))->values()
+            ->each(fn ($row) => $row->setRelation('documents', $documents->get($row->number)));
+    }
+
     private function getAcceptedDocuments($request){
 
         $total_igv = 0;
         $total_value = 0;
         $total = 0;
 
-        $accepted_documents = Series::query()
+        $accepted_documents = $request->attributes->has('sabReportBranch')
+            ? $this->branchSeries($request, '05')
+            : Series::query()
                     ->select('number', 'document_type_id')
                     ->whereIn('document_type_id', ['01'])
                     ->whereHas('documents')
@@ -114,8 +133,9 @@ class SummaryReportController extends Controller
                                   ->where('state_type_id', '05')
                                   ->select('series', 'number', 'state_type_id', 'total_igv', 'total_value', 'total', 'currency_type_id', 'exchange_rate_sale');
                     }])
-                    ->get()
-                    ->map(function($series) use($total_igv, $total_value, $total){
+                    ->get();
+
+        return $accepted_documents->map(function($series) use($total_igv, $total_value, $total){
 
                         $quantity = count($series->documents);
                         $start_number = $series->documents->min('number') ?? 0;
@@ -153,7 +173,6 @@ class SummaryReportController extends Controller
                     });
 
 
-        return $accepted_documents;
 
     }
 
@@ -162,7 +181,9 @@ class SummaryReportController extends Controller
     {
         $total = 0;
 
-        $voided_documents = Series::query()
+        $voided_documents = $request->attributes->has('sabReportBranch')
+            ? $this->branchSeries($request, '11')
+            : Series::query()
             ->select('number', 'document_type_id')
             ->whereIn('document_type_id', ['01'])
             ->whereHas('documents', function($query) use($request) {
@@ -174,8 +195,9 @@ class SummaryReportController extends Controller
                             ->where('state_type_id', '11')
                             ->select('series', 'number', 'state_type_id', 'total_igv', 'total_value', 'total', 'currency_type_id');
             }])
-            ->get()
-            ->map(function($series) use($total){
+            ->get();
+
+        return $voided_documents->map(function($series) use($total){
                 // Estas variables no se usan
                 // $start_number = $series->documents->min('number') ?? 0;
                 // $end_number = $series->documents->max('number') ?? 0;
@@ -195,7 +217,6 @@ class SummaryReportController extends Controller
                     'total' => number_format((float) \App\Services\ExchangeRates\ExchangeRateMath::finalAmount($total, 2), 2, ".", ""),
                 ];
             });
-        return $voided_documents;
     }
 
 

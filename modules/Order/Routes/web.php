@@ -93,7 +93,8 @@ if($current_hostname) {
                 Route::get('download/{external_id}/{format?}', 'OrderFormController@download');
                 Route::post('email', 'OrderFormController@email');
 
-                Route::get('dispatch-create/{order_form_id?}', 'OrderFormController@dispatchCreate');
+                Route::get('dispatch-create/{order_form_id}', 'OrderFormController@dispatchCreate')
+                    ->whereNumber('order_form_id')->middleware('tenant.access:advanced.advanced_order_forms');
 
             });
 

@@ -12,12 +12,12 @@ class DocumentaryActionController extends Controller
 	{
 		$actions = DocumentaryAction::orderBy('id', 'DESC');
 		if (request()->ajax()) {
-			$filter = request('name');
-			if ($filter) {
-				$actions = $actions->where('name', 'like', "%$filter%")->get();
+			$filter = request()->validate(['name' => 'nullable|string|max:100'])['name'] ?? '';
+			if ($filter !== '') {
+				$actions->where('name', 'like', "%$filter%");
 			}
 
-			return response()->json(['data' => $actions], 200);
+			return response()->json(['data' => $actions->get()], 200);
 		}
 		$actions = $actions->get();
 

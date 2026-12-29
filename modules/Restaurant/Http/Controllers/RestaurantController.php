@@ -469,6 +469,7 @@ class RestaurantController extends Controller
         ];
 
         return view('restaurant::items.record', [
+            'categories' => Category::get(),
             'record' => $record,
             'restaurantDescription' => self::getRestaurantDescription(Company::first()),
         ]);
@@ -499,14 +500,15 @@ class RestaurantController extends Controller
         $history_records = [];
         if (auth('ecommerce')->user()) {
             $email_user = auth('ecommerce')->user()->email;
-            $history_records = Order::where('apply_restaurant', 1)->where('customer', 'LIKE', '%'.$email_user.'%')
+            $history_records = Order::where('apply_restaurant', 1)->forStorefrontEmail($email_user)
                     ->get()
                     ->transform(function($row) {
                         /** @var  Order $row */
                         return $row->getCollectionData();
                     })->toArray();
         }
-        return view('restaurant::cart.detail', compact(['configuration', 'history_records', 'sales_identity_document_types']));
+        $categories = Category::get();
+        return view('restaurant::cart.detail', compact(['categories', 'configuration', 'history_records', 'sales_identity_document_types']));
     }
 
     public function paymentCash(Request $request)

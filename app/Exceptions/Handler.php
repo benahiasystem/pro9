@@ -65,6 +65,35 @@ class Handler extends ExceptionHandler
     */
     public function render($request, Throwable $exception)
     {
+        if ($request->is('sab-ui/*') || \App\Http\Middleware\SabPwaWeb::requested($request)) {
+            if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+                if ($exception instanceof ValidationException) {
+                    return response()->json(['message' => $exception->getMessage(), 'errors' => $exception->errors()],
+                        422, ['Cache-Control' => 'private, no-store']);
+                }
+                if ($exception instanceof \App\Services\Payments\CalculationChanged) {
+                    return $exception->response()->header('Cache-Control', 'private, no-store');
+                }
+            }
+            $status = match (true) {
+                $exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException => 404,
+                $exception instanceof AuthenticationException => 401,
+                $exception instanceof AuthorizationException => 403,
+                $exception instanceof \Illuminate\Session\TokenMismatchException => 419,
+                $exception instanceof ValidationException => 422,
+                $exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface => $exception->getStatusCode(),
+                default => 500,
+            };
+            $payload = ['error' => $status];
+            if ($exception instanceof ValidationException && $request->is('sab-ui/payment-method-types', 'sab-ui/payment-method-types/*', 'sab-ui/caja/*')) {
+                $payload['errors'] = $exception->errors();
+            }
+            if ($status === 409 && $request->is('sab-ui/caja/*')) {
+                $payload['message'] = $exception->getMessage();
+            }
+            return response()->json($payload, $status, ['Cache-Control' => 'private, no-store']);
+        }
+
         if ($exception instanceof \App\Services\Payments\CalculationChanged) return $exception->response();
         if ($this->container->bound('accounting.errors') && $request->is('api/accounting/v1', 'api/accounting/v1/*')) {
             return $this->container->make('accounting.errors')->render($request, $exception);

@@ -205,10 +205,15 @@
             $query = Item::query()
                 ->ProductEnded()
                 ->with('item_lots', 'item_lots.item_loteable', 'lots_group');
+            if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+                $query->whereIsActive()->where(fn ($items) => $items->whereWarehouse());
+            }
             if ($search) {
-                $query->where('description', 'like', "%{$search}%")
-                    ->orWhere('barcode', 'like', "%{$search}%")
-                    ->orWhere('internal_id', 'like', "%{$search}%");
+                $query->where(function ($items) use ($search) {
+                    $items->where('description', 'like', "%{$search}%")
+                        ->orWhere('barcode', 'like', "%{$search}%")
+                        ->orWhere('internal_id', 'like', "%{$search}%");
+                });
             }
             if ($take) {
                 $query->take($take);

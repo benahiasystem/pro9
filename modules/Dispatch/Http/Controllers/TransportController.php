@@ -27,7 +27,10 @@ class TransportController extends Controller
 
     public function records(Request $request)
     {
-        $records = Transport::where($request->column, 'like', "%{$request->value}%")
+        $columns = $this->columns();
+        $column = is_string($request->column) && isset($columns[$request->column])
+            ? $request->column : array_key_first($columns);
+        $records = Transport::where($column, 'like', "%{$request->value}%")
                             ->orderBy('plate_number');
 
         return new TransportCollection($records->paginate(config('tenant.items_per_page')));

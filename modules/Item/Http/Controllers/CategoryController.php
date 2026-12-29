@@ -31,7 +31,7 @@ class CategoryController extends Controller
 
     public function records(Request $request)
     {
-        $records = Category::where($request->column, 'like', "%{$request->value}%")
+        $records = Category::where('name', 'like', "%{$request->value}%")
                             ->latest();
 
         return new CategoryCollection($records->paginate(config('tenant.items_per_page')));

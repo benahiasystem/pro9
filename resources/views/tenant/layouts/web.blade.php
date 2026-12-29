@@ -1,3 +1,8 @@
+@php
+    if (request()->is('search', 'full_suscription/plans/*') && request()->attributes->get('sabPwaModule')?->prepare($__env, request(), false, false, 'web')) {
+        return;
+    }
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="sidebar-light sidebar-left-big-icons">
 <head>
@@ -66,22 +71,7 @@
 
     {{--<script src="{{ asset('porto-light/vendor/modernizr/modernizr.js') }}"></script>--}}
 
-    <style>
-        .body-web {
-            height: 100vh;
-        }
-        #main-wrapper {
-            height: 100%;
-        }
-        .row {
-            height: 100%;
-            justify-content: center;
-            align-items: center;
-        }
-        .card {
-            margin: 0;
-        }
-    </style>
+    <style>@include('tenant.layouts.partials.page-web')</style>
 </head>
 <body class="body-web">
 <div id="main-wrapper">

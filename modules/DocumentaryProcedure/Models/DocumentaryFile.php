@@ -633,6 +633,16 @@
             return $this;
         }
 
+        public function scopeForPwaWindow(Builder $query, User $user)
+        {
+            $query->where('documentary_files.establishment_id', $user->establishment_id);
+            if ($user->type !== 'admin') {
+                $query->whereIn('documentary_office_id', RelUserToDocumentaryOffices::query()
+                    ->select('documentary_office_id')->where('user_id', $user->id)->where('active', 1));
+            }
+            return $query;
+        }
+
         public function scopeWithArchive(Builder $query){
             return $query->where('is_archive',1);
         }

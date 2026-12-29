@@ -761,6 +761,30 @@
             return self::TransformModalToOrderNote($items_not_services->merge($items_services), $warehouse);
         }
 
+        public static function pwaOrderItems(?Request $request = null)
+        {
+            $warehouse = Warehouse::where('establishment_id', auth()->user()->establishment_id)->firstOrFail();
+            $products = Item::whereIsActive()->whereNotIsSet()
+                ->where(fn ($query) => $query->where('unit_type_id', Item::SERVICE_UNIT_TYPE)
+                    ->orWhereHas('warehouses', fn ($rows) => $rows->where('warehouse_id', $warehouse->id)))
+                ->with(['warehouses' => fn ($rows) => $rows->where('warehouse_id', $warehouse->id),
+                    'item_unit_types.prices'])
+                ->when($request, fn ($items) => $items->where(function ($query) use ($request) {
+                    $term = $request->input('input');
+                    $query->where('barcode', $term);
+                    if (!$request->boolean('search_by_barcode')) {
+                        $query->orWhere('internal_id', 'like', '%'.$term.'%')
+                            ->orWhere('description', 'like', '%'.$term.'%')
+                            ->orWhere('text_filter', 'like', '%'.$term.'%');
+                    }
+                }))->orderBy('description')->limit(config('extra.number_items_in_search', 250))->get();
+            $items = self::TransformModalToOrderNote($products, $warehouse);
+            return $items->map(function ($item) {
+                $item['purchase_unit_price'] = null;
+                return $item;
+            });
+        }
+
         /**
          * @param                $items
          * @param Warehouse|null $warehouse
@@ -1226,7 +1250,19 @@
             }
 
             if(!empty($whereItem)) {
-                $data = func_filter_items($data, $input);
+                // Older articles can lack the concatenated search field. Keep the warehouse constraint outside the OR.
+                $data->where(function ($items) use ($input) {
+                    func_filter_items($items, $input);
+                    $items->orWhere(function ($legacy) use ($input) {
+                        $legacy->where(function ($missing) {
+                            $missing->whereNull('text_filter')->orWhere('text_filter', '');
+                        })->where(function ($match) use ($input) {
+                            $match->where('description', 'like', '%'.$input.'%')
+                                ->orWhere('internal_id', 'like', '%'.$input.'%')
+                                ->orWhere('barcode', $input);
+                        });
+                    });
+                });
 //                $data
 //                    ->selectRaw(
 //                            'match(text_filter) against(? in natural language mode) as score',

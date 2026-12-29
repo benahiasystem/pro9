@@ -279,13 +279,15 @@ if ($hostname) {
             Route::post('users/{user}/toggle-bot', 'Tenant\UserController@toggleBot');
 
             //ChargeDiscounts
-            Route::get('charge_discounts', 'Tenant\ChargeDiscountController@index')->name('tenant.charge_discounts.index');
-            Route::get('charge_discounts/records/{type}', 'Tenant\ChargeDiscountController@records');
-            Route::get('charge_discounts/create', 'Tenant\ChargeDiscountController@create');
-            Route::get('charge_discounts/tables/{type}', 'Tenant\ChargeDiscountController@tables');
-            Route::get('charge_discounts/record/{charge}', 'Tenant\ChargeDiscountController@record');
-            Route::post('charge_discounts', 'Tenant\ChargeDiscountController@store');
-            Route::delete('charge_discounts/{charge}', 'Tenant\ChargeDiscountController@destroy');
+            Route::middleware('tenant.access:configuration.configuration_advance')->group(function () {
+                Route::get('charge_discounts', 'Tenant\ChargeDiscountController@index')->name('tenant.charge_discounts.index');
+                Route::get('charge_discounts/records/{type}', 'Tenant\ChargeDiscountController@records');
+                Route::get('charge_discounts/create', 'Tenant\ChargeDiscountController@create');
+                Route::get('charge_discounts/tables/{type}', 'Tenant\ChargeDiscountController@tables');
+                Route::get('charge_discounts/record/{charge}', 'Tenant\ChargeDiscountController@record');
+                Route::post('charge_discounts', 'Tenant\ChargeDiscountController@unsupportedRule');
+                Route::delete('charge_discounts/{charge}', 'Tenant\ChargeDiscountController@unsupportedRule');
+            });
 
             //Items Ecommerce
             Route::get('items_ecommerce', 'Tenant\ItemController@index_ecommerce')->name('tenant.items_ecommerce.index');
@@ -600,10 +602,15 @@ if ($hostname) {
 
             // Affectation IGV types
             Route::get('item-affectations-igv/records', 'Tenant\ItemAffectationsIgvController@records');
+            Route::post('item-affectations-igv/active/{id}/{active}', 'Tenant\ItemAffectationsIgvController@changeActive')
+                ->middleware('tenant.access:configuration')->where(['id' => '10|20', 'active' => '[01]']);
             Route::get('item-affectations-igv/active/{id}/{active}', 'Tenant\ItemAffectationsIgvController@changeActive');
 
             // Operation types
             Route::get('operation-types/records', 'Tenant\OperationTypeController@records');
+            Route::post('operation-types/active/{id}/{active}', 'Tenant\OperationTypeController@changeActive')
+                ->middleware('tenant.access:configuration')
+                ->where(['id' => '[0-9]{4}', 'active' => '[01]']);
             Route::get('operation-types/active/{id}/{active}', 'Tenant\OperationTypeController@changeActive');
 
 

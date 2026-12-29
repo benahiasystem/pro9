@@ -41,6 +41,17 @@ class PaymentOrder extends ModelSystem
         });
     }
 
+    // Las rutas del sistema no se registran en el dominio de la empresa.
+    public function publicPaymentUrl(): string
+    {
+        $prefix = env('PREFIX_URL');
+        $prefix = !empty($prefix) ? $prefix . '.' : '';
+        $host = $prefix . env('APP_URL_BASE');
+        $scheme = request()->isSecure() ? 'https' : 'http';
+
+        return sprintf('%s://%s/pago/%s', $scheme, $host, rawurlencode($this->uuid));
+    }
+
     public function getRouteKeyName()
     {
         return 'uuid';

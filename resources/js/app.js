@@ -242,10 +242,13 @@ Vue.mixin({
         }
     }
 })
+import SabPwaOutlet, { bindModuleEvents } from './sab-pwa/ModuleOutlet.js'
 const mainWrapper = document.getElementById('main-wrapper');
 if (mainWrapper) {
+    if (mainWrapper.querySelector('sab-pwa-outlet')) bindModuleEvents(Vue)
     new Vue({
         store: store,
+        components: { SabPwaOutlet },
         el: '#main-wrapper'
     });
 }

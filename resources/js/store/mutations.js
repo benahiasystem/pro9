@@ -24,6 +24,7 @@ export default {
         writeLocal('config', JSON.stringify(config))
     },
     setEstablishment(state, establishment) {
+        state.establishment = establishment ?? null
         writeLocal('establishment', JSON.stringify(establishment))
         return establishment;
     },

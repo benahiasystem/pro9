@@ -26,7 +26,7 @@ class ItemAffectationsIgvController extends Controller
             return [
                 'success' => false,
                 // ########## INICIO CAMBIO IGV A IVA
-                'message' => 'No se puede desactivar esta Afectación IVA porque está asociada a comprobantes/nota de venta.',
+                'message' => 'No se puede desactivar esta Afectación IVA porque está asociada a productos.',
                 // ######### FIN CAMBIO IGV A IVA
             ];
         }
@@ -46,7 +46,8 @@ class ItemAffectationsIgvController extends Controller
 
     private function validateAffectationItem($id)
     {
-       $validate = Item::where('sale_affectation_igv_type_id', $id)->exists(); 
+       $validate = Item::where('sale_affectation_igv_type_id', $id)
+           ->orWhere('purchase_affectation_igv_type_id', $id)->exists();
 
        return $validate;
 

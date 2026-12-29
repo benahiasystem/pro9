@@ -101,6 +101,8 @@
 </template>
 
 <script>
+import { exactAmount } from "../../../../../../../../resources/js/helpers/exchange-rate-math"
+
 
 
 export default {
@@ -136,13 +138,8 @@ export default {
             this.$emit('update:showDialog', false)
         },
         fixTotal(){
-            this.form.total_interest = parseFloat(this.form.total_interest)
-            if(isNaN(this.form.total_interest)) this.form.total_interest = 0
-            this.form.total_ingress = parseFloat(this.form.total_ingress)
-            if(isNaN(this.form.total_ingress)) this.form.total_ingress = 0
-            this.form.total_original = parseFloat(this.form.total_interest + this.form.total_ingress)
-            if(isNaN(this.form.total_original)) this.form.total_original = 0
-
+            this.form.total_original = exactAmount(this.form.total_ingress || 0)
+                .plus(this.form.total_interest || 0).final(2)
             this.form.total = this.form.total_original
         },
         clickAddItem() {

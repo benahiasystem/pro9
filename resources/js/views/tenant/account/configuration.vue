@@ -170,7 +170,7 @@ export default {
 
 <style lang="scss" scoped>
 @use "sass:color";
-@import "../../../../sass/auth.scss";
+$blue: #042a42;
 
 .plans-intro {
   text-transform: uppercase;

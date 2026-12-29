@@ -1,0 +1,1 @@
+import{d as t}from"./document-creation-acbef0ad.js";const i={computed:{collectionTarget(){return t(this.form)}},watch:{collectionTarget(){typeof this.inputAmount=="function"&&this.inputAmount()}}};export{i as d};

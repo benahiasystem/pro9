@@ -109,8 +109,13 @@
             if ($request->has('documentary_office_id') && !empty($request->documentary_office_id)) {
                 $documentary_office_id = (int)$request->documentary_office_id;
             }
-                $userType = auth()->user()->type;
-            if ($userType !== 'admin') {
+            $window = $request->attributes->has('sabReportBranch');
+            if ($window) {
+                $files->forPwaWindow($request->user('web'));
+                if ($request->filled('documentary_guides_number_status_id')) {
+                    $files->where('documentary_guides_number_status_id', $request->input('documentary_guides_number_status_id'));
+                }
+            } elseif (auth()->user()->type !== 'admin') {
                 $etapas = UserRelStages::where([
                     'user_id' => auth()->user()->id,
                 ])->get()->pluck('documentary_office_id');
@@ -122,7 +127,7 @@
                 $files->where('subject', 'like', "%" . $request->subject . "%");
             }
 
-            if ($request->has('person_id')) {
+            if ($request->filled('person_id')) {
                 $files->where('person_id',  $request->person_id);
             }
             if ($request->has('invoice')) {
@@ -136,7 +141,7 @@
 
 
             if ($documentary_office_id != 0) {
-                $files->where('documentary_guides_number_status_id',$documentary_office_id);
+                $files->where($window ? 'documentary_office_id' : 'documentary_guides_number_status_id', $documentary_office_id);
             }
 
 
@@ -389,6 +394,9 @@
          */
         public function store_simplify(DocumentarySimplifyRequest $request)
         {
+            if ($request->attributes->get('sabDocumentaryWindow')) {
+                return $this->createInWindow($request);
+            }
 
             $id = $request->has('id')?$request->id:null;
             $guides = $request->guides;
@@ -931,9 +939,73 @@
             }
         }
 
-        /**
-         * @return JsonResponse
-         */
+        private function windowSellers(User $actor)
+        {
+            return User::withoutEagerLoads()->where('establishment_id', $actor->establishment_id)
+                ->where('active', true)->where('locked', false)
+                ->where(fn ($q) => $q->where('type', 'seller')->orWhere('id', $actor->id));
+        }
+
+        private function createInWindow(DocumentarySimplifyRequest $request)
+        {
+            $actor = $request->user('web');
+            abort_if($request->hasAny(['establishment_id', 'user_id', 'session_user_id', 'attached_file'])
+                || $request->allFiles() || $request->filled('id'), 403);
+            $input = $request->validate([
+                'person_id' => 'required|integer|min:1', 'documentary_process_id' => 'required|integer|min:1',
+                'invoice' => 'required|string|max:100', 'date_register' => 'required|date_format:Y-m-d',
+                'time_register' => 'required|date_format:H:i:s,G:i:s', 'guides' => 'required|array|min:1|max:100',
+                'guides.*.id' => 'prohibited', 'guides.*.doc_file_id' => 'prohibited',
+                'guides.*.guide' => 'required|string|max:100|distinct',
+                'guides.*.user_id' => 'required|integer|min:1', 'guides.*.doc_office_id' => 'required|integer|min:1',
+                'guides.*.documentary_guides_number_status_id' => 'required|integer|min:1',
+                'guides.*.total_day' => 'required|integer|min:0|max:3650',
+                'guides.*.by_day' => 'required|boolean', 'guides.*.date_take' => 'required|date_format:Y-m-d H:i:s,Y-m-d H:i',
+                'guides.*.observation' => 'nullable|string|max:2000',
+                'requirements_id' => 'sometimes|array', 'requirements_id.*' => 'integer|min:1|distinct',
+            ]);
+            return \Illuminate\Support\Facades\DB::connection('tenant')->transaction(function () use ($input, $actor) {
+                $process = Tramite::where('active', true)->lockForUpdate()->findOrFail($input['documentary_process_id']);
+                $person = Person::whereIsEnabled()->findOrFail($input['person_id']);
+                $requirements = $input['requirements_id'] ?? [];
+                $allowed = $process->documentary_processes_rel_reqs_where_doc_process()->pluck('doc_files_requirements_id')->all();
+                abort_if(array_diff($requirements, $allowed), 422);
+                $file = new Expediente([
+                    'invoice' => $input['invoice'], 'person_id' => $person->id, 'documentary_process_id' => $process->id,
+                    'year' => substr($input['date_register'], 0, 4), 'date_register' => $input['date_register'],
+                    'time_register' => $input['time_register'], 'is_simplify' => true, 'user_id' => $actor->id,
+                    'establishment_id' => $actor->establishment_id,
+                ]);
+                $file->setRequirements($requirements);
+                $file->saveOrFail();
+                // Reuse the configured stages without forwarding client-supplied paths or ownership.
+                $this->saveExpediente(new Request([
+                    'person_id' => $person->id, 'person' => (array) $file->sender, 'documentary_process_id' => $process->id,
+                    'year' => $file->year, 'invoice' => $file->invoice, 'date_register' => $input['date_register'],
+                    'time_register' => $input['time_register'], 'is_simplify' => true,
+                ]), $file);
+                foreach ($input['guides'] as $row) {
+                    $office = Stage::where('active', true)->findOrFail($row['doc_office_id']);
+                    abort_unless($actor->type === 'admin' || UserRelStages::where('user_id', $actor->id)
+                        ->where('documentary_office_id', $office->id)->where('active', 1)->exists(), 403);
+                    abort_unless($this->windowSellers($actor)->whereKey($row['user_id'])->exists(), 403);
+                    $status = DocumentaryGuidesNumberStatus::findOrFail($row['documentary_guides_number_status_id']);
+                    $dates = $this->calculateEndDays(new Request($row));
+                    $guide = new DocumentaryGuidesNumber(\Illuminate\Support\Arr::only($row, [
+                        'guide', 'user_id', 'doc_office_id', 'documentary_guides_number_status_id', 'date_take', 'total_day', 'observation',
+                    ]));
+                    $guide->doc_file_id = $file->id;
+                    $guide->date_end = $dates['date_end'];
+                    $guide->saveOrFail();
+                }
+                $file->documentary_office_id = $office->id;
+                $file->documentary_guides_number_status_id = $status->id;
+                $file->date_end = $guide->date_end;
+                $file->saveOrFail();
+                return response()->json(['success' => true, 'message' => 'Expediente guardado.', 'data' => ['id' => $file->id]]);
+            });
+        }
+
         public function tables()
         {
             $documentTypes = DocumentaryDocument::orderBy('name')
@@ -973,7 +1045,9 @@
                 ->transform(function (Stage $row) {
                     return $row->getCollectionData();
                 });
-            $sellers = User::GetSellers(false)->get();
+            $sellers = request()->attributes->get('sabDocumentaryWindow')
+                ? $this->windowSellers(auth('web')->user())->get(['id', 'name'])->map->only(['id', 'name'])
+                : User::GetSellers(false)->get();
 
             return response()->json([
                 'success' => true,

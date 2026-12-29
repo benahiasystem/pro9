@@ -1,0 +1,50 @@
+area,pantallas,templates_compilados,sin_template,referencias,Interacción,Consulta,Vista,Revisar,Sin ruta propia,Detalle abierto,Parcial incluido,Deshabilitada,central,complemento,prueba_inicial
+Tenant,102,273,2,5,26,48,1,0,26,0,0,1,0,Piloto separado y pruebas del módulo central. Consulta y sesión con datos sintéticos,Acceso web 204. Piloto separado en la matriz de pantallas
+Account,6,8,0,0,4,1,0,0,1,0,0,0,1,,
+Accounting,0,0,0,0,0,0,0,0,0,0,0,0,0,"403 inactivo, 200 health tras habilitar con administrador sintético, 403 companies requiere segundo factor. CoreIntegrationTest 4/4",/api/accounting/v1/health 403 | Sin sesión contable 401
+ApiPeruDev,0,2,0,0,0,0,0,0,0,0,0,0,0,GET /service/exchange/2026-12-27 200 compra y venta locales,/service/exchange/2026-12-27 200
+BusinessTurn,1,6,0,0,0,1,0,0,0,0,0,0,0,,
+CashReport,0,0,0,0,0,0,0,0,0,0,0,0,0,GET /cash-reports/catalog 200 cuatro entradas,/cash-reports/catalog 200
+ClaimsBook,1,10,0,0,0,1,0,0,0,0,0,0,0,,
+Company,0,0,0,0,0,0,0,0,0,0,0,0,0,"CompanyMtcRemovalTest, lectura y serialización","CompanyMtcRemovalTest, 1 caso y 6 aserciones"
+CustomField,1,3,0,0,0,1,0,0,0,0,0,0,0,,
+Dashboard,3,27,0,0,2,1,0,0,0,0,0,0,0,,
+Digemid,1,1,0,0,0,1,0,0,0,0,0,0,0,,
+Dispatch,0,0,0,0,0,0,0,0,0,0,0,0,0,GET /drivers/columns 200 nombre y número,/drivers/columns 200
+Document,1,2,0,0,0,1,0,0,0,0,0,0,0,,
+DocumentFormLayout,0,0,0,0,0,0,0,0,0,0,0,0,0,GET /document-form-layout/invoice 200 success y data,/document-form-layout/invoice 200
+DocumentaryProcedure,10,28,0,0,10,0,0,0,0,0,0,0,0,,
+Ecommerce,20,26,0,1,4,13,0,0,1,2,0,0,0,,
+Expense,4,22,0,0,3,1,0,0,0,0,0,0,0,,
+ExtraServices,0,3,0,0,0,0,0,0,0,0,0,0,1,GET central /extra-services y /extra-services/records 200. PostgresImplementationTest,/extra-services/records 500 | Repetición 302. Requiere sistema central
+Finance,8,22,0,0,2,6,0,0,0,0,0,0,0,,
+FullSuscription,13,26,0,0,1,9,0,0,3,0,0,0,0,,
+Hotel,8,17,0,0,6,2,0,0,0,0,0,0,0,Giro activo. HotelCheckoutPostgresTest y HotelOperationKeysPostgresTest,
+Inventory,24,53,0,0,15,7,0,0,2,0,0,0,0,Inventario con fechas nulas y diálogo de colores,
+Item,9,19,0,0,1,8,0,0,0,0,0,0,0,,
+ItemFormLayout,0,0,0,0,0,0,0,0,0,0,0,0,0,GET /item-form-layout/standard 200 success y data,/item-form-layout/standard 200
+LevelAccess,3,4,0,0,0,2,0,0,1,0,0,0,0,"GET /api/user-permissions/1 sin token 401, con token 200 permisos y módulos",/api/user-permissions/1 401
+Marketplace,0,20,0,0,0,0,0,0,0,0,0,0,3,Instalación central. 503 apagado y 200 habilitado con feed y admin. MarketplacePostgresTest,/marketplace 404 | MarketplacePostgresTest | Ruta del dominio central
+MercadoPago,1,1,0,0,0,0,0,0,1,0,0,0,0,,
+MobileApp,3,5,0,0,1,1,0,0,1,0,0,0,0,GET /api/categories-records y /api/items/records con token 200. Sin plugins ni dispositivo móvil,/api/items/records 401
+MultiUser,0,3,0,0,0,0,0,0,0,0,0,0,1,GET /multi-users/records 200. MultiUserAccessSecurityTest y rutas centrales,/multi-users/records 500 | Repetición con esquema ampliado 200 | MultiUserAccessSecurityTest
+Offline,1,1,0,0,0,1,0,0,0,0,0,0,0,,
+Order,7,18,0,0,4,3,0,0,0,0,0,0,0,"Control positivo, ID inexistente 404 y perfil sin nivel 403",
+OrderNote,1,2,0,0,0,0,0,0,1,0,0,0,0,,
+Padron,1,0,0,0,0,0,0,0,1,0,0,0,0,,
+Payment,3,5,0,0,0,2,0,0,1,0,0,0,0,,
+Pos,1,3,0,0,0,0,0,0,1,0,0,0,0,,
+Production,14,20,0,0,4,8,0,0,2,0,0,0,0,GET /mill-production/item/tables 200 con un insumo compartido,
+Purchase,8,21,0,0,2,6,0,0,0,0,0,0,0,,
+QrApi,1,2,0,0,0,0,0,0,1,0,0,0,0,,
+QrChatBuho,1,1,0,0,0,0,0,0,1,0,0,0,0,,
+Report,28,54,0,1,4,22,1,0,1,0,0,0,3,,
+Restaurant,15,23,0,0,1,11,1,0,2,0,0,0,0,BenahiaPOS y Mozo como clientes externos. Sin ventas ni operación en tiempo real,"/mozo/ 302 | /benahiapos/ 302 | Sin barra final, HTML 200 en ambos"
+Sale,9,27,0,0,2,7,0,0,0,0,0,0,0,,
+Services,0,0,0,0,0,0,0,0,0,0,0,0,0,GET /services/exchange/2026-12-27 200 compra y venta locales,/services/exchange/2026-12-27 200
+Store,0,0,0,0,0,0,0,0,0,0,0,0,0,GET /documents/create/quotations/1 200 con cotización de ensayo,/documents/create/quotations/1 200 | /documents/create/quotations/1 200 con cotización sintética
+Suscription,7,21,0,0,0,7,0,0,0,0,0,0,0,,
+Template,0,0,0,1,0,0,0,0,0,0,0,0,0,GET /template 302 a /advanced 200. Sin índice propio,/template 500. Falta vista | Referencia pendiente
+Webhook,1,3,0,0,1,0,0,0,0,0,0,0,0,,
+WhatsAppApi,0,0,0,0,0,0,0,0,0,0,0,0,0,POST local vacío 422. Texto y documento sin credenciales 200 success=false. Red interna sin envío,/api/whatsapp-cloud/send-message 405
+WhatsAppBot,0,0,0,0,0,0,0,0,0,0,0,0,0,Webhook sin autorización 401. WhatsAppDraftPricingTest y WhatsAppInvoiceSummaryPostgresTest,/api/whatsapp-bot/webhook/fixture 405 | WhatsAppDraftPricingTest y WhatsAppInvoiceSummaryPostgresTest

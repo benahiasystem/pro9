@@ -28,7 +28,9 @@ class ReportInventoryController extends Controller
     public function tables()
     {
         return [
-            'warehouses' => Warehouse::query()->select('id', 'description')->get(),
+            'warehouses' => Warehouse::query()->select('id', 'description')
+                ->when(request()->attributes->get('sabReportBranch'), fn ($query, $branch) => $query->where('establishment_id', $branch))
+                ->get(),
             'categories' => Category::query()->select('id', 'name')->get(),
             'brands' => Brand::query()->select('id', 'name')->get(),
         ];
@@ -145,6 +147,9 @@ class ReportInventoryController extends Controller
             $query->where('stock', '>', 0);
         }  
 
+        if ($branch = $request->attributes->get('sabReportBranch')) {
+            $query->whereIn('item_warehouse.warehouse_id', Warehouse::where('establishment_id', $branch)->select('id'));
+        }
         if ($warehouse_id != 0 && $warehouse_id != 'all') {
             $query->where('item_warehouse.warehouse_id', $warehouse_id);
         }

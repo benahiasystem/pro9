@@ -42,10 +42,12 @@ class AppConfigurationController extends Controller
 
         $record = AppConfiguration::firstOrFail();
         $record->theme_color = $request->theme_color;
-        $record->card_color = $request->card_color;
-        $record->header_waves = $request->header_waves;
-        $record->app_mode = $request->app_mode;
-        $record->direct_send_documents_whatsapp = $request->direct_send_documents_whatsapp;
+        if (!\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            $record->card_color = $request->card_color;
+            $record->header_waves = $request->header_waves;
+            $record->app_mode = $request->app_mode;
+            $record->direct_send_documents_whatsapp = $request->direct_send_documents_whatsapp;
+        }
         $record->primary_color = $request->primary_color;
         $record->save();
 

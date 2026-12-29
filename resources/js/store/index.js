@@ -1,10 +1,14 @@
 import Vue from 'vue'
 import Vuex from 'vuex'
-import state from './state'
+import state, { initialTenantState } from './state'
 import actions from './actions'
 import mutations from './mutations'
 
 Vue.use(Vuex)
+
+export function createModuleStore() {
+    return new Vuex.Store({ state: initialTenantState(), actions, mutations })
+}
 
 export default new Vuex.Store({
   state,

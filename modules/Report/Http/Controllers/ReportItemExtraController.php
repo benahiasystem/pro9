@@ -193,6 +193,9 @@
             if ($model !== PurchaseItem::class) {
 
                 $data->whereHas('document', function ($query) use ($date_start, $date_end) {
+                    if ($branch = request()->attributes->get('sabReportBranch')) {
+                        $query->where('establishment_id', $branch);
+                    }
                     $query
                         ->whereBetween('date_of_issue', [$date_start, $date_end])
                         ->whereIn('document_type_id', ['01'])
@@ -209,6 +212,9 @@
                 }
             } else {
                 $data->whereHas('purchase', function ($query) use ($date_start, $date_end) {
+                    if ($branch = request()->attributes->get('sabReportBranch')) {
+                        $query->where('establishment_id', $branch);
+                    }
                     /** @var Builder $query */
                     $query
                         ->whereBetween('date_of_issue', [$date_start, $date_end])

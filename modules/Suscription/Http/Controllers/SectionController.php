@@ -23,7 +23,7 @@ class SectionController extends Controller
 
     public function records(Request $request)
     {
-        $records = SuscriptionSection::where($request->column, 'like', "%{$request->value}%")->latest('id');
+        $records = SuscriptionSection::where('name', 'like', "%{$request->value}%")->latest('id');
 
         return new SectionCollection($records->paginate(config('tenant.items_per_page')));
     }

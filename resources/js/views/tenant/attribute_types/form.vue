@@ -74,7 +74,7 @@
             },
             submit() {
                 this.loading_submit = true                  
-                this.$http.post(`/${this.resource}`, this.form)
+                this.$http.post(`/${this.resource}`, {...this.form, creating: this.recordId === null})
                     .then(response => {
                         if (response.data.success) {
                             this.$message.success(response.data.message)

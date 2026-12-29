@@ -267,7 +267,7 @@
                 {
                     item.input_stock = parseFloat(item.input_stock) + 1
                     this.input_search_barcode = null
-                    this.$refs.inputSearchByBarcode.$el.getElementsByTagName('input')[0].focus()
+                    this.setFocusInInputSearch()
                     
                     this.$notify({
                         title: '',
@@ -288,7 +288,10 @@
             },
             setFocusInInputSearch()
             {
-                this.$refs.inputSearchByBarcode.$el.getElementsByTagName('input')[0].focus()
+                this.$nextTick(() => {
+                    const input = this.$refs.inputSearchByBarcode
+                    if (input) input.focus()
+                })
             },
             async reviewStock()
             {
@@ -334,7 +337,7 @@
             changeWarehouse()
             {
                 const warehouse = _.find(this.warehouses, {id : this.form.warehouse_id})
-                this.form.establishment_id = warehouse.establishment_id
+                this.form.establishment_id = warehouse ? warehouse.establishment_id : null
             },
             initForm()
             {

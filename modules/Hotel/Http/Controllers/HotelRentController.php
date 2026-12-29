@@ -3,6 +3,9 @@
 namespace Modules\Hotel\Http\Controllers;
 
 use App\Database\IntegerTransport;
+use App\Support\Exact\Decimal;
+use App\Support\Exact\LineCalculation;
+use Modules\Hotel\Models\HotelRoomRate;
 use App\Models\Tenant\Person;
 use App\Models\Tenant\Series;
 use App\Services\SeriesResolver;
@@ -67,6 +70,9 @@ class HotelRentController extends Controller
 			if ($room->status !== 'DISPONIBLE') {
 				\App\Services\Payments\Classification::error('room', 'La habitación seleccionada no está disponible.');
 			}
+            if ($request->attributes->has('sabHotelBranch')) {
+                $this->prepareWindowRent($request, $room, $customerId, $rateId);
+            }
 			$this->createSaleNoteWithinTransaction($request, $customerId, (int)$room->establishment_id,
 				$request->payment_status === 'PAID' ? [$request->product] : []);
 
@@ -113,6 +119,7 @@ class HotelRentController extends Controller
 			], 200);
 		} catch (\Throwable $th) {
 			DB::connection('tenant')->rollBack();
+            if ($request->attributes->has('sabHotelBranch') && !$th instanceof \Illuminate\Validation\ValidationException) throw $th;
 			if ($th instanceof \Illuminate\Auth\Access\AuthorizationException) throw $th;
 			if ($th instanceof \Illuminate\Validation\ValidationException) {
 				return response()->json(['success' => false, 'message' => $th->getMessage(), 'errors' => $th->errors()], 422);
@@ -124,6 +131,52 @@ class HotelRentController extends Controller
 			], 500);
 		}
 	}
+
+    private function prepareWindowRent(HotelRentRequest $request, HotelRoom $room, int $customerId, int $rateId): void
+    {
+        $request->validate([
+            'operation_key' => 'required|uuid', 'payment_status' => 'required|in:DEBT',
+            'sale_note' => 'prohibited', 'sale_note_id' => 'prohibited',
+            'duration' => 'required|integer|min:1|max:3650', 'quantity_persons' => 'required|integer|min:1|max:100',
+            'data_persons' => 'required|array|max:100', 'data_persons.*.name' => 'required|string|max:255',
+            'data_persons.*.number' => 'required|string|max:50', 'affectation_igv_type_id' => 'required|in:10,20',
+            'product' => 'required|array', 'product.item_id' => 'required|integer|min:1',
+        ]);
+        $rate = HotelRoomRate::where('hotel_room_id', $room->id)->where('hotel_rate_id', $rateId)
+            ->whereHas('rate', fn ($q) => $q->where('active', true)->where('establishment_id', $room->establishment_id))
+            ->lockForUpdate()->first();
+        if (!$room->active || !$rate || (int)$request->input('product.item_id') !== (int)$room->item_id) {
+            \App\Services\Payments\Classification::error('hotel_rate_id', 'La tarifa o servicio no corresponde a la habitación.');
+        }
+        $customer = Person::whereType('customers')->whereIsEnabled()->whereSalesIdentityActive()
+            ->whereFilterCustomerBySeller('customers')->find($customerId);
+        $item = collect(\App\Http\Controllers\SearchItemController::getItemsToDocuments(null, $room->item_id, forInvoice: true))->first();
+        if (!$customer || !$item || (int)data_get($item, 'id') !== (int)$room->item_id) {
+            \App\Services\Payments\Classification::error('customer_id', 'Cliente o servicio no disponible.');
+        }
+        $price = Decimal::read($rate, 'price');
+        $duration = (int)$request->duration;
+        $total = $price->multipliedBy($duration);
+        if (!$price->isPositive() || !$price->isEqualTo(Decimal::input($request->rate_price))
+            || !$price->isEqualTo(Decimal::input($request->input('product.price_input.amount')))
+            || !$total->isEqualTo(Decimal::input($request->input('product.total')))
+            || Decimal::format($total) !== Decimal::format(Decimal::input($request->total_to_pay))
+            || $request->output_date !== now()->addDays($duration)->toDateString()) {
+            \App\Services\Payments\Classification::error('rate_price', 'Actualice la tarifa, la duración y el total de la habitación.');
+        }
+        $amount = Decimal::represent($price);
+        $tax = (string)$request->affectation_igv_type_id;
+        $product = LineCalculation::calculate([
+            'item_id' => $room->item_id, 'item' => array_replace($item instanceof \Illuminate\Contracts\Support\Arrayable ? $item->toArray() : (array)$item, ['unit_price' => $amount]),
+            'unit_price' => $amount, 'input_unit_price_value' => $amount, 'quantity' => (string)$duration,
+            'price_input' => ['amount' => $amount, 'currency_type_id' => 'VES', 'includes_iva' => true],
+            'currency_type_id' => 'VES', 'affectation_igv_type_id' => $tax,
+            'affectation_igv_type' => AffectationIgvType::whereActive()->findOrFail($tax)->toArray(),
+            'discounts' => [], 'charges' => [], 'attributes' => [], 'price_type_id' => '01',
+        ], $tax === '10' ? \App\Support\Venezuela\Localization::exactTaxPercentage() : '0');
+        $request->merge(['product' => $product, 'customer' => $customer->only(['id','name','number','address','identity_document_type_id']),
+            'quantity_persons' => count($request->data_persons), 'rent_payment' => null, 'sale_note' => null, 'sale_note_id' => null]);
+    }
 
     /** Create the note and the hotel operation in the same tenant transaction. */
     private function createSaleNoteWithinTransaction(Request $request, int $customerId, int $establishmentId, array $paidItems): void
@@ -660,12 +713,16 @@ class HotelRentController extends Controller
     private function authorizeCheckout(HotelRent $rent): void
     {
         $this->authorizeHotelEstablishment($rent->establishment_id);
+        if (request()->attributes->has('sabHotelBranch')) {
+            $this->authorizeHotelEstablishment($rent->room->establishment_id);
+        }
     }
 
     private function authorizeHotelEstablishment($establishmentId): void
     {
         $user=auth()->user();
-        if (!$user instanceof \App\Models\Tenant\User || ($user->type!=='admin' && (int)$user->establishment_id!==(int)$establishmentId)) {
+        if (!$user instanceof \App\Models\Tenant\User || (($user->type !== 'admin' || request()->attributes->has('sabHotelBranch'))
+            && (int)$user->establishment_id !== (int)$establishmentId)) {
             throw new \Illuminate\Auth\Access\AuthorizationException('No posee permisos para operar en esta sucursal.');
         }
     }

@@ -608,6 +608,8 @@ export default {
         await this.onCalculateTotals();
         await this.onCalculatePaidAndDebts();
 
+        // El observador cotiza el primer cobro al añadirlo. Debe recibir la tasa del día.
+        this.document.exchange_rate_sale = await this.searchExchangeRateByDate(this.form.date_of_issue);
         if(this.totalDebt > 0){
             const method = defaultCashForCurrency(this.paymentMethodTypes, this.document.currency_type_id)
             this.document.payments.push({
@@ -622,10 +624,6 @@ export default {
         }
 
         this.validateIdentityDocumentType();
-        const date = moment().format("YYYY-MM-DD");
-        await this.searchExchangeRateByDate(date).then((res) => {
-            this.document.exchange_rate_sale = res;
-        });
         if (this.atomicCheckout && this.pendingAtomic && this.currentRent.status === 'FINALIZADO') await this.onAtomicCheckout();
     },
     watch: {

@@ -1,4 +1,4 @@
-export default {
+export const initialTenantState = () => ({
     deb: {},
     userType: '',
     showColorDialog: false,
@@ -181,4 +181,6 @@ export default {
         telephone: '-',
         email: null,
     },
-}
+})
+
+export default initialTenantState()

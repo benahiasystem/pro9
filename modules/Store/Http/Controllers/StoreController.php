@@ -264,6 +264,14 @@ class StoreController extends Controller
 
     public function getCustomers(Request $request)
     {
+        $pwa = \App\Http\Middleware\SabPwaWeb::requested($request);
+        if ($pwa) {
+            $request->validate([
+                'input' => 'nullable|string|max:255',
+                'identity_document_type_id' => 'nullable|array|max:12',
+                'identity_document_type_id.*' => 'string|max:4',
+            ]);
+        }
         $identity_document_type_id = $request->input('identity_document_type_id');
         $input = $request->input('input');
         $query = Person::query()
@@ -273,6 +281,9 @@ class StoreController extends Controller
             })
             ->whereType('customers')
             ->whereSalesIdentityActive();
+        if ($pwa) {
+            $query->whereFilterCustomerBySeller('customers');
+        }
         if ($identity_document_type_id) {
             $query->whereIn('identity_document_type_id', $identity_document_type_id);
         }

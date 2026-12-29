@@ -4,6 +4,8 @@
 namespace Modules\Purchase\Http\Controllers;
 
 use App\Http\Controllers\SearchItemController;
+use App\Http\Middleware\SabPwaWeb;
+use App\Http\Middleware\SabPwaPurchaseOrders;
 use App\Http\Controllers\Tenant\EmailController;
 use App\Models\Tenant\Configuration;
 use Illuminate\Http\Request;
@@ -81,7 +83,7 @@ class PurchaseQuotationController extends Controller
     {
 
         // $items = $this->table('items');
-        $items = SearchItemController::getItemToPurchaseQuotation();
+        $items = SabPwaWeb::requested(request()) ? SabPwaPurchaseOrders::catalog(request()) : SearchItemController::getItemToPurchaseQuotation();
 
 
         return compact('items');
@@ -90,6 +92,13 @@ class PurchaseQuotationController extends Controller
 
     public function record($id)
     {
+        if (SabPwaWeb::requested(request())) {
+            $quote = SabPwaPurchaseOrders::visibleQuotations(request())->with('items')->findOrFail($id);
+            $data = $quote->only(['id', 'external_id', 'identifier']);
+            $data['items'] = $quote->items->map->only(['item_id', 'quantity']);
+            $data['suppliers'] = collect((array) $quote->suppliers)->map(fn ($supplier) => ['supplier_id' => $supplier->supplier_id]);
+            return ['data' => $data];
+        }
         $record = new PurchaseQuotationResource(PurchaseQuotation::findOrFail($id));
 
         return $record;
@@ -113,7 +122,7 @@ class PurchaseQuotationController extends Controller
         DB::connection('tenant')->transaction(function () use ($request) {
             $data = $this->mergeData($request);
 
-            $this->purchase_quotation =  PurchaseQuotation::updateOrCreate(
+            $this->purchase_quotation = SabPwaWeb::requested($request) ? PurchaseQuotation::create($data) : PurchaseQuotation::updateOrCreate(
                 ['id' => $request->input('id')],
                 $data);
 
@@ -194,7 +203,8 @@ class PurchaseQuotationController extends Controller
         switch ($table) {
             case 'suppliers':
 
-                $suppliers = Person::whereType('suppliers')->orderBy('name')->get()->transform(function($row) {
+                $suppliers = Person::whereType('suppliers')->when(SabPwaWeb::requested(request()),
+                    fn ($suppliers) => $suppliers->whereIsEnabled()->limit(20))->orderBy('name')->get()->transform(function($row) {
                     return [
                         'id' => $row->id,
                         'description' => $row->number.' - '.$row->name,
@@ -237,6 +247,10 @@ class PurchaseQuotationController extends Controller
 
     public function download($external_id, $format = "a4") {
 
+        if (SabPwaWeb::requested(request())) {
+            $quote = SabPwaPurchaseOrders::visibleQuotations(request())->where('external_id', $external_id)->firstOrFail();
+            return $this->downloadStorage($quote->filename, 'purchase_quotation');
+        }
         $purchase_quotation = PurchaseQuotation::where('external_id', $external_id)->first();
 
         if (!$purchase_quotation) throw new Exception("El código {$external_id} es inválido, no se encontro la cotización de compra relacionada");
@@ -248,6 +262,9 @@ class PurchaseQuotationController extends Controller
     }
 
     public function toPrint($external_id, $format) {
+        if (SabPwaWeb::requested(request())) {
+            return $this->download($external_id, $format);
+        }
 
         $purchase_quotation = PurchaseQuotation::where('external_id', $external_id)->first();
 
@@ -398,7 +415,7 @@ class PurchaseQuotationController extends Controller
      */
     public function searchItems(Request $request)
     {
-        $items = SearchItemController::getItemToPurchaseQuotation($request);
+        $items = SabPwaWeb::requested($request) ? SabPwaPurchaseOrders::catalog($request, true) : SearchItemController::getItemToPurchaseQuotation($request);
 
         return compact('items');
     }

@@ -56,7 +56,7 @@ export default {
     },
     methods: {
         isPendingExportType(id) {
-            return ['0201', '0202', '0203'].includes(id)
+            return ['0200', '0201', '0202', '0203'].includes(id)
         },
         getRecords() {
             this.$http.get(`${this.resource}/records`).then(response => {
@@ -69,7 +69,7 @@ export default {
             const record = this.records[index]
             const active = Number(record.active)
 
-            this.$http.get(`${this.resource}/active/${record.id}/${active}`).then(response => {
+            this.$http.post(`/${this.resource}/active/${record.id}/${active}`).then(response => {
                 if (response.data.success) {
                     this.$message.success(response.data.message)
                 } else {

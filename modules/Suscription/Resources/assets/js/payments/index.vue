@@ -71,13 +71,13 @@
                             {{ index }}
                         </td> -->
                         <td class="text-start">
-                            {{ row.parent_customer.description }}
+                            {{ row.parent_customer ? row.parent_customer.description : '—' }}
                         </td>
                         <td class="text-start">
-                            {{ row.children_customer.description }}
+                            {{ row.children_customer ? row.children_customer.description : '—' }}
                         </td>
                         <td class="text-start">
-                            {{ row.plan.name }}
+                            {{ row.plan ? row.plan.name : '—' }}
                         </td>
                         <td class="text-start"> {{ row.grade }} </td>
                         <td class="text-start"> {{ row.section }} </td>

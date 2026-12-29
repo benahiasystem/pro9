@@ -39,10 +39,18 @@ class ConfigurationController extends Controller
 {
     public function create()
     {
-        return view('tenant.configurations.form');
+        return redirect()->route('tenant.advanced.index');
     }
 
     public function generateDispatch(Request $request)
+    {
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            return $request->input('base_pdf_template');
+        }
+        return $this->renderDispatchTemplate($request->base_pdf_template);
+    }
+
+    private function renderDispatchTemplate($baseTemplate, bool $preview = false)
     {
         $template = new Template();
         $pdf = new Mpdf();
@@ -93,24 +101,34 @@ class ConfigurationController extends Controller
         }
         $path_css = app_path('CoreFacturalo' . DIRECTORY_SEPARATOR . 'Templates' .
                                              DIRECTORY_SEPARATOR . 'preprinted_pdf' .
-                                             DIRECTORY_SEPARATOR . $request->base_pdf_template .
+                                             DIRECTORY_SEPARATOR . $baseTemplate .
                                              DIRECTORY_SEPARATOR . 'style.css');
 
         $stylesheet = file_get_contents($path_css);
 
         // $actions = array_key_exists('actions', $request->inputs)?$request->inputs['actions']:[];
         $actions = [];
-        $html = $template->preprintedpdf($request->base_pdf_template, 'dispatch', Company::active(), 'a4');
+        $html = $template->preprintedpdf($baseTemplate, 'dispatch', Company::active(), 'a4');
         $pdf->WriteHTML($stylesheet, HTMLParserMode::HEADER_CSS);
         $pdf->WriteHTML($html, HTMLParserMode::HTML_BODY);
 
-        Storage::put('preprintedpdf' . DIRECTORY_SEPARATOR . $request->base_pdf_template . '.pdf', $pdf->output('', 'S'));
+        if ($preview) {
+            return response($pdf->output('', 'S'), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="Orden-de-entrega-ejemplo.pdf"',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+        Storage::put('preprintedpdf' . DIRECTORY_SEPARATOR . $baseTemplate . '.pdf', $pdf->output('', 'S'));
 
-        return $request->base_pdf_template;
+        return $baseTemplate;
     }
 
     public function show($template)
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            return $this->renderDispatchTemplate($template, true);
+        }
         $headers = [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="file.pdf"'
@@ -148,6 +166,15 @@ class ConfigurationController extends Controller
 
     public function addSeeder()
     {
+        // Both original template screens call this GET automatically on mount.
+        // The installed app only reloads the tenant's configured formats.
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            return [
+                'success' => true,
+                'message' => 'Formatos configurados disponibles: '.FormatTemplate::count(),
+            ];
+        }
+
         $reiniciar = DB::connection('tenant')
                         ->table('format_templates')
                         ->truncate();
@@ -202,8 +229,38 @@ class ConfigurationController extends Controller
         ];
     }
 
+    /** Discover the same installed previews without rebuilding the tenant's catalog on GET. */
+    private function installedPreviews(bool $ticket): array
+    {
+        $formats = [];
+        foreach (\File::directories(app_path('CoreFacturalo/Templates/pdf')) as $directory) {
+            $name = basename($directory);
+            if (!Establishment::availablePdfTemplate($name)
+                || (!$ticket && in_array($name, $this->getTicketOnlyPdfTemplates(), true))) {
+                continue;
+            }
+            $urls = [];
+            foreach (['invoice' => 'image', 'ticket' => 'ticket', 'guide' => 'image_guide'] as $key => $file) {
+                $path = "templates/pdf/{$name}/{$file}.png";
+                $urls[$key] = is_file(public_path($path)) ? $path : '';
+            }
+            if (!$urls[$ticket ? 'ticket' : 'invoice']) {
+                continue;
+            }
+            $preview = new FormatTemplate();
+            $preview->id = count($formats) + 1;
+            $preview->formats = $name;
+            $preview->urls = json_encode($urls, JSON_THROW_ON_ERROR);
+            $formats[] = $preview->getCollectionData();
+        }
+        return compact('formats');
+    }
+
     public function getTicketFormats()
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            return $this->installedPreviews(true);
+        }
         $query = FormatTemplate::where('is_custom_ticket', true);
 
         $formats = $query->get()->transform(function($row) {
@@ -370,6 +427,9 @@ class ConfigurationController extends Controller
 
     public function getFormats()
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            return $this->installedPreviews(false);
+        }
         $formats = FormatTemplate::whereNotIn('formats', $this->getTicketOnlyPdfTemplates())
                         ->get()
                         ->transform(function($row) {
@@ -386,6 +446,15 @@ class ConfigurationController extends Controller
 
     public function getPreprintedFormats()
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            return collect(\File::directories(app_path('CoreFacturalo/Templates/preprinted_pdf')))
+                ->map(fn ($directory) => basename($directory))
+                ->filter(fn ($name) => preg_match('/^[a-zA-Z0-9_-]+$/D', $name)
+                    && is_file(app_path("CoreFacturalo/Templates/preprinted_pdf/{$name}/dispatch_a4.blade.php"))
+                    && is_file(app_path("CoreFacturalo/Templates/preprinted_pdf/{$name}/style.css"))
+                    && is_file(public_path("templates/preprinted_pdf/{$name}/image.png")))
+                ->map(fn ($name) => ['formats' => $name])->values();
+        }
         $formats = DB::connection('tenant')->table('preprinted_format_templates')->get();
 
         return $formats;
@@ -393,7 +462,9 @@ class ConfigurationController extends Controller
 
     public function pdfTemplates()
     {
-        $establishments = Establishment::select(['id','description','template_pdf'])->get();
+        $establishments = Establishment::select(['id','description','template_pdf'])
+            ->when(\App\Http\Middleware\SabPwaWeb::requested(request()), fn ($query) =>
+                $query->whereKey(auth()->user()->establishment_id))->get();
         $establishment_id = auth()->user()->establishment_id;
         return view('tenant.advanced.pdf_templates')
             ->with('establishments', $establishments)
@@ -402,7 +473,9 @@ class ConfigurationController extends Controller
 
     public function pdfTicketTemplates()
     {
-        $establishments = Establishment::select(['id','description','template_ticket_pdf'])->get();
+        $establishments = Establishment::select(['id','description','template_ticket_pdf'])
+            ->when(\App\Http\Middleware\SabPwaWeb::requested(request()), fn ($query) =>
+                $query->whereKey(auth()->user()->establishment_id))->get();
         $establishment_id = auth()->user()->establishment_id;
         return view('tenant.advanced.pdf_ticket_templates')
             ->with('establishments', $establishments)
@@ -679,6 +752,40 @@ class ConfigurationController extends Controller
     public function visualSettings(Request $request)
     {
         $configuration = Configuration::find(1);
+
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            if ($request->has('preference')) {
+                abort_unless(array_keys($request->all()) === ['preference'], 422);
+                $validated = $request->validate([
+                    'preference' => 'required|array:bg,compact_sidebar,colums_grid_item,skin_id|size:1',
+                    'preference.bg' => 'sometimes|required|string|in:white,dark',
+                    'preference.compact_sidebar' => 'sometimes|required|boolean',
+                    'preference.colums_grid_item' => 'sometimes|required|integer|between:2,5',
+                    'preference.skin_id' => 'sometimes|required|integer|min:1',
+                ])['preference'];
+                if (isset($validated['skin_id'])) {
+                    abort_unless(Skin::whereKey($validated['skin_id'])->exists(), 422);
+                }
+                if (isset($validated['bg'])) {
+                    $configuration->visual = array_replace((array) $configuration->visual, [
+                        'bg' => $validated['bg'],
+                        'sidebar_theme' => $validated['bg'] === 'dark' ? 'dark' : 'white',
+                    ]);
+                } else {
+                    $configuration->fill($validated);
+                }
+                $configuration->save();
+                return ['success' => true, 'message' => 'Configuración actualizada'];
+            }
+            $token = 'nullable|string|max:40|regex:/^[a-zA-Z0-9_-]+$/D';
+            $request->validate([
+                'bg' => 'required|string|in:white,dark,light', 'header' => $token, 'sidebars' => $token,
+                'sidebar_theme' => $token, 'black_theme' => $token, 'navbar' => $token,
+                'sidebar_mode' => 'sometimes|string|in:light,dark', 'sidebar_margin' => 'boolean',
+                'show_welcome_panel' => 'boolean', 'branch_selector_in_sidebar' => 'boolean',
+                'outdoor_mode' => 'boolean', 'outdoor_level' => 'string|in:soft,medium,strong',
+            ]);
+        }
 
         $currentVisual = $configuration->visual;
         $currentSidebarMargin = (is_object($currentVisual) && property_exists($currentVisual, 'sidebar_margin'))

@@ -402,6 +402,10 @@ class PosController extends Controller
 
     public function status_configuration()
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            return response()->json(Configuration::firstOrFail()->only(['show_convert_cpe_pos', 'printer_name_documents']));
+        }
+
 
         $configuration = Configuration::first();
 

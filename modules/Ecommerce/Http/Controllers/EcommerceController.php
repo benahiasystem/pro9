@@ -605,7 +605,8 @@ class EcommerceController extends Controller
     public function items()
     {
         $records = Item::with('brand')->where('apply_store', 1)->whereDoesntHave('variations')->get();
-        return view('ecommerce::items.index', compact('records'));
+        $categories = Category::has('items')->get();
+        return view('ecommerce::items.index', compact('records', 'categories'));
     }
 
     public function itemsBar()
@@ -750,11 +751,7 @@ class EcommerceController extends Controller
         if (auth('ecommerce')->user()) {
             $user = auth('ecommerce')->user();
 
-            // Inicializar la consulta base
-            $records = Order::where(function($query) use ($user) {
-                $query->where('customer', 'LIKE', '%' . $user->email . '%')
-                      ->orWhereJsonContains('customer->correo_electronico', $user->email);
-            });
+            $records = Order::forStorefrontEmail($user->email);
 
             // Aplicar filtro de estado si se proporciona
             if ($request->state_order_id) {
@@ -792,13 +789,8 @@ class EcommerceController extends Controller
             $user = auth('ecommerce')->user();
 
 
-            // Buscar órdenes del usuario
-            $orders = Order::where(function($query) use ($user) {
-                        $query->where('customer', 'LIKE', '%' . $user->email . '%')
-                              ->orWhereJsonContains('customer->correo_electronico', $user->email);
-                    })->get();
-
-            $arrays_external_id = $orders->pluck('document_external_id')->filter()->toArray();
+            $arrays_external_id = Order::forStorefrontEmail($user->email)
+                ->pluck('document_external_id')->filter()->toArray();
 
             if (empty($arrays_external_id)) {
                 return response()->json([
@@ -858,7 +850,7 @@ class EcommerceController extends Controller
 
     public function pay()
     {
-        return view('ecommerce::cart.pay');
+        return view('ecommerce::cart.pay', ['categories' => Category::has('items')->get()]);
     }
 
     public function showLogin(Request $request)

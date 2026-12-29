@@ -16,6 +16,9 @@
             </div>
             <div class="card-body pt-0 pb-5">
                 <h3>Plantilla actual: <a :href="'#'+form.formats" class="text-secondary">{{form.formats}}</a></h3>
+                <p v-if="!loading_submit && !formatos.length" class="text-muted">
+                    No hay plantillas con vista previa de orden de entrega.
+                </p>
                 <div class="row">
                   <div v-for="(o, index) in formatos" class="col-md-3 my-2">
                     <el-card :body-style="{ padding: '0px' }" :id="o.formats">
@@ -74,14 +77,20 @@
                 }
             });
 
-            await this.$http.get(`/${this.resource}/getFormats`) .then(response => {
-                if (response.data !== '') this.formatos = response.data.filter(r => this.imageGuide(r.formats))
-                // this.formatos.map(f => f.show = true)
-                // console.log(this.formatos)
-            });
-
+            await this.loadFormats()
         },
         methods: {
+            async loadFormats() {
+                this.loading_submit = true
+                try {
+                    const { data } = await this.$http.get(`/${this.resource}/getFormats`)
+                    this.formatos = (data.formats || [])
+                        .filter(row => row.urls && row.urls.guide)
+                        .map(row => ({ formats: row.name }))
+                } finally {
+                    this.loading_submit = false
+                }
+            },
             changeFormat(value){
                 this.modalImage = false
                 this.formatos = {
@@ -105,15 +114,6 @@
                 this.template = $value
 
                 this.modalImage = true
-            },
-            imageGuide(folder){
-                let url = this.path.origin+'/templates/pdf/'+folder+'/image_guide.png'
-                // console.log(url)
-                var http = new XMLHttpRequest();
-                http.open('HEAD', url, false);
-                http.send();
-                console.log(http.status)
-                return http.status!=404;
             },
         }
     }

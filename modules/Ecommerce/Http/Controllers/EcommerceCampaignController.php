@@ -12,7 +12,9 @@ class EcommerceCampaignController extends Controller
     {
         // Solo puede existir una campaña: conservar la más reciente.
         $all = EcommerceCampaign::orderByDesc('id')->get();
-        if ($all->count() > 1) {
+        if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+            $all = $all->take(1);
+        } elseif ($all->count() > 1) {
             $keepId = (int) $all->first()->id;
             EcommerceCampaign::where('id', '!=', $keepId)->delete();
             EcommerceCampaign::forgetActiveCache();

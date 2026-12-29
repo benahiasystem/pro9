@@ -11,18 +11,18 @@
         </div>
             <div class="row">
                 <div class="col-lg-12 col-md-12 col-sm-12 container-tabs">
-                    <el-tabs v-model="activeName">
+                    <el-tabs v-if="form.print_a4" v-model="activeName">
                         <el-tab-pane label="A4" name="first">
-                            <iframe :src="`${form.print_a4}?cache_bust=${Date.now()}`" width="100%" height="400px"/>
+                            <iframe :src="previewUrl('a4')" width="100%" height="400px"/>
                         </el-tab-pane>
                         <el-tab-pane label="Ticket 80mm" name="fourth" v-if="ShowTicket80">
-                            <iframe :src="`${form.print_ticket}?cache_bust=${Date.now()}`" type="application/pdf" width="100%" height="400px"/>
+                            <iframe :src="previewUrl('ticket')" type="application/pdf" width="100%" height="400px"/>
                         </el-tab-pane>
                         <el-tab-pane label="Ticket 58mm" name="third" v-if="ShowTicket58">
-                            <iframe :src="`${form.print_ticket_58}?cache_bust=${Date.now()}`" type="application/pdf" width="100%" height="400px"/>
+                            <iframe :src="previewUrl('ticket_58')" type="application/pdf" width="100%" height="400px"/>
                         </el-tab-pane>
                         <el-tab-pane label="A5" name="second">
-                            <iframe :src="`${form.print_a5}?cache_bust=${Date.now()}`" type="application/pdf" width="100%" height="400px"/>
+                            <iframe :src="previewUrl('a5')" type="application/pdf" width="100%" height="400px"/>
                         </el-tab-pane>
                     </el-tabs>
                     <!--<el-tabs v-model="activeName">
@@ -158,6 +158,7 @@ export default {
             showDialogOptions: false,
             documentNewId: null,
             activeName: 'first',
+            previews: {},
             isSafari: false
         }
     },
@@ -172,6 +173,14 @@ export default {
     mounted() {
         if(navigator.userAgent.indexOf("Safari") != -1) {
             this.isSafari = true
+        }
+    },
+    beforeDestroy() {
+        this.clearPreviews()
+    },
+    watch: {
+        activeName() {
+            this.loadPreview()
         }
     },
     computed: {
@@ -191,7 +200,35 @@ export default {
     },
     methods: {
         ...mapActions(['loadConfiguration']),
+        previewUrl(format) {
+            const source = this.form['print_' + format]
+            if (!this.form.pwa_preview) return source ? source + '?cache_bust=' + Date.now() : 'about:blank'
+            return this.previews[format] || 'about:blank'
+        },
+        clearPreviews() {
+            for (const url of Object.values(this.previews)) URL.revokeObjectURL(url)
+            this.previews = {}
+        },
+        async loadPreview() {
+            const record = this.form
+            if (!record.pwa_preview || !this.showDialog) return
+            const format = {first:'a4',second:'a5',third:'ticket_58',fourth:'ticket'}[this.activeName]
+            if (!format || this.previews[format]) return
+            const path = record['print_' + format]
+            if (!path || path !== '/sale-notes/record/' + record.id + '?preview=' + format) return
+            try {
+                const response = await this.$http.get(path, {responseType:'blob'})
+                if (this.form !== record || !this.showDialog || this.previews[format]) return
+                if (response.data.type !== 'application/pdf' || !response.headers['cache-control']?.includes('no-store')) {
+                    throw new Error('Respuesta de impresión no válida')
+                }
+                this.$set(this.previews, format, URL.createObjectURL(response.data))
+            } catch {
+                if (this.form === record && this.showDialog) this.$message.error('No se pudo abrir el PDF de la nota de venta.')
+            }
+        },
         initForm() {
+            this.clearPreviews()
             this.errors = {}
             this.form = {
                 id: null,
@@ -209,7 +246,10 @@ export default {
         create() {
             this.$http.get(`/${this.resource}/record/${this.recordId}`)
                 .then(response => {
+                    if (!this.showDialog || response.data.data.id !== this.recordId) return
+                    this.clearPreviews()
                     this.form = response.data.data
+                    this.loadPreview()
                     this.titleDialog = `Nota de venta registrada:  ${this.form.serie}-${this.form.number}`
                 })
         },

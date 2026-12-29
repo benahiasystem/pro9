@@ -78,7 +78,7 @@ class CashController extends Controller
 
     public function create()
     {
-        return view('tenant.items.form');
+        return redirect()->route('tenant.cash.index');
     }
 
     public function tables()
@@ -150,6 +150,18 @@ class CashController extends Controller
      */
     public function store(CashRequest $request) {
 
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            abort_unless($request->input('user_id') === auth()->id(), 403);
+            abort_if($request->input('id') !== null || $request->query->count() || $request->allFiles(), 422);
+            request()->replace($request->only('opening_balances', 'reference_number'));
+            return app(SabPwaCashController::class)->open(request());
+        }
+
+        return $this->saveTurn($request);
+    }
+
+    public function saveTurn(CashRequest $request)
+    {
         $id = $request->input('id');
         $cashId = 0;
         $notFound = false;

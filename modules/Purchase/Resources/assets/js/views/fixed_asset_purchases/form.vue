@@ -296,7 +296,7 @@ export default {
             hide_button: false,
 
             errors: {},
-            form: {},
+            form: { items: [], payments: [] },
             aux_supplier_id: null,
             total_amount: 0,
             document_types: [],

@@ -96,6 +96,10 @@ class DashboardController extends Controller
 
     public function globalData(Request $request)
     {
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            // RowTop only consumes the branch KPIs, not the tenant-wide counters.
+            return response()->json((new DashboardData())->widgetKpis($request->all()));
+        }
         return response()->json((new DashboardData())->globalData($request->all()), 200);
     }
 

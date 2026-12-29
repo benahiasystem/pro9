@@ -20,8 +20,8 @@
         {
             return [
                 'cat_period_id' => 'Periodos',
-                'name' => 'Descripción',
-                'description' => 'Nombre',
+                'name' => 'Nombre',
+                'description' => 'Descripción',
             ];
 
         }
@@ -35,8 +35,18 @@
         public function Records(Request $request)
         {
             $records = UserRelSuscriptionPlan::query();
-            if ($request->has('column') && !empty($request->column)) {
-                $records->where($request->column, 'like', "%{$request->value}%");
+            $request->validate([
+                'column' => 'nullable|string|in:cat_period_id,name,description',
+                'value' => 'nullable|string|max:255',
+            ]);
+            if ($request->filled('column') && $request->filled('value')) {
+                $column = $request->input('column');
+                $pattern = '%'.$request->input('value').'%';
+                if ($column === 'cat_period_id') {
+                    $records->where($column, 'like', $pattern);
+                } else {
+                    $records->whereHas('suscription_plan', fn ($plan) => $plan->where($column, 'like', $pattern));
+                }
             }
             /** @var \Illuminate\Database\Query\Builder $records */
             // $records->orderBy('name');

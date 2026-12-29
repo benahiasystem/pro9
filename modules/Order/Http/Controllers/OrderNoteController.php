@@ -247,11 +247,13 @@
         public function searchCustomers(Request $request)
         {
 
-            $customers = Person::where(function ($query) use ($request): void {
-                $query->where('number', 'like', "%{$request->input}%")
-                    ->orWhere('name', 'like', "%{$request->input}%");
-            })->whereType('customers')->whereSalesIdentityActive()->orderBy('name')
-                ->get()->transform(function ($row) {
+            $customers = \App\Http\Middleware\SabPwaWeb::requested($request)
+                ? \App\Http\Middleware\SabPwaQuotations::searchCustomers($request->input)
+                : Person::where(function ($query) use ($request): void {
+                    $query->where('number', 'like', "%{$request->input}%")
+                        ->orWhere('name', 'like', "%{$request->input}%");
+                })->whereType('customers')->whereSalesIdentityActive()->orderBy('name');
+            $customers = $customers->get()->transform(function ($row) {
                     return [
                         'id' => $row->id,
                         'description' => $row->number . ' - ' . $row->name,
@@ -275,7 +277,8 @@
 
         public function searchItems(Request $request)
         {
-            $items = SearchItemController::getItemsToOrderNote($request);
+            $items = \App\Http\Middleware\SabPwaWeb::requested($request)
+                ? SearchItemController::pwaOrderItems($request) : SearchItemController::getItemsToOrderNote($request);
             return compact('items');
         }
 
@@ -301,7 +304,10 @@
             switch ($table) {
                 case 'customers':
 
-                    $customers = Person::whereType('customers')->whereSalesIdentityActive()->orderBy('name')->take(20)->get()->transform(function ($row) {
+                    $query = \App\Http\Middleware\SabPwaWeb::requested(request())
+                        ? \App\Http\Middleware\SabPwaQuotations::customers()
+                        : Person::whereType('customers')->whereSalesIdentityActive();
+                    $customers = $query->orderBy('name')->take(20)->get()->transform(function ($row) {
                         return [
                             'id' => $row->id,
                             'description' => $row->number . ' - ' . $row->name,
@@ -317,6 +323,10 @@
                     break;
 
                 case 'items':
+                    if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+                        return SearchItemController::pwaOrderItems();
+                    }
+
 
                     $warehouse = Warehouse::where('establishment_id', auth()->user()->establishment_id)->first();
 
@@ -423,7 +433,8 @@
         public function item_tables()
         {
             // $items = $this->table('items');
-            $items = SearchItemController::getItemsToOrderNote();
+            $items = \App\Http\Middleware\SabPwaWeb::requested(request())
+                ? SearchItemController::pwaOrderItems() : SearchItemController::getItemsToOrderNote();
             $categories = [];
             $affectation_igv_types = AffectationIgvType::whereActive()->get();
             $price_types = PriceType::whereActive()->get();
@@ -448,6 +459,26 @@
 
         public function record($id)
         {
+            if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+                $order = \App\Http\Middleware\SabPwaOrderNotes::visible(request())->with('items')->findOrFail($id);
+                $fields = ['id', 'establishment_id', 'customer_id', 'currency_type_id', 'payment_method_type_id',
+                    'date_of_due', 'date_of_issue', 'delivery_date', 'exchange_rate_sale', 'description',
+                    'shipping_address', 'prepayments', 'observation', 'additional_data', 'total'];
+                $data = $order->only($fields);
+                foreach (['date_of_due', 'date_of_issue', 'delivery_date'] as $date) {
+                    $data[$date] = $order->{$date}?->format('Y-m-d');
+                }
+                $data['items'] = $order->items->map(function ($line) {
+                    $row = $line->only(array_diff($line->getFillable(), ['order_note_id']));
+                    $row['id'] = $line->id;
+                    foreach (['charges', 'discounts', 'attributes'] as $key) {
+                        $row[$key] = array_values((array) $row[$key]);
+                    }
+                    $row['affectation_igv_type'] = ['description' => $line->affectation_igv_type?->description];
+                    return $row;
+                });
+                return ['data' => ['id' => $order->id, 'order_note' => $data]];
+            }
             $record = new OrderNoteResource(
                 OrderNote::with(['payment_method_type'])->findOrFail($id)
             );
@@ -457,6 +488,20 @@
 
         public function record2($id)
         {
+            if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+                $order = \App\Http\Middleware\SabPwaOrderNotes::visible(request())->with('items')->findOrFail($id);
+                $data = $order->only(['id', 'user_id', 'establishment_id', 'customer_id', 'currency_type_id', 'date_of_issue',
+                    'date_of_due', 'exchange_rate_sale', 'total', 'total_value', 'total_igv', 'total_taxes']);
+                $data['items'] = $order->items->map(function ($row) {
+                    $line = $row->only(['id', 'item_id', 'quantity', 'unit_price', 'total', 'affectation_igv_type_id', 'warehouse_id']);
+                    $line['item'] = \Illuminate\Support\Arr::only((array) $row->item,
+                        ['id', 'description', 'unit_type_id', 'IdLoteSelected', 'lots_group']);
+                    return $line;
+                });
+                $data['prepayments'] = array_values((array) $order->prepayments);
+                return ['data' => ['id' => $order->id, 'external_id' => $order->external_id,
+                    'identifier' => $order->identifier, 'order_note' => $data]];
+            }
             $record = new OrderNoteResource(OrderNote::findOrFail($id));
 
             return $record;
@@ -472,7 +517,12 @@
         {
             $data = $this->mergeArray($request);
             /* @todo Deberia pasarse a facturalo para tenerlo como standar */
-            DB::connection('tenant')->transaction(function () use ($data) {
+            $drafts = [];
+            if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+                $drafts = $data['prepayments'];
+                $data['prepayments'] = [];
+            }
+            DB::connection('tenant')->transaction(function () use ($data, $drafts) {
                 $this->order_note = OrderNote::create($data);
 
                 foreach ($data['items'] as $row)
@@ -481,6 +531,9 @@
                     $this->order_note->items()->create($row);
                 }
 
+                if ($drafts) {
+                    $this->appendPrepayments([], $drafts);
+                }
                 $this->setFilename();
                 $this->createPdf($this->order_note, "a4", $this->order_note->filename);
 
@@ -778,7 +831,12 @@
             DB::connection('tenant')->transaction(function () use ($request) {
 
                 // ######## INICIO EDICIÓN TRANSACCIONAL DEL INVENTARIO DEL PEDIDO ########
-                $this->order_note = OrderNote::query()->lockForUpdate()->findOrFail($request['id']);
+                $query = \App\Http\Middleware\SabPwaWeb::requested($request)
+                    ? \App\Http\Middleware\SabPwaOrderNotes::visible($request)
+                        ->where(fn ($builder) => $builder->whereNull('quotation_id')->orWhere('quotation_id', 0))
+                        ->where('external_id', $request->attributes->get('sabOrderExternalId'))
+                    : OrderNote::query();
+                $this->order_note = $query->lockForUpdate()->findOrFail($request['id']);
                 if ((string)$this->order_note->state_type_id !== '01') \App\Services\Payments\Classification::error('order','No se puede editar un pedido anulado o rechazado.');
                 if ($this->order_note->documents()->whereNotIn('state_type_id',\App\Models\Tenant\Document::VOIDED_REJECTED_IDS)->exists()
                     || $this->order_note->sale_notes()->whereNotIn('state_type_id',\App\Models\Tenant\Document::VOIDED_REJECTED_IDS)->exists()) {

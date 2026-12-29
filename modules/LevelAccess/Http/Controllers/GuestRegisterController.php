@@ -38,7 +38,7 @@ class GuestRegisterController extends Controller
                     ->first();
 
                 if ($pending) {
-                    $payment_url = route('payment.public.show', ['uuid' => $pending->uuid]);
+                    $payment_url = $pending->publicPaymentUrl();
                     return view('tenant.guest-register.pending-payment.index', compact('payment_url'));
                 }
             }

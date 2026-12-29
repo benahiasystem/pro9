@@ -23,7 +23,7 @@ class GradeController extends Controller
 
     public function records(Request $request)
     {
-        $records = SuscriptionGrade::where($request->column, 'like', "%{$request->value}%")->latest('id');
+        $records = SuscriptionGrade::where('name', 'like', "%{$request->value}%")->latest('id');
 
         return new GradeCollection($records->paginate(config('tenant.items_per_page')));
     }

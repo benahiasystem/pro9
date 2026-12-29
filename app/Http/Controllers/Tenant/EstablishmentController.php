@@ -29,7 +29,7 @@ class EstablishmentController extends Controller
 
     public function create()
     {
-        return view('tenant.establishments.form');
+        return redirect()->route('tenant.establishments.index');
     }
 
     public function tables()

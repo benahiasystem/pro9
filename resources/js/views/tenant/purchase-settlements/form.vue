@@ -405,7 +405,11 @@
 
                     <div class="form-actions d-flex justify-content-between mt-4">
                         <el-button class="second-buton btn btn-default second-buton-default" @click.prevent="close()">Cancelar</el-button>
+                        <span v-if="catalogLoaded && !settlementAvailable" class="text-muted">
+                            La liquidación de compra no está disponible en el catálogo fiscal.
+                        </span>
                         <el-button class="btn btn-primary btn-submit-default" v-if="form.items !== undefined && form.items.length > 0 && !hide_button"
+                                   :disabled="!settlementAvailable"
                                    :loading="loading_submit"
                                    native-type="submit"
                                    type="primary">Generar
@@ -464,6 +468,9 @@ export default {
     components: {PurchaseFormItem, PersonForm, PurchaseOptions, SeriesForm},
     mixins: [functions, exchangeRate, fnPaymentsFee],
     computed: {
+        settlementAvailable() {
+            return this.document_types.some(type => String(type.id) === '04')
+        },
         showSeriesSelector() {
             return hasNamedSeries(this.series);
         },
@@ -504,6 +511,7 @@ export default {
             aux_supplier_id: null,
             total_amount: 0,
             /* purchase_order_data: [], */
+            catalogLoaded: false,
             document_types: [],
             currency_types: [],
             discount_types: [],
@@ -531,9 +539,9 @@ export default {
             .then(response => {
                 let data = response.data
                 this.document_types = data.document_types_invoice
+                this.catalogLoaded = true
                 this.currency_types = data.currency_types
                 this.payment_conditions = data.payment_conditions
-                this.establishment = data.establishment
                 this.$store.commit('setAllSeries',response.data.series)
 
                 this.all_suppliers = data.suppliers
@@ -547,7 +555,7 @@ export default {
                 this.$store.commit('setEstablishment', data.establishment);
                 this.form.currency_type_id = (this.currency_types.length > 0) ? this.currency_types[0].id : null
                 this.form.payment_method_type_id = defaultCashForCurrency(this.payment_method_types, this.form.currency_type_id)?.id || null
-                this.form.establishment_id = (this.establishment.id) ? this.establishment.id : null
+                this.form.establishment_id = this.establishment?.id ?? null
                 //this.form.document_type_id = (this.document_types.length > 0) ? this.document_types[0].id : null
 
 
@@ -943,7 +951,7 @@ export default {
             this.initForm()
             this.form.currency_type_id = (this.currency_types.length > 0) ? this.currency_types[0].id : null
                 this.form.payment_method_type_id = defaultCashForCurrency(this.payment_method_types, this.form.currency_type_id)?.id || null
-            this.form.establishment_id = this.establishment.id
+            this.form.establishment_id = this.establishment?.id ?? null
             this.form.document_type_id = (this.document_types.length > 0) ? this.document_types[0].id : null
 
             this.changeDateOfIssue()
@@ -1019,6 +1027,7 @@ export default {
 
         },
         async submit() {
+            if (!this.settlementAvailable) return
             let validate_item_series = await this.validationItemSeries()
             if (!validate_item_series.success) {
                 return this.$message.error(validate_item_series.message);

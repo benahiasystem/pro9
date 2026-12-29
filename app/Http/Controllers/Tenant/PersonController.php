@@ -183,6 +183,9 @@ class PersonController extends Controller
         if ($request->has('fiscal_profile')) \App\Services\Fiscal\FiscalAmounts::error('fiscal_profile', 'Guarde el perfil mediante su acción administrativa con historial.');
         $id = $request->input('id');
         $person = Person::firstOrNew(['id' => $id]);
+        if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            \App\Http\Middleware\SabPwaPeople::checkAddresses($person, $addresses);
+        }
         $this->authorizeSupplierAccess($person->type, true);
         $data = $request->all();
         unset($data['optional_email'], $data['id']);

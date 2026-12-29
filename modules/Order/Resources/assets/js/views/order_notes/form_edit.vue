@@ -317,6 +317,7 @@
                        :document_type_id = form.document_type_id></person-form>
 
         <order-note-options :type="type" :showDialog.sync="showDialogOptions"
+                          :configuration="configuration"
                           :recordId="orderNoteNewId"
                           :showGenerate="false"
                           :typeUser="typeUser"
@@ -387,7 +388,7 @@
         async created() {
             await this.initForm()
             await this.$http.get(`/${this.resource}/tables`)
-                .then(response => {
+                .then(async response => {
                     this.currency_types = response.data.currency_types
                     this.establishments = response.data.establishments
                     this.all_customers = response.data.customers
@@ -399,11 +400,9 @@
                     this.payment_method_types = response.data.payment_method_types
                     this.payment_destinations = response.data.payment_destinations || []
 
-                    this.changeEstablishment()
-                    this.changeDateOfIssue()
-                    this.changeCurrencyType()
+                    // La consulta de la tasa de hoy podía llegar después del pedido y recalcular sus partidas.
                     this.allCustomers()
-                    this.initRecord()
+                    await this.initRecord()
 
                 })
             this.loading_form = true
@@ -427,6 +426,7 @@
             updateRow(updatedRow) {
                 // actualizar item en la tabla
                 this.$set(this.form.items, this.currentEditIndex, updatedRow);
+                this.calculateTotal();
                 this.showDialogEditItem = false;
                 this.$message.success('Producto actualizado');
             },
@@ -542,6 +542,8 @@
                         this.form.establishment_id = data.establishment_id
                         this.form.customer_id = data.customer_id
                         this.form.currency_type_id = data.currency_type_id
+                        this.changeEstablishment()
+                        this.currency_type = _.find(this.currency_types, { 'id': data.currency_type_id })
                         this.form.payment_method_type_id = data.payment_method_type_id
                         this.form.date_of_due = data.date_of_due
                         this.form.date_of_issue = data.date_of_issue

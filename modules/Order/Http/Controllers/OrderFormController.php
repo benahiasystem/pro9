@@ -77,7 +77,13 @@ class OrderFormController extends Controller
     public function dispatchCreate($order_form_id)
     {
 
-        $orderFormFind = OrderForm::find($order_form_id);
+        $pwa = \App\Http\Middleware\SabPwaWeb::requested(request());
+        $orderFormFind = $pwa
+            ? \App\Http\Middleware\SabPwaDeliveries::orderForm(request(), $order_form_id)
+            : OrderForm::findOrFail($order_form_id);
+        if ($pwa) {
+            \App\Http\Middleware\SabPwaDeliveries::customer($orderFormFind->customer_id);
+        }
 
         $orderForm = [
             "establishment_id" => $orderFormFind->establishment_id, 
@@ -104,6 +110,9 @@ class OrderFormController extends Controller
 
         }
 
+        if ($pwa) {
+            $orderForm['reference_order_form_id'] = $orderFormFind->id;
+        }
         return view('order::order_forms.create', compact('orderForm'));
     }
 

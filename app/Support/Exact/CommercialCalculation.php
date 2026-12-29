@@ -16,7 +16,7 @@ final class CommercialCalculation
         'quotation_items' => [\App\Models\Tenant\Quotation::class, 'quotation_id'],
         'order_note_items' => [\Modules\Order\Models\OrderNote::class, 'order_note_id'],
         'purchase_order_items' => [\Modules\Purchase\Models\PurchaseOrder::class, 'purchase_order_id'],
-        'purchase_quotation_items' => [\Modules\Purchase\Models\PurchaseQuotation::class, 'purchase_quotation_id'],
+        // La solicitud de cotización al proveedor contiene cantidades y carece de precios e importes.
         'sale_opportunity_items' => [\Modules\Sale\Models\SaleOpportunity::class, 'sale_opportunity_id'],
         'contract_items' => [\Modules\Sale\Models\Contract::class, 'contract_id'],
         'fixed_asset_purchase_items' => [\Modules\Purchase\Models\FixedAssetPurchase::class, 'fixed_asset_purchase_id'],

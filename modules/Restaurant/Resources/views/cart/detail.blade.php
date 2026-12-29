@@ -274,7 +274,7 @@
             typeDocumentList: [],
             numberDocument: '',
             history_records: {!! json_encode($history_records ) !!},
-            phone_whatsapp: {!! json_encode($configuration->phone_whatsapp ) !!},
+            phone_whatsapp: {!! json_encode($configuration->phone_whatsapp ?? null) !!},
             // ######## INICIO POLITICA IDENTIDAD ACTIVA EN VENTAS ########
             all_identity_document_types: {!! json_encode(collect($sales_identity_document_types ?? [])->map(function ($item) {
                 return ['id' => (string) $item->id, 'name' => $item->description];

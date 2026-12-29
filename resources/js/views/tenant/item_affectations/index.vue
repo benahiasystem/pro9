@@ -31,6 +31,7 @@
                                 <el-switch
                                     @change="changeActive(index)"
                                     v-model="row.active"
+                                    :disabled="row.saving === true"
                                     >
                                 </el-switch>
 
@@ -83,14 +84,19 @@ export default {
             const record = this.records[index];
             const active = Number(record.active);
             
-            this.$http.get(`${this.resource}/active/${record.id}/${active}`).then(response => {
+            this.$set(record, 'saving', true);
+            this.$http.post(`/${this.resource}/active/${record.id}/${active}`).then(response => {
                 if (response.data.success) {
                     this.$message.success(response.data.message);
                 } else {
                     this.$message.error(response.data.message);
                     record.active = !record.active; 
                 }
-            }).catch(error => {
+            }).catch(() => {
+                record.active = !record.active;
+                this.$message.error('No se pudo actualizar la afectación IVA.');
+            }).finally(() => {
+                record.saving = false;
             });
 
         }

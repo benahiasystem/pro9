@@ -224,7 +224,7 @@ export default {
             showDialogNewItem: false,
             has_list_prices: false,
             errors: {},
-            form: {},
+            form: { item: {} },
             all_items: [],
             items: [],
             operation_types: [],
@@ -779,7 +779,7 @@ export default {
             this.$emit("update:showDialog", false);
         },
         async changeItem() {
-            this.getItems();
+            if (!this.items.some(item => item.id === this.form.item_id)) await this.getItems();
 
             this.form.item = _.find(this.items, { id: this.form.item_id });
             this.form.unit_price = this.form.item.sale_unit_price;
@@ -832,15 +832,11 @@ export default {
                 this.total_item = this.form.unit_price_value;
             }
         },
-        reloadDataItems(item_id) {
-            this.$http.get(`/${this.resource}/table/items`).then(response => {
-                this.items = response.data;
-                this.form.item_id = item_id;
-                if (item_id) {
-                    this.changeItem();
-                }
-                // this.filterItems()
-            });
+        async reloadDataItems(item_id) {
+            const {data} = await this.$http.get(`/${this.resource}/table/items`);
+            this.items = data;
+            this.form.item_id = item_id;
+            if (item_id && !this.recordItem) await this.changeItem();
         },
 
         calculateTotal() {
@@ -851,12 +847,6 @@ export default {
             console.log(this.readonly_total);
         },
         calculateQuantity() {
-            if (this.form.item.calculate_quantity) {
-                this.form.quantity = _.round(
-                    this.total_item / this.form.unit_price,
-                    4
-                );
-            }
             this.calculateTotal();
         },
         cleanTotalItem() {
@@ -881,7 +871,7 @@ export default {
                     );
             }
 
-            if (this.validateTotalItem().total_item) return;
+            // En edición se introduce la cantidad directamente. El total se calcula con el precio de la partida.
 
             // ######## INICIO CALCULOS EXACTOS SAB ########
             // Conservar el precio ingresado: el cálculo exacto agrega el IVA cuando corresponde.
@@ -913,7 +903,6 @@ export default {
 
             // this.initializeFields()
             this.$emit("update", this.row);
-            this.setFocusSelectItem();
         },
         cleanItems() {
             this.items = [];

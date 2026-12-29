@@ -128,6 +128,9 @@ class ReportGeneralItemController extends Controller
             $relation = 'sale_note';
 
             $data = SaleNoteItem::whereHas('sale_note', function($query) use($date_start, $date_end, $user_id, $documents_excluded){
+                if ($branch = request()->attributes->get('sabReportBranch')) {
+                    $query->where('establishment_id', $branch);
+                }
                 $query
                 ->whereBetween('date_of_issue', [$date_start, $date_end])
                 ->latest()
@@ -146,6 +149,9 @@ class ReportGeneralItemController extends Controller
             $document_types = $document_type_id ? [$document_type_id] : ['01','03'];
 
             $data = $model::whereHas($relation, function ($query) use ($date_start, $date_end, $document_types, $model,$documents_excluded) {
+                if ($branch = request()->attributes->get('sabReportBranch')) {
+                    $query->where('establishment_id', $branch);
+                }
                 $query
                     ->whereBetween('date_of_issue', [$date_start, $date_end])
                     ->whereIn('document_type_id', $document_types)

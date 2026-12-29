@@ -124,7 +124,9 @@ class SaleOpportunityFileController extends Controller
      */
     public function searchItems(Request $request)
     {
-        $items = SearchItemController::getNotServiceItemToModal($request);
+        $items = \App\Http\Middleware\SabPwaWeb::requested($request)
+            ? app(SaleOpportunityController::class)->table('items', $request->only(['input', 'search_by_barcode']))
+            : SearchItemController::getNotServiceItemToModal($request);
         return compact('items');
     }
 }

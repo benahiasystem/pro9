@@ -13,12 +13,12 @@ class DocumentaryDocumentController extends Controller
 	{
 		$documents = DocumentaryDocument::orderBy('id', 'DESC');
 		if (request()->ajax()) {
-			$filter = request('name');
-			if ($filter) {
-				$documents = $documents->where('name', 'like', "%$filter%")->get();
+			$filter = request()->validate(['name' => 'nullable|string|max:100'])['name'] ?? '';
+			if ($filter !== '') {
+				$documents->where('name', 'like', "%$filter%");
 			}
 
-			return response()->json(['data' => $documents], 200);
+			return response()->json(['data' => $documents->get()], 200);
 		}
 		$documents = $documents->get();
 

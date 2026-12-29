@@ -416,6 +416,8 @@ export default {
         }
 
         this.$eventHub.$on("reloadData", () => {
+            // mounted() ya consulta los registros al terminar de cargar las columnas.
+            if (this.search.column === null) return;
             this.getRecords();
         });
         this.$root.$refs.DataTable = this;

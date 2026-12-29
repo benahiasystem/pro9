@@ -291,6 +291,22 @@ use Modules\Purchase\Helpers\WeightedAverageCostHelper;
         public function record($id)
         {
 
+            if (\App\Http\Middleware\SabPwaWeb::requested(request())) {
+                $record = \App\Http\Middleware\SabPwaPurchases::visible(request())->findOrFail($id);
+                $row = $record->only(['id','document_type_id','series','number','date_of_due','date_of_issue',
+                    'supplier_id','currency_type_id','exchange_rate_sale','establishment_id','payment_condition_id','total','observation']);
+                foreach (['date_of_issue', 'date_of_due'] as $field) {
+                    $row[$field] = $record->getRawOriginal($field);
+                }
+                $row['items'] = PurchaseResource::getTransformItems($record->items)->values();
+                $row['purchase_payments'] = PurchaseResource::getTransformPayments($record->purchase_payments)->values();
+                $row['fee'] = $record->fee;
+                return ['data' => [
+                    'id' => $record->id, 'external_id' => $record->external_id, 'number' => $record->number_full,
+                    'purchase' => $row,
+                ]];
+            }
+
             $record = new PurchaseResource(Purchase::findOrFail($id));
 
             return $record;
@@ -629,6 +645,14 @@ use Modules\Purchase\Helpers\WeightedAverageCostHelper;
 
         public function toPrint($external_id, $format)
         {
+            if ($purchase = request()->attributes->get('sabPurchasePdf')) {
+                // Serve the existing purchase PDF inside the authenticated PWA window.
+                return response($this->getStorage($purchase->filename, 'purchase'), 200, [
+                    'Content-Type' => 'application/pdf',
+                    'Content-Disposition' => 'attachment; filename="Compra.pdf"',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
             $purchase = Purchase::where('external_id', $external_id)->first();
 
             if (!$purchase) throw new Exception("El código {$external_id} es inválido, no se encontro el pedido relacionado");
@@ -1151,6 +1175,9 @@ use Modules\Purchase\Helpers\WeightedAverageCostHelper;
 
         public function searchItems(Request $request)
         {
+            if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+                return ['items' => \App\Http\Middleware\SabPwaPurchaseOrders::catalog($request, true)];
+            }
             $items = SearchItemController::getItemToPurchase($request);
             // Solo para evitar que entre en esta seccion
             $a = null;

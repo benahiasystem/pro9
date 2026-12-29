@@ -10,6 +10,14 @@ use Tests\TestCase;
 // ######## INICIO CALCULOS EXACTOS SAB ########
 class ExactCommercialBatchTest extends TestCase
 {
+    public function test_purchase_quote_requests_quantities_before_pricing(): void
+    {
+        $requestLine = new \Modules\Purchase\Models\PurchaseQuotationItem();
+        $this->assertFalse(C::supportsLine($requestLine));
+        $this->assertFalse($requestLine->isFillable('price_input'));
+        $this->assertTrue(C::supportsLine(new \Modules\Purchase\Models\PurchaseOrderItem()));
+    }
+
     protected function setUp(): void
     {
         parent::setUp(); DB::purge('tenant');
