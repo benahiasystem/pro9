@@ -214,7 +214,7 @@ trait SuscriptionDocumentService
                     'description'              => trim($item->description),
                     'item_type_id'             => $item->item_type_id,
                     'internal_id'              => $item->barcode === 'VARIOUS_ITEM' ? null : $item->internal_id,
-                    'item_code'                => trim($item->item_code),
+                    'item_code'                => trim($item->item_code ?? ''),
                     'item_code_gs1'            => $item->item_code_gs1,
                     'unit_type_id'             => optional($rowItem)->unit_type_id ?? $item->unit_type_id,
                     'presentation'             => optional($rowItem)->presentation ?? [],
