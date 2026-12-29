@@ -25,6 +25,9 @@ class WarehouseController extends Controller
 
     public function records(Request $request)
     {
+        $request->mergeIfMissing(['column' => 'description']);
+        $request->validate(['column' => ['required', \Illuminate\Validation\Rule::in(array_keys($this->columns()))],
+            'value' => 'nullable|string|max:255']);
         $records = Warehouse::where($request->column, 'like', "%{$request->value}%")
                             ->orderBy('description');
 

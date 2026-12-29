@@ -135,6 +135,15 @@ class DashboardController extends Controller
 
     public function data(Request $request)
     {
+        $request->validate([
+            'period' => 'required|in:all,date,month,between_dates,between_months,last_week',
+            'date_start' => 'required_if:period,date,between_dates,last_week|nullable|date_format:Y-m-d',
+            'date_end' => 'required_if:period,between_dates,last_week|nullable|date_format:Y-m-d',
+            'month_start' => 'required_if:period,month,between_months|nullable|date_format:Y-m',
+            'month_end' => 'required_if:period,between_months|nullable|date_format:Y-m',
+        ]);
+        $request->mergeIfMissing(array_fill_keys(['establishment_id','date_start','date_end','month_start','month_end'], null));
+
         return [
             'data' => (new DashboardData())->data($request->all()),
         ];

@@ -57,6 +57,10 @@ class SystemActivityLogGeneralController extends Controller
      */
     private function getRecords($request)
     {
+        $request->validate([
+            'column' => ['required_with:value', 'nullable', \Illuminate\Validation\Rule::in(array_keys($this->columns()))],
+            'value' => 'nullable|string|max:255',
+        ]);
         return SystemActivityLog::filterRecords($request);
     }
 

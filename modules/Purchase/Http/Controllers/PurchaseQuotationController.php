@@ -61,6 +61,9 @@ class PurchaseQuotationController extends Controller
 
     public function records(Request $request)
     {
+        $request->mergeIfMissing(['column' => 'date_of_issue']);
+        $request->validate(['column' => ['required', \Illuminate\Validation\Rule::in(array_keys($this->columns()))],
+            'value' => 'nullable|string|max:255']);
         $records = PurchaseQuotation::where($request->column, 'like', "%{$request->value}%")
                             ->whereTypeUser()
                             ->latest();
