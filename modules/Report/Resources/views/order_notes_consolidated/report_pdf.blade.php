@@ -72,7 +72,7 @@
                         <p><strong>Establecimiento: </strong>{{$establishment->address}} - {{$establishment->department->description}} - {{$establishment->district->description}}</p>
                     </td>
                     <td>
-                        @if($params['person_id'])
+                        @if(!empty($params['person_id']))
                             <p><strong>Cliente: </strong>{{ $records->isNotEmpty() ? $records->first()->order_note->customer->name:'' }} - {{ $records->isNotEmpty() ? format_person_identity_document($records->first()->order_note->customer):'' }}</p>
                         @else
                             <p><strong>Vendedor: </strong>{{ $records->isNotEmpty() ? $records->first()->order_note->user->name:'' }}</p>
