@@ -15,6 +15,28 @@ use Tests\TestCase;
 
 class CurrentPdfRenderingTest extends TestCase
 {
+    public function test_missing_tenant_document_returns_not_found_for_download_and_print(): void
+    {
+        Schema::connection('tenant')->create('documents', function ($table): void {
+            $table->increments('id');
+            $table->uuid('external_id');
+        });
+        $controller = new \App\Http\Controllers\Tenant\DownloadController();
+        $id = (string) \Illuminate\Support\Str::uuid();
+        foreach (['downloadExternal', 'toPrint'] as $action) {
+            try {
+                if ($action === 'downloadExternal') {
+                    $controller->downloadExternal('document', 'pdf', $id, 'a4');
+                } else {
+                    $controller->toPrint('document', $id, 'a4');
+                }
+                self::fail('A missing document must never be rendered.');
+            } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $exception) {
+                self::assertSame(404, $exception->getStatusCode());
+            }
+        }
+    }
+
     public function test_invoice_issue_time_handles_midnight_noon_and_missing_values(): void
     {
         foreach (['00:00:00'=>'12:00 AM', '12:00'=>'12:00 PM', '17:37:52'=>'05:37 PM', ''=>''] as $time=>$expected) {

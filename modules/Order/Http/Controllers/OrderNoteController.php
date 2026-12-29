@@ -330,7 +330,7 @@
 
                     $warehouse = Warehouse::where('establishment_id', auth()->user()->establishment_id)->first();
 
-                    $items = Item::orderBy('description')->whereIsActive()->whereNotIsSet()
+                    $items = Item::orderBy('description')->whereIsActive()->whereNotIsSet()->whereNotHiddenSearch()
                         // ->with(['warehouses' => function($query) use($warehouse){
                         //     return $query->where('warehouse_id', $warehouse->id);
                         // }])

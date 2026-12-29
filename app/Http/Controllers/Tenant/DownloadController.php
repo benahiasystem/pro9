@@ -46,7 +46,7 @@ class DownloadController extends Controller
             abort_unless((string) $document->user_id === (string) auth()->id(), 403);
         }
 
-        if (!$document) throw new Exception("El código {$external_id} es inválido, no se encontró documento relacionado");
+        abort_if(!$document, 404);
 
         if ($document instanceof \App\Models\Tenant\Document && \App\Services\Fiscal\HkaPdf::applies($document)
             && $type === 'pdf' && in_array($format ?? 'a4', ['a4', 'a5', 'ticket'], true)) {
@@ -173,9 +173,7 @@ class DownloadController extends Controller
             abort_unless((string) $document->user_id === (string) auth()->id(), 403);
         }
 
-        if (!$document) {
-            throw new Exception("El código {$external_id} es inválido, no se encontro documento relacionado");
-        }
+        abort_if(!$document, 404);
 
         if ($document_type == 'quotation'){
             // Las cotizaciones tienen su propio controlador, si se generan por este medio, dará error
