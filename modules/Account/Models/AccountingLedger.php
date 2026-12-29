@@ -72,7 +72,7 @@
         public static function saveData(Carbon $month): array
         {
             $db = (new self())->getConnection();
-            return $db->transaction(function () use ($db, $month) {
+            return \App\Support\Exact\ReadSnapshot::run($db, function () use ($db, $month) {
                 if ($db->getDriverName() === 'pgsql') {
                     $db->selectOne('SELECT pg_advisory_xact_lock(hashtext(?))', ['accounting_ledger:'.$month->format('Y-m')]);
                 }
