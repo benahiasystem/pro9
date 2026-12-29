@@ -251,6 +251,12 @@ final class SabPwaHttpChecks
         Assert::assertArrayHasKey('balance', $send('/dashboard/data', 200, $dashboardFilter)['data']);
         $send('/dashboard/data', 403, $dashboardFilter + ['establishment_id' => 999999]);
         $send('/dashboard/data', 422, ['period' => 'between_dates']);
+        $orders = '/reports/order-notes-consolidated';
+        $orderQuery = "seller_id=$userId&date_start=$date&date_end=$date";
+        $send("$orders/records?$orderQuery&order_state_type_id=unknown", 422);
+        $send("$orders/totals-by-item?$orderQuery&order_state_type_id=pending", 200);
+        $send("$orders/pdf?$orderQuery&session_user_id=2", 403);
+        $send("$orders/excel-totals?$orderQuery&establishment_id=999999", 403);
         $query = "period=date&date_start=$date";
         foreach (['sales', 'purchases', 'fixed-asset-purchases', 'quotations', 'sale-notes'] as $report) {
             $prefix = "/reports/$report";

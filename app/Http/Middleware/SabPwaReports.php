@@ -10,6 +10,22 @@ final class SabPwaReports
     public static function prepare(Request $request, array $pages): bool
     {
         $uri = $request->route()->uri();
+        if ($request->isMethod('GET') && in_array($uri, [
+            'reports/order-notes-consolidated/totals-by-item', 'reports/order-notes-consolidated/pdf',
+            'reports/order-notes-consolidated/pdf-totals', 'reports/order-notes-consolidated/excel-totals',
+        ], true)) {
+            // El consolidado de pedidos agrupa todos los locales, incluso en la bandeja de descargas.
+            $user = $request->user('web');
+            abort_unless(in_array('reports/order-notes-consolidated', $pages, true)
+                && $user->type === 'admin' && $user->establishment_id
+                && \App\Models\Tenant\Establishment::query()->count() === 1
+                && \App\Models\Tenant\Establishment::whereKey($user->establishment_id)->exists(), 403);
+            abort_if($request->getContent() !== '' || array_diff(array_keys($request->query()), [
+                'person_id', 'seller_id', 'date_range_type_id', 'order_state_type_id', 'date_start', 'date_end',
+                'type_person', 'document_type_id', 'page',
+            ]), 403);
+            return true;
+        }
         if ($request->isMethod('GET') && $uri === 'accounting_ledger/excel') {
             // El mayor consolida toda la empresa. Evitar exponer otros locales.
             $user = $request->user('web');
