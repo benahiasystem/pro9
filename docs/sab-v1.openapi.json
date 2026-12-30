@@ -1,0 +1,2311 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SAB Venezuela",
+    "version": "1.0.0",
+    "description": "Autenticación por empresa. Los permisos corresponden al módulo y nivel indicados. El catálogo identifica las operaciones disponibles y los controladores de dominio."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "security": [
+    {
+      "tenant": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "tenant": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/v1/company": {
+      "get": {
+        "operationId": "get_v1_company",
+        "tags": [
+          "company"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:configuration"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\CompanyController@record"
+      }
+    },
+    "/v1/series": {
+      "get": {
+        "operationId": "get_v1_series",
+        "tags": [
+          "series"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:documents"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\MobileController@getSeries"
+      }
+    },
+    "/v1/payment-methods": {
+      "get": {
+        "operationId": "get_v1_payment_methods",
+        "tags": [
+          "payment-methods"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:finance.cash"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\MobileController@getPaymentmethod"
+      }
+    },
+    "/v1/items": {
+      "get": {
+        "operationId": "get_v1_items",
+        "tags": [
+          "items"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\SellnowController@items",
+        "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+      },
+      "post": {
+        "operationId": "post_v1_items",
+        "tags": [
+          "items"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\MobileController@item",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+      }
+    },
+    "/v1/customers": {
+      "get": {
+        "operationId": "get_v1_customers",
+        "tags": [
+          "customers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:persons.clients"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\CompanyController@searchCustomers",
+        "parameters": [
+          {
+            "name": "input",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 30
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "post_v1_customers",
+        "tags": [
+          "customers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:persons.clients"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\MobileController@person",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Crear un cliente con type customers y los campos vigentes de SAB."
+      }
+    },
+    "/v1/purchases/{id}": {
+      "get": {
+        "operationId": "get_v1_purchases_id",
+        "tags": [
+          "purchases"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:purchases.purchases_list"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\PurchaseController@record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/v1/quotations/{id}": {
+      "get": {
+        "operationId": "get_v1_quotations_id",
+        "tags": [
+          "quotations"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:preventa.quotations"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\QuotationController@record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/v1/sale-notes/{id}": {
+      "get": {
+        "operationId": "get_v1_sale_notes_id",
+        "tags": [
+          "sale-notes"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:documents.sale_notes"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\SaleNoteController@record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/v1/cash/available": {
+      "get": {
+        "operationId": "get_v1_cash_available",
+        "tags": [
+          "cash"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:finance.cash"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\CashController@cash_available"
+      }
+    },
+    "/v1/cash/{cash}/preview": {
+      "get": {
+        "operationId": "get_v1_cash_cash_preview",
+        "tags": [
+          "cash"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:finance.cash"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\CashController@previewClose",
+        "parameters": [
+          {
+            "name": "cash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/v1/reports/documents": {
+      "get": {
+        "operationId": "get_v1_reports_documents",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:reports"
+        ],
+        "x-sab-controller": "Modules\\Report\\Http\\Controllers\\Api\\ReportController@documents",
+        "parameters": [
+          {
+            "name": "date_start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/reports/items": {
+      "get": {
+        "operationId": "get_v1_reports_items",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:reports"
+        ],
+        "x-sab-controller": "Modules\\Report\\Http\\Controllers\\Api\\ReportController@generalItems",
+        "parameters": [
+          {
+            "name": "date_start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+      }
+    },
+    "/v1/reports/quotations": {
+      "get": {
+        "operationId": "get_v1_reports_quotations",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:reports"
+        ],
+        "x-sab-controller": "Modules\\Report\\Http\\Controllers\\Api\\ReportController@quotations",
+        "parameters": [
+          {
+            "name": "date_start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/subscriptions/plans": {
+      "get": {
+        "operationId": "get_v1_subscriptions_plans",
+        "tags": [
+          "subscriptions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:full_suscription_app"
+        ],
+        "x-sab-controller": "Modules\\Suscription\\Http\\Controllers\\PlansSuscriptionController@Records",
+        "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+      },
+      "post": {
+        "operationId": "post_v1_subscriptions_plans",
+        "tags": [
+          "subscriptions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:full_suscription_app"
+        ],
+        "x-sab-controller": "Modules\\Suscription\\Http\\Controllers\\PlansSuscriptionController@store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Crear un plan de suscripción comercial de la empresa. El identificador lo asigna SAB."
+      }
+    },
+    "/v1/subscriptions/payments": {
+      "get": {
+        "operationId": "get_v1_subscriptions_payments",
+        "tags": [
+          "subscriptions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:full_suscription_app"
+        ],
+        "x-sab-controller": "Modules\\Suscription\\Http\\Controllers\\PaymentsSuscriptionController@Records",
+        "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+      },
+      "post": {
+        "operationId": "post_v1_subscriptions_payments",
+        "tags": [
+          "subscriptions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:full_suscription_app"
+        ],
+        "x-sab-controller": "Modules\\Suscription\\Http\\Controllers\\PaymentsSuscriptionController@store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+      }
+    },
+    "/v1/documents/{id}": {
+      "get": {
+        "operationId": "get_v1_documents_id",
+        "tags": [
+          "documents"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:documents.list_document"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\DocumentController@record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/v1/documents/{document}/retentions": {
+      "get": {
+        "operationId": "get_v1_documents_document_retentions",
+        "tags": [
+          "documents"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:documents.list_document"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\DocumentFiscalController@retentions",
+        "parameters": [
+          {
+            "name": "document",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/v1/documents/{document}/payments": {
+      "get": {
+        "operationId": "get_v1_documents_document_payments",
+        "tags": [
+          "documents"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:documents.list_document"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\DocumentPaymentController@records",
+        "parameters": [
+          {
+            "name": "document",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+      }
+    },
+    "/v1/documents/{document}/query-hka": {
+      "post": {
+        "operationId": "post_v1_documents_document_query_hka",
+        "tags": [
+          "documents"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:documents.list_document"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\DocumentFiscalController@queryHka",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "document",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/categories": {
+      "get": {
+        "operationId": "get_v1_categories",
+        "tags": [
+          "categories"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_categories"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\CategoryController@records"
+      },
+      "post": {
+        "operationId": "post_v1_categories",
+        "tags": [
+          "categories"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_categories"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\CategoryController@store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/categories/{id}": {
+      "get": {
+        "operationId": "get_v1_categories_id",
+        "tags": [
+          "categories"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_categories"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\CategoryController@record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "put_v1_categories_id",
+        "tags": [
+          "categories"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_categories"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\CategoryController@store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "delete_v1_categories_id",
+        "tags": [
+          "categories"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_categories"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\CategoryController@destroy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/brands": {
+      "get": {
+        "operationId": "get_v1_brands",
+        "tags": [
+          "brands"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_brands"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\BrandController@records",
+        "parameters": [
+          {
+            "name": "column",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name"
+              ]
+            }
+          },
+          {
+            "name": "value",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "post_v1_brands",
+        "tags": [
+          "brands"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_brands"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\BrandController@store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/brands/{id}": {
+      "get": {
+        "operationId": "get_v1_brands_id",
+        "tags": [
+          "brands"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_brands"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\BrandController@record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "put_v1_brands_id",
+        "tags": [
+          "brands"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_brands"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\BrandController@store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "delete_v1_brands_id",
+        "tags": [
+          "brands"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items_brands"
+        ],
+        "x-sab-controller": "Modules\\Item\\Http\\Controllers\\BrandController@destroy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/items/{id}": {
+      "put": {
+        "operationId": "put_v1_items_id",
+        "tags": [
+          "items"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:items.items"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\MobileController@updateItem",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Incluir el mismo id en el cuerpo y en la ruta."
+      }
+    },
+    "/v1/quotations": {
+      "post": {
+        "operationId": "post_v1_quotations",
+        "tags": [
+          "quotations"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:preventa.quotations"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\QuotationController@store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/payments": {
+      "post": {
+        "operationId": "post_v1_payments",
+        "tags": [
+          "payments"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:documents.list_document"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\DocumentPaymentController@store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+      }
+    },
+    "/v1/documents/retentions": {
+      "post": {
+        "operationId": "post_v1_documents_retentions",
+        "tags": [
+          "documents"
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del servicio SAB"
+          },
+          "401": {
+            "description": "Token requerido"
+          },
+          "403": {
+            "description": "Operación restringida"
+          },
+          "404": {
+            "description": "Recurso fuera del ámbito consultable"
+          },
+          "422": {
+            "description": "Datos inválidos"
+          },
+          "429": {
+            "description": "Límite de solicitudes por minuto"
+          },
+          "409": {
+            "description": "Conflicto entre operaciones o resultado pendiente de conciliación"
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible"
+          }
+        },
+        "x-sab-access": [
+          "tenant.access:documents.list_document"
+        ],
+        "x-sab-controller": "App\\Http\\Controllers\\Tenant\\DocumentFiscalController@retentionStore",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/sellnow/offline-context": {
+      "get": {
+        "description": "Verificar usuario, empresa, caja y equipo. Las capacidades se negocian para cada sesión.",
+        "tags": [
+          "Sellnow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado individual o por lote"
+          },
+          "401": {
+            "description": "Sesión inválida"
+          },
+          "403": {
+            "description": "Permiso o dispositivo deshabilitado"
+          },
+          "422": {
+            "description": "Solicitud inválida"
+          },
+          "429": {
+            "description": "Reintentar según Retry-After"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Benahia-Device",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/sellnow/sync/batch": {
+      "post": {
+        "description": "Conservar el orden por dispositivo y confirmar cada UUID en su transacción. Consultar los UUID faltantes por la ruta individual.",
+        "tags": [
+          "Sellnow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado individual o por lote"
+          },
+          "401": {
+            "description": "Sesión inválida"
+          },
+          "403": {
+            "description": "Permiso o dispositivo deshabilitado"
+          },
+          "422": {
+            "description": "Solicitud inválida"
+          },
+          "429": {
+            "description": "Reintentar según Retry-After"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Benahia-Device",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sales"
+                ],
+                "properties": {
+                  "sales": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "client_sale_id",
+                        "device_id",
+                        "recorded_at",
+                        "kind",
+                        "cash_id",
+                        "payload"
+                      ],
+                      "properties": {
+                        "client_sale_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "device_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "recorded_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "document",
+                            "sale_note"
+                          ]
+                        },
+                        "cash_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "payload": {
+                          "type": "object",
+                          "description": "Cuerpo original de Sellnow con sus importes exactos."
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sellnow/sync/catalog": {
+      "post": {
+        "description": "Enviar versiones por producto. Cada versión identifica la fila completa de SAB. La respuesta incluye las bajas, las filas modificadas y el orden vigente.",
+        "tags": [
+          "Sellnow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado individual o por lote"
+          },
+          "401": {
+            "description": "Sesión inválida"
+          },
+          "403": {
+            "description": "Permiso o dispositivo deshabilitado"
+          },
+          "422": {
+            "description": "Solicitud inválida"
+          },
+          "429": {
+            "description": "Reintentar según Retry-After"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "versions"
+                ],
+                "properties": {
+                  "versions": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sellnow/sync/dashboard": {
+      "get": {
+        "description": "Consultar los equipos y los incidentes de la empresa como administrador.",
+        "tags": [
+          "Sellnow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado individual o por lote"
+          },
+          "401": {
+            "description": "Sesión inválida"
+          },
+          "403": {
+            "description": "Permiso o dispositivo deshabilitado"
+          },
+          "422": {
+            "description": "Solicitud inválida"
+          },
+          "429": {
+            "description": "Reintentar según Retry-After"
+          }
+        }
+      }
+    },
+    "/sellnow/sync/policy": {
+      "patch": {
+        "description": "Configurar el plazo de venta offline como administrador.",
+        "tags": [
+          "Sellnow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado individual o por lote"
+          },
+          "401": {
+            "description": "Sesión inválida"
+          },
+          "403": {
+            "description": "Permiso o dispositivo deshabilitado"
+          },
+          "422": {
+            "description": "Solicitud inválida"
+          },
+          "429": {
+            "description": "Reintentar según Retry-After"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "offline_hours"
+                ],
+                "properties": {
+                  "offline_hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8760,
+                    "default": 24
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sellnow/sync/devices/{device}/{user}/revoke": {
+      "post": {
+        "description": "Deshabilitar el dispositivo del usuario autenticado en la empresa como administrador.",
+        "tags": [
+          "Sellnow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado individual o por lote"
+          },
+          "401": {
+            "description": "Sesión inválida"
+          },
+          "403": {
+            "description": "Permiso o dispositivo deshabilitado"
+          },
+          "422": {
+            "description": "Solicitud inválida"
+          },
+          "429": {
+            "description": "Reintentar según Retry-After"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

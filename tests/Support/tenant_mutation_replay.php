@@ -1,0 +1,40 @@
+<?php
+require dirname(__DIR__,2).'/vendor/autoload.php';
+chdir(dirname(__DIR__,2));
+
+use Illuminate\{Foundation\Application, Events\Dispatcher, Routing\Router, Support\Facades\Facade, Http\Request, Support\Facades\DB, Support\Facades\Crypt, Encryption\Encrypter};
+use Illuminate\Database\Capsule\Manager;
+use App\Http\Middleware\TenantMutation;
+$app = new Application(dirname(__DIR__,2));
+$router = new Router(new Dispatcher($app),$app);
+$app->instance('router',$router);
+Facade::setFacadeApplication($app);
+$app->instance('config',new Illuminate\Config\Repository());
+$capsule = new Manager($app);
+$capsule->addConnection(['driver'=>'sqlite','database'=>':memory:'],'tenant');
+$app->instance('db',$capsule->getDatabaseManager());
+$app->instance('encrypter',new Encrypter(random_bytes(32),'aes-256-cbc'));
+$app->instance('validator',new Illuminate\Validation\Factory(new Illuminate\Translation\Translator(new Illuminate\Translation\ArrayLoader,'es'),$app));
+$app->instance(Illuminate\Contracts\Validation\Factory::class,$app['validator']);
+$app->instance(Illuminate\Contracts\Routing\ResponseFactory::class,new Illuminate\Routing\ResponseFactory(new Illuminate\View\Factory(new Illuminate\View\Engines\EngineResolver,new Illuminate\View\FileViewFinder(new Illuminate\Filesystem\Filesystem,[]),new Dispatcher),new Illuminate\Routing\Redirector(new Illuminate\Routing\UrlGenerator($router->getRoutes(),Request::create('/')))));
+$migration = require glob('database/migrations/tenant/*create_integration_requests.php')[0];
+$migration->up();
+$guard=new TenantMutation;
+$user=(object)['id'=>45,'establishment_id'=>1];
+$key=(string) Illuminate\Support\Str::uuid();
+$counter=0;
+$submit = function ($body='{"test":1}') use ($guard,$user,$key,&$counter) {
+    $request=Request::create('/api/v1/payments','POST',[],[],[],['CONTENT_TYPE'=>'application/json','HTTP_IDEMPOTENCY_KEY'=>$key],$body);
+    $request->setUserResolver(fn()=>$user);
+    return $guard->handle($request,function () use (&$counter) {return ['success'=>true,'id'=>++$counter];});
+};
+if($submit()->getContent()!==$submit()->getContent() || $counter!==1) throw new RuntimeException('duplicate');
+if ($submit('{"test":2}')->getStatusCode()!==409) throw new RuntimeException('conflict expected');
+$user->establishment_id=2;
+if ($submit()->getStatusCode()!==409) throw new RuntimeException('conflict expected');
+$user->id=46;
+$submit();
+if ($counter !== 2) throw new RuntimeException('La reserva debe pertenecer al actor.');
+if (str_contains(DB::connection('tenant')->table('integration_requests')->first()->response,'"success"')) throw new RuntimeException('Contenido en claro.');
+$migration->down();
+echo "OK\n";

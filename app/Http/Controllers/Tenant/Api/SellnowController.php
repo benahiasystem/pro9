@@ -122,6 +122,32 @@ class SellnowController extends Controller
         ];
     }
 
+    public function catalog(Request $request)
+    {
+        $input = $request->validate(['versions'=>'present|array|max:10000','versions.*'=>'required|string|size:64']);
+        $previous = $input['versions'];
+        foreach (array_keys($previous) as $id) {
+            if (!is_int($id) || $id <= 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['versions'=>'Identificador de producto inválido.']);
+            }
+        }
+        $rows = $this->items($request)['data']->resolve($request);
+        $order = [];
+        $changes = [];
+        foreach ($rows as $row) {
+            $id = (string) $row['id'];
+            $order[] = $id;
+            $version = hash('sha256', json_encode($row, JSON_THROW_ON_ERROR));
+            if (($previous[$id] ?? null) !== $version) {
+                $changes[] = ['version'=>$version, 'item'=>$row];
+            }
+        }
+        return response()->json([
+            'success'=>true, 'order'=>$order, 'changes'=>$changes,
+            'removed'=>array_values(array_diff(array_keys($previous), $order)),
+        ], 200, ['Cache-Control'=>'private, no-store']);
+    }
+
     public function categories(Request $request){
         $records = Category::all();
         return [

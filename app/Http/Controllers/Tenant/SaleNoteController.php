@@ -1098,7 +1098,9 @@ class SaleNoteController extends Controller
         }
 
 
-        $this->uploadFile($this->document->filename, $pdf->output('', 'S'), 'sale_note');
+        $bytes = $pdf->output('', 'S');
+        if ($output === 'string') return $bytes;
+        $this->uploadFile($this->document->filename, $bytes, 'sale_note');
     }
 
 

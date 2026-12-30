@@ -131,10 +131,22 @@ if ($hostname) {
             Route::post('cash/close/{cash}', 'Tenant\Api\CashController@close');
 
             //Vendeya
+            Route::prefix('v1')->middleware([
+                \App\Http\Middleware\TenantIntegration::class, 'throttle:60,1',
+            ])->group(base_path('routes/tenant-v1.php'));
+
             Route::prefix('sellnow')->group(function () {
                 Route::post('/calculation-context', 'Tenant\CalculationContextController@__invoke');
                 Route::get('/offline-context', 'Tenant\Api\SellnowSaleController@context');
                 Route::get('/exchange-rate/{date}', 'Tenant\Api\ServiceController@exchangeRateTest');
+                Route::prefix('sync')->middleware('throttle:60,1')->group(function () {
+                    Route::post('catalog', 'Tenant\Api\SellnowController@catalog');
+                    Route::post('batch', 'Tenant\Api\SellnowSaleController@batch');
+                    Route::get('dashboard', 'Tenant\Api\SellnowSaleController@dashboard');
+                    Route::patch('policy', 'Tenant\Api\SellnowSaleController@policy');
+                    Route::post('devices/{device}/{user}/revoke', 'Tenant\Api\SellnowSaleController@revoke')
+                        ->whereUuid('device')->whereNumber('user');
+                });
                 Route::post('/sales', 'Tenant\Api\SellnowSaleController@store');
                 Route::get('/sales/{uuid}', 'Tenant\Api\SellnowSaleController@show')->whereUuid('uuid');
                 Route::patch('/sales/{uuid}/cash', 'Tenant\Api\SellnowSaleController@cash')->whereUuid('uuid');

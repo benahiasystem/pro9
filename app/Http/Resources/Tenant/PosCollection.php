@@ -3,6 +3,8 @@
 namespace App\Http\Resources\Tenant;
 
 use App\Models\Tenant\Configuration;
+use App\Models\Tenant\Item;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Resources\Json\ResourceCollection;
 use Illuminate\Support\Facades\Log;
 use App\Models\Tenant\Catalogs\CurrencyType;
@@ -25,7 +27,10 @@ class PosCollection extends ResourceCollection
         $allPricesLabel = PriceLabel::all();
         $items = $this->collection;
         $variations = $items->flatMap(fn ($item) => $item->relationLoaded('variations') ? $item->variations : []);
-        $stock = PosCatalogStock::forItems(new \Illuminate\Database\Eloquent\Collection($items->concat($variations)->all()));
+        (new Collection($items->all()))->loadMissing(['brand', 'category']);
+        $products = new Collection($items->concat($variations)->all());
+        Item::preloadStockByWarehouse($products);
+        $stock = PosCatalogStock::forItems($products);
 
         return $items->map(fn ($item) => $this->formatItem($item, $configuration, $allPricesLabel, $stock));
     }

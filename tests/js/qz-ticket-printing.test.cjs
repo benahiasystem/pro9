@@ -119,6 +119,31 @@ test('Roccia58 uses fixed-width raster and accepts only the fixed paper feed', a
     assert.equal(allowed(job), false);
 });
 
+test('Benahia POS accepts luma 160 only on the fixed Roccia58 PDF profile', async () => {
+    const job = await ticketJob('Roccia58');
+    const [pdf, feed] = job.params.data;
+    const raster = pdf.options;
+    const sharp = { ...raster, quantization: 'luma', threshold: 160 };
+    for (const options of [
+        { ...raster, quantization: 'luma' }, { ...raster, threshold: 160 },
+        { ...sharp, threshold: '160' }, { ...sharp, threshold: 161 },
+        { ...sharp, quantization: 'alpha' }, { ...sharp, pageWidth: 320 },
+        { ...sharp, extra: true },
+    ]) {
+        pdf.options = options;
+        assert.equal(allowed(job), false, JSON.stringify(options));
+    }
+    pdf.options = sharp;
+    assert.equal(allowed(job), true);
+    job.params.printer.name = 'Office';
+    assert.equal(allowed(job), false);
+    job.params.printer.name = 'Roccia58';
+    feed.data = 'AAAA';
+    assert.equal(allowed(job), false);
+    job.params.data.pop();
+    assert.equal(allowed(job), false);
+});
+
 test('other printers retain the existing PDF path', async () => {
     const job = await ticketJob('Office');
     assert.equal(job.params.printer.name, 'Office');

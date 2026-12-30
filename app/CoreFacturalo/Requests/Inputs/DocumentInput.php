@@ -217,6 +217,15 @@ class DocumentInput
 
         if (array_key_exists('items', $inputs)) {
             $items = [];
+            $products = null;
+            if ($inputs['document_type_id'] === '01' && \App\Services\Sellnow\CashContext::localInvoice()) {
+                $ids = [];
+                foreach ($inputs['items'] as $row) {
+                    $id = \App\Database\IntegerTransport::positiveKey($row['item_id'] ?? null);
+                    if ($id !== null) $ids[$id] = $id;
+                }
+                $products = Item::query()->whereIn('id', array_values($ids))->get()->keyBy('id');
+            }
             foreach ($inputs['items'] as $row) {
                 if (in_array($inputs['document_type_id'], ['07','08'], true) && !empty($inputs['note_creation_key'])) {
                     $items[] = $row; // The locked original is resolved by FiscalNote before persistence.
@@ -225,7 +234,7 @@ class DocumentInput
                 $itemId = \App\Database\IntegerTransport::positiveKey($row['item_id'] ?? null);
                 if ($itemId === null) \App\Services\Fiscal\FiscalAmounts::error('items', 'Las partidas deben identificar un producto válido.');
                 /** @var Item|null $item */
-                $item = Item::query()->find($itemId);
+                $item = $products === null ? Item::query()->find($itemId) : $products->get($itemId);
                 if (!$item) \App\Services\Fiscal\FiscalAmounts::error('items', 'El producto seleccionado no está disponible.');
 
                 $items_attributes = self::attributes($row);

@@ -34,5 +34,11 @@ FROM runtime AS testing
 COPY --from=test-node /usr/local/bin/node /usr/local/bin/node
 RUN node --version && node -e "if (process.versions.node.split('.')[0] !== '22' || typeof BigInt(1) !== 'bigint') process.exit(1)"
 
+FROM runtime AS performance
+RUN if ! php -m | grep -qi '^Zend OPcache'; then docker-php-ext-install -j2 opcache; fi
+COPY docker/performance.ini /usr/local/etc/php/conf.d/zz-sab.ini
+COPY docker/performance.conf /usr/local/etc/php-fpm.d/zz-sab.conf
+RUN php-fpm -t && php -r 'exit(extension_loaded("Zend OPcache") ? 0 : 1);'
+
 FROM runtime AS production
 # ######### FIN CAMBIO POSTGRESQL 17
