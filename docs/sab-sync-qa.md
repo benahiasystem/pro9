@@ -138,6 +138,18 @@ La consulta de la página POS prepara en conjunto la marca, la categoría y la d
 
 La primera prueba de aceptación HTTP tras la precarga se interrumpió al ejecutar el contrato de Vue por faltar vue-template-compiler. Se copiaron al directorio de trabajo las dependencias locales del proyecto y se repitió el ensayo completo. La prueba recorre las rutas del kernel con PostgreSQL temporal, el catálogo de productos y variantes, la representación de precios exactos en JavaScript y los cobros con IGTF y vuelto.
 
-En la repetición pasaron los dos casos funcionales y falló la comprobación de rendimiento. Con 10.000 documentos se superó el límite en la segunda medición tras la precarga. La aceptación de rendimiento queda pendiente. Se requiere aislar los tiempos de arranque de Laravel, serialización y consultas PostgreSQL, y repetir la prueba con la misma referencia y cuota de CPU.
+En la repetición pasaron los dos casos funcionales y falló la comprobación de rendimiento. Con 10.000 documentos se superó el límite en la segunda medición tras la precarga. La medición aislada siguiente dio 426,87 ms. El perfil de la petición más lenta señaló el arranque de proveedores de Laravel.
 
 También pasaron 60 pruebas fiscales, de caja y de concurrencia con 707 aserciones. Se usaron los contratos locales de HKA y los casos de pagos parciales y notas. La prueba de sincronización del cobro mixto usa tasa 935,4819, efectivo de Bs. 935,48 y USD 1,03. El resultado esperado es Bs. 1.899,02 con saldo cero y la misma venta tras el reintento. La comprobación física de papel de 58 y 80 mm se realiza en sucursal.
+
+
+### Índices de rutas por petición
+
+Laravel agenda una reconstrucción de índices de nombre y controlador por proveedor de rutas. SAB agrupa esas solicitudes hasta la primera consulta de cada índice o la selección de la ruta. La colección pertenece a la instancia del router HTTP. El registro por dominio se sigue ejecutando después de identificar a la empresa. La consola y las colecciones compiladas usan el comportamiento de Laravel.
+
+| Documentos | p95 ronda 1 (ms) | Ronda 2 | Ronda 3 | Límite original |
+| --- | --- | --- | --- | --- |
+| 1000 | 246,76 | 262,93 | 261,63 | 510,17 |
+| 10000 | 225,53 | 259,95 | 235,92 | 370,90 |
+
+Cada ronda usa 3 solicitudes de calentamiento y 30 muestras por volumen. Las tres rondas pasaron y conservaron el mismo SHA-256 de respuesta. Se comprobó el registro central y dos dominios alternos con la búsqueda pública activada y desactivada, así como la consulta por nombre y acción y la identificación tenant. Las rutas dinámicas por empresa siguen impidiendo generar una caché global de rutas. La reversión de la optimización consiste en retirar la extensión del router en AppServiceProvider.

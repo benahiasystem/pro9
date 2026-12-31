@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Routing\BootstrapRouteCollection;
 use App\Tenancy\Contracts\CurrentHostname;
 use App\Tenancy\Models\Hostname;
 use Illuminate\Http\Request;
@@ -47,10 +48,46 @@ class PublicDocumentSearchRoutesTest extends TestCase
         return ['suspended' => [false], 'enabled' => [true]];
     }
 
-    private function loadRoutes(?string $tenant): Router
+    public function test_deferred_indexes_match_laravel_for_alternating_domains_and_late_registration(): void
+    {
+        foreach ([null, 'bbc.localhost', 'hotel.localhost', 'bbc.localhost'] as $tenant) {
+            $reference = $this->loadRoutes($tenant)->getRoutes();
+            $candidate = $this->loadRoutes($tenant, true)->getRoutes();
+            $manifest = static function ($routes) {
+                foreach ($routes as $route) {
+                    yield [
+                        $route->methods(), $route->getDomain(), $route->uri(), $route->getName(),
+                        $route->getActionName(), $route->middleware(), $route->wheres,
+                    ];
+                }
+            };
+            foreach ([$reference, $candidate] as $routes) {
+                $routes->refreshNameLookups();
+                $routes->refreshActionLookups();
+                $routes->refreshNameLookups();
+            }
+            self::assertSame(iterator_to_array($manifest($reference)), iterator_to_array($manifest($candidate)));
+            self::assertSame(array_keys($reference->getRoutesByName()), array_keys($candidate->getRoutesByName()));
+            foreach ($reference as $route) {
+                $action = $route->getActionName();
+                self::assertSame($reference->getByAction($action)?->uri(), $candidate->getByAction($action)?->uri());
+            }
+            $router = app('router');
+            $router->get('late-route', 'DemoController@show')->name('late');
+            $candidate->refreshNameLookups();
+            $candidate->refreshActionLookups();
+            self::assertSame($candidate->getByName('late'), $candidate->getByAction('DemoController@show'));
+            self::assertSame('late', $candidate->match(Request::create('/late-route'))->getName());
+        }
+    }
+
+    private function loadRoutes(?string $tenant, bool $defer = false): Router
     {
         $this->app->instance(CurrentHostname::class, $tenant ? (new Hostname())->forceFill(['fqdn' => $tenant]) : null);
         $router = new Router($this->app['events'], $this->app);
+        if ($defer) {
+            $router->setRoutes(new BootstrapRouteCollection());
+        }
         Route::swap($router);
         Route::namespace('App\Http\Controllers')->group(base_path('routes/web.php'));
         Route::prefix('api')->namespace('App\Http\Controllers')->group(base_path('routes/api.php'));
