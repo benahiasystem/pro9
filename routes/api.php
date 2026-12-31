@@ -24,6 +24,11 @@ if ($hostname) {
         Route::post('configurations/default-image', [ConfigurationImageController::class, 'upload']);
         Route::post('login', 'Tenant\Api\MobileController@login');
 
+        Route::prefix('v1')->middleware([
+            \App\Http\Middleware\IntegrationBearer::class, 'auth:api', 'locked.tenant',
+            \App\Http\Middleware\TenantIntegration::class, 'throttle:60,1',
+        ])->group(base_path('routes/tenant-v1.php'));
+
         Route::middleware(['auth:api', 'locked.tenant'])->group(function () {
             Route::post('certificates-qztray/sign', 'Tenant\CertificateQzTrayController@sign')->middleware('throttle:60,1');
             // ######## INICIO PERSISTENCIA FISCAL VENEZUELA ########
@@ -131,10 +136,6 @@ if ($hostname) {
             Route::post('cash/close/{cash}', 'Tenant\Api\CashController@close');
 
             //Vendeya
-            Route::prefix('v1')->middleware([
-                \App\Http\Middleware\TenantIntegration::class, 'throttle:60,1',
-            ])->group(base_path('routes/tenant-v1.php'));
-
             Route::prefix('sellnow')->group(function () {
                 Route::post('/calculation-context', 'Tenant\CalculationContextController@__invoke');
                 Route::get('/offline-context', 'Tenant\Api\SellnowSaleController@context');

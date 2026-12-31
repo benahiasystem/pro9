@@ -77,6 +77,9 @@ $app->afterBootstrapping(\Illuminate\Foundation\Bootstrap\LoadConfiguration::cla
         'view.compiled'=>$fixture['storage'].'/framework/views',
         'logging.default'=>'single','logging.channels.single.path'=>$fixture['storage'].'/logs/laravel.log',
     ]);
+    if (($fixture['integration_test'] ?? false) && getenv('SAB_POSTGRES_TESTS') === '1') {
+        $app['config']->set(['integration.enabled'=>true, 'integration.user_tokens'=>true, 'integration.subscriptions'=>true]);
+    }
     if ($benchmarkCentral !== null) {
         $app['config']->set([
             'database.connections.system'=>$benchmarkCentral,

@@ -66,7 +66,29 @@ final class TenantMutation
                 $this->ensure(trim($request->input('name')) !== '' && trim($request->input('name')) !== '0', 422);
             }
         }
+        if ($request->is('api/v1/items','api/v1/items/*')) {
+            $fields = 'id internal_id barcode model has_igv description sale_unit_price stock_min item_code';
+            if ($request->isMethod('POST')) {
+                $fields .= ' name unit_type_id currency_type_id purchase_unit_price stock category_id brand_id '.
+                    'sale_affectation_igv_type_id purchase_affectation_igv_type_id has_isc apply_store';
+                $request->validate(['stock'=>['required',new \App\Rules\ExactDecimal('0')]]);
+            }
+            $this->reject((bool)array_diff(array_keys($request->all()),explode(' ',$fields)),422);
+            foreach ($request->all() as $input) $this->reject(is_array($input),422);
+            foreach (['sale_unit_price','purchase_unit_price','stock_min','stock'] as $field) {
+                $this->reject(is_float($request->input($field)),422,'Envíe decimales como texto.');
+            }
+        }
+        if ($request->is('api/v1/customers')) {
+            $fields = 'type number name identity_document_type_id country_id department_id province_id district_id '.
+                'address email telephone trade_name nationality_id external_identity_type is_third_party third_party_rif third_party_activity';
+            $this->reject((bool)array_diff(array_keys($request->all()),explode(' ',$fields)),422);
+            foreach ($request->all() as $input) $this->reject(is_array($input),422);
+        }
         $operation = $request->method().' '.$request->path();
+        if ($credential = $request->attributes->get('integration.key')) {
+            $operation = $credential.' '.$operation;
+        }
         $key = ['user_id'=>$user->id, 'request_id'=>strtolower($uuid)];
         $fingerprint = hash('sha256', $request->getContent());
         $db = DB::connection('tenant');
@@ -95,6 +117,10 @@ final class TenantMutation
             $response = $response->toResponse($request);
         }
         if (is_array($response)) $response = response()->json($response);
+        if ($response instanceof JsonResponse && $response->isSuccessful() && ($response->getData(true)['success'] ?? true) === false) {
+            $response = response()->json(['success'=>false,'code'=>'REJECTED',
+                'message'=>'SAB rechazó la operación. Revise el estado del recurso y sus dependencias.'],409);
+        }
         if ($response instanceof JsonResponse && $response->getStatusCode() < 500) {
             $requests->where($key)->update([
                 'response'=>Crypt::encryptString($response->getContent()),

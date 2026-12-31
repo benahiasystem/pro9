@@ -189,6 +189,7 @@ use Illuminate\Support\Facades\DB;
  * - enabled_guarantee_fund: boolean
  * - from_guest_register: boolean
  * - was_verified_guest_user: boolean
+ * - sellnow_offline_hours: integer (24)
  * - available_cash_report_seller: boolean
  * - restaurant_tip_factor: smallint
  * - enable_consigned: boolean
@@ -432,6 +433,7 @@ return new class extends Migration
             $table->boolean('enabled_guarantee_fund')->default(false);
             $table->boolean('from_guest_register')->default(false);
             $table->boolean('was_verified_guest_user')->default(false);
+            $table->integer('sellnow_offline_hours')->default(24);
             $table->boolean('available_cash_report_seller')->default(false);
             $table->smallInteger('restaurant_tip_factor')->default('0');
             $table->boolean('enable_consigned')->default(false);

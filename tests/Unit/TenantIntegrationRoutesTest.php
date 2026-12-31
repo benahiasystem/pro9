@@ -34,6 +34,26 @@ final class TenantIntegrationRoutesTest extends TestCase
             $router->namespace('App\Http\Controllers')->prefix('api/v1')
                 ->group(dirname(__DIR__,2).'/routes/tenant-v1.php');
             $spec = json_decode(file_get_contents(dirname(__DIR__,2).'/docs/sab-v1.openapi.json'),true,512,JSON_THROW_ON_ERROR);
+            $ids = [];
+            foreach ($spec['paths'] as $path=>$operations) {
+                foreach ($operations as $method=>$operation) {
+                    self::assertArrayHasKey('operationId',$operation,$path);
+                    self::assertArrayNotHasKey($operation['operationId'],$ids);
+                    $ids[$operation['operationId']] = true;
+                    self::assertNotEmpty($operation['responses'],$path);
+                    foreach ($operation['parameters'] ?? [] as $parameter) {
+                        if (($parameter['in'] ?? '') === 'path') {
+                            self::assertStringContainsString('{'.$parameter['name'].'}',$path);
+                        }
+                    }
+                }
+            }
+            $consumers = (require dirname(__DIR__,2).'/database/seeders/data/tenant_initial_data.php')['tables'];
+            $modules = array_column($consumers['modules']['rows'],'value','id');
+            $permissions = array_values($modules);
+            foreach ($consumers['module_levels']['rows'] as $level) {
+                $permissions[] = $modules[$level['module_id']].'.'.$level['value'];
+            }
             $methods = [];
             foreach ($spec['paths'] as $uri=>$operations) {
                 if (str_starts_with($uri,'/v1/')) foreach (array_keys($operations) as $verb) {
@@ -55,6 +75,20 @@ final class TenantIntegrationRoutesTest extends TestCase
                 }
                 $access = array_keys(array_filter($stack, fn ($name) => str_starts_with($name,'tenant.access:')));
                 self::assertNotEmpty($access, $route->uri());
+                foreach ($access as $index) {
+                    foreach (explode(',',substr($stack[$index],strlen('tenant.access:'))) as $permission) {
+                        self::assertContains($permission,$permissions,$route->uri());
+                    }
+                }
+                foreach ($handler->getParameters() as $parameter) {
+                    $type = $parameter->getType();
+                    if ($type instanceof \ReflectionNamedType && !$type->isBuiltin()) {
+                        self::assertTrue(class_exists($type->getName()) || interface_exists($type->getName()), $route->uri());
+                    }
+                }
+                if ($route->getAction('resource')) {
+                    self::assertArrayHasKey($route->getAction('resource'),\App\Http\Controllers\Tenant\Api\V1\DirectoryController::RESOURCES);
+                }
                 self::assertSame($resource['x-sab-access'],array_values(array_intersect_key($stack,array_flip($access))));
                 if (!in_array('GET',$route->methods(),true)) {
                     self::assertContains(TenantMutation::class,$stack);

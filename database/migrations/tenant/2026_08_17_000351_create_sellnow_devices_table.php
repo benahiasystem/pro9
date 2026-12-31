@@ -4,6 +4,14 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/** Inventario de columnas
+ * - device_id: uuid
+ * - user_id: bigint
+ * - establishment_id: bigint
+ * - last_seen_at: timestamp with time zone
+ * - revoked_at: timestamp with time zone
+ * - revoked_by: bigint
+ */
 return new class extends Migration {
     public function up(): void
     {
@@ -16,16 +24,10 @@ return new class extends Migration {
             $table->unsignedInteger('revoked_by')->nullable();
             $table->primary(['user_id', 'device_id']);
         });
-        Schema::connection('tenant')->table('configurations', function (Blueprint $table) {
-            $table->integer('sellnow_offline_hours')->default(24);
-        });
     }
 
     public function down(): void
     {
-        Schema::connection('tenant')->table('configurations', function (Blueprint $table) {
-            $table->dropColumn('sellnow_offline_hours');
-        });
         Schema::connection('tenant')->drop('sellnow_devices');
     }
 };

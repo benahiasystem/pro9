@@ -81,6 +81,55 @@ class PublicDocumentSearchRoutesTest extends TestCase
         }
     }
 
+    public function test_integration_routes_are_private_and_match_the_versioned_contract(): void
+    {
+        $spec = json_decode(file_get_contents(base_path('docs/sab-v1.openapi.json')),true,512,JSON_THROW_ON_ERROR);
+        foreach ([null, 'bbc.localhost', 'hotel.localhost'] as $host) {
+            $router = $this->loadRoutes($host,true);
+            $registered = [];
+            $rows = [];
+            foreach ($router->getRoutes() as $position=>$entry) {
+                if (!str_starts_with($entry->uri(),'api/')) continue;
+                foreach (array_diff($entry->methods(),['HEAD']) as $method) {
+                    $rows[] = [
+                        'order'=>$position,'domain'=>$entry->getDomain(),'method'=>$method,'uri'=>$entry->uri(),
+                        'name'=>$entry->getName(),'handler'=>$entry->getActionName(),'middleware'=>$entry->middleware(),
+                        'parameters'=>$entry->parameterNames(),'constraints'=>$entry->wheres,
+                    ];
+                }
+            }
+            if (getenv('SAB_ROUTE_INVENTORY') === '1') {
+                $file = $host ? 'tenant' : 'central';
+                if ($host) $file .= '-'.explode('.',$host)[0];
+                file_put_contents(base_path('docs/sab-api-'.$file.'.json'),json_encode($rows,
+                    JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT).PHP_EOL);
+            }
+            $byMethod = [];
+            foreach ($rows as $entry) {
+                $method = $entry['domain'].' '.$entry['method'].' '.$entry['uri'];
+                if (str_starts_with($entry['uri'],'api/v1/')) {
+                    self::assertArrayNotHasKey($method,$byMethod);
+                }
+                $byMethod[$method] = true;
+            }
+            foreach ($router->getRoutes() as $route) {
+                if (!str_starts_with($route->uri(),'api/v1/')) continue;
+                self::assertNotNull($host,$route->uri());
+                $verb = strtolower($route->methods()[0]);
+                $uri = substr($route->uri(),3);
+                $registered[$uri][$verb] = true;
+                self::assertSame($spec['paths'][$uri][$verb]['x-sab-controller'],$route->getActionName());
+                self::assertContains(\App\Http\Middleware\IntegrationBearer::class,$route->middleware());
+                self::assertContains(\App\Http\Middleware\TenantIntegration::class,$route->middleware());
+            }
+            if (!$host) continue;
+            foreach ($spec['paths'] as $uri=>$verbs) {
+                if (!str_starts_with($uri,'/v1/')) continue;
+                self::assertSame(array_keys($verbs),array_keys($registered[$uri] ?? []),$uri);
+            }
+        }
+    }
+
     private function loadRoutes(?string $tenant, bool $defer = false): Router
     {
         $this->app->instance(CurrentHostname::class, $tenant ? (new Hostname())->forceFill(['fqdn' => $tenant]) : null);

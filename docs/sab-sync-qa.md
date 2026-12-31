@@ -2,10 +2,12 @@
 
 Estas ramas parten de develop y conservan también los cambios locales de venta, impresión y presentación de comprobantes que se encontraron en ambos repositorios. Al integrar, comparar primero la versión de esos archivos con la rama de destino. El cliente compilado está en public/benahiapos de este worktree. La aplicación activa tiene su propio directorio.
 
+[Resultados y alcance del CRUD](./sab-v1-revision.md)
+
 ## Instalación y recuperación
 
 1. Preparar una empresa de QA nueva y una copia sintética de otra existente. Usar PostgreSQL temporal, perfiles de navegador aislados y adaptadores simulados para HKA, correos, cobros y QZ.
-2. Verificar la restauración del respaldo. Aplicar en cada base tenant las dos migraciones de diciembre de 2026 para dispositivos y solicitudes de integración. Conservar las filas de sellnow_sales. Revisar que las empresas con sucursales tengan establecimiento asignado.
+2. Verificar la restauración del respaldo. En una instalación temporal nueva, ejecutar el esquema consolidado tenant y comprobar las tablas de dispositivos, solicitudes, claves, exportaciones y reversiones junto con la columna de horas offline. La lista se detalla en esta guía. Para una empresa ya instalada se requiere un procedimiento aditivo independiente según el contrato del esquema tenant. Preservar ventas, UUID, perfil fiscal, numeración y referencias de caja.
 3. Instalar SAB primero. Consultar offline-context con un cliente anterior y con el encabezado X-Benahia-Device de la PWA. Revisar el equipo en Ventas pendientes, Administrar sincronización. La vigencia se guarda en horas por empresa. La primera sincronización establece la identidad local y la sucursal. La revocación afecta a ese UUID y usuario. El acceso sigue dependiendo de las credenciales personales.
 4. Actualizar la PWA en el mismo origen, incluidos puerto, hostname y protocolo. Esperar a que termine el catálogo completo antes de trabajar sin conexión. La vigencia comienza en el instante más antiguo entre la autorización verificada y los recursos obligatorios del catálogo. Los pendientes se pueden recuperar al volver a conectar.
 5. El envío en lote admite hasta veinte ventas por equipo. La autorización de venta y la transacción se ejecutan por UUID mediante el servicio existente. Mantener el envío individual para el PDF diferido, la conciliación y los reintentos manuales. Si se pierde la respuesta, consultar primero el UUID, incluyendo los casos de ticket o efecto fiscal incierto.
@@ -13,7 +15,32 @@ Estas ramas parten de develop y conservan también los cambios locales de venta,
 
 ## Acceso de integración
 
-SAB identifica la empresa por hostname. Las operaciones de v1 requieren un administrador con Bearer de la empresa y el permiso del módulo y nivel especificados en el contrato. El esquema OpenAPI adjunto enumera métodos y permisos. Los datos de cada operación provienen de los controladores y solicitudes vigentes de SAB.
+SAB resuelve la empresa por el dominio de la petición. La versión 1 requiere un administrador activo, su establecimiento, el módulo y el nivel de acceso de la operación. El contrato [OpenAPI](./sab-v1.openapi.json) incluye los permisos y el alcance de cada clave. La [matriz de equivalencias](./sab-v1-coverage.csv) compara cada método de la referencia con su operación local. La columna de prueba de esa matriz identifica la comprobación del registro de ruta y autorización.
+
+### Activación controlada en QA
+
+Preparar una base tenant sintética nueva. El orden de migración es el del repositorio y las claves foráneas se crean después de las tablas. La tabla de configuración nace con 24 horas de vigencia offline. Las siguientes creadoras forman parte del contrato PostgreSQL.
+
+- 2026_08_17_000351_create_sellnow_devices_table.php
+- 2026_08_17_000352_create_integration_requests_table.php
+- 2026_08_17_000353_create_integration_keys_table.php
+- 2026_08_17_000354_create_integration_exports_table.php
+- 2026_08_17_000355_create_integration_transfer_reversals_table.php
+- 2026_08_17_000356_create_integration_payment_reversals_table.php
+
+Activar SAB_INTEGRATION_V1 en el entorno de ensayo, renovar la caché de configuración y reiniciar los procesos de prueba. El resto de capacidades se habilita por separado. El nombre de la credencial aparece en el ejemplo para facilitar la revocación.
+
+```bash
+php artisan integration:key "$EMPRESA_UUID" "$ADMIN_ID" --label=qa-catalogo --scope=catalogs:read --scope=categories:read --scope=categories:write --days=1
+```
+
+Guardar el secreto en un gestor privado al emitirlo. El token empieza por sab_v1_ y la tabla conserva su huella. Cada clave caduca y se vincula a la empresa, usuario y sucursal. Para revocarla usar el identificador público de la clave.
+
+```bash
+php artisan integration:key "$EMPRESA_UUID" "$ADMIN_ID" --revoke="$CLAVE_UUID"
+```
+
+Cada operación del contrato indica el alcance necesario mediante x-sab-scope. Los permisos de SAB se validan también en los reintentos. La activación de SAB_INTEGRATION_USER_TOKENS permite usar credenciales personales del administrador de forma transitoria. Conservarla deshabilitada con integraciones externas. El prefijo de API anterior y las rutas de la PWA conservan su propia autenticación.
 
 Enviar Idempotency-Key con un UUID distinto para cada mutación. Para repetir una operación conservar método, ruta, usuario, sucursal, clave y JSON byte por byte. El servidor guarda el resultado cifrado en la conexión tenant. El código 409 requiere verificar la operación original. Ante un corte del proceso, contrastar la reserva con los efectos comerciales registrados antes de autorizar un nuevo intento.
 
@@ -37,20 +64,38 @@ Las fuentes de partida son develop en SAB y en BenahiaPOS. Se incorporaron selec
 
 | Paquete | Recursos incluidos en la versión 1 | Trabajo que requiere validación adicional |
 | --- | --- | --- |
-| C1 | Consulta de empresa, series, medios de pago | Sucursales, almacenes, roles, logos y cuentas bancarias |
-| C2 | Listado, lectura, alta, edición y baja de marcas y categorías | Revisar referencias activas, concurrencia y límites del plan en dos empresas |
-| C3 | Búsqueda de clientes, catálogo, precios y existencias por el servicio de SAB | Probar listas extensas, variantes y concurrencia de catálogo y tasa |
-| C4 | Lectura de compras, cotizaciones, notas de venta y creación de cotizaciones | Transiciones de pedidos, crédito y anulaciones con permisos cruzados |
-| C5 | Caja, previsualización del cierre y cobros de documentos | Conciliación de ingresos, gastos, devoluciones y transferencias |
-| C6 | Consultas de reportes de documentos, productos y cotizaciones | Exportación asíncrona privada, expiración y pruebas de carga |
-| C7 | Consulta y registro de planes y pagos de suscripciones comerciales | Activaciones, reversiones y notificaciones. Probar con emisión y cobros simulados |
-| C8 | Retenciones, lectura de pagos y consulta HKA mediante servicios vigentes | Confirmar alcance de notas y emisiones por integración en ambiente simulado |
+| C1 | Sucursales, series, almacenes, vendedores y bancos | Etiquetas e imágenes de la empresa bajo administración local. Renombrar y activar solo vendedores de la sede. |
+| C2 | Categorías, marcas, transporte, gastos, ingresos y métodos de cobro | Probar referencias activas antes de borrar. El HKA y la clasificación de cobro proceden del servicio local. |
+| C3 | Proyecciones, existencias, destinos, caja y catálogos de Venezuela | Fechas y filtros explícitos. El ajuste de caja admite únicamente available_cash_report_seller. |
+| C4 | Compras, notas, cotizaciones, pedidos y pagos | Bloqueo del documento padre, reversión motivada y evidencia cifrada. |
+| C5 | Ingresos, egresos, devolución y traslado compensatorio | Los ingresos existentes tienen anulación trazable. Las devoluciones requieren un almacén inequívoco. El traslado admite series y rechaza el reparto ambiguo de lotes. |
+| C6 | Diez exportaciones privadas y bandeja del titular | Simular revocación del permiso durante la espera y el reintento tras reiniciar el worker. |
+| C7 | Planes comerciales, suscriptores, pedidos, recibos, cobro, rechazo y notificaciones | Confirmar monto exacto, estado y documento asociado. Requiere módulo comercial y correo verificado. |
+| C8 | Facturas, notas de crédito y débito, controles, retenciones, consultas y envío HKA | Probar con adaptador simulado. SAB determina el modo y la editabilidad del documento. |
 
 Ejecutar cada operación con un administrador autorizado, un vendedor de otra sucursal, un usuario sin el módulo y dos empresas con identificadores coincidentes. Para cada mutación comparar saldos, movimientos, contadores y documentos contra el flujo web del mismo commit. Los casos técnicos de rutas validan el registro y el orden de los permisos. La evidencia de negocio exige PostgreSQL, credenciales de ensayo y respuestas de los controladores de dominio.
 
-### Ejemplos
+### Ejemplos de integración
 
-Para la empresa sintética de QA, consultar GET /api/v1/categories con la cabecera Authorization del administrador. Probar después un POST JSON con un nombre de categoría de prueba y el encabezado Idempotency-Key con un UUID nuevo. Repetir la petición exacta y comprobar el mismo resultado y una sola fila en la empresa. Cambiar el nombre con la misma clave debe producir 409. Verificar la representación de la categoría en SAB y en la PWA tras actualizar el catálogo.
+En estos ejemplos, EMPRESA contiene el origen HTTPS de la empresa sintética sin barra final. La variable TOKEN se obtiene desde el gestor de secretos del entorno.
+
+```bash
+curl --fail-with-body -H "Authorization: Bearer $TOKEN" "$EMPRESA/api/v1/catalogs/unit-types?limit=10"
+curl --fail-with-body -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $UUID" \
+    -H 'Content-Type: application/json' -d '{"name":"Repuestos de mostrador"}' "$EMPRESA/api/v1/categories"
+```
+
+Una página devuelve success, data y pagination. Conservar el cursor junto a la ruta y sus filtros. El límite por página es de 100 filas. Las operaciones de escritura reciben un objeto JSON con Idempotency-Key. Los importes y tasas se envían como cadenas, por ejemplo "935.4819". El cálculo utiliza los decimales exactos de SAB. Ante un 409 con resultado pendiente de conciliación, localizar primero el efecto comercial original. Un 401 exige una credencial vigente y un 403 exige revisar sucursal, módulo, nivel y alcance. El servidor identifica errores de validación con 422 y regula el volumen mediante 429.
+
+### Exportaciones y operaciones externas
+
+- SAB_INTEGRATION_EXPORTS habilita la cola integration-reports y la bandeja por credencial. Enviar POST /api/v1/reports/documents/export con {"date_start":"2026-01-01","date_end":"2026-01-31"}. El estado 202 entrega el UUID de seguimiento. El intervalo admite 31 días de diferencia como máximo y hasta tres trabajos pendientes por actor y clave.
+- Consultar GET /api/v1/download-tray/{uuid}. Descargar por GET /api/v1/download-tray/{uuid}/download con el mismo actor y clave, permiso del reporte y alcance de lectura sobre la bandeja. El archivo privado caduca a las 24 horas. La tarea horaria tenancy:run integration:prune-exports lo depura. El ZIP recoge hasta 100 PDFs existentes y señala los faltantes en su índice. Los CSV admiten hasta 100.000 registros.
+- Usar el trabajador con contexto tenant y la cola integration-reports. El límite del trabajo es 180 segundos. Configurar retry_after por encima del timeout. Un estado vencido se informa mediante 410. Para un trabajo fallido revisar la bandeja y las trazas, corregir la causa y enviar un nuevo UUID.
+- SAB_INTEGRATION_SUBSCRIPTIONS habilita las suscripciones comerciales. Los importes pagados deben igualar la orden. SAB_INTEGRATION_NOTIFICATIONS autoriza mensajes. SAB_INTEGRATION_FISCAL habilita las mutaciones de comprobantes y los cobros que generan documento. En QA usar correo en memoria, cola aislada y respuestas simuladas de HKA. Mantener todas las opciones desactivadas en las empresas reales hasta validar el piloto.
+- Para interrumpir el acceso externo revocar la clave o desactivar SAB_INTEGRATION_V1 y renovar la configuración de los procesos. Conciliar solicitudes con reserva pendiente y conservar la evidencia de cobros, transferencias y efectos fiscales.
+
+
 
 Para comprobar lotes, guardar dos ventas offline en el cliente, recuperar la conexión, interrumpir la respuesta y revisar en SAB los UUID de ambas operaciones. Verificar que cada operación produzca un comprobante, sus cobros y sus movimientos de stock exactos. Conservar una evidencia de la caja antes y después. Ejecutar en empresa temporal con integraciones simuladas.
 
@@ -72,11 +117,12 @@ SAB parte de develop en 4519a5028 y BenahiaPOS de develop en e049e45. La compara
 | BenahiaPOS | 96 pruebas unitarias, 10 de interfaz de facturación y 5 de almacenamiento y operación sin conexión aprobadas. |
 | Impresión | 5 pruebas JS de SAB aprobadas. QZ simulado con seis mediciones de referencia y seis del candidato. La mediana desde la confirmación hasta la orden pasó de 682,5 a 526,5 ms. Las doce impresiones usaron el PDF incluido. |
 | Compilación | Verificaciones de fuentes y distribución aprobadas. Los 175 archivos de dist coinciden byte a byte con sus destinos en public/benahiapos. |
-| Contrato | 37 operaciones v1 y 6 de sincronización. El recuento incluye métodos distintos sobre una misma ruta. Las pruebas de registro, permisos y reintentos cubren una parte de las combinaciones de negocio. |
+| CRUD y POS en PostgreSQL | 117 pruebas aprobadas, incluida la conciliación de cien ventas y sus reintentos. Ver [detalle del alcance y rendimiento](./sab-v1-revision.md). |
+| Contrato | 272 operaciones v1 y 6 de sincronización. El recuento incluye métodos distintos sobre una misma ruta. Las pruebas de registro, permisos y reintentos cubren una parte de las combinaciones de negocio. |
 
 ### Criterios pendientes para integrar
 
-1. Completar la matriz C1 a C8 y los ejemplos de solicitudes y respuestas de cada operación. Comparar el efecto de cada acción con SAB en dos empresas y dos sucursales. Incluir usuarios con permisos insuficientes, solicitudes concurrentes y recuperación después de perder la respuesta.
+1. En el piloto, comparar el efecto de cada acción con SAB en dos empresas y dos sucursales. Incluir usuarios con permisos insuficientes, solicitudes concurrentes y recuperación después de perder la respuesta.
 2. Ensayar el registro obligatorio por equipo, la recuperación de ventas pendientes entre operadores y el panel central. Probar desconexión durante un lote, cambio de fecha, vencimiento y revocación. Conciliar UUID, caja, inventario y comprobantes.
 3. Ejecutar en preproducción la ronda de 20 y 30 usuarios durante una hora con dos empresas. Medir p95, RAM por proceso, errores y duración de las colas. Probar la caída y recuperación de Redis y de los trabajadores. Verificar las rutas por dominio antes de activar su caché.
 4. Contrastar con los contratos venezolanos los resultados impresos en la sucursal y los documentos del proveedor fiscal de ensayo. Validar el formato, las series, el perfil, los impuestos y la conciliación de suscripciones. Conservar la respuesta del proveedor y comprobar el UUID antes de reintentar.
@@ -90,7 +136,7 @@ Cada fila conserva el criterio original. La última columna indica la comprobaci
 | --- | --- | --- | --- |
 | S-01 | Versión cliente anterior con servidor nuevo | Endpoints existentes funcionan, pendientes se preservan | Actualizar una instalación antigua con pedidos en cola. |
 | S-02 | Venta offline, cierre/recarga navegador y reconexión | Se conserva UUID, recibo provisional y campos capturados; servidor confirma una vez | Confrontar el ticket original con la venta que recibe SAB. |
-| S-03 | 100 ventas/lotes; caída y doble envío, ACK perdido | Una confirmación/cobro/stock/caja por UUID; sin pendientes huérfanos | Inyectar cortes en 5 lotes de 20 y contar los efectos por UUID. |
+| S-03 | 100 notas y pérdida de respuesta | Cinco lotes de veinte con segundo envío completo. Comprobación de stock, caja, pagos, series y UUID | Verificar además una desconexión física durante la transmisión desde el navegador. |
 | S-04 | Mismo UUID, contenido alterado | 409, documento original intacto | Verificar la respuesta de conflicto en ambas versiones del cliente. |
 | S-05 | Caja original cerrada o inexistente | needs_attention, no cobro duplicado; reasignación permitida con actor/razón | Conciliar la caja de origen y la de destino. |
 | S-06 | Cambio tasa, precio, descuento, impuestos | Preserva importes del cobro/fecha; discrepancia visible, sin ajuste silencioso | Cotejar los snapshots venezolanos de importes, tasa e impuestos. |
@@ -100,17 +146,17 @@ Cada fila conserva el criterio original. La última columna indica la comprobaci
 | S-10 | PDF/HKA/impresión inciertos o fallidos tras commit | Consulta y recupera efecto, no reemite/duplica venta | Ejecutar con proveedor fiscal de pruebas y QZ físico. |
 | S-11 | Panel, filtro, reintento, exportación | Estado y autorización correctos con trazabilidad | Completar filtros, exportación y trazabilidad en el panel. |
 | S-12 | Update PWA y dos pestañas, logout/login de otro usuario | No se borra outbox ni se envía con actor distinto | Comprobar en dos pestañas con usuarios alternos. |
-| C-01 | Inventario todas las rutas upstream/legacy/candidata | Sin colisión de método+URI+dominio, nombres/bindings correctos; compat pruebas legacy | Cotejar las rutas vigentes y el contrato por dominio con cada paquete. |
-| C-02 | Sin token, vendedor, admin, rol específico, empresa bloqueada, otro tenant | 401/403/404 según contrato y sin leak; tenant A/B con mismos IDs | Probar acceso HTTP y repetición tras revocar cada permiso. |
-| C-03 | Crear/listar/ver/editar/deshabilitar catálogos | Validaciones, estados y filtros exactos; recurso en uso no se borra | Ensayar referencias activas, límites del plan y cambios simultáneos. |
+| C-01 | Rutas de la referencia, tradicionales y candidatas | 249 métodos clasificados y registro de las 272 operaciones v1 validado en dos dominios sintéticos | Cotejar por separado los proveedores dinámicos de cada módulo del piloto. |
+| C-02 | Autenticación, niveles, vendedor, credencial revocada y sucursal | Prueba HTTP de rechazo, proyección segura y permisos consultados en el reintento | Probar administradores con identificadores iguales en bases diferentes y licencia bloqueada. |
+| C-03 | Categorías por HTTP y accesos de los catálogos | Alta, lectura, cambio de nombre, baja y repetición idempotente en PostgreSQL. El cursor rechaza cambio de recurso | Verificar catálogos con referencias activas y escrituras simultáneas. |
 | C-04 | Usuarios, series, almacenes, bancos | Respeta licencia, correlativo, restricciones por sucursal y referencias | Completar operaciones de configuración por sucursal. |
 | C-05 | Idempotency-Key, conflicto de actualización, retry concurrente | Sin duplicación ni pérdida de actualización; transacción rollback al fallo | Forzar concurrencia y corte entre el efecto y el registro de respuesta. |
-| C-06 | Compra/nota de venta/cotización/cobros/ND/NC | Validar saldo, stock y contabilidad con servicios reales en datos sintéticos | Completar las acciones y conciliar libro, pagos, inventario y saldos. |
+| C-06 | Compra/nota de venta/cotización/cobros/ND/NC | Validar saldo, stock y contabilidad con servicios reales en datos sintéticos | Conciliar cada operación del piloto con el libro, los pagos, inventario y saldos. |
 | C-07 | Kardex, stock, transferencias, devoluciones, peso | Cantidad por variante/almacén y unidad fraccionaria correctas, reversión legítima | Verificar lotes y seriales con cambios concurrentes en dos almacenes. |
-| C-08 | Reporte con miles de registros y cursor/cambio concurrente | Sin duplicados por orden estable; total coherente; archivo solo visible autorizado | Implementar archivos privados con vencimiento y descarga autorizada. |
+| C-08 | Reporte con miles de registros y cursor/cambio concurrente | Sin duplicados por orden estable; total coherente; archivo solo visible autorizado | Verificar recuperación del trabajador, descarga y expiración con dos empresas. |
 | C-09 | Payload inválido/excesivo, filtros SQL, archivo malicioso | Sin inyección, secretos ni path traversal; 422/429 y logs seguros | Validar cada esquema, filtro y límite antes de abrir el acceso. |
 | C-10 | Suscripciones y perfil fiscal | No modificar planes globales, no cobrar/enviar ni emitir fiscal real; reglas locales | Probar cobros simulados y emisión en el perfil fiscal de ensayo. |
-| C-11 | OpenAPI y contratos | Pruebas respuesta/estatus/esquema; documentación de permisos y errores | Concretar campos, esquemas de error y ejemplos por método. |
+| C-11 | OpenAPI y contratos | Pruebas respuesta/estatus/esquema; documentación de permisos y errores | Verificar con los consumidores los esquemas de formularios nativos y de error por método. |
 | C-12 | Combinación con jobs/panel/rollback | Worker interrumpido, descarga/retry y versión anterior sin pérdida | Reiniciar los trabajadores y restaurar la versión anterior en QA. |
 
 ### Plan de rendimiento y dependencias

@@ -65,6 +65,35 @@ class Handler extends ExceptionHandler
     */
     public function render($request, Throwable $exception)
     {
+        if ($request->is('api/v1', 'api/v1/*')) {
+            if ($exception instanceof \Illuminate\Http\Exceptions\HttpResponseException) {
+                return $exception->getResponse()->header('Cache-Control', 'private, no-store');
+            }
+            if ($exception instanceof \App\Services\Payments\CalculationChanged) {
+                return $exception->response()->header('Cache-Control', 'private, no-store');
+            }
+            $status = match (true) {
+                $exception instanceof AuthenticationException => 401,
+                $exception instanceof AuthorizationException => 403,
+                $exception instanceof ValidationException => 422,
+                $exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException,
+                $exception instanceof \Illuminate\Database\RecordNotFoundException => 404,
+                $exception instanceof \Illuminate\Database\QueryException && in_array($exception->getCode(), ['23503','23505','40001','40P01'], true) => 409,
+                $exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface => $exception->getStatusCode(),
+                default => 500,
+            };
+            $code = [401=>'UNAUTHENTICATED',403=>'FORBIDDEN',404=>'NOT_FOUND',405=>'METHOD_NOT_ALLOWED',
+                409=>'CONFLICT',410=>'EXPIRED',413=>'PAYLOAD_TOO_LARGE',415=>'UNSUPPORTED_MEDIA_TYPE',422=>'VALIDATION_ERROR',
+                429=>'TOO_MANY_REQUESTS',503=>'UNAVAILABLE'][$status] ?? 'INTEGRATION_ERROR';
+            $payload = ['success'=>false,'code'=>$code,'message'=>\Symfony\Component\HttpFoundation\Response::$statusTexts[$status] ?? 'Error'];
+            if ($exception instanceof ValidationException) {
+                $payload['errors'] = $exception->errors();
+            }
+            $headers = $exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+                ? $exception->getHeaders() : [];
+            return response()->json($payload, $status, ['Cache-Control'=>'private, no-store'] + $headers);
+        }
+
         if ($request->is('api/*') && $exception instanceof \Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException) {
             return response()->json([
                 'success' => false,

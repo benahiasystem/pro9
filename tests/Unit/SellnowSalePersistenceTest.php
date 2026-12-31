@@ -669,6 +669,63 @@ class SellnowSalePersistenceTest extends TestCase
         self::assertSame('confirmed', $note->effects['pdf']['status']);
     }
 
+    /** 30 distinct actors and credentials issued only inside the disposable HTTP fixture. */
+    private function exerciseConcurrentReaders(string $address, $actor, int $module): void
+    {
+        $batch = curl_multi_init();
+        $requests = $credentials = $users = [];
+        $accounts = $this->db->table('users');
+        $actorRow = (array)$accounts->where('id',$actor->id)->first();
+        unset($actorRow['id'],$actorRow['api_token'],$actorRow['remember_token']);
+        $prefix = bin2hex(random_bytes(6));
+        try {
+            for ($i = 0; $i < 30; $i++) {
+                $actorRow['email'] = $prefix.'-'.$i.'@example.test';
+                $id = $this->db->table('users')->insertGetId($actorRow);
+                $users[] = $id;
+                \App\Models\Tenant\User::findOrFail($id)->modules()->attach($module);
+                $bearer = 'sab_v1_'.bin2hex(random_bytes(32));
+                $credentials[] = [
+                    'id'=>(string)\Illuminate\Support\Str::uuid(),'user_id'=>$id,'establishment_id'=>$actor->establishment_id,
+                    'label'=>'HTTP QA','scopes'=>'["catalogs:read"]','token_hash'=>hash('sha256',$bearer),
+                    'expires_at'=>new \DateTimeImmutable('+10 minutes'),
+                ];
+                $client = curl_init('http://'.$address.'/api/v1/catalogs/unit-types?limit=5');
+                curl_setopt_array($client, [
+                    CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>90,
+                    CURLOPT_HTTPHEADER=>['Host: exact-http.example.test','Authorization: Bearer '.$bearer,'Accept: application/json'],
+                ]);
+                $requests[] = $client;
+                curl_multi_add_handle($batch,$client);
+            }
+            $this->db->table('integration_keys')->insert($credentials);
+            do {
+                $code = curl_multi_exec($batch,$running);
+                self::assertSame(CURLM_OK,$code);
+                if ($running && curl_multi_select($batch,1.0) < 0) usleep(1000);
+            } while ($running);
+            $times = $hashes = [];
+            foreach ($requests as $client) {
+                $content = curl_multi_getcontent($client);
+                self::assertSame(200,curl_getinfo($client,CURLINFO_HTTP_CODE),substr((string)$content,0,160));
+                $rows = json_decode($content,true,512,JSON_THROW_ON_ERROR)['data'];
+                self::assertCount(5,$rows);
+                $hashes[] = hash('sha256',json_encode($rows,JSON_THROW_ON_ERROR));
+                $times[] = curl_getinfo($client,CURLINFO_TOTAL_TIME_T)/1000;
+            }
+            self::assertCount(1,array_unique($hashes));
+            self::assertFalse($this->db->table('integration_requests')->whereIn('user_id',$users)->exists());
+            sort($times);
+            fwrite(STDERR,sprintf("Integración 30 actores concurrentes, lecturas HTTP p95 %.2f ms, %d respuestas idénticas\n",$times[28],count($times)));
+        } finally {
+            foreach ($requests as $client) curl_multi_remove_handle($batch,$client);
+            curl_multi_close($batch);
+            $this->db->table('integration_keys')->whereIn('user_id',$users)->delete();
+            foreach ($users as $id) \App\Models\Tenant\User::findOrFail($id)->modules()->detach();
+            $this->db->table('users')->whereIn('id',$users)->delete();
+        }
+    }
+
     public function test_production_http_routes_authentication_replay_reassignment_and_pdf(): void
     {
         $schema=$this->db->getSchemaBuilder();
@@ -687,7 +744,7 @@ class SellnowSalePersistenceTest extends TestCase
         mkdir($temp,0700);
         foreach (['framework/views','framework/cache','framework/sessions','logs','tenant'] as $directory) mkdir($temp.'/'.$directory,0700,true);
         $private=$temp.'/fixture.json';
-        file_put_contents($private,json_encode(['connection'=>$this->db->getConfig(),'storage'=>$temp],JSON_THROW_ON_ERROR));chmod($private,0600);
+        file_put_contents($private,json_encode(['connection'=>$this->db->getConfig(),'storage'=>$temp,'integration_test'=>true],JSON_THROW_ON_ERROR));chmod($private,0600);
         $socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);
         if (!$socket) throw new \RuntimeException($error);
         $address=stream_socket_get_name($socket,false);fclose($socket);
@@ -701,7 +758,7 @@ class SellnowSalePersistenceTest extends TestCase
                 $probe=@stream_socket_client('tcp://'.$address,$errno,$error,0.1);
                 if ($probe) { fclose($probe);break; } usleep(50000);
             }
-            $call=static function (string $method,string $path,?array $payload=null,?string $authToken=null, bool $defer=false, bool $include=false, ?int $width=null) use ($address,$token,$temp): array {
+            $call=static function (string $method,string $path,?array $payload=null,?string $authToken=null, bool $defer=false, bool $include=false, ?int $width=null, ?string $key=null) use ($address,$token,$temp): array {
                 $curl=curl_init('http://'.$address.$path);
                 curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>60,CURLOPT_CUSTOMREQUEST=>$method,
                     CURLOPT_HTTPHEADER=>array_filter(['Host: exact-http.example.test','Accept: application/json','Content-Type: application/json',
@@ -710,6 +767,7 @@ class SellnowSalePersistenceTest extends TestCase
                         $defer ? 'X-Benahia-Defer-Pdf: 1' : null,
                         $include ? 'X-Benahia-Include-Ticket: 1' : null,
                         $width !== null ? 'X-Benahia-Ticket-Width: '.$width : null,
+                        $key ? 'Idempotency-Key: '.$key : null,
                         $authToken === '' ? null : 'Authorization: Bearer '.($authToken ?? $token)])]);
                 if ($payload !== null) curl_setopt($curl,CURLOPT_POSTFIELDS,json_encode($payload,JSON_THROW_ON_ERROR));
                 $handler = $cacheControl = null;
@@ -735,6 +793,95 @@ class SellnowSalePersistenceTest extends TestCase
             self::assertSame(1,$context['data']['capabilities']['offline_sales']);
             self::assertSame('exact-http.example.test',$context['data']['tenant']);
             self::assertCount(1,$context['data']['available_cash']);
+            $actor = \App\Models\Tenant\User::findOrFail($this->input['user_id']);
+            $documentsModule = $this->db->table('modules')->where('value','documents')->value('id')
+                ?? $this->db->table('modules')->insertGetId(['value'=>'documents','description'=>'Documentos','order_menu'=>1]);
+            $actor->modules()->syncWithoutDetaching([$documentsModule]);
+            foreach (['integration_keys', 'integration_requests'] as $table) {
+                if (!$schema->hasTable($table)) (require glob(base_path('database/migrations/tenant/*_create_'.$table.'_table.php'))[0])->up();
+            }
+            $items = $this->db->table('modules')->where('value','items')->value('id')
+                ?? $this->db->table('modules')->insertGetId(['value'=>'items','description'=>'Productos','order_menu'=>2]);
+            $level = $this->db->table('module_levels')->where('module_id',$items)->where('value','items_categories')->value('id')
+                ?? $this->db->table('module_levels')->insertGetId([
+                    'module_id'=>$items,'value'=>'items_categories','description'=>'Categorías',
+                ]);
+            $actor->modules()->syncWithoutDetaching([$items]);
+            $actor->levels()->syncWithoutDetaching([$level]);
+            $integrationToken = 'sab_v1_'.bin2hex(random_bytes(32));
+            $this->db->table('integration_keys')->insert([
+                'id'=>(string)\Illuminate\Support\Str::uuid(),'user_id'=>$actor->id,'establishment_id'=>$actor->establishment_id,
+                'label'=>'Temporary HTTP test','scopes'=>'["catalogs:read","categories:read","categories:write"]','token_hash'=>hash('sha256',$integrationToken),
+                'expires_at'=>new \DateTimeImmutable('+1 hour'),
+            ]);
+            [$status,$result,$raw]=$call('GET','/api/v1/catalogs/unit-types?limit=2',null,$integrationToken);
+            self::assertSame(200,$status,substr($raw,0,300));
+            self::assertCount(2,$result['data']);
+            self::assertTrue($result['pagination']['has_more']);
+            [$status,$second]=$call('GET','/api/v1/catalogs/unit-types?limit=2&cursor='.rawurlencode($result['pagination']['next_cursor']),null,$integrationToken);
+            self::assertSame(200,$status);
+            self::assertEmpty(array_intersect(array_column($result['data'],'id'),array_column($second['data'],'id')));
+            [$status]=$call('GET','/api/v1/catalogs/currency-types?cursor='.rawurlencode($result['pagination']['next_cursor']),null,$integrationToken);
+            self::assertSame(422,$status);
+            [$status]=$call('GET','/api/v1/documents',null,$integrationToken);
+            self::assertSame(403,$status);
+            $uuid = fn ()=>(string)\Illuminate\Support\Str::uuid();
+            $category = 'SAB '.$uuid();
+            $key = $uuid();
+            $write = fn ($verb,$path,$data,$key)=>$call($verb,'/api/v1/categories'.$path,$data,$integrationToken,false,false,null,$key);
+            [$status, $created, $raw] = $write('POST','',['name'=>$category],$key);
+            self::assertSame(200,$status,substr($raw,0,400));
+            self::assertTrue($created['success']);
+            $id = $this->db->table('categories')->where('name',$category)->value('id');
+            self::assertNotNull($id);
+            [$status,$replay] = $write('POST','',['name'=>$category],$key);
+            self::assertSame($created,$replay);
+            [$status] = $write('POST','',['name'=>$category.'X'],$key);
+            self::assertSame(409,$status);
+            [$status,$updated,$raw] = $write('PUT','/'.$id,['name'=>$category.'A'],$uuid());
+            self::assertSame(200,$status,substr($raw,0,400));
+            self::assertSame($category.'A',$this->db->table('categories')->where('id',$id)->value('name'));
+            [$status] = $call('GET','/api/v1/categories/'.$id,null,$integrationToken);
+            self::assertSame(200,$status);
+            [$status] = $write('DELETE','/'.$id,null,$uuid());
+            self::assertSame(200,$status);
+            self::assertFalse($this->db->table('categories')->where('id',$id)->exists());
+            $this->exerciseConcurrentReaders($address,$actor,$documentsModule);
+            $this->db->table('integration_keys')->where('user_id',$actor->id)->update([
+                'scopes'=>json_encode(['catalogs:read','company:read','documents:write','documents:read','users:read'],JSON_THROW_ON_ERROR),
+            ]);
+            $userArea = $this->db->table('modules')->where('value','establishments')->value('id')
+                ?? $this->db->table('modules')->insertGetId(['value'=>'establishments','description'=>'Establecimientos','order_menu'=>3]);
+            $actor->modules()->syncWithoutDetaching([$userArea]);
+            $userLevel = $this->db->table('module_levels')->where('module_id',$userArea)->where('value','users')->value('id')
+                ?? $this->db->table('module_levels')->insertGetId(['module_id'=>$userArea,'value'=>'users','description'=>'Usuarios']);
+            $actor->levels()->syncWithoutDetaching([$userLevel]);
+            [$status,$users,$raw]=$call('GET','/api/v1/users?limit=100',null,$integrationToken);
+            self::assertSame(200,$status,substr($raw,0,250));
+            foreach ($users['data'] as $view) {
+                self::assertSame((int)$actor->establishment_id,(int)$view['establishment_id']);
+                self::assertEmpty(array_intersect(['password','email','api_token','pin','token'],array_keys($view)));
+            }
+            [$status,$company,$body]=$call('GET','/api/v1/company',null,$integrationToken);
+            self::assertSame(403,$status);
+            $actor->levels()->detach($userLevel);
+            [$status]=$call('GET','/api/v1/users',null,$integrationToken);
+            self::assertSame(403,$status);
+            $actor->levels()->syncWithoutDetaching([$userLevel]);
+            $docLevel = $this->db->table('module_levels')->where('module_id',$documentsModule)->where('value','list_document')->value('id')
+                ?? $this->db->table('module_levels')->insertGetId(['module_id'=>$documentsModule,'value'=>'list_document','description'=>'Facturas']);
+            $actor->levels()->syncWithoutDetaching([$docLevel]);
+            [$status]=$call('POST','/api/v1/documents',['document_type_id'=>'01'],$integrationToken,false,false,null,$uuid());
+            self::assertSame(403,$status);
+            [$status]=$call('GET','/api/v1/documents/1000000000/payments',null,$integrationToken);
+            self::assertSame(404,$status);
+            [$status]=$call('GET','/api/v1/users?sort=users.password',null,$integrationToken);
+            self::assertSame(422,$status);
+            [$status]=$call('POST','/api/v1/categories',['name'=>$category],$integrationToken,false,false,null,$uuid());
+            self::assertSame(403,$status);
+            $this->db->table('integration_keys')->where('user_id',$actor->id)->update(['revoked_at'=>now()]);
+            [$status]=$call('GET','/api/v1/catalogs/unit-types',null,$integrationToken);
+            self::assertSame(401,$status);
             [$status]=$call('GET','/api/v1/items',null,'');
             self::assertSame(401,$status);
             [$status]=$call('GET','/api/sellnow/sync/dashboard',null,'');
@@ -948,6 +1095,8 @@ class SellnowSalePersistenceTest extends TestCase
                 fprintf(STDERR,"POS %s GET=%.1fms render=%.1fms inline=%.1fms bytes=%d\n",$next['kind'],$plainMs,$printMs,$inlineMs,strlen($bytes));
             }
             self::assertSame(0,$this->db->table('print_orders')->count());
+            // Synthetic PostgreSQL only. Lose the first acknowledgement of each batch and resend it.
+            $this->exerciseBatchReplay($call,$note,$cash->id);
             $revoke='/api/sellnow/sync/devices/60a78a9e-a7c3-4a3c-b71c-111111111111/'.$this->input['user_id'].'/revoke';
             [$status]=$call('POST',$revoke,[]);
             self::assertSame(200,$status);
@@ -957,6 +1106,59 @@ class SellnowSalePersistenceTest extends TestCase
             proc_terminate($server);proc_close($server);
             (new \Illuminate\Filesystem\Filesystem())->deleteDirectory($temp);
         }
+    }
+
+    private function exerciseBatchReplay(callable $call, array $note, int $cash): void
+    {
+        $stock = $this->db->table('item_warehouse')->where('item_id',$this->input['items'][0]['item_id']);
+        // The snapshot is authoritative in SAB. Keep its exact fraction and the SQL projection aligned.
+        $stock->update([
+            'stock'=>'300',
+            'calculation_snapshot'=>json_encode(\App\Support\Exact\Decimal::snapshot(['stock'=>'300']),JSON_THROW_ON_ERROR),
+        ]);
+        $initial = $this->snapshot();
+        $amount = $this->db->table('sale_note_payments')->sum('payment');
+        $keys = $numbers = $receipts = [];
+        $start = hrtime(true);
+        for ($batch=1; $batch<=5; $batch++) {
+            $sales = [];
+            for ($line=0; $line<20; $line++) {
+                $entry = $note;
+                $entry['client_sale_id'] = (string)Str::uuid();
+                $entry['device_id'] = '60a78a9e-a7c3-4a3c-b71c-111111111111';
+                $entry['cash_id'] = $cash;
+                $entry['payload']['payments'][0]['operation_key'] = (string)Str::uuid();
+                $keys[] = $entry['client_sale_id'];
+                $sales[] = $entry;
+            }
+            [$status,$first,$raw]=$call('POST','/api/sellnow/sync/batch',['sales'=>$sales]);
+            self::assertSame(200,$status,substr($raw,0,300));
+            self::assertCount(20,$first['data'],substr($raw,-600));
+            $committed = $this->snapshot();
+            [$status,$again,$raw]=$call('POST','/api/sellnow/sync/batch',['sales'=>$sales]);
+            self::assertSame(200,$status,substr($raw,0,300));
+            self::assertCount(20,$again['data'],substr($raw,-600));
+            foreach ($first['data'] as $index=>$row) {
+                self::assertSame('confirmed',$row['data']['status'] ?? null,json_encode($row));
+                $receipt = $row['data']['result']['data'];
+                self::assertSame($receipt['id'],$again['data'][$index]['data']['result']['data']['id']);
+                $receipts[] = $receipt['id'];
+                $numbers[] = $receipt['number'];
+            }
+            self::assertSame($committed,$this->snapshot());
+        }
+        self::assertCount(100,array_unique($receipts));
+        self::assertCount(100,array_unique($numbers));
+        $salesTable = $this->db->table('sellnow_sales')->whereIn('client_sale_id',$keys);
+        self::assertSame(100,$salesTable->where('status','confirmed')->where('cash_id',$cash)->count());
+        self::assertSame($initial['notes']+100,$committed['notes']);
+        self::assertSame($initial['documents'],$committed['documents']);
+        self::assertSame($initial['payments']+100,$committed['payments']);
+        self::assertSame($initial['links']+100,$committed['links']);
+        self::assertSame($initial['stock']-200,$committed['stock']);
+        $collected = $this->db->table('sale_note_payments')->sum('payment');
+        self::assertTrue(\App\Support\Exact\Decimal::of($collected)->minus($amount)->isEqualTo('23200'));
+        fwrite(STDERR,sprintf("Sync 100 ventas, cinco lotes dobles y conciliación en %.1f s\n",(hrtime(true)-$start)/1e9));
     }
 
     private function snapshot(): array

@@ -17,7 +17,7 @@ $app->instance('encrypter',new Encrypter(random_bytes(32),'aes-256-cbc'));
 $app->instance('validator',new Illuminate\Validation\Factory(new Illuminate\Translation\Translator(new Illuminate\Translation\ArrayLoader,'es'),$app));
 $app->instance(Illuminate\Contracts\Validation\Factory::class,$app['validator']);
 $app->instance(Illuminate\Contracts\Routing\ResponseFactory::class,new Illuminate\Routing\ResponseFactory(new Illuminate\View\Factory(new Illuminate\View\Engines\EngineResolver,new Illuminate\View\FileViewFinder(new Illuminate\Filesystem\Filesystem,[]),new Dispatcher),new Illuminate\Routing\Redirector(new Illuminate\Routing\UrlGenerator($router->getRoutes(),Request::create('/')))));
-$migration = require glob('database/migrations/tenant/*create_integration_requests.php')[0];
+$migration = require glob('database/migrations/tenant/*create_integration_requests_table.php')[0];
 $migration->up();
 $guard=new TenantMutation;
 $user=(object)['id'=>45,'establishment_id'=>1];

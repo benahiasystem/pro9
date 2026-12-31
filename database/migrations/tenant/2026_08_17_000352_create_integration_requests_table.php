@@ -4,6 +4,18 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/** Inventario de columnas
+ * - id: bigint
+ * - user_id: bigint
+ * - establishment_id: bigint
+ * - request_id: uuid
+ * - operation: varchar(180)
+ * - fingerprint: char(64)
+ * - response: text
+ * - status: smallint
+ * - created_at: timestamp with time zone
+ * - updated_at: timestamp with time zone
+ */
 return new class extends Migration {
     public function up(): void
     {
