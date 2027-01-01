@@ -190,6 +190,15 @@ $barrier = static function (int $documents, string $workload, int $sample) use (
                         $elapsed=(hrtime(true)-$start)/1000000;
                         if ($status!==200) throw new \RuntimeException($label.' HTTP '.$status.': '.substr($response,0,1800));
                         $payload=json_decode($response,true,512,JSON_THROW_ON_ERROR);
+                        if ($label === 'pos_catalog') {
+                            $ids = array_map('intval',array_column($payload['data'] ?? [],'id'));
+                            if (!in_array((int)$input['items'][0]['item_id'],$ids,true)) {
+                                throw new RuntimeException('El catálogo POS no devolvió el producto de referencia.');
+                            }
+                            if ($hash !== null && $hash !== hash('sha256',$response)) {
+                                throw new RuntimeException('La respuesta del catálogo cambió entre muestras.');
+                            }
+                        }
                         if ($central !== null && (($payload['meta']['total'] ?? null) !== $count || empty($payload['data'])
                             || array_unique(array_column($payload['data'],'customer_name')) !== [$documentMarker])) {
                             throw new RuntimeException('El conjunto devuelto no coincide con la carga de '.$hostname.' '.$count.' '.$label.'.');

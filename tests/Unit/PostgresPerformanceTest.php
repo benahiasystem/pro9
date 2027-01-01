@@ -120,6 +120,10 @@ final class PostgresPerformanceTest extends TestCase
                 $measured = $postgres['cases'][$count][$workload];
                 self::assertCount(30, $expected['samples_ms']);
                 self::assertCount(30, $measured['samples_ms']);
+                if ($workload === 'pos_catalog') {
+                    self::assertSame($expected['response_sha256'],$measured['response_sha256'],
+                        'El catálogo debe conservar la respuesta de referencia con '.$count.' documentos.');
+                }
                 $before = $expected['p95_ms'];
                 $after = $measured['p95_ms'];
                 $budget = $before + max($before * 0.2, 100);

@@ -46,6 +46,18 @@ Enviar Idempotency-Key con un UUID distinto para cada mutación. Para repetir un
 
 Para editar una categoría o marca usar PUT con el identificador en la ruta y un cuerpo que incluya solo name. El controlador preserva la referencia de la imagen existente. Para actualizar un producto incluir el mismo id en el cuerpo y en la ruta. Los reportes aceptan fechas de inicio y fin con formato AAAA-MM-DD y máximo de 31 días de diferencia.
 
+### Facturación, pagos y almacenes por v1
+
+La llamada POST /api/v1/documents utiliza el JSON nativo de SAB en español. Requiere documents:write, acceso al listado de documentos y habilitación fiscal de ensayo. Enviar numero_documento con el valor literal # y la serie habilitada en la sede, incluida la cadena vacía cuando SAB la autorice. SAB obtiene el vendedor y el correlativo. El ejemplo de integración ejecutable es la factura de SellnowSalePersistenceTest. Si se solicita actualizar_descripcion en una línea, la clave también necesita items:write y el permiso items.items. El valor predeterminado es falso.
+
+Los importes se envían como cadenas decimales. SAB aplica la moneda del medio y el destino que tiene configurado. Se comprueba la cuenta de la sucursal incluso cuando se omite el destino. Una compra o nota de venta con pagos asociados devuelve 409 al intentar sustituir sus partidas. Para corregir un pago hay que utilizar la reversión autorizada del recibo con su motivo. Conservar la clave del intento hasta conciliar el resultado.
+
+En POST /api/v1/order-notes usar prepayments para anticipos. En PUT /api/v1/order-notes/{id}, omitir prepayments y enviar additional_prepayments y previous_prepayment_count cuando existan anticipos o se agreguen otros. Si otro operador ya registró un abono, recargar el pedido tras el 409. SAB conserva la moneda y verifica el saldo con su cálculo exacto. El conteo corresponde a los anticipos registrados antes de esta modificación.
+
+Para trasladar inventario entre dos sedes de la misma empresa, autorizar inventory:write y warehouse-{id}:write en la misma clave, sustituyendo {id} por el almacén receptor. El operador pertenece a la sede de salida. La compensación requiere ambos alcances, motivo y una clave de idempotencia propia. La sede que devuelve la mercancía aporta su serie. Si el grupo dedicado del equipo pertenece a otra sede, el servidor rechaza la compensación. Un segundo intento de compensación con una clave nueva devuelve 409.
+
+La consulta de artículos vendidos y la exportación de artículos generales requieren reportes, acceso a artículos y acceso al listado de comprobantes. SAB vuelve a comprobar permisos al generar y descargar los archivos.
+
 ## Ensayo de rendimiento
 
 La imagen PHP ofrece el destino opcional performance. La configuración de FPM debe dimensionarse con el consumo real de los procesos y los límites de PostgreSQL. Limitar /fpm-status a la red de diagnóstico. Validar la imagen antes de promoverla. La configuración de Redis permite asignar un servidor específico a la caché mediante REDIS_CACHE_HOST, REDIS_CACHE_PORT y REDIS_CACHE_PASSWORD. Los tiempos de reintento permanecen configurables por conexión. Configurar el tiempo de trabajo por debajo del de recuperación de la cola. Las operaciones críticas usan PostgreSQL.
@@ -173,6 +185,8 @@ Cada fila conserva el criterio original. La última columna indica la comprobaci
 | 6 | Repetir la carga conjunta y la reversión del piloto | Obtener los tiempos exigidos, cuadrar ventas, stock y caja, y verificar que sobreviven los pendientes. |
 
 Preparar en paralelo el catálogo y los permisos de C1 a C3. Para las escrituras C4 y C5 se requiere verificar autorización, repetición y aislamiento en los flujos de dominio. C6 depende de la prueba de recuperación de la cola. C7 y C8 requieren perfiles comerciales y fiscales de ensayo. El piloto reúne la validación de los paquetes y el ensayo de carga.
+
+El [cierre de rendimiento del CRUD v1](./sab-v1-revision.md) incluye la repetición con comprobación de contenido por muestra y los registros de latencia con 10.000 documentos.
 
 ## Mediciones del catálogo
 
