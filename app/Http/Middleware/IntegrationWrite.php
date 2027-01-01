@@ -62,6 +62,11 @@ final class IntegrationWrite
                 [$query] = DirectoryController::source($resource, $request);
                 $row = $query->where('id', $id)->lockForUpdate()->first();
                 abort_unless($row, 404);
+                if ($delete && $resource === 'price-labels') {
+                    $label = \App\Models\Tenant\PriceLabel::findOrFail($row->id);
+                    abort_if($label->isOriginal() || $label->is_default
+                        || \App\Models\Tenant\PersonType::where('price_label_id', $row->id)->exists(), 409);
+                }
                 if (!$delete) {
                     $request->merge(['id'=>$row->id]);
                 }
@@ -91,7 +96,7 @@ final class IntegrationWrite
                 $request->validate(['id'=>'required|alpha_num:ascii|max:10']);
                 if ($request->filled('bank_account_id')) {
                     [$accounts] = DirectoryController::source('bank-accounts', $request);
-                    abort_unless($accounts->where('id', $request->input('bank_account_id'))->exists(),422);
+                    abort_unless($accounts->where('status',1)->where('id', $request->input('bank_account_id'))->exists(),422);
                 }
             }
             if (!$delete && $resource === 'series') {

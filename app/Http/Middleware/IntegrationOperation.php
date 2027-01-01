@@ -144,7 +144,7 @@ final class IntegrationOperation
                     abort_if(!is_string($request->input($key)) && !is_int($request->input($key)),422);
                 }
             }
-            $this->destination($request->input('payment_destination_id'),$branch,$request->user()->id);
+            $this->destination($request, $request->input('payment_destination_id'));
             $request->merge([$foreign=>(int)$id]);
             if (in_array($foreign,['document_id','sale_note_id'],true)) {
                 $request->merge(['operation_key'=>$request->header('Idempotency-Key')]);
@@ -195,17 +195,52 @@ final class IntegrationOperation
         if ($operation === 'create' && $request->has('id')) {
             abort(422);
         }
+        if ($operation === 'create' && $resource === 'expenses') {
+            // The native updateOrCreate action reads this offset even for a new expense.
+            $request->merge(['id'=>null]);
+        }
         if ($operation === 'note') {
             $request->route()->forgetParameter('id');
         }
         return $next($request);
     }
 
+    private function validateLedgerEntry(Request $request): void
+    {
+        $expense = $request->is('api/v1/expenses','api/v1/expenses/*');
+        $kind = $expense ? 'expense' : 'income';
+        $request->validate([
+            $kind.'_type_id'=>'required|integer|exists:tenant.'.$kind.'_types,id',
+            $kind.'_reason_id'=>'required|integer|exists:tenant.'.$kind.'_reasons,id',
+            'time_of_issue'=>'required|date_format:H:i:s',
+            'exchange_rate_sale'=>['required',new \App\Rules\ExactDecimal('0',true,10,8)],
+            'total'=>['required',new \App\Rules\ExactDecimal('0',true)],
+            'items'=>'required|array|min:1|max:500',
+            'items.*.description'=>'required|string|max:255',
+            'items.*.total'=>['required',new \App\Rules\ExactDecimal('0')],
+            'payments'=>($expense ? 'present' : 'required').'|array|max:100',
+            'payments.*'=>'required|array',
+            'payments.*.date_of_payment'=>'required|date_format:Y-m-d',
+            'payments.*.payment'=>['required',new \App\Rules\ExactDecimal('0',true)],
+        ] + ($expense ? [
+            'supplier_id'=>['required','integer',\Illuminate\Validation\Rule::exists('tenant.persons','id')->where('type','suppliers')],
+            'payments.*.expense_method_type_id'=>'required|integer|exists:tenant.expense_method_types,id',
+        ] : [
+            'customer'=>'required|string|max:255',
+            'payments.*.payment_method_type_id'=>'required|string|size:2|exists:tenant.payment_method_types,id',
+        ]));
+        $detail = \App\Support\Exact\Decimal::sum(array_column($request->input('items'), 'total'));
+        abort_unless($detail->isEqualTo($request->input('total')), 422, 'El total debe coincidir con las partidas.');
+    }
+
     private function commercialInput(Request $request, ?object $parent): void
     {
         $branch = $request->user()->establishment_id;
-        if ($request->is('api/v1/expenses','api/v1/expenses/*','api/v1/incomes')) {
+        if ($request->is('api/v1/quotations/*')) {
             $request->validate(['payments'=>'present|array|max:100']);
+        }
+        if ($request->is('api/v1/expenses','api/v1/expenses/*','api/v1/incomes')) {
+            $this->validateLedgerEntry($request);
         }
         $fields = 'id establishment_id document_type_id series_id series number prefix date_of_issue date_of_due due_date time_of_issue '.
             'time_of_due delivery_date supplier_id supplier_address_id customer_id customer_address_id currency_type_id '.
@@ -242,10 +277,10 @@ final class IntegrationOperation
             }
         }
         $locations = $db->table('warehouses')->where('establishment_id',$branch)->pluck('id')->all();
-        $this->destination($request->input('payment_destination_id'),$branch,$request->user()->id);
+        $this->destination($request, $request->input('payment_destination_id'));
         foreach ($request->input('payments',[]) as $payment) {
             abort_if(array_intersect(array_keys($payment), ['id','user_id','document_id','sale_note_id','global_payment','cash_id']),422);
-            $this->destination($payment['payment_destination_id'] ?? null,$branch,$request->user()->id);
+            $this->destination($request, $payment['payment_destination_id'] ?? null);
         }
         foreach ($request->input('items') as $line) {
             abort_if(isset($line['warehouse_id']) && !in_array((int)$line['warehouse_id'],$locations,true),403);
@@ -253,17 +288,17 @@ final class IntegrationOperation
         $request->merge(['establishment_id'=>$branch] + ($parent ? ['id'=>$parent->id] : []));
     }
 
-    private function destination($destination, int $branch, int $actor): void
+    private function destination(Request $request, $destination): void
     {
         if ($destination === null) return;
-        $db = DB::connection('tenant');
         if ($destination === 'cash') {
-            abort_unless($db->table('cash')->where('user_id',$actor)->where('state',true)->exists(),409);
+            abort_unless(DB::connection('tenant')->table('cash')->where('user_id',$request->user()->id)
+                ->where('state',true)->exists(),409);
             return;
         }
         abort_unless(is_scalar($destination) && preg_match('/^[1-9][0-9]{0,17}$/D',(string)$destination),422);
-        abort_unless($db->table('bank_accounts')->where('id',$destination)->where('status',1)
-            ->where(fn ($q)=>$q->where('establishment_id',$branch)->orWhereNull('establishment_id'))->exists(),403);
+        [$accounts] = DirectoryController::source('bank-accounts',$request);
+        abort_unless($accounts->where('id',$destination)->where('status',1)->exists(),403);
     }
 
     private function checkPayable(Request $request, object $row, string $resource): void

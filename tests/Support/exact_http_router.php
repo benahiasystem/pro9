@@ -78,7 +78,9 @@ $app->afterBootstrapping(\Illuminate\Foundation\Bootstrap\LoadConfiguration::cla
         'logging.default'=>'single','logging.channels.single.path'=>$fixture['storage'].'/logs/laravel.log',
     ]);
     if (($fixture['integration_test'] ?? false) && getenv('SAB_POSTGRES_TESTS') === '1') {
-        $app['config']->set(['integration.enabled'=>true, 'integration.user_tokens'=>true, 'integration.subscriptions'=>true]);
+        $app['config']->set(['integration.enabled'=>true, 'integration.user_tokens'=>true, 'integration.subscriptions'=>true,
+            'integration.exports'=>true, 'queue.default'=>'database', 'queue.connections.database.connection'=>'system',
+             'filesystems.disks.local.root'=>$fixture['storage'].'/private']);
     }
     if ($benchmarkCentral !== null) {
         $app['config']->set([
@@ -143,3 +145,8 @@ if ($profileSql) file_put_contents($fixture['storage'].'/query-profile.json',jso
         'opcache'=>function_exists('opcache_get_status') ? opcache_get_status(false) : false],JSON_THROW_ON_ERROR));
 $response->send();
 $kernel->terminate($request,$response);
+
+if (($fixture['integration_test'] ?? false) && getenv('SAB_POSTGRES_TESTS') === '1'
+    && $request->is('api/v1/reports/*/export') && $response->getStatusCode() === 202) {
+    $app['queue.worker']->runNextJob('database','integration-reports',new \Illuminate\Queue\WorkerOptions(sleep: 0));
+}

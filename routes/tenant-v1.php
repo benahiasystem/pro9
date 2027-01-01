@@ -8,9 +8,11 @@ use Modules\Suscription\Http\Controllers\PaymentsSuscriptionController;
 
 // Registered inside the authenticated, identified and unlocked tenant API.
 Route::get('company', [InquiryController::class,'company'])->middleware('tenant.access:configuration');
-Route::get('payment-methods', 'Tenant\Api\MobileController@getPaymentmethod')->middleware('tenant.access:finance.cash');
+Route::get('payment-methods', [InquiryController::class,'paymentMethods'])->middleware('tenant.access:finance.cash');
 
-Route::get('items', 'Tenant\Api\SellnowController@items')->middleware('tenant.access:items.items');
+$items = Route::get('items', [\App\Http\Controllers\Tenant\Api\V1\DirectoryController::class,'index'])
+    ->middleware('tenant.access:items.items');
+$items->setAction($items->getAction() + ['resource'=>'products']);
 Route::get('purchases/{id}', 'Tenant\Api\PurchaseController@record')->whereNumber('id')
     ->middleware(['tenant.access:purchases.purchases_list', IntegrationOperation::class]);
 Route::get('quotations/{id}', 'Tenant\Api\QuotationController@record')->whereNumber('id')

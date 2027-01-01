@@ -147,7 +147,7 @@
         "method": "GET",
         "uri": "api/v1/payment-methods",
         "name": null,
-        "handler": "App\\Http\\Controllers\\Tenant\\Api\\MobileController@getPaymentmethod",
+        "handler": "App\\Http\\Controllers\\Tenant\\Api\\V1\\InquiryController@paymentMethods",
         "middleware": [
             "App\\Http\\Middleware\\IntegrationBearer",
             "auth:api",
@@ -165,7 +165,7 @@
         "method": "GET",
         "uri": "api/v1/items",
         "name": null,
-        "handler": "App\\Http\\Controllers\\Tenant\\Api\\SellnowController@items",
+        "handler": "App\\Http\\Controllers\\Tenant\\Api\\V1\\DirectoryController@index",
         "middleware": [
             "App\\Http\\Middleware\\IntegrationBearer",
             "auth:api",

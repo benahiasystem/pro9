@@ -119,7 +119,7 @@ final class SubscriptionController extends Endpoint
         return ['success'=>true,'data'=>$rows];
     }
 
-    public function notify(Request $request, ?int $id = null): array
+    public function notify(Request $request, ?int $id = null)
     {
         $rules = ['medium'=>'required|in:email'];
         if (!$id) $rules += ['ids'=>'required|array|min:1|max:20','ids.*'=>'required|distinct|integer|min:1'];
@@ -133,7 +133,19 @@ final class SubscriptionController extends Endpoint
             $email = \App\Models\Tenant\Person::whereKey($order->suscription->parent_customer_id)->value('email');
             abort_unless(filter_var($email,FILTER_VALIDATE_EMAIL),422,'El suscriptor requiere correo válido.');
         }
-        foreach ($orders as $order) $order->notification(['email']);
+        $sent = [];
+        foreach ($orders as $index=>$order) {
+            try {
+                $order->notification(['email']);
+                $sent[] = $order->id;
+            } catch (\Throwable $error) {
+                // Delivery may precede the local notification counter. Replay this result until reconciled.
+                return response()->json([
+                    'success'=>false, 'code'=>'DELIVERY_UNCERTAIN',
+                    'data'=>['sent'=>$sent, 'uncertain'=>$order->id, 'pending'=>$orders->slice($index + 1)->modelKeys()],
+                ],409);
+            }
+        }
         return ['success'=>true,'data'=>['ids'=>$orders->modelKeys()]];
     }
 }

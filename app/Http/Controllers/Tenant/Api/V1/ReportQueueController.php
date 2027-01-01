@@ -26,6 +26,8 @@ final class ReportQueueController extends Endpoint
 
     public function create(Request $request)
     {
+        $driver = config('queue.connections.'.config('queue.default').'.driver');
+        abort_if(in_array($driver, [null, 'sync', 'null'], true), 503, 'Se requiere una cola asíncrona.');
         $dates = $this->input($request, [
             'date_start'=>'required|date_format:Y-m-d',
             'date_end'=>'required|date_format:Y-m-d|after_or_equal:date_start',

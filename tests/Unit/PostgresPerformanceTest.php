@@ -12,6 +12,25 @@ use Symfony\Component\Process\Process;
  */
 final class PostgresPerformanceTest extends TestCase
 {
+    public function test_integration_readers_share_neither_company_nor_credentials(): void
+    {
+        if (getenv('SAB_POSTGRES_TESTS') !== '1') self::markTestSkipped('Requiere PostgreSQL temporal.');
+        $reports = $this->runBenchmark('benchmark_postgresql_tenants.php',['--v1']);
+        foreach ([1000,10000] as $count) {
+            $times = [];
+            foreach (['a','b'] as $member) {
+                $case = $reports[$member]['cases'][$count]['integration'];
+                self::assertSame(401,$case['peer_status']);
+                self::assertSame(15,$case['users']);
+                self::assertSame($count,$case['exported']);
+                array_push($times,...$case['samples_ms']);
+            }
+            sort($times);
+            self::assertCount(30,$times);
+            fwrite(STDERR,sprintf("API v1, 2 empresas, 30 usuarios, %d documentos por empresa, p95 %.2f ms\n",$count,$times[28]));
+        }
+    }
+
     public function test_http_and_sales_report_p95_matches_the_postgresql_tenancy2_reference(): void
     {
         $workloads = ['http_documents', 'sales_report'];

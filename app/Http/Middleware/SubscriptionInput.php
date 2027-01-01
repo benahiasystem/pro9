@@ -13,6 +13,13 @@ use Modules\FullSuscription\Models\Tenant\UserRelSuscriptionPlan;
 
 final class SubscriptionInput
 {
+    public const PLAN_FIELDS = ['name','description','currency_type_id','payment_method_type_id','periods','quantity_period',
+        'unlimited','trial_days','exchange_rate_sale','items','total','total_value','total_taxed','total_exonerated',
+        'total_unaffected','total_taxes','total_igv','total_discount','total_charge','total_prepayment','total_free'];
+
+    public const LINE_FIELDS = 'item_id,quantity,unit_value,affectation_igv_type_id,total_base_igv,percentage_igv,total_igv,total_taxes,price_type_id,unit_price,total_value,total_charge,total_discount,total,additional_information,warehouse_id,apply_in_period';
+    public const SUBSCRIBER_FIELDS = ['suscription_plan_id','start_date','parent_customer_id','customer_id'];
+
     public function handle(Request $request, Closure $next)
     {
         return DB::connection('tenant')->transaction(function () use ($request, $next) {
@@ -45,8 +52,7 @@ final class SubscriptionInput
 
     private function subscriber(Request $request, ?UserRelSuscriptionPlan $current): void
     {
-        $allowed = ['suscription_plan_id','start_date','parent_customer_id','customer_id'];
-        abort_if(array_diff(array_keys($request->all()), $allowed),422);
+        abort_if(array_diff(array_keys($request->all()), self::SUBSCRIBER_FIELDS),422);
         $data = $request->validate([
             'suscription_plan_id'=>'required|integer|min:1',
             'start_date'=>'required|date_format:Y-m-d',
@@ -82,24 +88,27 @@ final class SubscriptionInput
 
     private function plan(Request $request): void
     {
-        $fields = ['name','description','currency_type_id','payment_method_type_id','periods','quantity_period',
-            'unlimited','trial_days','exchange_rate_sale','items','total','total_value','total_taxed','total_exonerated',
-            'total_unaffected','total_taxes','total_igv','total_discount','total_charge','total_prepayment','total_free'];
-        abort_if(array_diff(array_keys($request->all()), $fields),422);
+        abort_if(array_diff(array_keys($request->all()), self::PLAN_FIELDS),422);
         $request->validate([
             'name'=>'required|string|max:150','description'=>'required|string|max:500',
-            'quantity_period'=>'required|integer|min:1|max:120',
+            'quantity_period'=>'required|integer|min:1|max:120','periods'=>'sometimes|string|size:1',
             'trial_days'=>'sometimes|integer|min:0|max:365','unlimited'=>'sometimes|boolean',
             'currency_type_id'=>'required|string|exists:tenant.cat_currency_types,id',
             'payment_method_type_id'=>'required|exists:tenant.payment_method_types,id',
             'total'=>'required|string','items'=>'required|array|min:1|max:100',
-            'items.*'=>'required|array:item_id,quantity,unit_value,affectation_igv_type_id,total_base_igv,percentage_igv,total_igv,total_taxes,price_type_id,unit_price,total_value,total_charge,total_discount,total,additional_information,warehouse_id,apply_in_period',
-            'items.*.item_id'=>'required|integer|exists:tenant.items,id',
+            'items.*'=>'required|array:'.self::LINE_FIELDS,
+            'items.*.item_id'=>'required|integer|min:1',
+            'items.*.unit_value'=>['required','string',new \App\Rules\ExactDecimal('0')],
+            'items.*.price_type_id'=>'required|string|exists:tenant.cat_price_types,id',
+            'items.*.affectation_igv_type_id'=>'required|string|exists:tenant.cat_affectation_igv_types,id',
             'items.*.quantity'=>'required|string','items.*.unit_price'=>'required|string',
             'items.*.total'=>'required|string','items.*.warehouse_id'=>'sometimes|nullable|integer',
         ]);
-        CatPeriod::where('period',$request->input('periods','Y'))->where('active',true)->firstOrFail();
+        abort_unless(CatPeriod::where('period',$request->input('periods','Y'))->where('active',1)->exists(),422);
         $branch = $request->user()->establishment_id;
+        [$available] = \App\Http\Controllers\Tenant\Api\V1\DirectoryController::source('products', $request);
+        $ids = array_unique(array_column($request->input('items'),'item_id'));
+        abort_unless($available->whereIn('id',$ids)->count() === count($ids),404);
         $sum = Decimal::of('0');
         foreach ($request->input('items') as $i=>$item) {
             if (isset($item['warehouse_id'])) {

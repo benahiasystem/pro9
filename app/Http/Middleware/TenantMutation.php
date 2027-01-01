@@ -71,10 +71,17 @@ final class TenantMutation
             if ($request->isMethod('POST')) {
                 $fields .= ' name unit_type_id currency_type_id purchase_unit_price stock category_id brand_id '.
                     'sale_affectation_igv_type_id purchase_affectation_igv_type_id has_isc apply_store';
-                $request->validate(['stock'=>['required',new \App\Rules\ExactDecimal('0')]]);
+                $request->validate([
+                    'stock'=>['required',new \App\Rules\ExactDecimal('0')],
+                    'purchase_unit_price'=>['required',new \App\Rules\ExactDecimal('0')],
+                ]);
             }
             $this->reject((bool)array_diff(array_keys($request->all()),explode(' ',$fields)),422);
             foreach ($request->all() as $input) $this->reject(is_array($input),422);
+            $request->validate([
+                'stock_min'=>['required',new \App\Rules\ExactDecimal()],
+                'sale_unit_price'=>['required',new \App\Rules\ExactDecimal('0',true)],
+            ]);
             foreach (['sale_unit_price','purchase_unit_price','stock_min','stock'] as $field) {
                 $this->reject(is_float($request->input($field)),422,'Envíe decimales como texto.');
             }
@@ -132,6 +139,13 @@ final class TenantMutation
 
     private function execute(Request $request, Closure $next, $db)
     {
+        if ($request->isMethod('PUT') && $request->is('api/v1/items/*')) {
+            return $db->transaction(function () use ($request, $next) {
+                [$items] = \App\Http\Controllers\Tenant\Api\V1\DirectoryController::source('products', $request);
+                abort_unless($items->where('id', $request->route('id'))->lockForUpdate()->first(['id']), 404);
+                return $next($request);
+            });
+        }
         if ($request->isMethod('PUT') && $request->is('api/v1/categories/*','api/v1/brands/*')) {
             return $db->transaction(function () use ($request, $next) {
                 $category = $request->is('api/v1/categories/*');

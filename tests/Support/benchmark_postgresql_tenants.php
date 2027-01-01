@@ -23,9 +23,10 @@ try {
     $private = $directory.'/central.json';
     file_put_contents($private, json_encode($central, JSON_THROW_ON_ERROR));
     chmod($private, 0600);
+    $workloads = in_array('--v1',$argv,true) ? ['integration'] : ['http_documents','sales_report'];
     foreach (['a', 'b'] as $member) {
         $workers[$member] = new Process(
-            [PHP_BINARY, '-d', 'memory_limit=384M', $root.'/tests/Support/benchmark_postgresql_http.php', 'http_documents', 'sales_report'],
+            [PHP_BINARY, '-d', 'memory_limit=384M', $root.'/tests/Support/benchmark_postgresql_http.php', ...$workloads],
             $root,
             ['SAB_HTTP_BENCHMARK_COHORT' => $directory, 'SAB_HTTP_BENCHMARK_MEMBER' => $member]
         );

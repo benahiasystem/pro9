@@ -7,6 +7,7 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Facade;
 use App\Http\Controllers\Tenant\Api\V1\DirectoryController;
 use App\Http\Middleware\IntegrationWrite;
+use App\Http\Middleware\SubscriptionInput;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
@@ -21,6 +22,17 @@ $spec = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
 $old = $spec['paths'];
 $paths = [];
 $spec['info']['description'] = 'Empresa por hostname. Bearer limitado a la sucursal y los permisos del administrador. Escrituras con Idempotency-Key UUID. Los importes se transportan como cadenas decimales.';
+$subscriptionLine = [
+    'type'=>'object','additionalProperties'=>false,
+    'required'=>['item_id','quantity','unit_value','unit_price','price_type_id','affectation_igv_type_id','total'],
+];
+foreach (explode(',',SubscriptionInput::LINE_FIELDS) as $field) {
+    $subscriptionLine['properties'][$field] = match ($field) {
+        'item_id'=>['type'=>'integer','minimum'=>1],
+        'warehouse_id'=>['type'=>'integer','minimum'=>1,'nullable'=>true],
+        default=>['type'=>'string'],
+    };
+}
 foreach ($router->getRoutes() as $route) {
     $controller = $route->getActionName();
     $uri = substr($route->uri(),3);
@@ -117,6 +129,36 @@ foreach ($router->getRoutes() as $route) {
                 ]],
             ],
         ];
+    }
+    if ($write && $verb !== 'delete' && $area === 'subscriptions') {
+        $body = &$operation['requestBody']['content']['application/json']['schema'];
+        if (in_array(SubscriptionInput::class,$route->middleware(),true)) {
+            $plan = str_starts_with($uri,'/v1/subscriptions/plans');
+            $body = ['type'=>'object','additionalProperties'=>false,'required'=>$plan ? [
+                'name','description','currency_type_id','payment_method_type_id','quantity_period','items','total',
+            ] : ['suscription_plan_id','start_date','parent_customer_id']];
+            foreach ($plan ? SubscriptionInput::PLAN_FIELDS : SubscriptionInput::SUBSCRIBER_FIELDS as $field) {
+                $body['properties'][$field] = match ($field) {
+                    'quantity_period'=>['type'=>'integer','minimum'=>1,'maximum'=>120],
+                    'trial_days'=>['type'=>'integer','minimum'=>0,'maximum'=>365],
+                    'unlimited'=>['type'=>'boolean'],
+                    'items'=>['type'=>'array','minItems'=>1,'maxItems'=>100,'items'=>$subscriptionLine],
+                    'start_date'=>['type'=>'string','format'=>'date'],
+                    'suscription_plan_id','parent_customer_id'=>['type'=>'integer','minimum'=>1],
+                    'customer_id'=>['type'=>'integer','nullable'=>true,'minimum'=>1],
+                    default=>['type'=>'string'],
+                };
+            }
+        } elseif (str_ends_with($uri,'/status')) {
+            $body['properties']['status'] = str_contains($uri,'/plans/')
+                ? ['type'=>'boolean'] : ['type'=>'string','enum'=>['authorized','paused','canceled','finished']];
+            $body['required'] = ['status'];
+        } elseif (str_ends_with($uri,'/notify')) {
+            $body['properties']['medium'] = ['type'=>'string','enum'=>['email']];
+            $body['required'] = array_keys($body['properties']);
+            $operation['description'] = 'Ante DELIVERY_UNCERTAIN, conciliar sent, uncertain y pending antes de reintentar.';
+        }
+        unset($body);
     }
     if ($area === 'categories' && $verb === 'post') {
         $operation['requestBody']['content']['application/json']['example'] = ['name'=>'Repuestos de mostrador'];

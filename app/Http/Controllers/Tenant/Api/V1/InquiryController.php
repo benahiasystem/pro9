@@ -34,11 +34,22 @@ final class InquiryController extends Endpoint
         return $this->page($request,$query,$fields,['date_start'=>'required|date','date_end'=>'required|date']);
     }
 
+    public function paymentMethods(Request $request): array
+    {
+        [$methods, $columns] = DirectoryController::source('catalogs/payment-method-types', $request);
+        return [
+            'payment_method_type'=>$methods->orderBy('id')->get($columns),
+            'payment_destinations'=>$this->destinations($request)['data'],
+        ];
+    }
+
     public function destinations(Request $request): array
     {
-        $this->input($request,[]);
+        $this->input($request, []);
+        [$accounts] = DirectoryController::source('bank-accounts', $request);
+        $allowed = $accounts->where('status', 1)->pluck('id');
         $destinations = $this->getPaymentDestinations()->filter(fn ($row) =>
-            !isset($row['establishment_id']) || $row['establishment_id'] == $request->user()->establishment_id
+            $row['id'] === 'cash' || $allowed->containsStrict($row['id'])
         );
         return ['success'=>true,'data'=>$destinations->values()];
     }

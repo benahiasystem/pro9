@@ -440,8 +440,12 @@ class MobileController extends Controller
                 'item_code' => $row->item_code,
                 'barcode' => $row->barcode,
                 'currency_type_symbol' => $row->currency_type->symbol,
-                'sale_unit_price' => number_format( $row->sale_unit_price, 2),
-                'purchase_unit_price' => $row->purchase_unit_price,
+                'sale_unit_price' => $request->is('api/v1/items','api/v1/items/*')
+                    ? Decimal::represent(Decimal::readRequired($row, 'sale_unit_price'))
+                    : number_format( $row->sale_unit_price, 2),
+                'purchase_unit_price' => $request->is('api/v1/items','api/v1/items/*')
+                    ? Decimal::represent(Decimal::readRequired($row, 'purchase_unit_price'))
+                    : $row->purchase_unit_price,
                 'unit_type_id' => $row->unit_type_id,
                 'sale_affectation_igv_type_id' => $row->sale_affectation_igv_type_id,
                 'purchase_affectation_igv_type_id' => $row->purchase_affectation_igv_type_id,
@@ -717,8 +721,12 @@ class MobileController extends Controller
                 'internal_id' => $row->internal_id,
                 'item_code' => $row->item_code,
                 'currency_type_symbol' => $row->currency_type->symbol,
-                'sale_unit_price' => number_format( $row->sale_unit_price, 2),
-                'purchase_unit_price' => $row->purchase_unit_price,
+                'sale_unit_price' => $request->is('api/v1/items','api/v1/items/*')
+                    ? Decimal::represent(Decimal::readRequired($row, 'sale_unit_price'))
+                    : number_format( $row->sale_unit_price, 2),
+                'purchase_unit_price' => $request->is('api/v1/items','api/v1/items/*')
+                    ? Decimal::represent(Decimal::readRequired($row, 'purchase_unit_price'))
+                    : $row->purchase_unit_price,
                 'unit_type_id' => $row->unit_type_id,
                 'sale_affectation_igv_type_id' => $row->sale_affectation_igv_type_id,
                 'purchase_affectation_igv_type_id' => $row->purchase_affectation_igv_type_id,

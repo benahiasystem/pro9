@@ -147,6 +147,11 @@ final class DirectoryController extends Endpoint
         $branch = $request->user()->establishment_id;
         abort_unless($branch, 403);
         $warehouses = $db->table('warehouses')->select('id')->where('establishment_id', $branch);
+        if ($table === 'payment_method_types') {
+            [$accounts] = self::source('bank-accounts', $request);
+            $allowed = $accounts->where('status',1)->select('id');
+            $query->where(fn ($q)=>$q->whereNull('bank_account_id')->orWhereIn('bank_account_id',$allowed));
+        }
         switch ($mode) {
             case 'active':
             case 'is_active':

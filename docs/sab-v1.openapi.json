@@ -76,7 +76,7 @@
                 "tags": [
                     "payment-methods"
                 ],
-                "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\MobileController@getPaymentmethod",
+                "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\V1\\InquiryController@paymentMethods",
                 "x-sab-access": [
                     "tenant.access:finance.cash"
                 ],
@@ -122,15 +122,88 @@
                 "tags": [
                     "items"
                 ],
-                "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\SellnowController@items",
+                "x-sab-controller": "App\\Http\\Controllers\\Tenant\\Api\\V1\\DirectoryController@index",
                 "x-sab-access": [
                     "tenant.access:items.items"
                 ],
                 "x-sab-scope": "items:read",
-                "parameters": [],
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 30
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "Operación procesada por SAB"
+                        "description": "Operación procesada por SAB",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "success",
+                                        "data",
+                                        "pagination"
+                                    ],
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "description": "Columna pública del recurso en la sucursal"
+                                                    },
+                                                    "internal_id": {
+                                                        "description": "Columna pública del recurso en la sucursal"
+                                                    },
+                                                    "description": {
+                                                        "description": "Columna pública del recurso en la sucursal"
+                                                    },
+                                                    "unit_type_id": {
+                                                        "description": "Columna pública del recurso en la sucursal"
+                                                    },
+                                                    "currency_type_id": {
+                                                        "description": "Columna pública del recurso en la sucursal"
+                                                    },
+                                                    "sale_unit_price": {
+                                                        "description": "Columna pública del recurso en la sucursal"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "pagination": {
+                                            "type": "object",
+                                            "properties": {
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "next_cursor": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "description": "UNAUTHENTICATED"
@@ -160,7 +233,14 @@
                         "description": "PAYLOAD_TOO_LARGE"
                     }
                 },
-                "description": "Se aplican los permisos y validadores vigentes del módulo SAB."
+                "x-sab-columns": [
+                    "id",
+                    "internal_id",
+                    "description",
+                    "unit_type_id",
+                    "currency_type_id",
+                    "sale_unit_price"
+                ]
             },
             "post": {
                 "operationId": "post_v1_items",
@@ -2890,7 +2970,157 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "description",
+                                    "currency_type_id",
+                                    "payment_method_type_id",
+                                    "quantity_period",
+                                    "items",
+                                    "total"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "type": "string"
+                                    },
+                                    "currency_type_id": {
+                                        "type": "string"
+                                    },
+                                    "payment_method_type_id": {
+                                        "type": "string"
+                                    },
+                                    "periods": {
+                                        "type": "string"
+                                    },
+                                    "quantity_period": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 120
+                                    },
+                                    "unlimited": {
+                                        "type": "boolean"
+                                    },
+                                    "trial_days": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 365
+                                    },
+                                    "exchange_rate_sale": {
+                                        "type": "string"
+                                    },
+                                    "items": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 100,
+                                        "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "item_id",
+                                                "quantity",
+                                                "unit_value",
+                                                "unit_price",
+                                                "price_type_id",
+                                                "affectation_igv_type_id",
+                                                "total"
+                                            ],
+                                            "properties": {
+                                                "item_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "quantity": {
+                                                    "type": "string"
+                                                },
+                                                "unit_value": {
+                                                    "type": "string"
+                                                },
+                                                "affectation_igv_type_id": {
+                                                    "type": "string"
+                                                },
+                                                "total_base_igv": {
+                                                    "type": "string"
+                                                },
+                                                "percentage_igv": {
+                                                    "type": "string"
+                                                },
+                                                "total_igv": {
+                                                    "type": "string"
+                                                },
+                                                "total_taxes": {
+                                                    "type": "string"
+                                                },
+                                                "price_type_id": {
+                                                    "type": "string"
+                                                },
+                                                "unit_price": {
+                                                    "type": "string"
+                                                },
+                                                "total_value": {
+                                                    "type": "string"
+                                                },
+                                                "total_charge": {
+                                                    "type": "string"
+                                                },
+                                                "total_discount": {
+                                                    "type": "string"
+                                                },
+                                                "total": {
+                                                    "type": "string"
+                                                },
+                                                "additional_information": {
+                                                    "type": "string"
+                                                },
+                                                "warehouse_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "nullable": true
+                                                },
+                                                "apply_in_period": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "total": {
+                                        "type": "string"
+                                    },
+                                    "total_value": {
+                                        "type": "string"
+                                    },
+                                    "total_taxed": {
+                                        "type": "string"
+                                    },
+                                    "total_exonerated": {
+                                        "type": "string"
+                                    },
+                                    "total_unaffected": {
+                                        "type": "string"
+                                    },
+                                    "total_taxes": {
+                                        "type": "string"
+                                    },
+                                    "total_igv": {
+                                        "type": "string"
+                                    },
+                                    "total_discount": {
+                                        "type": "string"
+                                    },
+                                    "total_charge": {
+                                        "type": "string"
+                                    },
+                                    "total_prepayment": {
+                                        "type": "string"
+                                    },
+                                    "total_free": {
+                                        "type": "string"
+                                    }
+                                }
                             }
                         }
                     }
@@ -3092,7 +3322,32 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "suscription_plan_id",
+                                    "start_date",
+                                    "parent_customer_id"
+                                ],
+                                "properties": {
+                                    "suscription_plan_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "start_date": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "parent_customer_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "customer_id": {
+                                        "type": "integer",
+                                        "nullable": true,
+                                        "minimum": 1
+                                    }
+                                }
                             }
                         }
                     }
@@ -16755,7 +17010,157 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "description",
+                                    "currency_type_id",
+                                    "payment_method_type_id",
+                                    "quantity_period",
+                                    "items",
+                                    "total"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "type": "string"
+                                    },
+                                    "currency_type_id": {
+                                        "type": "string"
+                                    },
+                                    "payment_method_type_id": {
+                                        "type": "string"
+                                    },
+                                    "periods": {
+                                        "type": "string"
+                                    },
+                                    "quantity_period": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 120
+                                    },
+                                    "unlimited": {
+                                        "type": "boolean"
+                                    },
+                                    "trial_days": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 365
+                                    },
+                                    "exchange_rate_sale": {
+                                        "type": "string"
+                                    },
+                                    "items": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 100,
+                                        "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "item_id",
+                                                "quantity",
+                                                "unit_value",
+                                                "unit_price",
+                                                "price_type_id",
+                                                "affectation_igv_type_id",
+                                                "total"
+                                            ],
+                                            "properties": {
+                                                "item_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "quantity": {
+                                                    "type": "string"
+                                                },
+                                                "unit_value": {
+                                                    "type": "string"
+                                                },
+                                                "affectation_igv_type_id": {
+                                                    "type": "string"
+                                                },
+                                                "total_base_igv": {
+                                                    "type": "string"
+                                                },
+                                                "percentage_igv": {
+                                                    "type": "string"
+                                                },
+                                                "total_igv": {
+                                                    "type": "string"
+                                                },
+                                                "total_taxes": {
+                                                    "type": "string"
+                                                },
+                                                "price_type_id": {
+                                                    "type": "string"
+                                                },
+                                                "unit_price": {
+                                                    "type": "string"
+                                                },
+                                                "total_value": {
+                                                    "type": "string"
+                                                },
+                                                "total_charge": {
+                                                    "type": "string"
+                                                },
+                                                "total_discount": {
+                                                    "type": "string"
+                                                },
+                                                "total": {
+                                                    "type": "string"
+                                                },
+                                                "additional_information": {
+                                                    "type": "string"
+                                                },
+                                                "warehouse_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "nullable": true
+                                                },
+                                                "apply_in_period": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "total": {
+                                        "type": "string"
+                                    },
+                                    "total_value": {
+                                        "type": "string"
+                                    },
+                                    "total_taxed": {
+                                        "type": "string"
+                                    },
+                                    "total_exonerated": {
+                                        "type": "string"
+                                    },
+                                    "total_unaffected": {
+                                        "type": "string"
+                                    },
+                                    "total_taxes": {
+                                        "type": "string"
+                                    },
+                                    "total_igv": {
+                                        "type": "string"
+                                    },
+                                    "total_discount": {
+                                        "type": "string"
+                                    },
+                                    "total_charge": {
+                                        "type": "string"
+                                    },
+                                    "total_prepayment": {
+                                        "type": "string"
+                                    },
+                                    "total_free": {
+                                        "type": "string"
+                                    }
+                                }
                             }
                         }
                     }
@@ -17073,7 +17478,32 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "suscription_plan_id",
+                                    "start_date",
+                                    "parent_customer_id"
+                                ],
+                                "properties": {
+                                    "suscription_plan_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "start_date": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "parent_customer_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "customer_id": {
+                                        "type": "integer",
+                                        "nullable": true,
+                                        "minimum": 1
+                                    }
+                                }
                             }
                         }
                     }
@@ -17204,7 +17634,32 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "suscription_plan_id",
+                                    "start_date",
+                                    "parent_customer_id"
+                                ],
+                                "properties": {
+                                    "suscription_plan_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "start_date": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "parent_customer_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "customer_id": {
+                                        "type": "integer",
+                                        "nullable": true,
+                                        "minimum": 1
+                                    }
+                                }
                             }
                         }
                     }
@@ -17401,7 +17856,32 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "suscription_plan_id",
+                                    "start_date",
+                                    "parent_customer_id"
+                                ],
+                                "properties": {
+                                    "suscription_plan_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "start_date": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "parent_customer_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "customer_id": {
+                                        "type": "integer",
+                                        "nullable": true,
+                                        "minimum": 1
+                                    }
+                                }
                             }
                         }
                     }
@@ -21975,7 +22455,15 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "properties": {
+                                    "status": {
+                                        "type": "boolean"
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
                             }
                         }
                     }
@@ -22051,7 +22539,21 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "properties": {
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "authorized",
+                                            "paused",
+                                            "canceled",
+                                            "finished"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
                             }
                         }
                     }
@@ -22127,7 +22629,21 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "properties": {
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "authorized",
+                                            "paused",
+                                            "canceled",
+                                            "finished"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
                             }
                         }
                     }
@@ -22545,11 +23061,23 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "properties": {
+                                    "medium": {
+                                        "type": "string",
+                                        "enum": [
+                                            "email"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "medium"
+                                ]
                             }
                         }
                     }
-                }
+                },
+                "description": "Ante DELIVERY_UNCERTAIN, conciliar sent, uncertain y pending antes de reintentar."
             }
         },
         "/v1/subscriptions/orders/{id}/notify": {
@@ -22621,11 +23149,23 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object"
+                                "type": "object",
+                                "properties": {
+                                    "medium": {
+                                        "type": "string",
+                                        "enum": [
+                                            "email"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "medium"
+                                ]
                             }
                         }
                     }
-                }
+                },
+                "description": "Ante DELIVERY_UNCERTAIN, conciliar sent, uncertain y pending antes de reintentar."
             }
         },
         "/v1/catalogs/payment-destinations": {
