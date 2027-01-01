@@ -987,6 +987,23 @@ class SellnowSalePersistenceTest extends TestCase
             self::assertEquals($cash->id,$confirmed['data']['cash_id']);
             self::assertEquals($note['cash_id'],$confirmed['data']['original_cash_id']);
             self::assertSame('confirmed',$confirmed['data']['effects']['pdf']['status'],json_encode($confirmed['data']['effects']));
+            $noteId = $confirmed['data']['result']['data']['id'];
+            $receipts = $this->db->table('sale_note_payments')->where('sale_note_id',$noteId);
+            $receipt = (array)$receipts->first();
+            self::assertNotEmpty($receipt);
+            $postings = $this->db->table('global_payments')->count();
+            $this->db->table('integration_keys')->where('token_hash',hash('sha256',$integrationToken))
+                ->update(['revoked_at'=>null,'scopes'=>'["sale-notes:write"]']);
+            foreach ([[], [$receipt]] as $payments) {
+                $key = $uuid();
+                $body = array_replace($note['payload'], ['payments'=>$payments]);
+                foreach (range(1,2) as $attempt) {
+                    [$status,,$raw] = $call('PUT','/api/v1/sale-notes/'.$noteId,$body,$integrationToken,false,false,null,$key);
+                    self::assertSame(409,$status,substr($raw,0,250));
+                }
+            }
+            self::assertSame($receipt,(array)$receipts->first());
+            self::assertSame($postings,$this->db->table('global_payments')->count());
             $otherToken=bin2hex(random_bytes(30));
             $otherId=$this->db->table('users')->insertGetId(['name'=>'Other HTTP seller','email'=>'other-http@example.test','password'=>'not-a-login-hash','type'=>'seller','establishment_id'=>$this->input['establishment_id'],'api_token'=>$otherToken,'email_verified_at'=>date('Y-m-d H:i:s')]);
             $otherCash=Cash::create(['user_id'=>$otherId,'state'=>true,'date_opening'=>$today,'time_opening'=>'12:00:00','beginning_balance'=>'0']);
@@ -1107,6 +1124,37 @@ class SellnowSalePersistenceTest extends TestCase
             self::assertSame(200,$status);
             [$status]=$call('GET','/api/sellnow/offline-context');
             self::assertSame(403,$status);
+            $scenario = json_decode(file_get_contents($private),true,512,JSON_THROW_ON_ERROR);
+            $scenario['invoice_test'] = true;
+            file_put_contents($private,json_encode($scenario, JSON_THROW_ON_ERROR));
+            $this->db->table('integration_keys')->where('token_hash',hash('sha256',$integrationToken))
+                ->update(['revoked_at'=>null,'scopes'=>'["documents:write"]']);
+            $invoice = $envelope['payload'];
+            $invoice['serie_documento'] = '';
+            unset($invoice['source_module']);
+            foreach ($invoice['pagos'] as &$row) $row['operation_key'] = (string)Str::uuid();
+            unset($row);
+            $invoice['fecha_de_emision'] = $invoice['fecha_de_vencimiento'] = date('Y-m-d');
+            $catalogEdit = $invoice;
+            $catalogEdit['items'][0]['actualizar_descripcion'] = true;
+            [$status] = $call('POST','/api/v1/documents',$catalogEdit,$integrationToken,false,false,null,$uuid());
+            self::assertSame(403,$status);
+            $invalid = $invoice;
+            unset($invalid['items'][0]['descripcion']);
+            [$status,$validation] = $call('POST','/api/v1/documents',$invalid,$integrationToken,false,false,null,$uuid());
+            self::assertSame(422,$status);
+            self::assertArrayHasKey('items.0.descripcion',$validation['errors']);
+            $stockBefore = $this->snapshot();
+            $headersKey = $uuid();
+            [$status,,$raw] = $call('POST','/api/v1/documents',array_replace($invoice,['serie_documento'=>'OTRA']),$integrationToken,false,false,null,$uuid());
+            self::assertSame(422,$status,substr($raw,0,300));
+            [$status,$data,$raw] = $call('POST','/api/v1/documents',$invoice,$integrationToken,false,false,null,$headersKey);
+            self::assertSame(200,$status,substr($raw,0,420));
+            [$status,$replay] = $call('POST','/api/v1/documents',$invoice,$integrationToken,false,false,null,$headersKey);
+            self::assertSame(200,$status);
+            self::assertSame($data,$replay);
+            self::assertSame($stockBefore['documents']+1,$this->snapshot()['documents']);
+            self::assertSame($stockBefore['payments']+1,$this->snapshot()['payments']);
         } finally {
             proc_terminate($server);proc_close($server);
             (new \Illuminate\Filesystem\Filesystem())->deleteDirectory($temp);
@@ -1158,6 +1206,44 @@ class SellnowSalePersistenceTest extends TestCase
         self::assertSame('11',$this->db->table('expenses')->where('id',$id)->value('state_type_id'));
         [$status] = $send('PUT','expenses/'.$id,$entry);
         self::assertSame(409,$status);
+    }
+
+    private function exerciseOrderAndPurchase($keys, callable $send): void
+    {
+        $draft = array_intersect_key($this->input,array_flip([
+            'customer_id','currency_type_id','exchange_rate_sale','items','total_taxed','total_igv',
+            'total_taxes','total_value','total','time_of_issue','date_of_issue',
+        ]));
+        $draft['date_of_issue'] = date('Y-m-d');
+        $draft['items'][0]['item'] = (array)$draft['items'][0]['item'];
+        $keys->update(['scopes'=>'["order-notes:write","purchases:write"]']);
+        $advance = ['payment_method_type_id'=>'01','date_of_payment'=>date('Y-m-d'),
+            'payment'=>'1','original_amount'=>'1','currency_type_id'=>'VES','payment_destination_id'=>'cash'];
+        $order = $draft + ['prefix'=>'PED','prepayments'=>[$advance]];
+        $before = $this->db->table('order_notes')->count();
+        $excess = $order;
+        $excess['prepayments'][0]['payment'] = $excess['prepayments'][0]['original_amount'] = '233';
+        [$status,,$raw] = $send('POST','order-notes',$excess);
+        self::assertSame(422,$status,substr($raw,0,400));
+        self::assertSame($before,$this->db->table('order_notes')->count());
+        [$status,$saved,$raw] = $send('POST','order-notes',$order);
+        self::assertSame(200,$status,substr($raw,0,400));
+        $id = $saved['data']['id'];
+        $orders = $this->db->table('order_notes')->where('id',$id);
+        $paid = $orders->value('prepayments');
+        self::assertCount(1,json_decode($paid,true,512,JSON_THROW_ON_ERROR));
+        [$status] = $send('PUT','order-notes/'.$id,array_replace($order,['prepayments'=>[]]));
+        self::assertSame(422,$status);
+        [$status] = $send('PUT','order-notes/'.$id,$draft+['previous_prepayment_count'=>0,'additional_prepayments'=>[$advance]]);
+        self::assertSame(409,$status);
+        self::assertSame($paid,$orders->value('prepayments'));
+
+        unset($draft['customer_id'], $draft['items'][0]['item']['item_warehouse_prices']);
+        $purchase = $draft + ['supplier_id'=>$this->db->table('persons')->where('type','suppliers')->value('id'),
+            'series'=>'CP01','number'=>901,'document_type_id'=>'01','payment_condition_id'=>'02'];
+        [$status,$saved,$raw] = $send('POST','purchases',$purchase);
+        self::assertSame(200,$status,substr($raw,0,400));
+        self::assertTrue($this->db->table('purchases')->where(['id'=>$saved['data']['id'],'number'=>901])->exists());
     }
 
     private function exerciseSubscriptionApi($actor, callable $send): void
@@ -1263,6 +1349,33 @@ class SellnowSalePersistenceTest extends TestCase
         self::assertArrayNotHasKey('bank_account_id',$methods['payment_method_type'][0]);
         self::assertNotContains('Z9',array_column($methods['payment_method_type'],'id'));
         self::assertContains('Z8',array_column($methods['payment_method_type'],'id'));
+        $this->grantIntegrationAccess($actor,'preventa',['order-note']);
+        $keys->update(['scopes'=>'["order-notes:write"]']);
+        $advance = ['date_of_payment'=>date('Y-m-d'),'payment_method_type_id'=>'Z9','payment'=>'1','original_amount'=>'1'];
+        $order = ['date_of_issue'=>date('Y-m-d'),'currency_type_id'=>'VES','items'=>[['item_id'=>$item]]];
+        [$status,,$raw] = $send('POST','order-notes',$order+['prepayments'=>[$advance]]);
+        self::assertSame(422,$status,substr($raw,0,250));
+        [$status] = $send('POST','order-notes',$order+['additional_prepayments'=>[]]);
+        self::assertSame(422,$status);
+        $this->grantIntegrationAccess($actor,'purchases',['purchases_list']);
+        $this->exerciseOrderAndPurchase($keys,$send);
+        $this->grantIntegrationAccess($actor,'documents',['sale_notes']);
+        $keys->update(['scopes'=>json_encode(['purchases:write','sale-notes:write','inventory:write','reports:write'])]);
+        $draft = ['currency_type_id'=>'VES','date_of_issue'=>date('Y-m-d'),'items'=>[['item_id'=>$item]]];
+        $before = $this->snapshot();
+        foreach (['purchases','sale-notes'] as $target) {
+            [$status,,$raw] = $send('POST',$target,$draft+['payments'=>[['payment_method_type_id'=>'Z9']]]);
+            self::assertSame(422,$status,substr($raw,0,280));
+        }
+        foreach (['','135'] as $price) {
+            $purchase = $draft;
+            $purchase['items'][0] += ['update_purchase_price'=>true,
+                'item'=>['item_warehouse_prices'=>[['id'=>1,'warehouse_id'=>$foreign,'price'=>$price]]]];
+            [$status,,$raw] = $send('POST','purchases',$purchase);
+            self::assertSame(422,$status,substr($raw,0,300));
+        }
+        self::assertSame($before,$this->snapshot());
+        $keys->update(['scopes'=>json_encode(['items:read','items:write','price-labels:write','reports:write','download-tray:read'])]);
         $methodsTable->whereIn('id',['Z8','Z9'])->delete();
         $product = $this->db->table('items')->where('id',$item);
         $before = (array)$product->first();
@@ -1275,6 +1388,29 @@ class SellnowSalePersistenceTest extends TestCase
         [$status,,$raw] = $send('PUT','items/'.$item,array_replace($edit,['description'=>'Otra sede']));
         self::assertSame(404,$status,substr($raw,0,300));
         $locations->update(['warehouse_id'=>$original]);
+        $this->grantIntegrationAccess($actor,'inventory',['inventory_transfers']);
+        $movement = ['warehouse_id'=>$original,'warehouse_destination_id'=>$foreign,'description'=>'Validación de traslado',
+            'items'=>[['item_id'=>$item,'quantity'=>'0.000000000001']]];
+        $keys->update(['scopes'=>'["inventory:write"]']);
+        [$status,,$raw] = $send('POST','inventory/transfers',$movement);
+        self::assertSame(403,$status,substr($raw,0,320));
+        $keys->update(['scopes'=>json_encode(['inventory:write','warehouse-'.$foreign.':write'])]);
+        $this->db->table('item_warehouse')->insert(['item_id'=>$item,'warehouse_id'=>$foreign,'stock'=>'0']);
+        $this->db->table('series')->insert(['establishment_id'=>$other,'document_type_id'=>'U4','number'=>'TU01']);
+        $stock = $this->db->table('item_warehouse')->where('item_id',$item);
+        $previousStock = $stock->where('warehouse_id',$original)->value('stock');
+        [$status,$transfer,$raw] = $send('POST','inventory/transfers',$movement);
+        self::assertSame(200,$status,substr($raw,0,350));
+        $destinationStock = $this->db->table('item_warehouse')->where(['item_id'=>$item,'warehouse_id'=>$foreign]);
+        self::assertSame('0.000000000001',$destinationStock->value('stock'));
+        $reverse = 'inventory/transfers/'.$transfer['data']['id'].'/reverse';
+        [$status,,$raw] = $send('POST',$reverse,['reason'=>'Conciliación de las dos sedes']);
+        self::assertSame(200,$status,substr($raw,0,350));
+        self::assertSame($previousStock,$stock->value('stock'));
+        self::assertSame('0.000000000000',$destinationStock->value('stock'));
+        [$status] = $send('POST',$reverse,['reason'=>'Segunda compensación indebida']);
+        self::assertSame(409,$status);
+        $keys->update(['scopes'=>json_encode(['items:read','items:write','price-labels:write','reports:write','download-tray:read'])]);
         [$status] = $send('PUT','items/'.$item,array_replace($edit,['stock_min'=>'incorrecto']));
         self::assertSame(422,$status);
         [$status,$record,$raw] = $send('PUT','items/'.$item,$edit);
@@ -1291,6 +1427,9 @@ class SellnowSalePersistenceTest extends TestCase
         self::assertSame(409,$status,substr($raw,0,300));
         self::assertTrue($labels->where('id',1)->exists());
 
+        [$status] = $send('POST','reports/general-items/export',['date_start'=>date('Y-m-d'),'date_end'=>date('Y-m-d')]);
+        self::assertSame(403,$status);
+        $this->grantIntegrationAccess($actor,'documents',['list_document']);
         [$status,,$raw] = $send('POST','reports/general-items/export',['date_start'=>'2026-01-01','date_end'=>'2026-02-15']);
         self::assertSame(422,$status,substr($raw,0,300));
         $dates = ['date_start'=>date('Y-m-d'),'date_end'=>date('Y-m-d')];
@@ -1322,7 +1461,9 @@ class SellnowSalePersistenceTest extends TestCase
 
     private function exerciseBatchReplay(callable $call, array $note, int $cash): void
     {
-        $stock = $this->db->table('item_warehouse')->where('item_id',$this->input['items'][0]['item_id']);
+        $origin = $this->db->table('warehouses')->where('establishment_id',$this->input['establishment_id'])->value('id');
+        $locations = $this->db->table('item_warehouse')->where('item_id',$this->input['items'][0]['item_id']);
+        $stock = (clone $locations)->where('warehouse_id',$origin);
         // The snapshot is authoritative in SAB. Keep its exact fraction and the SQL projection aligned.
         $stock->update([
             'stock'=>'300',
@@ -1368,6 +1509,7 @@ class SellnowSalePersistenceTest extends TestCase
         self::assertSame($initial['payments']+100,$committed['payments']);
         self::assertSame($initial['links']+100,$committed['links']);
         self::assertSame($initial['stock']-200,$committed['stock']);
+        self::assertSame('0.000000000000',$locations->where('warehouse_id','<>',$origin)->value('stock'));
         $collected = $this->db->table('sale_note_payments')->sum('payment');
         self::assertTrue(\App\Support\Exact\Decimal::of($collected)->minus($amount)->isEqualTo('23200'));
         fwrite(STDERR,sprintf("Sync 100 ventas, cinco lotes dobles y conciliación en %.1f s\n",(hrtime(true)-$start)/1e9));
@@ -1378,6 +1520,6 @@ class SellnowSalePersistenceTest extends TestCase
         return ['documents'=>$this->db->table('documents')->count(),'notes'=>$this->db->table('sale_notes')->count(),
             'payments'=>$this->db->table('document_payments')->count()+$this->db->table('sale_note_payments')->count(),
             'links'=>$this->db->table('cash_documents')->count(),
-            'stock'=>(float)$this->db->table('item_warehouse')->where('item_id',$this->input['items'][0]['item_id'])->value('stock')];
+            'stock'=>(float)$this->db->table('item_warehouse')->where('item_id',$this->input['items'][0]['item_id'])->sum('stock')];
     }
 }

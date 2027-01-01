@@ -7,8 +7,10 @@ use App\Services\Integration\ReportSource;
 use Illuminate\Support\Facades\Route;
 
 foreach (ReportSource::REPORTS as $report=>$permission) {
+    $access = ['tenant.access:reports', 'tenant.access:'.$permission];
+    if ($report === 'general-items') $access[] = 'tenant.access:documents.list_document';
     $route = Route::post('reports/'.$report.'/export', [ReportQueueController::class, 'create'])
-        ->middleware(['tenant.access:reports','tenant.access:'.$permission,TenantMutation::class]);
+        ->middleware([...$access, TenantMutation::class]);
     $route->setAction($route->getAction() + ['report'=>$report]);
 }
 Route::prefix('download-tray')->middleware('tenant.access:reports')->group(function () {

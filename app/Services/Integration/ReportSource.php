@@ -11,12 +11,12 @@ final class ReportSource
 {
     // Export projections intentionally omit serialized people, payloads and private links.
     public const REPORTS = [
-        'documents'=>'documents',
+        'documents'=>'documents.list_document',
         'sale-notes'=>'documents.sale_notes',
         'purchases'=>'purchases.purchases_list',
         'general-items'=>'items.items',
-        'sales-consolidated'=>'documents',
-        'massive-documents'=>'documents',
+        'sales-consolidated'=>'documents.list_document',
+        'massive-documents'=>'documents.list_document',
         'kardex'=>'inventory.inventory_report_kardex',
         'inventory'=>'inventory',
         'finance-movements'=>'finance.finances_movements',
@@ -28,6 +28,7 @@ final class ReportSource
         if (!isset(self::REPORTS[$report]) || !$user->modules()->where('value','reports')->exists()) {
             return false;
         }
+        if ($report === 'general-items' && !self::allowed($user,'documents')) return false;
         [$module,$level] = array_pad(explode('.',self::REPORTS[$report],2),2,null);
         $id = $user->modules()->where('value',$module)->value('modules.id');
         return $id && (!$level || $user->levels()->where('module_id',$id)->where('value',$level)->exists());

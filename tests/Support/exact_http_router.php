@@ -79,6 +79,7 @@ $app->afterBootstrapping(\Illuminate\Foundation\Bootstrap\LoadConfiguration::cla
     ]);
     if (($fixture['integration_test'] ?? false) && getenv('SAB_POSTGRES_TESTS') === '1') {
         $app['config']->set(['integration.enabled'=>true, 'integration.user_tokens'=>true, 'integration.subscriptions'=>true,
+            'integration.fiscal'=>($fixture['invoice_test'] ?? false) === true,
             'integration.exports'=>true, 'queue.default'=>'database', 'queue.connections.database.connection'=>'system',
              'filesystems.disks.local.root'=>$fixture['storage'].'/private']);
     }

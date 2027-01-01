@@ -320,7 +320,8 @@
             "App\\Http\\Middleware\\TenantIntegration",
             "throttle:60,1",
             "tenant.access:reports",
-            "tenant.access:items.items"
+            "tenant.access:items.items",
+            "tenant.access:documents.list_document"
         ],
         "parameters": [],
         "constraints": []
@@ -5203,7 +5204,7 @@
             "App\\Http\\Middleware\\TenantIntegration",
             "throttle:60,1",
             "tenant.access:reports",
-            "tenant.access:documents",
+            "tenant.access:documents.list_document",
             "App\\Http\\Middleware\\TenantMutation"
         ],
         "parameters": [],
@@ -5264,6 +5265,7 @@
             "throttle:60,1",
             "tenant.access:reports",
             "tenant.access:items.items",
+            "tenant.access:documents.list_document",
             "App\\Http\\Middleware\\TenantMutation"
         ],
         "parameters": [],
@@ -5283,7 +5285,7 @@
             "App\\Http\\Middleware\\TenantIntegration",
             "throttle:60,1",
             "tenant.access:reports",
-            "tenant.access:documents",
+            "tenant.access:documents.list_document",
             "App\\Http\\Middleware\\TenantMutation"
         ],
         "parameters": [],
@@ -5303,7 +5305,7 @@
             "App\\Http\\Middleware\\TenantIntegration",
             "throttle:60,1",
             "tenant.access:reports",
-            "tenant.access:documents",
+            "tenant.access:documents.list_document",
             "App\\Http\\Middleware\\TenantMutation"
         ],
         "parameters": [],

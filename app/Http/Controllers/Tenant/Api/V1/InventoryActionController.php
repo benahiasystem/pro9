@@ -66,7 +66,7 @@ final class InventoryActionController extends Endpoint
             $result = $this->post($request, [
                 'warehouse_id'=>$record->warehouse_destination_id,'warehouse_destination_id'=>$record->warehouse_id,
                 'description'=>'Reversión '.$record->id.' - '.$data['reason'],'items'=>$items,
-            ]);
+            ],true);
             $history->insert([
                 'original_id'=>$id,'compensation_id'=>$result['data']['id'],'actor_id'=>$request->user()->id,
                 'created_at'=>now(),'reason'=>$data['reason'],
@@ -75,16 +75,26 @@ final class InventoryActionController extends Endpoint
         });
     }
 
-    private function post(Request $request, array $data): array
+    private function post(Request $request, array $data, bool $reverse = false): array
     {
         $branch = $request->user()->establishment_id;
-        return DB::connection('tenant')->transaction(function () use ($data,$branch) {
+        return DB::connection('tenant')->transaction(function () use ($data,$branch,$request,$reverse) {
             $origin = (int)$data['warehouse_id'];
             $destination = (int)$data['warehouse_destination_id'];
-            $warehouses = Warehouse::where('establishment_id',$branch)->whereIn('id',[$origin,$destination])
-                ->orderBy('id')->lockForUpdate()->get();
-            abort_unless($warehouses->count() === 2,403);
-            $series = app(SeriesResolver::class)->applyContext(Series::where('establishment_id',$branch)
+            $warehouses = Warehouse::whereIn('id',[$origin,$destination])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $home = $reverse ? $destination : $origin;
+            $peer = $reverse ? $origin : $destination;
+            abort_unless($warehouses->count() === 2 && (int)$warehouses[$home]->establishment_id === (int)$branch,403);
+            if ((int)$warehouses[$peer]->establishment_id !== (int)$branch) {
+                $scopes = $request->attributes->get('integration.scopes') ?? [];
+                abort_unless(in_array('warehouse-'.$peer.':write',$scopes,true),403);
+            }
+            // The compensating entry uses the series of the warehouse returning the goods.
+            $resolver = app(SeriesResolver::class);
+            abort_if($reverse && (int)$warehouses[$origin]->establishment_id !== (int)$branch && $resolver->activeGroupId(),
+                409, 'El grupo de series del equipo no corresponde a la sede que devuelve la mercancía.');
+            $series = $resolver->applyContext(Series::where('establishment_id',$warehouses[$origin]->establishment_id)
                 ->where('document_type_id','U4'))->firstOrFail();
             $transfer = InventoryTransfer::create([
                 'description'=>$data['description'],'warehouse_id'=>$origin,'warehouse_destination_id'=>$destination,

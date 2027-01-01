@@ -160,6 +160,66 @@ foreach ($router->getRoutes() as $route) {
         }
         unset($body);
     }
+    if ($area === 'order-notes' && in_array($verb,['post','put'],true) && !str_ends_with($uri,'/void')) {
+        $editing = $verb === 'put';
+        $field = $editing ? 'additional_prepayments' : 'prepayments';
+        $operation['description'] = $editing
+            ? 'Conserva los anticipos anteriores. Indique previous_prepayment_count si hay anticipos registrados o nuevos. Una versión obsoleta produce 409.'
+            : 'Los anticipos se aplican por el medio autorizado de la sucursal hasta el total del pedido.';
+        $properties = [
+            'date_of_issue'=>['type'=>'string','format'=>'date'],
+            'customer_id'=>['type'=>'integer','minimum'=>1],
+            'currency_type_id'=>['type'=>'string','enum'=>['VES','USD']],
+            'exchange_rate_sale'=>['type'=>'string'],
+            'items'=>['type'=>'array','minItems'=>1,'maxItems'=>500,'items'=>['type'=>'object']],
+            $field=>['type'=>'array','maxItems'=>100,'items'=>['type'=>'object',
+                'required'=>['date_of_payment','payment_method_type_id','original_amount','payment'],
+                'properties'=>[
+                    'date_of_payment'=>['type'=>'string','format'=>'date'],
+                    'payment_method_type_id'=>['type'=>'string'],
+                    'original_amount'=>['type'=>'string'],'payment'=>['type'=>'string'],
+                ],
+            ]],
+        ];
+        if ($editing) $properties['previous_prepayment_count'] = ['type'=>'integer','minimum'=>0];
+        $operation['requestBody']['content']['application/json']['schema'] = [
+            'type'=>'object','properties'=>$properties,'required'=>['date_of_issue','customer_id','currency_type_id','exchange_rate_sale','items'],
+        ];
+    }
+    if ($route->getAction('operation') === 'new-document') {
+        $operation['description'] = 'Factura nativa SAB. Requiere habilitación fiscal. SAB asigna el vendedor y el correlativo. Enviar la serie autorizada de la sucursal, incluso cuando sea vacía.';
+        $schema = ['type'=>'object', 'required'=>[...array_keys(\App\Services\Sellnow\ApiSaleCreation::INVOICE_RULES),'items']];
+        foreach ($schema['required'] as $name) {
+            $schema['properties'][$name] = match ($name) {
+                'serie_documento'=>['type'=>'string','nullable'=>true],
+                'numero_documento'=>['type'=>'string','enum'=>['#']],
+                'codigo_tipo_documento'=>['type'=>'string','enum'=>['01']],
+                'codigo_tipo_moneda'=>['type'=>'string','enum'=>['VES','USD']],
+                'fecha_de_emision','fecha_de_vencimiento'=>['type'=>'string','format'=>'date'],
+                'datos_del_cliente_o_receptor','totales'=>['type'=>'object'],
+                'items'=>['type'=>'array','minItems'=>1,'maxItems'=>500,'items'=>[
+                    'type'=>'object','required'=>['descripcion','unidad_de_medida'],
+                    'properties'=>[
+                        'descripcion'=>['type'=>'string'],'unidad_de_medida'=>['type'=>'string'],
+                        'actualizar_descripcion'=>['type'=>'boolean','default'=>false,'description'=>'Requiere items:write y permiso de productos.'],
+                    ],
+                ]],
+                default=>['type'=>'string'],
+            };
+        }
+        $schema['properties']['pagos'] = ['type'=>'array','maxItems'=>100,'items'=>[
+            'type'=>'object','required'=>['codigo_metodo_pago','codigo_destino_pago','monto'],
+            'properties'=>[
+                'codigo_metodo_pago'=>['type'=>'string','minLength'=>2,'maxLength'=>2],
+                'codigo_destino_pago'=>['type'=>'string','nullable'=>true,'description'=>'cash o identificador de cuenta activa en la sucursal.'],
+                'monto'=>['type'=>'string','example'=>'232.00'],
+            ],
+        ]];
+        $operation['requestBody']['content']['application/json']['schema'] = $schema;
+    }
+    if ($route->getAction('operation') === 'transfer') {
+        $operation['description'] = 'El traslado a otra sede y su reversión requieren también warehouse-{id}:write para el almacén de esa sede.';
+    }
     if ($area === 'categories' && $verb === 'post') {
         $operation['requestBody']['content']['application/json']['example'] = ['name'=>'Repuestos de mostrador'];
     }

@@ -518,7 +518,7 @@
             $data = $this->mergeArray($request);
             /* @todo Deberia pasarse a facturalo para tenerlo como standar */
             $drafts = [];
-            if (\App\Http\Middleware\SabPwaWeb::requested($request)) {
+            if (\App\Http\Middleware\SabPwaWeb::requested($request) || $request->attributes->get('sab.integration_order')) {
                 $drafts = $data['prepayments'];
                 $data['prepayments'] = [];
             }
@@ -797,6 +797,9 @@
         {
             $order = $this->order_note->refresh();
             $paid = Decimal::sum(array_map(fn ($row) => Decimal::readRequired((array)$row, 'payment'), $existing));
+            if ($paid->isGreaterThan(Decimal::read($order, 'total'))) {
+                Classification::error('total', 'El importe del pedido es inferior a los anticipos registrados.');
+            }
             foreach ($new as $row) {
                 $receipt = ReceiptAmounts::forMethod($row['payment_method_type_id'], $order->currency_type_id, $order->exchange_rate_sale, $row);
                 $method = $receipt['payment_method_snapshot'];
@@ -956,7 +959,7 @@
 
                 // ######## INICIO GUARDADO DE ANTICIPOS AL EDITAR ########
                 $newPrepayments = $request->input('additional_prepayments', []);
-                if ($newPrepayments) {
+                if ($newPrepayments || ($existingPrepayments && $request->attributes->get('sab.integration_order'))) {
                     $this->appendPrepayments($existingPrepayments, $newPrepayments);
                 }
                 // ######## FIN GUARDADO DE ANTICIPOS AL EDITAR ########

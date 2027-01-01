@@ -24,8 +24,9 @@ $openDrawer->setAction($openDrawer->getAction() + ['resource'=>'cash-drawers']);
 Route::get('cash/{cash}/preview', 'Tenant\Api\CashController@previewClose')->whereNumber('cash')
     ->middleware(['tenant.access:finance.cash', IntegrationOperation::class]);
 foreach (['documents'=>'documents.list_document','items'=>'items.items','quotations'=>'preventa.quotations'] as $report=>$permission) {
-    Route::get('reports/'.$report,[InquiryController::class,'report'])
-        ->middleware(['tenant.access:reports','tenant.access:'.$permission]);
+    $access = ['tenant.access:reports', 'tenant.access:'.$permission];
+    if ($report === 'items') $access[] = 'tenant.access:documents.list_document';
+    Route::get('reports/'.$report,[InquiryController::class,'report'])->middleware($access);
 }
 foreach (['cash-reports/catalog','cash-reports/daily','cash-reports/{type}/{cash}'] as $uri) {
     Route::get($uri,[InquiryController::class,'cash'])->whereNumber('cash')->middleware('tenant.access:finance.cash');
