@@ -3,6 +3,7 @@
     <el-dialog
         :title="titleDialog"
         :visible="showDialog"
+        :close-on-click-modal="false"
         width="720px"
         top="6vh"
         @close="close"

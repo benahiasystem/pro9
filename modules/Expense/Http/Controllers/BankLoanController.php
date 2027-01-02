@@ -243,6 +243,9 @@
                     }
                     $this->createGlobalPayment($record_payment, $row);
                 }
+                // The edit form sends the complete installment schedule. Replace
+                // its rows atomically so saving a loan does not duplicate fees.
+                $doc->fee()->delete();
                 foreach($data['fee'] as $row){
                     $row['data'] = $row['date'] ?? $doc->date_of_issue;
                     $row['currency_type_id'] = $row['currency_type_id'] ?? $doc->currency_type_id;

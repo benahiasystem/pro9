@@ -2682,6 +2682,7 @@ var app_cart = new Vue({
                 discount_campaigns: this.appliedCampaigns,
                 delivery: {
                     mode: this.isPickupMode ? 'pickup' : 'delivery',
+                    pickup_branch_id: this.isPickupMode ? (this.selectedPickupBranch?.id || null) : null,
                     zone_id: this.isPickupMode ? null : (this.deliveryZone?.id || null),
                     department: this.selectedDepartment || null,
                     province: this.selectedProvince || null,
@@ -2710,6 +2711,7 @@ var app_cart = new Vue({
                 discount_coupon_code: this.appliedCoupon?.code || null,
                 discount_coupon_id: this.appliedCoupon?.id || null,
                 delivery: {mode:this.isPickupMode ? 'pickup' : 'delivery',
+                    pickup_branch_id:this.isPickupMode ? (this.selectedPickupBranch?.id || null) : null,
                     zone_id:this.isPickupMode ? null : (this.deliveryZone?.id || null),
                     department:this.selectedDepartment || null,province:this.selectedProvince || null,
                     district:this.selectedDistrict || null},
@@ -2720,11 +2722,38 @@ var app_cart = new Vue({
                 if (!response.data?.success) throw new Error(response.data?.message || 'No se pudo calcular el pedido.');
                 this.checkoutPreview = response.data;
                 this.checkoutPreviewState = 'ready';
+                if (this.appliedCoupon && response.data.coupon) {
+                    const nextDiscount = response.data.discount;
+                    const nextFraction = response.data.calculation_snapshot?.values?.discount ?? nextDiscount;
+                    const discountChanged = exactAmount(this.appliedCoupon.discount_fraction ?? this.appliedCoupon.discount ?? '0')
+                        .compare(nextFraction) !== 0;
+                    const shippingChanged = !!this.appliedCoupon.free_shipping !== !!response.data.coupon.free_shipping;
+                    if (discountChanged || shippingChanged) {
+                        this.appliedCoupon = {
+                            ...this.appliedCoupon,
+                            id: response.data.coupon.id,
+                            code: response.data.coupon.code,
+                            discount: nextDiscount,
+                            discount_fraction: nextFraction,
+                            free_shipping: !!response.data.coupon.free_shipping,
+                        };
+                        this.calculateSummary(false);
+                    }
+                }
             } catch (error) {
                 if (sequence !== this.checkoutPreviewSequence) return;
                 this.checkoutPreview = null;
                 this.checkoutPreviewState = 'error';
                 this.checkoutPreviewError = error.response?.data?.message || error.message || 'No se pudo calcular el pedido.';
+                // A coupon may stop matching after the shopper changes the cart.
+                // Do not keep showing or transmitting its previously calculated discount.
+                if (this.appliedCoupon && error.response?.status === 422
+                    && Object.prototype.hasOwnProperty.call(error.response?.data?.errors || {}, 'coupon')) {
+                    this.appliedCoupon = null;
+                    this.couponSuccessMessage = null;
+                    this.couponMessage = this.checkoutPreviewError;
+                    this.calculateSummary();
+                }
             }
         },
         checkoutPreviewItem(id) {
@@ -4989,8 +5018,8 @@ var app_cart = new Vue({
             this.payment_cash.amount = '0.00'
             location.reload()
         },
-        calculateSummary() {
-            this.scheduleCheckoutPreview();
+        calculateSummary(schedulePreview = true) {
+            if (schedulePreview) this.scheduleCheckoutPreview();
             if (this.isQuotationCheckout && this.showCartPrices === false) return;
             // ########## INICIO CAMBIO AFECTACIÓN IVA
             const amounts = cartSummaryAmounts(this.records, {exchangeRate: this.exchange_rate_sale,
@@ -5323,10 +5352,21 @@ var app_cart = new Vue({
                 }
             } catch (err) {
                 if (requestId !== this.couponRequestId) return;
+                if (this.couponField.trim().toUpperCase() !== code ||
+                    JSON.stringify(this.records.map(item => ({id:item.id,cantidad:item.cantidad}))) !== cart) {
+                    this.couponMessage = 'El carrito cambió. Aplica el cupón nuevamente.';
+                    return;
+                }
                 if (err.response && err.response.data && err.response.data.message) {
                     this.couponMessage = err.response.data.message;
                 } else {
                     this.couponMessage = 'No fue posible validar el cupón.';
+                }
+                if (this.appliedCoupon && err.response?.status === 422
+                    && Object.prototype.hasOwnProperty.call(err.response?.data?.errors || {}, 'coupon')) {
+                    this.appliedCoupon = null;
+                    this.couponSuccessMessage = null;
+                    this.calculateSummary();
                 }
             } finally {
                 if (requestId === this.couponRequestId) this.couponLoading = false;

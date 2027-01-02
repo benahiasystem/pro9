@@ -188,6 +188,7 @@ class Facturalo
                 $inputs = \App\Services\Fiscal\InvoiceSourcePrices::resolveOrder($inputs, $sourceNotes);
                 \App\Services\Payments\QuotationReceiptsRequired::assertPresent($inputs['quotation_id'] ?? null, $inputs['payments'] ?? []);
                 \App\Services\Payments\SaleNoteReceiptsRequired::assertPresent($sourceNotes, $inputs['payments'] ?? []);
+                \App\Services\Payments\TechnicalServiceReceiptsRequired::assertPresent($inputs['technical_service_id'] ?? null, $inputs['payments'] ?? []);
                 // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
                 $inputs=\App\Services\Fiscal\OrderInvoiceInventory::prepare($inputs,false,null,count($sourceNotes)===1 ? (int)$sourceNotes[0] : null);
                 $inputs=\App\Services\Fiscal\DeliveryOrderInvoiceInventory::prepare($inputs);
@@ -1026,6 +1027,7 @@ class Facturalo
         $transport_mode_type = 0;
         $driver = 0;
         $license_plate = 0;
+        $reference_height = 0;
 
         if($format == 'ticket_58')
         {
@@ -1039,6 +1041,33 @@ class Facturalo
         }
 
         if($document->observations) $observations = 30;
+        // Las referencias se imprimen después de las observaciones en el ticket.
+        // Deben formar parte de la altura calculada para que no queden solas en
+        // una segunda página cuando el cuerpo ya ocupa casi todo el comprobante.
+        if ($document->reference_document) $reference_height += 24;
+        if ($document->reference_sale_note_id && $document->sale_note) $reference_height += 24;
+        if ($document->reference_order_form_id && $document->order_form) $reference_height += 24;
+        elseif ($document->order_form_external) $reference_height += 24;
+        $characters_per_line = $format === 'ticket_58' ? 16 : 25;
+        $variable_text_height = 0;
+        $variable_texts = [
+            optional($document->customer)->name,
+            optional($document->customer)->address,
+            $document->transfer_reason_label,
+            $document->origin_address_label,
+            $document->delivery_address_label,
+            optional($document->transport_mode_type)->description,
+            $document->observations,
+            data_get($document->driver, 'name'),
+            data_get($document->driver, 'number'),
+        ];
+        foreach ($variable_texts as $text) {
+            $text = trim(preg_replace('/\\s+/', ' ', strip_tags((string) $text)));
+            if ($text !== '') {
+                $wrapped_lines = max(1, (int) ceil(mb_strlen($text) / $characters_per_line));
+                $variable_text_height += max(0, $wrapped_lines - 1) * 4;
+            }
+        }
         if($document->transfer_reason_type) $transfer_reason_type = 6;
         if($document->transport_mode_type) $transport_mode_type = 6;
         if($document->license_plate) $license_plate = 5;
@@ -1049,7 +1078,7 @@ class Facturalo
             if($document->driver->license)  $driver += 5;
         }
 
-        $append_height += $base_height + $observations + $data_affected_document + $transfer_reason_type + $transport_mode_type + $driver
+        $append_height += $base_height + $observations + $data_affected_document + $reference_height + $variable_text_height + $transfer_reason_type + $transport_mode_type + $driver
                             + $license_plate;
 
     }

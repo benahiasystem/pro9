@@ -38,7 +38,7 @@
                                     </td> -->
                                     <td class="text-right">{{ row.payment }} aplicado <small v-if="row.currency_type_id" class="d-block">{{ row.original_amount }} {{ row.currency_type_id }} recibido · tasa {{ row.exchange_rate }}</small></td>
                                     <td class="series-table-actions text-right">
-                                        <button class="btn waves-effect waves-light btn-xs btn-danger"
+                                        <button v-if="!document.is_converted" class="btn waves-effect waves-light btn-xs btn-danger"
                                                 type="button"
                                                 @click.prevent="clickDelete(row.id)">Eliminar
                                         </button>
@@ -158,16 +158,29 @@
                             </tr>
                             <tr>
                                 <td class="text-right"
-                                    colspan="5">PENDIENTE DE PAGO
+                                    colspan="5">{{ document.is_converted ? 'PENDIENTE EN EL COMPROBANTE' : 'PENDIENTE DE PAGO' }}
                                 </td>
-                                <td class="text-right">{{ document.total_difference }}</td>
+                                <td class="text-right">{{ document.is_converted ? 'Consulte el saldo del comprobante relacionado' : document.total_difference }}</td>
                                 <td></td>
                             </tr>
                             </tfoot>
                         </table>
                     </div>
                 </div>
-                <div v-if="showAddButton && (document.total_difference > 0)"
+                <div v-if="document.reconciliation" class="col-md-12">
+                    <p>Factura {{ document.reconciliation.invoice }} · Saldo pendiente
+                        {{ document.currency_type_id }} {{ document.reconciliation.balance }}</p>
+                    <p>Recibos del servicio aplicados a la factura: {{ document.reconciliation.applied }} ·
+                        Sin aplicar: {{ document.reconciliation.unapplied }}</p>
+                    <el-button v-if="document.reconciliation.applicable !== '0'" type="primary"
+                               :loading="reconciling" @click="reconcileReceipts">
+                        Aplicar {{ document.currency_type_id }} {{ document.reconciliation.applicable }} de recibos anteriores
+                    </el-button>
+                    <p v-else-if="document.reconciliation.unapplied !== '0'" class="text-warning">
+                        Importe sin aplicar. Revise el excedente antes de gestionar una devolución.
+                    </p>
+                </div>
+                <div v-if="!document.is_converted && showAddButton && (document.total_difference > 0)"
                      class="col-md-12 text-center pt-2">
                     <el-button icon="el-icon-plus"
                                type="primary"
@@ -200,6 +213,7 @@ export default {
             headers: headers_token,
             index_file: null,
             fileList: [],
+            reconciling: false,
             showAddButton: true,
             document: {}
         }
@@ -244,6 +258,29 @@ export default {
             this.records = [];
             this.fileList = [];
             this.showAddButton = true;
+        },
+        async reconcileReceipts() {
+            if (this.reconciling) return
+            const { invoice, applicable, unapplied } = this.document.reconciliation
+            const amount = this.document.currency_type_id + ' ' + applicable
+            this.reconciling = true
+            try {
+                await this.$confirm(
+                    `De los ${unapplied} pendientes de aplicar se asignarán ${amount} a la factura ${invoice}. El excedente quedará identificado en el servicio. Esta acción no registra otro ingreso en caja.`,
+                    'Conciliar recibos del servicio', { confirmButtonText: 'Aplicar recibos', cancelButtonText: 'Cancelar' }
+                )
+                const {data} = await this.$http.post(`/${this.resource}/reconcile/${this.recordId}`, {amount: applicable})
+                this.$message.success(data.message)
+                this.$eventHub.$emit('reloadData')
+            } catch (error) {
+                if (error !== 'cancel' && error !== 'close') {
+                    const response = error.response?.data || {}
+                    this.$message.error(Object.values(response.errors || {}).flat()[0] || response.message || 'Revise el saldo antes de reintentar.')
+                }
+            } finally {
+                this.reconciling = false
+                await this.getData()
+            }
         },
         async getData() {
             this.initForm();

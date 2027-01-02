@@ -6,7 +6,7 @@
 
                 <template v-if="isEnabledAdvancedRecordsSearch">
 
-                    <div class="col-md-6">
+                    <div class="col-md-6" v-if="showWarehouseFilter">
                         <label class="control-label">Almacén</label>
                         <el-select v-model="form.warehouse_id"
                                     @change="changeWarehouseAdvancedSearch">
@@ -15,7 +15,7 @@
                         </el-select>
                     </div>
 
-                    <div class="col-md-6" v-if="load_warehouses">
+                    <div :class="showWarehouseFilter ? 'col-md-6' : 'col-md-12'" v-if="load_warehouses">
                         <advanced-items-search
                             @eventSetItemId="setItemId"
                             :warehouse-id="form.warehouse_id"
@@ -25,7 +25,7 @@
                     </div>
                 </template>
                 <template v-else>
-                    <div class="col-md-6 form-modern">
+                    <div class="col-md-6 form-modern" v-if="showWarehouseFilter">
                         <label class="control-label">Almacén</label>
                         <el-select v-model="form.warehouse_id"
                                    @change="changeWarehouse">
@@ -33,7 +33,7 @@
                                        :label="option.name"></el-option>
                         </el-select>
                     </div>
-                    <div class="col-md-6 form-modern">
+                    <div :class="showWarehouseFilter ? 'col-md-6 form-modern' : 'col-md-12 form-modern'">
                         <label class="control-label">Producto</label>
                         <el-select
                             v-model="form.item_id"
@@ -129,6 +129,10 @@ export default {
     components: {AdvancedItemsSearch},
     props: {
         resource: String,
+        showWarehouseFilter: {
+            type: Boolean,
+            default: true,
+        },
     },
     data() {
         return {

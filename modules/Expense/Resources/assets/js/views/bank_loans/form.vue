@@ -92,10 +92,9 @@
                                  class="form-group">
                                 <label class="control-label">
                                     Número
-                                    <span v-if="form.bank_loan_type_id != 4"
-                                          class="text-danger">*</span>
+                                    <span class="text-danger">*</span>
                                 </label>
-                                <el-input v-model="form.number">
+                                <el-input v-model="form.number" type="number">
                                 </el-input>
 
                                 <small v-if="errors.number"
@@ -285,24 +284,22 @@
                         </div>
                         <div class="col-md-6" v-else >&nbsp;</div>
                         -->
-                        <div class="col-md-6">&nbsp;</div>
-
-                        <div class="col-md-6 table-responsive">
+                        <div class="col-md-12 table-responsive bank-loan-fees-wrap">
                             <table v-if="form.fee.length>0"
-                                   class="text-start table"
+                                   class="text-start table bank-loan-fees-table"
                                    width="100%">
                                 <thead>
                                 <tr>
                                     <th class="text-start"
-                                        style="width: 15px">#
+                                        style="width: 8%">#
                                     </th>
                                     <th class="text-start"
-                                        style="width: 100px">Fecha
+                                        style="width: 42%">Fecha
                                     </th>
                                     <th class="text-start"
-                                        style="width: 100px">Monto
+                                        style="width: 38%">Monto
                                     </th>
-                                    <th style="width: 30px">
+                                    <th style="width: 12%">
                                     </th>
                                 </tr>
                                 </thead>
@@ -312,13 +309,15 @@
                                     <td>{{ index + 1 }}</td>
                                     <td>
                                         <el-date-picker v-model="row.date"
+                                                        style="width: 100%"
                                                         :clearable="false"
                                                         format="dd/MM/yyyy"
                                                         type="date"
                                                         value-format="yyyy-MM-dd"></el-date-picker>
                                     </td>
                                     <td>
-                                        <el-input v-model="row.amount"></el-input>
+                                        <el-input v-model="row.amount"
+                                                  style="width: 100%"></el-input>
                                     </td>
                                     <td class="text-center">
                                         <button v-if="index > 0"
@@ -330,7 +329,7 @@
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td colspan="5">
+                                    <td colspan="4">
                                         <label class="control-label">
                                             <a class=""
                                                href="#"
@@ -356,11 +355,11 @@
                 </div>
                 <div class="form-actions d-flex justify-content-between mt-4">
                     <el-button class="second-buton btn btn-default second-buton-default" @click.prevent="close()">Cancelar</el-button>
-                    <el-button v-if="form.items.length > 0 && !id"
+                    <el-button v-if="form.items.length > 0"
                                :loading="loading_submit"
                                class="btn btn-primary btn-submit-default"
                                native-type="submit"
-                               type="primary">{{ (id) ? 'Actualizar' : 'Generar' }}
+                               type="primary">{{ id ? 'Actualizar' : 'Generar' }}
                     </el-button>
                 </div>
             </form>
@@ -681,10 +680,8 @@ export default {
                 return this.$message.error('El destino del pago es requerido');
             }
 
-            if (this.form.bank_loan_type_id != 4) {
-                if (!this.form.number) {
-                    return this.$message.error('El número es obligatorio')
-                }
+            if (this.form.number === null || this.form.number === '') {
+                return this.$message.error('El número es obligatorio')
             }
 
             this.loading_submit = true
@@ -777,5 +774,39 @@ export default {
     }
 }
 </script>
+
+<style scoped>
+.bank-loan-fees-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.bank-loan-fees-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.bank-loan-fees-table th:nth-child(2),
+.bank-loan-fees-table td:nth-child(2) {
+    min-width: 0;
+}
+
+.bank-loan-fees-table th:nth-child(3),
+.bank-loan-fees-table td:nth-child(3) {
+    min-width: 0;
+}
+
+.bank-loan-fees-table .el-date-editor.el-input {
+    box-sizing: border-box;
+    width: 100% !important;
+    min-width: 0;
+}
+
+.bank-loan-fees-table .el-input__inner {
+    box-sizing: border-box;
+    width: 100%;
+}
+</style>
 
 <!-- ######## FIN MIGRACIÓN MONEDA VENEZUELA ######## -->

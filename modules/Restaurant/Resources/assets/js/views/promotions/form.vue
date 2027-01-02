@@ -152,7 +152,7 @@ export default {
         })
         .catch(error => {
           if (error.response.status === 422) {
-            this.errors = error.response.data;
+            this.errors = error.response.data.errors || error.response.data;
           } else {
             console.log(error);
             this.$message.error(error.response.data.message)

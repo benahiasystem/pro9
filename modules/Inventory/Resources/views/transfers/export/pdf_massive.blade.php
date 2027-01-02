@@ -105,7 +105,7 @@
                 @foreach ($data['items'] as $item)
                     <tr>
                         <td class="celda text-center">{{$loop->index}}</td>
-                        <td class="celda text-left">{{$item['internal_id']}}</td>
+                        <td class="celda text-left" style="word-break: break-all; overflow-wrap: anywhere;">{{$item['internal_id']}}</td>
                         <td class="celda text-left">{{$item['description']}}</td>
                         <td class="celda text-center">{{$item['origin']}}</td>
                         <td class="celda text-center">{{$item['destination']}}</td>

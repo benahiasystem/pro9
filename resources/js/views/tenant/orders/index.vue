@@ -800,6 +800,12 @@ export default {
                 this.order_id = record.id;
                 this.saveUpdateStatus();
             } else if (selectedStatus && selectedStatus.action_discount_stock) {
+                // La nota/factura ya descontó inventario desde su propio kardex.
+                // No solicitar una segunda salida manual para el mismo pedido.
+                if (record.has_sale_note || record.sale_note_id || record.document_external_id) {
+                    this.saveUpdateStatus();
+                    return;
+                }
                 // Si la orden ya tiene el flag de stock descontado, no continuar
                 if (record.stock_discounted) {
                     this.$message.success('El stock ya fue descontado para esta orden');
@@ -904,6 +910,16 @@ export default {
                     field: this.statusField
                 })
                 .then(response => {
+                    if (response.data.type === 'error') {
+                        this.$message.error(response.data.message || 'No se pudo descontar el inventario');
+                        this.$eventHub.$emit('reloadData');
+                        return;
+                    }
+                    if (response.data.type === 'warning') {
+                        this.$message.warning(response.data.message || 'No se pudo confirmar la reversión del inventario');
+                        this.$eventHub.$emit('reloadData');
+                        return;
+                    }
                     this.$message.success(response.data.message);
                     this.$eventHub.$emit('reloadData');
                     this.close();

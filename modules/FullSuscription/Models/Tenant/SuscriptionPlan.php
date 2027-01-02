@@ -426,7 +426,9 @@
                 'currency' => $currencyType,
                 'periods' => $this->cat_period->period,
                 'unlimited' => (bool)$this->unlimited,
-                'subscribers' => count(UserRelSuscriptionPlan::where('suscription_plan_id', $this->id)->get()),
+                'subscribers' => UserRelSuscriptionPlan::where('suscription_plan_id', $this->id)
+                    ->whereNotNull('subscription_status')
+                    ->count(),
                 'url_client' => route('tenant.suscription.plans.client', ['plan_id' => $this->id])
             ];
             $data['hasSuscription'] = (bool)count(UserRelSuscriptionPlan::where('suscription_plan_id', $this->id)->get()) > 0;

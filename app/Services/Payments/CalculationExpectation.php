@@ -57,7 +57,8 @@ final class CalculationExpectation
         })->all();
         $balance = $invoice ? $owner->exactBalance(true) : \App\Support\Exact\SaleNoteBalance::values($owner,true)['total_difference'];
         $fees = $owner->fee()->orderBy('id')->get()->map(fn ($row)=>['date'=>\Carbon\Carbon::parse($row->date)->format('Y-m-d'),
-            'payment_method_type_id'=>(string)$row->payment_method_type_id, 'amount'=>D::represent(D::readRequired($row,'amount'),2,true)])->all();
+            'payment_method_type_id'=>$row->payment_method_type_id === null ? null : (string)$row->payment_method_type_id,
+            'amount'=>D::represent(D::readRequired($row,'amount'),2,true)])->all();
         $company=\App\Models\Tenant\Company::query()->lockForUpdate()->firstOrFail();
         return ['version'=>1, 'revision'=>$inputs['expected_calculation']['revision'] ?? '', 'currency_type_id'=>$owner->currency_type_id,
             'igtf_enabled'=>(bool)$company->igtf_enabled,'igtf_rate'=>$company->igtf_rate,

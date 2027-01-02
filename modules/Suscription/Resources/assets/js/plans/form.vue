@@ -272,8 +272,9 @@
 
         <tenant-quotations-item-form
             :configuration="config"
-            :currency-type-id-active="config.currency_type_id"
+            :currency-type-id-active="fakeForm.currency_type_id || config.currency_type_id"
             :exchange-rate-sale="exchange_rate"
+            :percentage-igv="percentage_igv"
             :recordItem="recordItem"
             :showDialog.sync="showDialogAddItem"
             :typeUser="config.typeUser"
@@ -401,7 +402,9 @@ export default {
             }
             this.titleDialog = (this.form_data.id) ? 'Editar Plan' : 'Nuevo Plan'
             if (this.form_data.items === undefined) this.form_data.items = [];
-            if (this.fakeForm.currency_type_id === undefined) this.fakeForm.currency_type_id = this.config.currency_type_id;
+            if (this.form_data.currency_type_id === undefined || this.form_data.currency_type_id === null) {
+                this.form_data.currency_type_id = this.config.currency_type_id
+            }
             this.fakeForm = this.form_data
 
             this.changeCurrencyType()
@@ -410,6 +413,10 @@ export default {
         },
         create() {
             this.initForm()
+            if (this.config && this.config.establishment_id) {
+                this.getPercentageIgvWithParams(this.config.establishment_id, new Date().toISOString().slice(0, 10))
+                    .catch(error => console.error(error))
+            }
             if (this.form_data.id) {
                 this.$http
                     .post(`/suscription/${this.resource}/record`, {
@@ -423,7 +430,6 @@ export default {
                         // this.filterDistricts()
                     })
             }
-            this.getPercentageIgv();
         },
 
         submit() {
@@ -457,29 +463,13 @@ export default {
             this.searchServiceNumberByType()
         },
         addRow(row) {
-            //row no tiene totales
-            let quantity = row.quantity
-            row.percentage_igv = this.percentage_igv
-            row.total = _.round(row.unit_price * quantity, 2)
-            row.total_without_rounding = row.unit_price * quantity
-            row.total_base_igv = _.round(row.total / ( 1 + this.percentage_igv ),2)
-            row.total_base_igv_without_rounding = row.total / ( 1 + this.percentage_igv )
-            row.total_igv = _.round(row.total - row.total_base_igv,2)
-            row.total_igv_without_rounding = row.total - row.total_base_igv
-            row.total_taxes = row.total_igv
-            row.total_taxes_without_rounding = row.total_igv_without_rounding
-            row.total_value = row.total_base_igv
-            row.total_value = _.round(row.total_base_igv, 2)
-            row.total_value_without_rounding = row.total_base_igv
-            row.unit_value = row.total_base_igv / quantity
-
-            /* Extraido de resources/js/views/tenant/quotations/form.vue */
+            const item = JSON.parse(JSON.stringify(row))
             if (this.recordItem) {
-                this.fakeForm.items[this.recordItem.indexi] = row
+                this.fakeForm.items[this.recordItem.indexi] = item
                 this.recordItem = null
 
             } else {
-                this.fakeForm.items.push(JSON.parse(JSON.stringify(row)));
+                this.fakeForm.items.push(item);
             }
             this.$store.commit('setFormData', this.fakeForm)
 

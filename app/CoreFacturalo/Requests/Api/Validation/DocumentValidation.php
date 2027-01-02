@@ -10,7 +10,7 @@ use App\Services\SalesCustomerIdentityPolicy;
 
 class DocumentValidation
 {
-    public static function validation($inputs) {
+    public static function validation($inputs, bool $preserveValidatedEstablishment = false) {
         // ######## INICIO MONEDA DEL MEDIO DE COBRO ########
         $currency = $inputs['currency_type_id'] ?? null;
         if (!in_array($currency, ['VES','USD'], true)
@@ -32,7 +32,7 @@ class DocumentValidation
 
         // Tienda / invitado: auth() puede ser null (pago ecommerce sin sesión admin).
         $authUser = auth()->user();
-        if ($authUser && ! empty($authUser->establishment_id)) {
+        if (!$preserveValidatedEstablishment && $authUser && ! empty($authUser->establishment_id)) {
             $inputs['establishment_id'] = $authUser->establishment_id;
         } elseif (empty($inputs['establishment_id'])) {
             $inputs['establishment_id'] = optional(

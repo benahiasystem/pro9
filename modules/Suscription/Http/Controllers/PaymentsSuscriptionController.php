@@ -29,12 +29,19 @@
         public function Record(Request $request)
         {
 
-            return new UserRelSuscriptionPlansResource(UserRelSuscriptionPlan::findOrFail($request->person));
+            return new UserRelSuscriptionPlansResource(
+                UserRelSuscriptionPlan::query()
+                    ->whereNull('subscription_status')
+                    ->findOrFail($request->person)
+            );
         }
 
         public function Records(Request $request)
         {
-            $records = UserRelSuscriptionPlan::query();
+            // The school module shares the legacy pivot table with recurring
+            // service subscriptions. Service rows always have a status; school
+            // enrollments leave it null. Keep each module's UI on its own rows.
+            $records = UserRelSuscriptionPlan::query()->whereNull('subscription_status');
             $request->validate([
                 'column' => 'nullable|string|in:cat_period_id,name,description',
                 'value' => 'nullable|string|max:255',
@@ -86,7 +93,9 @@
         public function destroy($id)
         {
 
-            $record = UserRelSuscriptionPlan::findOrFail($id);
+            $record = UserRelSuscriptionPlan::query()
+                ->whereNull('subscription_status')
+                ->findOrFail($id);
             $record->delete();
 
             return [
@@ -166,10 +175,28 @@
                 return DB::connection('tenant')->transaction(function () use ($request, $noteController) {
                     try {
                         $id = $request->input('id');
-                        $plan = $id ? UserRelSuscriptionPlan::query()->lockForUpdate()->findOrFail($id) : new UserRelSuscriptionPlan();
+                        $plan = $id
+                            ? UserRelSuscriptionPlan::query()
+                                ->whereNull('subscription_status')
+                                ->lockForUpdate()
+                                ->findOrFail($id)
+                            : new UserRelSuscriptionPlan();
                         $hasNotes = $plan->exists && (trim((string) $plan->sale_notes) !== ''
                             || \App\Models\Tenant\SaleNote::where('user_rel_suscription_plan_id', $plan->id)->exists());
                         $plan->fill($request->except(['id', 'sale_notes']));
+                        if (!$plan->exists) {
+                            $suscriptionPlan = SuscriptionPlan::with('items')->find($request->input('suscription_plan_id'));
+                            if ($suscriptionPlan && $suscriptionPlan->items->isEmpty()) {
+                                foreach ([
+                                    'total_charge', 'total_discount', 'total_exportation', 'total_free',
+                                    'total_taxed', 'total_unaffected', 'total_exonerated', 'total_igv',
+                                    'total_igv_free', 'total_base_other_taxes', 'total_other_taxes',
+                                    'total_taxes', 'total_value', 'total',
+                                ] as $totalField) {
+                                    $plan->{$totalField} = 0;
+                                }
+                            }
+                        }
                         $plan->push();
                         $plan->refresh();
                         $salesNotes = $hasNotes ? null : UserRelSuscriptionPlan::setSaleNote($plan, $noteController);

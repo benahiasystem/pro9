@@ -38,7 +38,7 @@
                     v-model="form.output_date"
                     type="date"
                     placeholder="Seleccione una fecha"
-                    value-format="dd-MM-yyyy"
+                    value-format="yyyy-MM-dd"
                     format="dd-MM-yyyy"
                     readonly
                 ></el-date-picker>
@@ -133,7 +133,9 @@ export default {
       }
     },
     updateDuration() {
-      const newDate = moment().add(this.form.duration, "days")
+      const inputDate = String(this.room.rent.input_date || '').slice(0, 10)
+      const startDate = moment(inputDate, 'YYYY-MM-DD', true)
+      const newDate = (startDate.isValid() ? startDate : moment()).add(this.form.duration, "days")
       this.form.output_date = newDate.format("YYYY-MM-DD")
 
       this.getItem()

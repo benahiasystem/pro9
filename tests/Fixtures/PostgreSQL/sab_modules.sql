@@ -23,7 +23,7 @@ insert into order_note_items(order_note_id,item_id,item,quantity,unit_value,affe
 select 1,item_id,item,quantity,unit_value,affectation_igv_type_id,total_base_igv,percentage_igv,total_igv,total_taxes,price_type_id,unit_price,total_value,total,calculation_snapshot from quotation_items;
 insert into purchase_items(purchase_id,item_id,item,quantity,unit_value,affectation_igv_type_id,total_base_igv,percentage_igv,total_igv,total_taxes,price_type_id,unit_price,total_value,total,calculation_snapshot)
 select 1,item_id,item,quantity,unit_value,affectation_igv_type_id,total_base_igv,percentage_igv,total_igv,total_taxes,price_type_id,unit_price,total_value,total,calculation_snapshot from quotation_items;
-insert into user_rel_suscription_plans(id,user_id,customer_id,suscription_plan_id,total,currency_type_id,start_date,items,customer,parent_customer) select 1,1,2,1,1,'VES',current_date,'[]',customer,customer from quotations;
+insert into user_rel_suscription_plans(user_id,customer_id,suscription_plan_id,total,currency_type_id,start_date,items,customer,parent_customer) select 1,2,1,1,'VES',current_date,'[]',customer,customer from quotations;
 insert into suscription_orders(external_id,suscription_id,amount,date_of_issue,date_of_due) values ('QA0001',1,1,current_date,current_date);
 create table payment_orders(id bigserial primary key,client_id bigint,created_by text,order_state_id int,uuid uuid,deleted_at timestamp);
 insert into payment_orders(client_id,created_by,order_state_id,uuid) values(1,'Autoregistro',1,gen_random_uuid());

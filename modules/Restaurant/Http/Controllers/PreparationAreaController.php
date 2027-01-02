@@ -5,6 +5,7 @@ namespace Modules\Restaurant\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Exception;
 use Illuminate\Http\Request;
+use Modules\Restaurant\Models\RestaurantConfiguration;
 use Modules\Restaurant\Models\RestaurantPreparationArea;
 
 class PreparationAreaController extends Controller
@@ -26,15 +27,28 @@ class PreparationAreaController extends Controller
         }
     }
 
-    public function store(Request $request)
+    private function areaData(Request $request): array
     {
-        $request->validate([
+        $config = RestaurantConfiguration::firstOrFail();
+        $screenOnly = $config->enabled_send_command && !$config->enabled_printsend_command
+            && !$config->printer_enabled && !$config->enabled_server_print;
+        $data = $request->validate([
             'name' => 'required|string|max:255',
-            'printer' => 'required|string|max:255',
+            'printer' => [$screenOnly ? 'nullable' : 'required', 'string', 'max:255'],
         ]);
 
+        // La columna es NOT NULL. Una cadena vacía indica enrutamiento por pantalla.
+        $data['printer'] = $data['printer'] ?? '';
+
+        return $data;
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->areaData($request);
+
         try {
-            $preparationArea = RestaurantPreparationArea::create($request->all());
+            $preparationArea = RestaurantPreparationArea::create($data);
 
             return response()->json([
                 'success' => true,
@@ -51,14 +65,11 @@ class PreparationAreaController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'printer' => 'required|string|max:255',
-        ]);
+        $data = $this->areaData($request);
 
         try {
             $preparationArea = RestaurantPreparationArea::findOrFail($id);
-            $preparationArea->update($request->all());
+            $preparationArea->update($data);
 
             return response()->json([
                 'success' => true,

@@ -583,6 +583,92 @@ class SellnowSalePersistenceTest extends TestCase
         self::assertSame($business,$this->snapshot());
     }
 
+    public function test_pos_pdf_opt_in_excludes_digital_email_and_print_and_recovers_interrupted_notes(): void
+    {
+        $operations = new SaleOperations();
+        $effects = new class extends SaleEffects {
+            public array $calls = [];
+            protected function execute($sale, string $effect)
+            {
+                $this->calls[] = $effect;
+                return $effect === 'print' ? ['auto_printed'=>false,'print_order_id'=>null,'reason'=>'no_printer'] : null;
+            }
+        };
+        $this->app->instance(SaleEffects::class, $effects);
+        $digital = $operations->submit($this->envelope(), true);
+        self::assertSame('digital', Document::findOrFail($digital->document_id)->fiscal_emission_mode);
+        self::assertSame('confirmed', $digital->effects['pdf']['status']);
+        $this->db->table('companies')->update(['fiscal_emission_mode'=>'free_form']);
+        $paper = $this->envelope();
+        $paper['payload']['acciones']['formato_pdf'] = 'a4';
+        self::assertSame('confirmed', $operations->submit($paper, true)->effects['pdf']['status']);
+        foreach (['auto_print','enviar_email','auto_send_pdf_email'] as $option) {
+            $body = $this->envelope();
+            if ($option === 'auto_send_pdf_email') $this->db->table('configurations')->update([$option=>true]);
+            else $body['payload']['acciones'][$option] = true;
+            $sale = $operations->submit($body, true);
+            self::assertSame('confirmed', $sale->effects['pdf']['status'], $option);
+        }
+        self::assertSame(['pdf','pdf','pdf','print','pdf','email','pdf'], $effects->calls);
+        $this->db->table('configurations')->update(['auto_send_pdf_email'=>false]);
+        $body = $this->envelope('sale_note');
+        $effects->calls = [];
+        $pending = $operations->submit($body, true);
+        self::assertSame('pending', $pending->effects['pdf']['status']);
+        $snapshot = $this->snapshot();
+        self::assertSame($pending->id, $operations->submit($body,true)->id);
+        self::assertSame([], $effects->calls);
+        $journal = $pending->effects;
+        $journal['pdf'] = ['status'=>'processing','deferred'=>true,'started_at'=>time()-121];
+        $pending->update(['effects'=>$journal]);
+        $controller = new \App\Http\Controllers\Tenant\Api\SellnowSaleController();
+        foreach ([1,2] as $poll) {
+            $view = $controller->show($pending->client_sale_id, $operations, Request::create('/', 'GET', [], [], [], [
+                'HTTP_X_BENAHIA_INCLUDE_TICKET'=>'1',
+            ]));
+            self::assertArrayNotHasKey('ticket_pdf_base64', $view['data']);
+            self::assertArrayNotHasKey('print_ticket', $view['data']['result']['data']);
+        }
+        $this->app->terminate();
+        self::assertSame(['pdf'], $effects->calls);
+        $ready = $operations->submit($body);
+        self::assertSame('confirmed', $ready->effects['pdf']['status']);
+        self::assertNotEmpty($operations->view($ready)['result']['data']['print_ticket']);
+        self::assertSame($snapshot, $this->snapshot());
+        self::assertSame(['pdf'], $effects->calls);
+    }
+
+    public function test_pos_item_batch_is_scoped_and_preserves_repeated_lines(): void
+    {
+        $input = $this->input;
+        $input['items'] = array_fill(0, 3, $input['items'][0]);
+        $read = function () use ($input) {
+            $this->db->flushQueryLog();
+            $this->db->enableQueryLog();
+            $lines = \App\CoreFacturalo\Requests\Inputs\DocumentInput::items($input);
+            $this->db->disableQueryLog();
+            self::assertCount(3,$lines);
+            return count(array_filter($this->db->getQueryLog(),fn ($row) => str_contains($row['query'],'from "items"')));
+        };
+        $cash = Cash::where('user_id',auth()->id())->firstOrFail();
+        self::assertSame(1, \App\Services\Sellnow\CashContext::run($cash,$read,true));
+        self::assertSame(3, $read());
+    }
+
+    public function test_digital_invoice_and_automatic_email_stay_synchronous_with_opt_in(): void
+    {
+        $operations = new SaleOperations();
+        $sale = $operations->submit($this->envelope(), true);
+        self::assertSame('digital', Document::findOrFail($sale->document_id)->fiscal_emission_mode);
+        self::assertSame('confirmed', $sale->effects['pdf']['status']);
+        $a4 = $this->envelope('sale_note');
+        $a4['payload']['acciones']['formato_pdf'] = 'a4';
+        self::assertSame('confirmed', $operations->submit($a4, true)->effects['pdf']['status']);
+        $this->db->table('configurations')->update(['auto_send_pdf_email'=>true]);
+        $note = $operations->submit($this->envelope('sale_note'), true);
+        self::assertSame('confirmed', $note->effects['pdf']['status']);
+    }
+
     public function test_production_http_routes_authentication_replay_reassignment_and_pdf(): void
     {
         $schema=$this->db->getSchemaBuilder();
@@ -615,12 +701,21 @@ class SellnowSalePersistenceTest extends TestCase
                 $probe=@stream_socket_client('tcp://'.$address,$errno,$error,0.1);
                 if ($probe) { fclose($probe);break; } usleep(50000);
             }
-            $call=static function (string $method,string $path,?array $payload=null,?string $authToken=null) use ($address,$token,$temp): array {
+            $call=static function (string $method,string $path,?array $payload=null,?string $authToken=null, bool $defer=false, bool $include=false, ?int $width=null) use ($address,$token,$temp): array {
                 $curl=curl_init('http://'.$address.$path);
                 curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>60,CURLOPT_CUSTOMREQUEST=>$method,
                     CURLOPT_HTTPHEADER=>array_filter(['Host: exact-http.example.test','Accept: application/json','Content-Type: application/json',
+                        $defer ? 'X-Benahia-Defer-Pdf: 1' : null,
+                        $include ? 'X-Benahia-Include-Ticket: 1' : null,
+                        $width !== null ? 'X-Benahia-Ticket-Width: '.$width : null,
                         $authToken === '' ? null : 'Authorization: Bearer '.($authToken ?? $token)])]);
                 if ($payload !== null) curl_setopt($curl,CURLOPT_POSTFIELDS,json_encode($payload,JSON_THROW_ON_ERROR));
+                $handler = $cacheControl = null;
+                curl_setopt($curl, CURLOPT_HEADERFUNCTION, static function ($curl, $line) use (&$handler, &$cacheControl) {
+                    if (stripos($line,'Cache-Control:') === 0) $cacheControl = trim(explode(':',$line,2)[1]);
+                    if (stripos($line,'X-Sab-Test-Handler-Ms:') === 0) $handler = (float)explode(':',$line,2)[1];
+                    return strlen($line);
+                });
                 $body=curl_exec($curl);$status=curl_getinfo($curl,CURLINFO_HTTP_CODE);$error=curl_error($curl);curl_close($curl);
                 if ($body === false) throw new \RuntimeException($error);
                 if ($status >= 500) {
@@ -629,7 +724,7 @@ class SellnowSalePersistenceTest extends TestCase
                     file_put_contents($report.'.json',json_encode(['status'=>$status,'message'=>$details['message'] ?? null,'exception'=>$details['exception'] ?? null],JSON_THROW_ON_ERROR));
                     foreach (['server.log','logs/laravel.log'] as $log) if (is_file($temp.'/'.$log)) copy($temp.'/'.$log,$report.'-'.basename($log));
                 }
-                return [$status,json_decode($body,true),$body];
+                return [$status,json_decode($body,true),$body,$handler,$cacheControl];
             };
             [$status]=$call('GET','/api/sellnow/offline-context',null,'');self::assertSame(401,$status);
             [$status,$context,$raw]=$call('GET','/api/sellnow/offline-context');
@@ -709,6 +804,100 @@ class SellnowSalePersistenceTest extends TestCase
             [$status]=$call('POST','/api/sellnow/sales',$envelope,$otherToken);self::assertSame(404,$status);
             self::assertSame(1,$this->db->table('documents')->count());
             self::assertSame(1,$this->db->table('sale_notes')->count());
+
+            // Same local invoice, with and without the Benahia POS opt-in.
+            foreach ([[$envelope,false,false],[$envelope,true,false],[$note,true,false],
+                      [$envelope,true,true],[$note,true,true]] as [$next,$defer,$narrow]) {
+                $next['cash_id'] = $cash->id;
+                $next['client_sale_id'] = (string) Str::uuid();
+                $next['payload'][$next['kind'] === 'document' ? 'pagos' : 'payments'][0]['operation_key'] = (string) Str::uuid();
+                $start = hrtime(true);
+                $requestedWidth = $narrow ? 58 : null;
+                [$status,$posted,$raw,$handler] = $call('POST','/api/sellnow/sales',$next,null,$defer,width:$requestedWidth);
+                $postMs = (hrtime(true)-$start)/1e6;
+                self::assertSame(200,$status,substr($raw,0,1500));
+                self::assertSame('confirmed',$posted['data']['status']);
+                self::assertSame($defer ? 'pending' : 'confirmed',$posted['data']['effects']['pdf']['status']);
+                self::assertSame(!$defer,isset($posted['data']['result']['data']['print_ticket']));
+                self::assertArrayNotHasKey('ticket_pdf_base64',$posted['data']);
+                $path = '/api/sellnow/sales/'.$next['client_sale_id'];
+                [$status,$legacy] = $call('GET',$path);
+                self::assertSame(200,$status);
+                self::assertArrayNotHasKey('ticket_pdf_base64',$legacy['data']);
+                $url = $legacy['data']['result']['data']['print_ticket'];
+                self::assertStringEndsWith($narrow ? '/ticket_58' : '/ticket', $url);
+                [$status,$ready,,,$cacheControl] = $call('GET',$path,include:true,width:$requestedWidth);
+                $readyMs = (hrtime(true)-$start)/1e6;
+                fprintf(STDERR,"POS deferred=%d handler=%.1fms POST=%.1fms POST+2GET=%.1fms\n",$defer,$handler,$postMs,$readyMs);
+                self::assertSame(200,$status);
+                self::assertSame('confirmed',$ready['data']['effects']['pdf']['status'],json_encode($ready));
+                self::assertSame($url, $ready['data']['result']['data']['print_ticket']);
+                self::assertSame('not_requested',$ready['data']['result']['print']['reason']);
+                self::assertArrayNotHasKey('ticket_hash',$ready['data']['effects']['pdf']);
+                if (!$defer) {
+                    self::assertArrayNotHasKey('ticket_pdf_base64',$ready['data']);
+                    continue;
+                }
+                self::assertArrayHasKey('ticket_pdf_base64',$ready['data'],$next['kind']);
+                self::assertStringContainsString('no-store',$cacheControl);
+                self::assertStringContainsString('private',$cacheControl);
+                $bytes = base64_decode($ready['data']['ticket_pdf_base64'], true);
+                self::assertStringStartsWith('%PDF-', $bytes);
+                if ($narrow) {
+                    [, $recovered] = $call('GET',$path,include:true);
+                    self::assertSame($ready,$recovered);
+                    [, $retry] = $call('POST','/api/sellnow/sales',$next);
+                    self::assertSame($url,$retry['data']['result']['data']['print_ticket']);
+                }
+                [, $otherWidth] = $call('GET',$path,include:true,width:$narrow ? 80 : 58);
+                self::assertArrayNotHasKey('ticket_pdf_base64',$otherWidth['data']);
+                self::assertStringEndsWith($narrow ? '/ticket' : '/ticket_58', $otherWidth['data']['result']['data']['print_ticket']);
+                $snapshot = $this->snapshot();
+                [, $replay] = $call('POST','/api/sellnow/sales',$next,defer:true,width:$narrow ? 80 : 58);
+                self::assertSame($otherWidth['data']['result']['data']['print_ticket'],$replay['data']['result']['data']['print_ticket']);
+                self::assertSame($snapshot,$this->snapshot());
+                $isInvoice = $next['kind'] === 'document';
+                $model = $isInvoice ? Document::class : SaleNote::class;
+                $record = $model::findOrFail($ready['data']['result']['data']['id']);
+                $file = $temp.'/tenant/'.$this->db->getDatabaseName().($isInvoice ? '/pdf/' : '/sale_note/').$record->filename.'.pdf';
+                self::assertSame(hash_file('sha256',$file),hash('sha256',$bytes));
+                $stored = $this->db->table('sellnow_sales')->where('client_sale_id',$next['client_sale_id'])->first();
+                self::assertStringNotContainsString('ticket_pdf_base64',json_encode($stored));
+                self::assertStringNotContainsString(substr(base64_encode($bytes),0,80),json_encode($stored,JSON_UNESCAPED_SLASHES));
+                $start = hrtime(true);
+                [, $plain] = $call('GET',$path,width:$requestedWidth);
+                $plainMs = (hrtime(true)-$start)/1e6;
+                self::assertArrayNotHasKey('ticket_pdf_base64',$plain['data']);
+                $start = hrtime(true);
+                [, $repeat] = $call('GET',$path,include:true,width:$requestedWidth);
+                $inlineMs = (hrtime(true)-$start)/1e6;
+                self::assertSame(hash('sha256',json_encode($ready)),hash('sha256',json_encode($repeat)));
+                self::assertSame(404,$call('GET',$path,null,$otherToken,include:true)[0]);
+                $start = hrtime(true);
+                [$status,,$printed] = $call('GET',parse_url($url,PHP_URL_PATH));
+                $printMs = (hrtime(true)-$start)/1e6;
+                self::assertSame(200,$status,substr($printed,0,300));
+                self::assertStringStartsWith('%PDF-',$printed);
+                foreach (['inline'=>$bytes, 'download'=>$printed] as $source=>$pdf) {
+                    self::assertSame(1, preg_match('~/MediaBox\s*\[\s*0(?:\.0+)?\s+0(?:\.0+)?\s+([0-9.]+)~', $pdf, $box));
+                    $width = (float) $box[1] * 25.4 / 72;
+                    fprintf(STDERR,"POS %s %s %s %.3f mm %s\n",$next['kind'],$path,$source,$width,$url);
+                    if ($narrow) self::assertEqualsWithDelta(56, $width, 0.1);
+                    else self::assertGreaterThan(60, $width);
+                }
+                file_put_contents($file, "%PDF-other-format");
+                [, $fallback] = $call('GET',$path,include:true,width:$requestedWidth);
+                self::assertSame($plain,$fallback);
+                unlink($file);
+                [, $missing] = $call('GET',$path,include:true,width:$requestedWidth);
+                self::assertSame($plain,$missing);
+                file_put_contents($file,$bytes);
+                $this->db->table($record->getTable())->where('id',$record->id)->update(['state_type_id'=>'11']);
+                [, $voided] = $call('GET',$path,include:true,width:$requestedWidth);
+                self::assertArrayNotHasKey('ticket_pdf_base64',$voided['data']);
+                fprintf(STDERR,"POS %s GET=%.1fms render=%.1fms inline=%.1fms bytes=%d\n",$next['kind'],$plainMs,$printMs,$inlineMs,strlen($bytes));
+            }
+            self::assertSame(0,$this->db->table('print_orders')->count());
         } finally {
             proc_terminate($server);proc_close($server);
             (new \Illuminate\Filesystem\Filesystem())->deleteDirectory($temp);

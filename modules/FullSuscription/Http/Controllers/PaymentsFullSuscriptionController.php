@@ -33,12 +33,20 @@ use Modules\FullSuscription\Models\Tenant\SuscriptionPlan;
         public function Record(Request $request)
         {
 
-            return new UserRelSuscriptionPlansResource(UserRelSuscriptionPlan::findOrFail($request->person));
+            return new UserRelSuscriptionPlansResource(
+                UserRelSuscriptionPlan::query()
+                    ->whereNotNull('subscription_status')
+                    ->findOrFail($request->person)
+            );
         }
 
         public function Records(Request $request)
         {
-            $query = UserRelSuscriptionPlan::with(['suscription_plan', 'cat_period']);
+            // The school module shares the legacy pivot table. A non-null
+            // subscription status identifies rows created by this module.
+            $query = UserRelSuscriptionPlan::query()
+                ->whereNotNull('subscription_status')
+                ->with(['suscription_plan', 'cat_period']);
 
             // Filtro por plan
             if ($request->filled('plan_id')) {
@@ -142,7 +150,9 @@ use Modules\FullSuscription\Models\Tenant\SuscriptionPlan;
         public function destroy($id)
         {
 
-            $record = UserRelSuscriptionPlan::findOrFail($id);
+            $record = UserRelSuscriptionPlan::query()
+                ->whereNotNull('subscription_status')
+                ->findOrFail($id);
             $record->delete();
 
             return [
@@ -196,7 +206,9 @@ use Modules\FullSuscription\Models\Tenant\SuscriptionPlan;
 
         public function noSendLink($id): array
         {
-            $record               = UserRelSuscriptionPlan::findOrFail($id);
+            $record               = UserRelSuscriptionPlan::query()
+                ->whereNotNull('subscription_status')
+                ->findOrFail($id);
             $record->no_send_link = true;
             $record->save();
 
@@ -208,8 +220,13 @@ use Modules\FullSuscription\Models\Tenant\SuscriptionPlan;
 
         public function changeStatus($id, Request $request): array
         {
-            $record                    = UserRelSuscriptionPlan::findOrFail($id);
-            $record->subscription_status = $request->input('status');
+            $validated = $request->validate([
+                'status' => 'required|string|in:authorized,paused,finished,canceled,cancelled',
+            ]);
+            $record                    = UserRelSuscriptionPlan::query()
+                ->whereNotNull('subscription_status')
+                ->findOrFail($id);
+            $record->subscription_status = $validated['status'];
             $record->save();
 
             return [
@@ -243,10 +260,22 @@ use Modules\FullSuscription\Models\Tenant\SuscriptionPlan;
             $id = $request->input('id');
 
             return DB::connection('tenant')->transaction(function () use ($request, $id) {
-                $plan = $id ? UserRelSuscriptionPlan::query()->lockForUpdate()->findOrFail($id) : new UserRelSuscriptionPlan();
-                $plan->fill($request->except(['id', 'orders_created', 'subscription_status']));
+                $plan = $id
+                    ? UserRelSuscriptionPlan::query()
+                        ->whereNotNull('subscription_status')
+                        ->lockForUpdate()
+                        ->findOrFail($id)
+                    : new UserRelSuscriptionPlan();
+                // Service subscriptions must not accept school-only receipt links from the client.
+                $plan->fill($request->except(['id', 'orders_created', 'subscription_status', 'sale_notes']));
 
                 if (!$id) {
+                    if (empty($request->input('items'))) {
+                        $source = SuscriptionPlan::whereDoesntHave('items')->find($plan->suscription_plan_id);
+                        if ($source) {
+                            $plan->total = $source->getRawOriginal('total');
+                        }
+                    }
                     $plan->subscription_status = UserRelSuscriptionPlan::STATUS_AUTHORIZED;
                     $plan->orders_created = 1;
                 }
@@ -257,7 +286,7 @@ use Modules\FullSuscription\Models\Tenant\SuscriptionPlan;
                         'suscription_id' => $plan->id,
                         'type' => SuscriptionOrder::TYPE_SUSCRIPTION_ORDER,
                         'status' => SuscriptionOrder::STATUS_PENDING,
-                        'amount' => $request->input('total'),
+                        'amount' => $plan->getAttributes()['total'],
                         'date_of_issue' => Carbon::now()->format('Y-m-d'),
                         'date_of_due' => $plan->getCurrentDateOfDue(),
                         'count_notifications' => 0,

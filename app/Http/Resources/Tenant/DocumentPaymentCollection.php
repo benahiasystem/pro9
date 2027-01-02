@@ -6,6 +6,15 @@ use Illuminate\Http\Resources\Json\ResourceCollection;
 
 class DocumentPaymentCollection extends ResourceCollection
 {
+    private $appliedTaxes;
+
+    public function __construct($resource, $payments = null)
+    {
+        parent::__construct($resource);
+        $this->appliedTaxes = collect($payments)->whereNotNull('receipt_parent_id')
+            ->whereNull('reversed_at')->keyBy('receipt_parent_id');
+    }
+
     /**
      * Transform the resource collection into an array.
      *
@@ -15,6 +24,7 @@ class DocumentPaymentCollection extends ResourceCollection
     public function toArray($request)
     {
         return $this->collection->transform(function($row, $key) {
+            $tax = $this->appliedTaxes->get($row->id);
             return [
                 'id' => $row->id,
                 'date_of_payment' => $row->date_of_payment->format('d/m/Y'),
@@ -33,6 +43,7 @@ class DocumentPaymentCollection extends ResourceCollection
                 'receipt_reused' => !empty($row->payment_method_snapshot['receipt_origin']),
                 // ######## FIN MONEDA DEL MEDIO DE COBRO ########
                 'tax_amount' => $row->tax_amount,
+                'applied_igtf' => $tax ? \App\Support\Exact\Decimal::represent($tax->exactValue('payment'), 2, true) : null,
                 // ######## INICIO CALCULOS EXACTOS SAB ########
                 'receipt_parent_id' => $row->receipt_parent_id,
                 // ######## FIN CALCULOS EXACTOS SAB ########

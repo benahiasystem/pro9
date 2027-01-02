@@ -383,16 +383,16 @@
                                         colspan="2">
                                         <!-- Crédito con cuotas -->
                                         <div v-if="form.payment_condition_id === '03'">
+                                            <div class="document-fees-scroll">
                                             <table v-if="form.fee.length>0"
-                                                   class="text-left"
-                                                   width="100%">
+                                                   class="text-left document-fees-table">
                                                 <thead>
                                                 <tr>
                                                     <th class="text-left"
-                                                        style="width: 100px">Fecha
+                                                        style="width: 150px">Fecha
                                                     </th>
                                                     <th class="text-left"
-                                                        style="width: 100px">Monto
+                                                        style="width: 110px">Monto
                                                     </th>
                                                     <th style="width: 30px"></th>
                                                 </tr>
@@ -401,14 +401,15 @@
                                                 <tr v-for="(row, index) in form.fee"
                                                     :key="index">
                                                     <td>
-                                                        <el-date-picker v-model="row.date"
+                                                        <el-date-picker class="document-fee-date"
+                                                                        v-model="row.date"
                                                                         :clearable="false"
                                                                         format="dd/MM/yyyy"
                                                                         type="date"
                                                                         value-format="yyyy-MM-dd"></el-date-picker>
                                                     </td>
                                                     <td>
-                                                        <el-input v-model="row.amount"></el-input>
+                                                        <el-input class="document-fee-amount" v-model="row.amount"></el-input>
                                                     </td>
                                                     <td class="text-center">
                                                         <button v-if="index > 0"
@@ -434,6 +435,7 @@
                                                 </tr>
                                                 </tbody>
                                             </table>
+                                            </div>
                                         </div>
                                         <!-- Credito -->
                                         <div v-if="form.payment_condition_id === '02'">
@@ -1004,6 +1006,21 @@
 
 .content-body {
     padding: 20px;
+}
+
+.document-fees-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.document-fees-table {
+    min-width: 310px;
+    table-layout: fixed;
+}
+
+.document-fee-date,
+.document-fee-amount {
+    width: 100% !important;
 }
 </style>
 

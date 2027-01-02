@@ -5,6 +5,7 @@ namespace Modules\Sale\Helpers;
 use App\CoreFacturalo\Requests\Inputs\Common\PersonInput;
 use App\CoreFacturalo\Requests\Api\Validation\Person;
 use App\Models\Tenant\Item;
+use App\Models\Tenant\Warehouse;
 use App\CoreFacturalo\Requests\Api\Transform\Common\PersonTransform;
 use App\CoreFacturalo\Requests\Api\Validation\Functions as FunctionsApi;
 use App\CoreFacturalo\Requests\Inputs\Functions;
@@ -13,7 +14,7 @@ use App\Http\Controllers\SearchItemController;
 class SaleNoteHelper
 {
 
-    public static function transformForOrder($inputs)
+    public static function transformForOrder($inputs, bool $preserveInputEstablishment = false, ?int $warehouseId = null)
     {
 
         $totals = $inputs['totales'];
@@ -22,8 +23,8 @@ class SaleNoteHelper
 
         $inputs_transform = [
 
-            'establishment_id' => optional(auth()->user())->establishment_id
-                ?? Functions::valueKeyInArray($inputs, 'establishment_id')
+            'establishment_id' => ($preserveInputEstablishment ? Functions::valueKeyInArray($inputs, 'establishment_id') : null)
+                ?? optional(auth()->user())->establishment_id
                 ?? optional(\App\Models\Tenant\User::query()->whereNotNull('establishment_id')->orderBy('id')->first())->establishment_id
                 ?? optional(\App\Models\Tenant\Establishment::query()->orderBy('id')->first())->id,
             'series_id' => Functions::valueKeyInArray($inputs, 'series_id'),
@@ -50,7 +51,7 @@ class SaleNoteHelper
             'total_taxes' => Functions::valueKeyInArray($totals, 'total_impuestos', 0),
             'total_value' => Functions::valueKeyInArray($totals, 'total_valor', 0),
             'total' => Functions::valueKeyInArray($totals, 'total_venta', 0),
-            'items' => self::items($inputs),
+            'items' => self::items($inputs, $warehouseId),
             'quantity_period' => 0,
             'payments' => [],
             'charges' => [],
@@ -65,17 +66,18 @@ class SaleNoteHelper
     }
 
 
-    private static function items($inputs)
+    private static function items($inputs, ?int $warehouseId = null)
     {
 
         if(key_exists('items', $inputs)) {
 
             $items = [];
+            $warehouse = $warehouseId ? Warehouse::query()->find($warehouseId) : null;
 
             foreach ($inputs['items'] as $row) {
 
                 $record_items = Item::where('internal_id', $row['codigo_interno'])->take(1)->get(); //necesario para transformar la coleccion y preparar el item
-                $data_item = (SearchItemController::TransformToModalSaleNote($record_items))->first();
+                $data_item = (SearchItemController::TransformToModalSaleNote($record_items, $warehouse))->first();
 
                 //Se usa cuando se genera nv desde ecommerce - producto promoción
                 $name_product_pdf = isset($row['nombre_producto_pdf']) ? ($row['nombre_producto_pdf'] ?? null) : null;
@@ -113,7 +115,7 @@ class SaleNoteHelper
                     'attributes' => [],
                     'charges' => [],
                     'discounts' => [],
-                    'warehouse_id' => null,
+                    'warehouse_id' => $warehouse ? (int) $warehouse->id : null,
                     'record_id' => null,
                     'IdLoteSelected' => null,
                     'document_item_id' => null,

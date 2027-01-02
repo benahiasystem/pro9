@@ -589,6 +589,10 @@ class Dispatch extends ModelTenant
             $order_form_description = $this->order_form_external;
         }
 
+        if (!$order_form_description && $this->reference_order_note_id) {
+            return optional($this->order_note)->number_full;
+        }
+
         return $order_form_description;
 
     }
@@ -670,6 +674,11 @@ class Dispatch extends ModelTenant
         return implode(', ', $parts);
     }
     // ######### FIN CAMBIO CATÁLOGOS DE NOMBRES
+
+    public function hasBilledOrderNote(): bool
+    {
+        return $this->reference_order_note_id && $this->order_note()->withActiveReceipt()->exists();
+    }
 
     /**
      * Retorna un standar de nomenclatura para el modelo
@@ -763,10 +772,14 @@ class Dispatch extends ModelTenant
             'download_external_pdf' => $this->download_external_pdf,
             'reference_document_id' => $this->reference_document_id,
             'reference_order_note_id' => $this->reference_order_note_id,
-            'order_notes' => $this->order_note,
+            'order_notes' => $this->order_note
+                ? $this->order_note->only(['id', 'external_id', 'prefix', 'state_type_id', 'total'])
+                : null,
             'created_at' => $this->created_at->format('Y-m-d H:i:s'),
             'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),
-            'btn_generate_document' => (bool)$this->customer_id && !$this->generate_document && !$this->reference_document_id && !in_array($this->state_type_id,['09','11'],true),
+            'btn_generate_document' => (bool) $this->customer_id && !$this->generate_document
+                && !$this->reference_document_id && !in_array($this->state_type_id, ['09', '11'], true)
+                && !$this->hasBilledOrderNote(),
             'transfer_reason_type' => $this->transfer_reason_type,
             'transfer_reason_type_description' => optional($this->transfer_reason_type)->description,
             'transfer_reason_description' => $this->transfer_reason_description,

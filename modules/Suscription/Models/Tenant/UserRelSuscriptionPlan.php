@@ -237,7 +237,7 @@
             ]), null)->first();
             if (!$serie) throw \Illuminate\Validation\ValidationException::withMessages(['series_id'=>'Configure una serie de notas de venta para la sucursal.']);
             $ids = [];
-            $time_of_issue = Carbon::now()->format('H:m:s');
+            $time_of_issue = Carbon::now()->format('H:i:s');
             for ($i = 0; $i < $qtyPeriods; $i++) {
                 $date_of_issue = $start_date;
                 $date = $start_date;

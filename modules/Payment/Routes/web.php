@@ -26,6 +26,7 @@ if($hostname) {
 
             Route::prefix('payment-links')->middleware('tenant.access:configuration.configuration_company')->group(function () {
 
+                Route::post('{uuid}/simulate-approval', 'PaymentLinkController@simulateApproval')->whereUuid('uuid');
                 Route::get('columns', 'PaymentLinkController@columns');
                 Route::get('records', 'PaymentLinkController@records');
                 Route::get('tables', 'PaymentLinkController@tables');

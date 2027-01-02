@@ -52,14 +52,14 @@
                         <div class="col-12 col-md-3 card card-body bg-light-color my-1 mx-1 p-3">
                             <span class="text-muted"><svg  xmlns="http://www.w3.org/2000/svg"  width="16"  height="16"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round"  class="icon icon-tabler icons-tabler-outline icon-tabler-calendar-up"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12.5 21h-6.5a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v5" /><path d="M16 3v4" /><path d="M8 3v4" /><path d="M4 11h16" /><path d="M19 22v-6" /><path d="M22 19l-3 -3l-3 3" /></svg> Check-IN</span>
                             <h4 class="m-0"><b>
-                                {{ new Date(currentRent.input_date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/ de /g, ' ')  }} <br>
-                                {{ new Date(`2000-01-01T${currentRent.input_time}`).toLocaleTimeString('es-ES', { hour: 'numeric', minute: '2-digit', hour12: true }) }}</b></h4>
+                                {{ stayDate(currentRent.input_date) }} <br>
+                                {{ stayTime(currentRent.input_time) }}</b></h4>
                         </div>
                         <div class="col-12 col-md-3 card card-body bg-light-color my-1 mx-1 p-3">
                             <span class="text-muted"><svg  xmlns="http://www.w3.org/2000/svg"  width="16"  height="16"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round"  class="icon icon-tabler icons-tabler-outline icon-tabler-calendar-down"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12.5 21h-6.5a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v5" /><path d="M19 16v6" /><path d="M22 19l-3 3l-3 -3" /><path d="M16 3v4" /><path d="M8 3v4" /><path d="M4 11h16" /></svg> Check-OUT</span>
                             <h4 class="m-0"><b>
-                                {{ new Date(currentRent.output_date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/ de /g, ' ')  }} <br>
-                                {{ new Date(`2000-01-01T${currentRent.output_time}`).toLocaleTimeString('es-ES', { hour: 'numeric', minute: '2-digit', hour12: true }) }}</b></h4>
+                                {{ stayDate(currentRent.output_date) }} <br>
+                                {{ stayTime(currentRent.output_time) }}</b></h4>
                         </div>
                     </div>
                     <div class="row card-body shadow-none mb-2">
@@ -545,8 +545,6 @@ export default {
         this.currentRent = this.rent
         this.pendingCheckout = this.readPendingHotelOperation('checkout', this.rent.id)
         this.pendingAtomic = this.readPendingHotelOperation('atomic', this.rent.id)
-        this.currentRent.input_date =  moment(this.currentRent.input_date).toDate()
-        this.currentRent.output_date =  moment(this.currentRent.output_date).toDate()
     },
     data() {
         return {
@@ -656,6 +654,18 @@ export default {
         },
     },
     methods: {
+        stayDate(value) {
+            const date = moment(value, moment.ISO_8601, true)
+            if (!date.isValid()) return 'Sin fecha'
+            return date.toDate().toLocaleDateString('es-ES', {
+                weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+            }).replace(/ de /g, ' ')
+        },
+        stayTime(value) {
+            const time = moment(value, ['HH:mm', 'HH:mm:ss'], true)
+            if (!time.isValid()) return 'Sin hora'
+            return time.toDate().toLocaleTimeString('es-ES', {hour: 'numeric', minute: '2-digit', hour12: true})
+        },
         isFixedBankDestination(row) {
             return this.paymentMethodTypes.some(method => method && String(method.id) === String(row.payment_method_type_id) && method.collection_kind === 'account')
         },

@@ -86,30 +86,15 @@
                         <th>Estado</th>
                         <th class="text-center">Moneda</th>
                         <th class="text-end">F. Vencimiento</th>
-                        <!--
-                        <th v-if="columns.total_exportation.visible"
-                            class="text-right">T.Exportación
-                        </th>
-                        <th v-if="columns.total_free.visible"
-                            class="text-right">T.Gratuito
-                        </th>
-                        <th v-if="columns.total_unaffected.visible"
-                            class="text-right">Total no sujeto
-                        </th>
-                        - ->
                         <th v-if="columns.total_exonerated.visible"
-                            class="text-right">Total exento
+                            class="text-end">Total exento
                         </th>
-                        <!--
                         <th v-if="columns.total_taxed.visible"
-                            class="text-right">Base imponible
+                            class="text-end">Base imponible
                         </th>
                         <th v-if="columns.total_igv.visible"
-                            <!-- ########## INICIO CAMBIO IGV A IVA -->
-                            class="text-right">T.IVA
-                            <!-- ######### FIN CAMBIO IGV A IVA -->
+                            class="text-end">T.IVA
                         </th>
-                        -->
                         <th class="text-end">Total</th>
 
                         <th
@@ -186,30 +171,30 @@
                         <td class="text-end">
                             {{ formatDate(row.due_date) }}
                         </td>
-                        <!-- -- >
+                        <!--
                         <td v-if="columns.total_exportation.visible"
                             class="text-right">{{ row.total_exportation }}
                         </td>
-                        <! -- -- >
+                        -->
+                        <!--
                         <td v-if="columns.total_free.visible"
                             class="text-right">{{ row.total_free }}
                         </td>
-                        <! -- -- >
+                        -->
+                        <!--
                         <td v-if="columns.total_unaffected.visible"
                             class="text-right">{{ row.total_unaffected }}
                         </td>
-                        <! -- Total exento - ->
+                        -->
                         <td v-if="columns.total_exonerated.visible"
                             class="text-right">{{ row.total_exonerated }}
                         </td>
 
-                        <!-- -- >
                         <td v-if="columns.total_taxed.visible"
-                            class="text-right">{{ displayUnitPrice(row, 'total_taxed') }}
+                            class="text-right">{{ row.total_taxed }}
                         </td>
-                        <!-- - ->
                         <td v-if="columns.total_igv.visible"
-                            class="text-right">{{ displayUnitPrice(row, 'total_igv') }}
+                            class="text-right">{{ row.total_igv }}
                         </td>
                         <!-- Total -->
                         <td class="text-end">{{ row.total }}</td>
@@ -253,9 +238,6 @@
                             </span>
                         </td>
 
-                        <!-- -- >
-                        <td>{{ row.purchase_order }}</td>
-
                         <!-- Pagos -->
                         <td class="text-center">
                             <button
@@ -278,40 +260,6 @@
                                 <i class="fas fa-file-pdf"> </i>
                             </button>
                         </td>
-                        <!-- -- >
-                        <td class="text-right">
-                            <template v-if="row.type_period && row.quantity_period>0">
-                                <el-switch v-model="row.enabled_concurrency"
-                                           :disabled="row.apply_concurrency"
-                                           active-text="Si"
-                                           inactive-text="No"
-                                           @change="changeConcurrency(row)">
-                                </el-switch>
-                            </template>
-                        </td>
-
-                        <!-- type_period -- >
-                        <td v-if="columns.type_period.visible"
-                            class="text-right">
-                            {{ row.type_period | period }}
-                        </td>
-                        <!-- quantity_period -- >
-                        <td v-if="columns.quantity_period.visible"
-                            class="text-right">
-                            {{ row.quantity_period }}
-                        </td>
-                         - >
-                        <td v-if="columns.paid.visible"
-                            class="text-right">
-                            {{ row.paid ? 'Pagado' : 'Pendiente' }}
-                        </td>
-                        <!-- license_plate-->
-                        <!--
-                        <td v-if="columns.license_plate.visible"
-                            class="text-right">
-                            {{ row.license_plate }}
-                        </td>
-                    -->
                         <td class="text-end">
                             <button
                                 v-if="row.state_type_id != '11'"
@@ -478,29 +426,6 @@ export default {
                 total_pending_paid: {
                     title: "Por pagar",
                     visible: false
-                }
-                /*
-                paid: {
-                    title: 'Estado de Pago',
-                    visible: false
-                },
-                /*
-
-                due_date: {
-                    title: 'Fecha de Vencimiento',
-                    visible: false
-                },
-                total_free: {
-                    title: 'T.Gratuito',
-                    visible: false
-                },
-                total_exportation: {
-                    title: 'T.Exportación',
-                    visible: false
-                },
-                total_unaffected: {
-                    title: 'Total no sujeto',
-                    visible: false
                 },
                 total_exonerated: {
                     title: 'Total exento',
@@ -515,20 +440,7 @@ export default {
                     title: 'T.IVA',
                     // ######### FIN CAMBIO IGV A IVA
                     visible: false
-                },
-                type_period: {
-                    title: 'Tipo Periodo',
-                    visible: true
-                },
-                quantity_period: {
-                    title: 'Cantidad Periodo',
-                    visible: true
-                },
-                license_plate: {
-                    title: 'Placa',
-                    visible: true
-                },
-                */
+                }
             }
         };
     },

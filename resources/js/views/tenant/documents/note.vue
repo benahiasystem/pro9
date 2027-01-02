@@ -5,7 +5,7 @@
         <el-alert v-if="context.block_reason" :title="context.block_reason" type="warning" :closable="false"/>
         <p><strong>Factura afectada:</strong> {{ documentNumberFull(document.series, document.number) }} · Control {{ context.control_number || 'Sin asignar' }}</p>
         <p>{{ document.customer && document.customer.name }} · {{ document.currency_type_id }}</p>
-        <p v-if="context.notes.length">Notas anteriores: <span v-for="note in context.notes" :key="note.id">{{ note.number }} ({{ note.total }}; {{ note.fiscal_status || 'Local' }}) </span></p>
+        <p v-if="context.notes.length">Notas anteriores: <span v-for="note in context.notes" :key="note.id">{{ note.number }} ({{ note.total }} · {{ note.fiscal_description || 'Local' }}) </span></p>
         <form @submit.prevent="submit" autocomplete="off">
             <div class="row">
                 <div class="col-md-3"><label>Tipo de nota</label><el-select v-model="form.document_type_id" @change="changeType"><el-option value="07" label="Nota de crédito"/><el-option value="08" label="Nota de débito"/></el-select></div>
@@ -17,6 +17,7 @@
             </div>
             <el-alert v-if="!loading && context.can_create && !series.length" class="mt-3" title="No hay una configuración de numeración disponible para este tipo de nota." type="warning" :closable="false"/>
             <el-alert v-if="full" class="mt-3" title="Se acreditará el importe comercial restante y se devolverán las cantidades pendientes de cada partida." type="info" :closable="false"/>
+            <el-alert v-if="returning && !serialReturnsValid" class="mt-3" title="La cantidad que regresa debe coincidir con los seriales originales seleccionados." type="warning" :closable="false"/>
             <div class="table-responsive mt-3"><table class="table"><thead><tr><th>Partida original</th><th>Unidad / IVA</th><th>Pendiente devolución</th><th>Importe acreditable</th><th>{{ returning ? 'Cantidad que regresa' : 'Importe del ajuste' }}</th><th v-if="returning">Lotes / seriales originales</th><th/></tr></thead>
                 <tbody><tr v-for="(row,index) in displayedRows" :key="index">
                     <td v-if="full">{{ source(row).description }}</td>
@@ -49,7 +50,7 @@
 // ########## INICIO CAMBIO SUNAT A SENIAT
 import { documentNumberFull } from '../../../helpers/document-number';
 import { hasNamedSeries } from '@helpers/document-series';
-import {noteSeries,noteTotalLabel,noteRequestId,noteAmountLabel,noteIsPositive,noteCanGenerate,noteCanReturnPartially} from '../../../helpers/fiscal-note';
+import {noteSeries,noteTotalLabel,noteRequestId,noteAmountLabel,noteIsPositive,noteCanGenerate,noteCanReturnPartially,noteSerialReturnCount,noteSerialReturnsValid} from '../../../helpers/fiscal-note';
 import {exactValue} from '../../../helpers/exchange-rate-math';
 import {functions,exchangeRate} from '../../../mixins/functions';
 import DocumentFormItem from './partials/item.vue';
@@ -62,6 +63,7 @@ export default {
         showSeriesSelector(){return hasNamedSeries(this.series);},
         eligibleItems(){return this.context.items.filter(r=>this.returning ? r.unit_type_id!=='SERV' && noteCanReturnPartially(r) : !this.credit || noteIsPositive(r,'remaining_total'));},
         displayedRows(){return this.full?this.context.items.map(r=>({affected_document_item_id:r.id})):this.form.items;},total(){return noteTotalLabel(this.form,this.context);},
+        serialReturnsValid(){return noteSerialReturnsValid(this.form,this.context);},
         canGenerate(){return noteCanGenerate(this.form,this.context);}},
     async created(){this.reset();this.loading=true;try{const res=await this.$http.get('/documents/tables');this.tables=res.data;this.changeType();await this.getPercentageIgv();}catch(e){this.$message.error('No se pudieron cargar los catálogos de notas.');}finally{this.loading=false;}},
     methods:{documentNumberFull,noteAmountLabel,source(row){return this.context.items.find(r=>r.id===row.affected_document_item_id)||{};},
@@ -69,7 +71,7 @@ export default {
         changeType(){this.form.note_credit_or_debit_type_id=null;this.form.items=[];this.form.series_id=this.series.length?this.series[0].id:null;this.form.payments=[];this.form.payment_condition_id=this.credit?null:'02';this.changeDate();},
         changeReason(){this.form.items=[];},async changeDate(){if(this.credit){this.form.exchange_rate_sale=this.document.exchange_rate_sale;this.form.exchange_rate_date=this.document.exchange_rate_date;this.form.exchange_rate_source=this.document.exchange_rate_source;}else{this.form.exchange_rate_sale=await this.searchExchangeRateByDate(this.form.date_of_issue);this.form.exchange_rate_date=this.form.date_of_issue;this.form.exchange_rate_source='BCV';}},
         addOriginal(){const item=this.eligibleItems.find(r=>!this.form.items.some(row=>row.affected_document_item_id===r.id));if(item){const row={affected_document_item_id:item.id,quantity:'1',adjustment_amount:'0.00',serial_ids:[],lot_returns:null};this.form.items.push(row);this.changeOriginal(row);}},
-        changeOriginal(row){row.serial_ids=(this.source(row).serials || []).slice(0,Number(row.quantity)||1).map(s=>s.id);row.lot_returns=null;},
+        changeOriginal(row){const source=this.source(row),count=noteSerialReturnCount(source,row.quantity);row.serial_ids=count===null?[]:(source.serials || []).slice(0,count).map(s=>s.id);row.lot_returns=null;},
         lotQuantity(row,id){const selected=(row.lot_returns || []).find(l=>l.id===id);return selected ? selected.compromise_quantity : '';},
         setLot(row,id,value){row.lot_returns=(row.lot_returns || []).filter(l=>l.id!==id);if(Number(value)>0)row.lot_returns.push({id,compromise_quantity:value});},
         addService(row) {

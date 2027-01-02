@@ -35,9 +35,8 @@ class DocumentPaymentController extends Controller
     {
         $document = Document::findOrFail($this->routeKey($document_id));
         DocumentFiscalController::authorizeDocument($document);
-        $records = DocumentPayment::where('document_id', $document->id)->whereNull('receipt_parent_id')->get();
-
-        return new DocumentPaymentCollection($records);
+        $records = DocumentPayment::where('document_id', $document->id)->get();
+        return new DocumentPaymentCollection($records->whereNull('receipt_parent_id')->values(), $records);
     }
 
     public function tables()

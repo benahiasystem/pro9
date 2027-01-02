@@ -79,6 +79,23 @@
                                        Carbon::SUNDAY,
                                    ]);
             $today = Carbon::now();
+            $stageIds = $this->getDocumentaryOffices() ?? [];
+            $configuredOrder = $this->getDocumentaryOfficesOrder() ?? [];
+            $orderedStageIds = array_values(array_unique(array_merge(
+                array_filter($configuredOrder, static fn ($id) => (int) $id > 0),
+                array_filter($stageIds, static fn ($id) => (int) $id > 0)
+            )));
+            $officesById = DocumentaryOffice::whereIn('id', $orderedStageIds)->get()->keyBy('id');
+            $orderedOffices = collect($orderedStageIds)
+                ->map(static fn ($id) => $officesById->get($id))
+                ->filter()
+                ->values();
+            $fullStages = $orderedOffices->transform(function ($row) use (&$today, $holidays) {
+                /** @var DocumentaryOffice $row */
+                $data = $row->getCollectionData(false, $today, $holidays);
+                $today = $data['carbon_end_date'];
+                return $data;
+            });
             // $holyday = [];
             $data = [
                 'id'            => $this->id,
@@ -89,13 +106,7 @@
                 'active'        => (bool)$this->active,
                 'disable'       => !((bool)$this->active),
                 'stages'        => $this->getDocumentaryOffices(),
-                'full_stages'   => DocumentaryOffice::wherein('id', $this->getDocumentaryOffices())->get()
-                                                    ->transform(function ($row) use(&$today,$holidays) {
-                                                        /** @var DocumentaryOffice $row */
-                                                        $data = $row->getCollectionData(false, $today,$holidays);
-                                                        $today = $data['carbon_end_date'];
-                                                        return $data;
-                                                    }),
+                'full_stages'   => $fullStages,
                 'stages_order'  => $this->getDocumentaryOfficesOrder(),
                 'process_stage' => $this->documentary_processes_rel_offs_where_doc_process()->get()
                                         ->transform(function ($row)   {
@@ -110,10 +121,10 @@
             //$data['name_price'].=" (Fecha de entrega estimada) ".$today->format('d-m-Y H:i');
 
             $req = TramiteRelRequisito::where('doc_processes_id', $this->id)->get();
+            $data['requirements_id'] = $req->pluck('doc_files_requirements_id')->values();
             $data['requirements'] = $req->transform(function (TramiteRelRequisito $row) {
                     return $row->getCollectionData();
                 });
-            $data['requirements_id'] = $req->pluck('requirement_id');
 
             $data['documentary_terms']=[];
             $data['documentary_terms'][]=['term_name'=>'Capital hasta Bs.5,000.00'];
@@ -174,7 +185,16 @@
          * @return false|int[]
          */
         protected static function makeArray(?string $text = '') {
-            return array_map('intval', explode(',', $text));
+            if ($text === null || trim($text) === '') {
+                return [];
+            }
+
+            return array_values(array_filter(
+                array_map('intval', explode(',', $text)),
+                static function ($id) {
+                    return $id > 0;
+                }
+            ));
 
         }
 

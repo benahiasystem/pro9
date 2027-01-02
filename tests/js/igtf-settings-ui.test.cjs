@@ -568,10 +568,15 @@ test('historical receipt tax and derived receipts remain visible with IGTF disab
     // Render the read-only branch without running the dialog's HTTP lifecycle.
     const instance=new Vue({...component,...render,created:undefined,beforeDestroy:undefined,mixins:[],propsData:{showDialog:true,documentId:44},
         data:()=>({...component.data(),records:[{id:12,payment:'100',original_amount:'100',tax_amount:'3.00',currency_type_id:'USD'},
-            {id:13,payment:'3.00',receipt_parent_id:12}],permissions:{},document:{},igtfEnabled:false})});
+            {id:13,payment:'3.00',receipt_parent_id:12},
+            {id:14,payment:'40',original_amount:'0.04',tax_amount:'0',applied_igtf:'1.20',currency_type_id:'USD'}],
+            permissions:{},document:{currency_type_id:'VES'},igtfEnabled:false})});
     function texts(node){return (node.text||'')+(node.children||[]).map(texts).join('')}
     const output=texts(instance._render());
-    assert.match(output,/recibido; IGTF 3.00/);assert.match(output,/IGTF del cobro PAGO-12/);
+    assert.match(output,/IGTF recibido USD 3\.00/);
+    assert.match(output,/IGTF del cobro PAGO-12/);
+    assert.match(output,/IGTF recibido USD 0\b/);
+    assert.match(output,/IGTF aplicado en factura: VES 1\.20/);
     instance.$destroy();
 });
 

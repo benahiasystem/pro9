@@ -1678,6 +1678,7 @@ trait DispatchPersistenceCases
             $invoice, ['prefix' => 'PED', 'prepayments' => []]
         )));
         $order = \Modules\Order\Models\OrderNote::findOrFail($created['data']['id']);
+        self::assertNull($order->linkedBalance());
         $source = array_replace($invoice, [
             'id' => null, 'order_note_id' => $order->id, 'series' => 'NV01', 'document_type_id' => '80', 'prefix' => 'NV',
         ]);
@@ -1729,6 +1730,11 @@ trait DispatchPersistenceCases
         if (isset($preview)) self::assertTrue($document->exactValue('total')->isEqualTo(\App\Support\Exact\Decimal::of($preview['exact_total'])));
         self::assertSame($currency, $document->currency_type_id);
         self::assertSame($order->id, $document->order_note_id);
+        self::assertSame(
+            \App\Support\Exact\Decimal::represent($document->exactBalance(), 2, true),
+            $order->fresh()->linkedBalance(),
+            'El saldo del pedido refleja la factura a crédito sin duplicar la nota convertida.'
+        );
         $lines = $document->items()->orderBy('id')->get();
         if ($reordered) {
             self::assertSame('1/2', (string) $lines[0]->exactValue('unit_price'));

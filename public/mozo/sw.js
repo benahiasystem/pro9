@@ -101,7 +101,7 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "revision": "cd9fef98d4899c3a7b94dd476866bafd"
   }, {
     "url": "/mozo/assets/AppLayout.5bae3be4.js",
-    "revision": "229fed92073d5e694c8a4d9bc0be5264"
+    "revision": "e5d48e8588488c85677ccca5b6c515ba"
   }, {
     "url": "/mozo/assets/AppLayout.8401e9d1.css",
     "revision": "f4be0d492bd412ae0db3a732b14a49c8"
@@ -290,7 +290,7 @@ define(['./workbox-55348331'], (function (workbox) { 'use strict';
     "revision": "35ddbc0f034b2b50ecdebb8de02a75ed"
   }, {
     "url": "/mozo/assets/ProductModifiersDialog.7c231efc.js",
-    "revision": "7b8d79870b2b81daedcf9a1c6bd9d9d4"
+    "revision": "2174778101ac76170a2e19aeedbea3b8"
   }, {
     "url": "/mozo/assets/purify.es.00e19637.js",
     "revision": "72a7d7133fdcac4792883718e98fcc65"

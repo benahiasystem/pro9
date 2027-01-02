@@ -50,6 +50,9 @@ class SeriesRequest extends FormRequest
     public function messages()
     {
         return [
+            'correlative.integer' => 'El número inicial debe ser un entero entre 1 y 2147483647.',
+            'correlative.min' => 'El número inicial debe ser un entero entre 1 y 2147483647.',
+            'correlative.max' => 'El número inicial debe ser un entero entre 1 y 2147483647.',
             'number.max' => 'La serie debe tener hasta 20 caracteres.',
             'number.string' => 'La serie debe ser un texto.',
             'number.regex' => 'La serie sólo admite letras, números y guiones (-), sin espacios internos ni otros símbolos.',

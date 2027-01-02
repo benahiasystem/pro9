@@ -5,10 +5,13 @@ namespace App\Services\Fiscal;
 final class HkaSchemaValidator
 {
     private array $contract;
-    public function validate(array $payload): void
+    public function validate(array $payload, string $path = '/api/Emision'): void
     {
         $this->contract=json_decode(file_get_contents(__DIR__.'/contracts/hka-ve-v1.json'), true, 512, JSON_THROW_ON_ERROR);
-        $schema=$this->contract['paths']['/api/Emision']['post']['requestBody']['content']['application/json']['schema'];
+        if (!in_array($path, ['/api/Emision', '/api/EmisionARC'], true)) {
+            FiscalAmounts::error('payload', 'Ruta fuera del contrato HKA habilitado.');
+        }
+        $schema=$this->contract['paths'][$path]['post']['requestBody']['content']['application/json']['schema'];
         $this->check($payload,$schema,'payload');
     }
     private function check($value,array $schema,string $path): void

@@ -1,11 +1,11 @@
 <template>
-    <data-table :resource="resource">
+    <data-table :resource="resource" :show-warehouse-filter="false">
         <tr slot="heading">
             <!-- <th width="5%">#</th> -->
             <th>Codigo</th>
             <th>Nombre</th>
             <th>Und</th>
-            <th class="text-center">Stock</th>
+            <th class="text-center">Stock por lote (todos los almacenes)</th>
             <th class="text-center">Lote</th>
             <th class="text-center">Vcto</th>
             <th class="text-center">Dias x vencer</th>

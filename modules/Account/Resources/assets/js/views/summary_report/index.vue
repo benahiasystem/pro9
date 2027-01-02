@@ -21,7 +21,7 @@
                         <div class="form-group" :class="{'has-danger': errors.date_start}">
                             <label class="control-label">Fecha inicial</label>
                             <el-date-picker v-model="form.date_start" type="date"
-                                            @change="changeDisabledDates"
+                                            @change="changeDisabledDates(); clearDateError('date_start')"
                                             value-format="yyyy-MM-dd" format="dd/MM/yyyy" :clearable="true"></el-date-picker>
                             <small class="form-control-feedback" v-if="errors.date_start" v-text="errors.date_start[0]"></small>
                         </div>
@@ -30,6 +30,7 @@
                         <div class="form-group" :class="{'has-danger': errors.date_end}">
                             <label class="control-label">Fecha final</label>
                             <el-date-picker v-model="form.date_end" type="date"
+                                            @change="clearDateError('date_end')"
                                             :picker-options="pickerOptionsDates"
                                             value-format="yyyy-MM-dd" format="dd/MM/yyyy" :clearable="true"></el-date-picker>
                             <small class="form-control-feedback" v-if="errors.date_end" v-text="errors.date_end[0]"></small>
@@ -38,7 +39,7 @@
 
                     <div class="col-md-6" style="margin-top:29px">
                         <el-button class="submit" type="primary" @click.prevent="getRecordsByFilter" :loading="loading_submit" icon="el-icon-search" >Buscar</el-button>
-                        <template v-if="accepted_documents.length > 0">
+                        <template v-if="accepted_documents.length > 0 || voided_documents.length > 0">
 
 
                             <el-button class="submit" type="success" @click.prevent="clickDownload('excel')"><i class="fa fa-file-excel" ></i>  Exportal Excel</el-button>
@@ -46,6 +47,9 @@
                         </template>
                     </div>
 
+            </div>
+            <div class="row mx-0" v-if="errors.general">
+                <div class="col-12"><small class="form-control-feedback text-danger">{{ errors.general[0] }}</small></div>
             </div>
             <div class="row mt-3 mb-4">
                 <div class="col-md-12" v-if="accepted_documents.length > 0">
@@ -62,6 +66,8 @@
                             <thead>
                                 <tr>
                                     <th>Comprobante</th>
+                                    <th>Sucursal</th>
+                                    <th>Ambiente</th>
                                     <th>Serie</th>
                                     <th class="text-center">N° Inicial</th>
                                     <th class="text-center">N° Final</th>
@@ -76,6 +82,8 @@
                             <tbody>
                                 <tr v-for="(row, index) in accepted_documents" :key="index">
                                     <td>{{row.document_type_description}}</td>
+                                    <td>{{row.establishment}}</td>
+                                    <td>{{row.fiscal_environment}}</td>
                                     <td>{{row.series}}</td>
                                     <td class="text-center">{{row.start_number}}</td>
                                     <td class="text-center">{{row.end_number}}</td>
@@ -85,7 +93,7 @@
                                     <td class="text-end">{{row.total}}</td>
                                 </tr>
                                 <tr>
-                                    <td class="text-end" colspan="4">Total</td>
+                                    <td class="text-end" colspan="6">Total</td>
                                     <td class="text-end">{{totals_accepted_documents.general_total_value}}</td>
                                     <td class="text-end">{{totals_accepted_documents.general_total_igv}}</td>
 
@@ -106,6 +114,8 @@
                             <thead>
                                 <tr>
                                     <th>Comprobante</th>
+                                    <th>Sucursal</th>
+                                    <th>Ambiente</th>
                                     <th>Serie</th>
                                     <th class="text-center">Numeros</th>
                                     <th class="text-end">Importe</th>
@@ -114,12 +124,14 @@
                             <tbody>
                                 <tr v-for="(row, index) in voided_documents" :key="index">
                                     <td>{{row.document_type_description}}</td>
+                                    <td>{{row.establishment}}</td>
+                                    <td>{{row.fiscal_environment}}</td>
                                     <td>{{row.series}}</td>
                                     <td class="text-center">{{row.voided}}</td>
                                     <td class="text-end">{{row.total}}</td>
                                 </tr>
                                 <tr>
-                                    <td class="text-end" colspan="3">Total</td>
+                                    <td class="text-end" colspan="5">Total</td>
                                     <td class="text-end">{{totals_voided_documents.general_total}}</td>
                                 </tr>
                             </tbody>
@@ -193,29 +205,47 @@
             changeDisabledDates() {
                 if (this.form.date_end < this.form.date_start) {
                     this.form.date_end = this.form.date_start
+                    this.clearDateError('date_end')
                 }
             },
+            clearDateError(field) {
+                this.$delete(this.errors, field)
+                this.accepted_documents = []
+                this.voided_documents = []
+                this.totals_accepted_documents = {}
+                this.totals_voided_documents = {}
+            },
             async getRecordsByFilter(){
+                this.loading_submit = true
+                this.errors = {}
+                this.clearResults()
+                try {
+                    await this.getRecords()
+                } finally {
+                    this.loading_submit = false
+                }
 
-                this.loading_submit = await true
-                await this.getRecords()
-                this.loading_submit = await false
-
+            },
+            clearResults() {
+                this.accepted_documents = []
+                this.voided_documents = []
+                this.totals_accepted_documents = {}
+                this.totals_voided_documents = {}
             },
             getRecords() {
                 return this.$http.get(`/${this.resource}/records?${this.getQueryParameters()}`).then((response) => {
+                    this.errors = {}
                     this.accepted_documents = response.data.accepted_documents
                     this.voided_documents = response.data.voided_documents
                     this.totals_accepted_documents = response.data.totals_accepted_documents
                     this.totals_voided_documents = response.data.totals_voided_documents
 
                 }).catch(error => {
-                    if (error.response.status === 422) {
-                        this.errors = error.response.data
+                    if (error.response?.status === 422) {
+                        this.errors = error.response.data.errors || error.response.data
+                    } else {
+                        this.errors = {general: ['No fue posible consultar el resumen. Intente de nuevo.']}
                     }
-                })
-                .then(() => {
-                    this.loading_submit = false
                 });
 
 

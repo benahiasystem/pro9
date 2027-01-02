@@ -10,7 +10,7 @@ function component(file) {
     assert.deepEqual(compiler.compile(parsed.template.content).errors,[])
     const exports={}
     vm.runInNewContext(babel.transformSync(parsed.script.content,{configFile:false,babelrc:false,plugins:['@babel/plugin-transform-modules-commonjs']}).code,{
-        exports, _:require('lodash'), require:name=>name.includes('/helpers/') && !name.endsWith('.vue')
+        exports, window:{salesDocumentsVes:true}, moment:require('moment'), _:require('lodash'), require:name=>name.includes('/helpers/') && !name.endsWith('.vue')
             ? loadModule(path.resolve('resources/js/helpers',path.basename(name)+'.js')) : inert,
     })
     return exports.default
@@ -207,4 +207,27 @@ test('quotation progress totals applied amounts and excludes an invalid draft fr
     assert.equal(summarizeQuotationPayments(payments, form).paid, '1000.00')
     assert.equal(summarizeQuotationPayments(payments, form).missing, '250.00')
     assert.equal(validateQuotationPayments(payments, form).error_by_item, 1)
+})
+
+test('La cotización desde oportunidad reconstruye base, IVA y saldo desde los artículos', () => {
+    const {methods} = component('resources/js/views/tenant/quotations/form.vue')
+    const view = {
+        ...methods,
+        currency_types: [{id: 'USD', symbol: '$'}, {id: 'VES', symbol: 'Bs.'}],
+        form: {currency_type_id: 'VES', exchange_rate_sale: '1', total_prepayment: '0', payments: []},
+        percentage_igv: '0.16',
+    }
+    view.assignDataSaleOpportunity({
+        id: 2, total: '58', total_igv: '8', total_taxed: '50',
+        items: [{
+            item_id: 17, unit_price: '58', quantity: '1', affectation_igv_type_id: '10',
+            item: {unit_price: '58', currency_type_id: 'VES', has_igv: true},
+        }],
+    })
+    assert.equal(view.form.sale_opportunity_id, 2)
+    assert.equal(view.currency_type.symbol, 'Bs.')
+    assert.equal(view.form.total_taxed, '50')
+    assert.equal(view.form.total_igv, '8')
+    assert.equal(view.form.total_payable, '58')
+    assert.equal(view.form.calculation_snapshot.values.total_igv.n, '8')
 })

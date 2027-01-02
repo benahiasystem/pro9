@@ -15,13 +15,17 @@ class OrderNoteResource extends JsonResource
      */
     public function toArray($request)
     {
-        $order_note = OrderNote::find($this->id);
+        /** @var OrderNote $orderNote */
+        $orderNote = $this->resource;
+        $order_note = $orderNote->toArray();
+        $user = $orderNote->user;
+        $order_note['user'] = $user ? $user->only(['id', 'name', 'type']) : null;
 
         return [
-            'id' => $this->id,
-            'external_id' => $this->external_id,  
-            'identifier' => $this->identifier,
-            'date_of_issue' => $this->date_of_issue->format('Y-m-d'), 
+            'id' => $orderNote->id,
+            'external_id' => $orderNote->external_id,
+            'identifier' => $orderNote->identifier,
+            'date_of_issue' => $orderNote->date_of_issue->format('Y-m-d'),
             'order_note' => $order_note
         ];
     }

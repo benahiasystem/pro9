@@ -228,7 +228,8 @@ class VenezuelaInitialCatalogContractTest extends TestCase
         self::assertSame(409, $protectedResponse->getStatusCode());
         $validator = app('validator');
         $descriptionRules = ['transfer_reason_description' => $dispatchRequest->rules()['transfer_reason_description']];
-        self::assertTrue($validator->make(['transfer_reason_type_id' => '24'], $descriptionRules)->fails());
+        $missingReason = $validator->make(['transfer_reason_type_id' => '24'], $descriptionRules, $dispatchRequest->messages());
+        self::assertSame('Describe el motivo de traslado al seleccionar «Otras causas».', $missingReason->errors()->first('transfer_reason_description'));
         self::assertTrue($validator->make(['transfer_reason_type_id' => '24', 'transfer_reason_description' => 'Caso especial'], $descriptionRules)->passes());
         self::assertTrue($validator->make(['transfer_reason_type_id' => '23'], $descriptionRules)->passes());
 
@@ -236,6 +237,8 @@ class VenezuelaInitialCatalogContractTest extends TestCase
             'transfer_reason_type_id' => '24',
         ]);
         self::assertContains('required_if:transfer_reason_type_id,24', $orderFormRequest->rules()['transfer_reason_description']);
+        $missingOrderReason = $validator->make(['transfer_reason_type_id' => '24'], $descriptionRules, $orderFormRequest->messages());
+        self::assertSame($missingReason->errors()->first('transfer_reason_description'), $missingOrderReason->errors()->first('transfer_reason_description'));
         // ######### FIN CAMBIO CATÁLOGOS DE NOMBRES
     }
 

@@ -101,7 +101,7 @@
                         <small v-else-if="row.dedicated" class="text-muted ml-1">sin grupo</small>
                     </td>
                     <td>
-                        <el-input v-model.number="row.correlative" type="number" size="mini" :min="1"
+                        <el-input v-model="row.correlative" type="number" size="mini" :min="1" :max="2147483647"
                                   :disabled="row.in_use"
                                   :title="row.in_use ? 'La serie ya tiene comprobantes: correlativo bloqueado' : ''"
                                   @change="updateCorrelative(row)" style="width:90px"></el-input>
@@ -136,7 +136,7 @@
                     <el-input v-model="form.number" size="small" :maxlength="20" placeholder="Serie (opcional)" aria-label="Serie" style="width:100%"></el-input>
                 </div>
                 <div class="col-3 text-end">
-                    <el-input v-model.number="form.correlative" size="small" type="number" :min="1" style="width:210px">
+                    <el-input v-model="form.correlative" size="small" type="number" :min="1" :max="2147483647" style="width:210px">
                         <template slot="prepend">Número <el-tooltip content="numeración interna del sistema" placement="top">
                             <el-popover ref="createNumberHelp" placement="top" trigger="manual" content="numeración interna del sistema">
                                 <button slot="reference" type="button" class="series-info" aria-label="numeración interna del sistema" @click="$refs.createNumberHelp.doShow()" @focus="$refs.createNumberHelp.doShow()" @blur="$refs.createNumberHelp.doClose()"><i class="el-icon-info" aria-hidden="true"></i></button>
@@ -170,12 +170,18 @@
         <!-- Footer -->
         <div class="d-flex flex-wrap align-items-center mt-3" style="gap:14px">
             <el-button type="primary" icon="el-icon-plus" @click="clickNew">Nuevo</el-button>
-            <small class="text-muted">La <b>Número</b> configura el primer número de la numeración interna; por defecto 1. La serie es opcional.</small>
+            <small class="text-muted">El <b>Número</b> indica el primer correlativo. Por defecto es 1. La serie es opcional.</small>
         </div>
     </el-dialog>
 </template>
 
 <script>
+    const correlativeError = 'El número inicial debe ser un entero entre 1 y 2147483647.'
+
+    function validCorrelative(value) {
+        return /^\d+$/.test(String(value)) && Number(value) >= 1 && Number(value) <= 2147483647
+    }
+
     export default {
         props: ['showDialog', 'establishmentId', 'establishment'],
         data() {
@@ -427,6 +433,10 @@
                     this.form.error = 'La serie debe tener hasta 20 caracteres y sólo admite letras, números y guiones (-).'
                     return
                 }
+                if (!validCorrelative(this.form.correlative)) {
+                    this.form.error = correlativeError
+                    return
+                }
                 this.saving = true
                 const payload = {
                     establishment_id: this.establishmentId,
@@ -434,7 +444,7 @@
                     number: series.toUpperCase(),
                     contingency: this.form.emission === 'contingency',
                     dedicated: this.form.emission === 'dedicated',
-                    correlative: Math.max(1, parseInt(this.form.correlative) || 1),
+                    correlative: Number(this.form.correlative),
                 }
                 try {
                     const {data} = await this.$http.post(`/${this.resource}`, payload)
@@ -449,8 +459,11 @@
                 } catch (error) {
                     const response = error.response
                     if (response && response.status === 422) {
-                        const errors = response.data.errors || response.data
-                        this.form.error = (errors.number ? errors.number[0] : null) || 'Datos inválidos.'
+                        const { errors, message } = response.data || {}
+                        const messages = Object.values(errors || response.data || {})
+                            .filter(Array.isArray)
+                            .flat()
+                        this.form.error = messages.join(' ') || message || 'Datos inválidos.'
                     } else {
                         this.form.error = 'No se pudo registrar la serie.'
                     }
@@ -459,15 +472,24 @@
                 }
             },
             async updateCorrelative(row) {
-                const correlative = Math.max(1, parseInt(row.correlative) || 1)
-                row.correlative = correlative
-                const {data} = await this.$http.post(`/${this.resource}/${row.id}/correlative`, {correlative})
-                if (data.success) {
-                    this.$message.success(data.message)
-                } else {
-                    this.$message.error(data.message)
-                    this.getData()
+                if (!validCorrelative(row.correlative)) {
+                    this.$message.error(correlativeError)
+                    return this.getData()
                 }
+                try {
+                    const {data} = await this.$http.post(`/${this.resource}/${row.id}/correlative`, {
+                        correlative: Number(row.correlative),
+                    })
+                    if (data.success) {
+                        this.$message.success(data.message)
+                        return
+                    }
+                    this.$message.error(data.message)
+                } catch (error) {
+                    const response = error.response?.data || {}
+                    this.$message.error(response.errors?.correlative?.[0] || response.message || 'No se pudo actualizar el número.')
+                }
+                await this.getData()
             },
             clickDelete(row) {
                 if (row.in_use) {

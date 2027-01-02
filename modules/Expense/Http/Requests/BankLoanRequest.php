@@ -28,12 +28,10 @@ class BankLoanRequest extends FormRequest
                 'required',
             ],
             */
-            'loan_reason_id' => [
-                'required',
-            ],
             'number' => [
-                // 'required_if:expense_type_id,"1", "2", "3"',
-                'nullable',
+                'required',
+                'integer',
+                'between:-2147483648,2147483647',
             ],
             'bank_account_id' => [
                 'required',
@@ -43,6 +41,21 @@ class BankLoanRequest extends FormRequest
             ],
             'fee' => [
                 'required',
+                'array',
+                'min:1',
+            ],
+            'fee.*.date' => [
+                'required',
+                'date',
+            ],
+            'fee.*.amount' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
+            'fee.*.currency_type_id' => [
+                'required',
+                'string',
             ],
         ];
     }

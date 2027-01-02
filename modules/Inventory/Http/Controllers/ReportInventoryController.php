@@ -92,60 +92,7 @@ class ReportInventoryController extends Controller
                                     $q->whereNotIsSet();
                                 });
 
-        if ($filter === '02') {
-            //$add = ($stock < 0);
-            $query->where('stock', '<=', 0);
-
-        }
-
-        if ($filter === '03') {
-            //$add = ($stock == 0);
-            $query->where('stock', 0);
-        }
-
-        if ($filter === '04') {
-            //$add = ($stock > 0 && $stock <= $item->stock_min);
-            //$query->where('stock', 0);
-
-            $query = ItemWarehouse::with(['warehouse', 'item'=> function ($query){
-                $query->select('id', 'barcode', 'internal_id', 'description', 'category_id', 'brand_id','stock_min', 'sale_unit_price', 'purchase_unit_price', 'model', 'date_of_due', 'currency_type_id' );
-                $query->with(['category', 'brand', 'currency_type']);
-                $query->without(['item_type', 'unit_type', 'warehouses', 'item_unit_types', 'tags']);
-               }])
-              ->whereHas('item', function ($q) {
-                $q->where([
-                    ['item_type_id', '01'],
-                    ['unit_type_id', '!=', 'SERV'],
-                ]);
-                $q->where('stock', '>', 0);
-                $q->whereColumn('items.stock_min', '>=', 'item_warehouse.stock');
-                $q->whereNotIsSet();
-              })->where('stock', '>', 0);
-
-        }
-
-
-        if ($filter === '05') {
-            //$add = ($stock > $item->stock_min);
-
-            $query = ItemWarehouse::with(['warehouse', 'item'=> function ($query){
-                $query->select('id', 'barcode', 'internal_id', 'description', 'category_id', 'brand_id','stock_min', 'sale_unit_price', 'purchase_unit_price', 'model', 'date_of_due', 'currency_type_id' );
-                $query->with(['category', 'brand', 'currency_type']);
-                $query->without(['item_type', 'unit_type', 'warehouses', 'item_unit_types', 'tags']);
-               }])
-              ->whereHas('item', function ($q) {
-                  $q->where([
-                                ['item_type_id', '01'],
-                                ['unit_type_id', '!=', 'SERV'],
-                            ])
-                    ->whereNotIsSet()
-                    ->whereStockMinValidate();
-              });
-        }
-
-        if ($filter === '06') {
-            $query->where('stock', '>', 0);
-        }  
+        $query->reportStock($filter);
 
         if ($branch = $request->attributes->get('sabReportBranch')) {
             $query->whereIn('item_warehouse.warehouse_id', Warehouse::where('establishment_id', $branch)->select('id'));

@@ -2652,8 +2652,7 @@
                         </div>
                     </div>
                 </el-tab-pane>
-                <!-- Ocultando sección de Pedidos -->
-                 <!--
+                <!-- Configuración de pedidos -->
                 <el-tab-pane class="mb-3" name="nine">
                     <span slot="label">Pedidos</span>
                     <div class="row switch-configuration-container">
@@ -2686,7 +2685,6 @@
                         </div>
                     </div>
                 </el-tab-pane>
-                -->
                 <el-tab-pane class="mb-3" name="ten">
                     <span slot="label">Reportes</span>
                     <div class="row switch-configuration-container">

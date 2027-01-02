@@ -1671,12 +1671,12 @@ export default {
         },
 
         async submit() {
-            if (this.form.date_of_issue > this.form.date_of_due)
+            if (this.form.date_of_issue && this.form.date_of_due && this.form.date_of_issue > this.form.date_of_due)
                 return this.$message.error(
                     "La fecha de emisión no puede ser posterior a la de vencimiento"
                 );
 
-            if (this.form.date_of_issue > this.form.delivery_date)
+            if (this.form.date_of_issue && this.form.delivery_date && this.form.date_of_issue > this.form.delivery_date)
                 return this.$message.error(
                     "La fecha de emisión no puede ser posterior a la de entrega"
                 );

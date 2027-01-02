@@ -5,7 +5,6 @@
 
 namespace Modules\Payment\Traits;
 
-use Exception;
 use App\Support\Exact\Decimal as D;
 use Illuminate\Support\Facades\Log;
 use Modules\Payment\Models\{
@@ -80,39 +79,8 @@ trait PaymentLinkTrait
     public function validatePublicParams($payment_link_type_id, $total)
     {
 
-        $validate = [
-            'success' => true,
-            'message' => null,
-        ];
-
-        if(!is_numeric($total))
-        {
-            $validate = [
-                'success' => false,
-                'message' => 'El total debe ser númerico',
-            ];
-        }
-        else
-        {
-            if($total <= 0)
-            {
-                $validate = [
-                    'success' => false,
-                    'message' => 'El total debe ser mayor a 0',
-                ];
-            }
-        }
-
-        if(!PaymentLinkType::find($payment_link_type_id))
-        {
-            $validate = [
-                'success' => false,
-                'message' => 'Tipo de link no permitido',
-            ];
-        }
-
-        if(!$validate['success']) throw new Exception($validate['message']);
-
+        abort_unless(is_numeric($total) && $total > 0, 404);
+        abort_unless(ctype_digit((string) $payment_link_type_id) && PaymentLinkType::find($payment_link_type_id), 404);
     }
 
 }

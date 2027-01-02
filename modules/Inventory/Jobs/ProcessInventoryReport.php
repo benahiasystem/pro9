@@ -255,6 +255,15 @@
                 $query->without(['item_type', 'unit_type', 'warehouses', 'item_unit_types', 'tags']);
             }])
                 ->whereHas('item', function ($q) {
+                    if (isset($this->params['active']) && $this->params['active'] !== '') {
+                        $q->where('active', $this->params['active'] === '01');
+                    }
+                    if (!empty($this->params['date_start'])) {
+                        $q->where('date_of_due', '>=', $this->params['date_start']);
+                    }
+                    if (!empty($this->params['date_end'])) {
+                        $q->where('date_of_due', '<=', $this->params['date_end']);
+                    }
                     $q->where([
                         ['item_type_id', '01'],
                         ['unit_type_id', '!=', 'SERV'],
@@ -262,60 +271,7 @@
                         ->whereNotIsSet();
                 });
 
-            if ($filter === '02') {
-                //$add = ($stock < 0);
-                $query->where('stock', '<=', 0);
-
-            }
-
-            if ($filter === '03') {
-                //$add = ($stock == 0);
-                $query->where('stock', 0);
-            }
-
-            if ($filter === '04') {
-                //$add = ($stock > 0 && $stock <= $item->stock_min);
-                //$query->where('stock', 0);
-
-                $query = ItemWarehouse::with(['warehouse', 'item' => function ($query) {
-                    $query->select('id', 'barcode', 'name', 'internal_id', 'description', 'category_id', 'brand_id', 'stock_min', 'sale_unit_price', 'purchase_unit_price', 'model', 'date_of_due', 'currency_type_id');
-                    $query->with(['category', 'brand', 'currency_type']);
-                    $query->without(['item_type', 'unit_type', 'warehouses', 'item_unit_types', 'tags']);
-                }])
-                    ->whereHas('item', function ($q) {
-                        $q->where([
-                            ['item_type_id', '01'],
-                            ['unit_type_id', '!=', 'SERV'],
-                        ])
-                            ->whereNotIsSet()
-                            ->whereStockMin();
-                    })->where('stock', '>', 0);
-
-            }
-
-
-            if ($filter === '05') {
-                //$add = ($stock > $item->stock_min);
-
-                $query = ItemWarehouse::with(['warehouse', 'item' => function ($query) {
-                    $query->select('id', 'barcode', 'name', 'internal_id', 'description', 'category_id', 'brand_id', 'stock_min', 'sale_unit_price', 'purchase_unit_price', 'model', 'date_of_due', 'currency_type_id');
-                    $query->with(['category', 'brand', 'currency_type']);
-                    $query->without(['item_type', 'unit_type', 'warehouses', 'item_unit_types', 'tags']);
-                }])
-                    ->whereHas('item', function ($q) {
-                        $q->where([
-                            ['item_type_id', '01'],
-                            ['unit_type_id', '!=', 'SERV'],
-                        ])
-                            ->whereNotIsSet()
-                            ->whereStockMinValidate();
-                    });
-            }
-
-            if ($filter === '06') {
-                $query->where('stock', '>', 0);
-            }    
-
+            $query->reportStock($filter);
 
             if ($warehouse_id != 0) {
                 $query->where('item_warehouse.warehouse_id', $warehouse_id);

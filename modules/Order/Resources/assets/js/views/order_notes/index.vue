@@ -211,7 +211,7 @@
                             </td>
                             <td v-if="col.visible && col.key === 'sale_notes'" :key="col.key">
                                 <template v-for="(sale_note, i) in row.sale_notes">
-                                    <label :key="i" text="sale_note.number_full" class="d-block"></label>
+                                    <label :key="i" v-text="sale_note.number_full" class="d-block"></label>
                                 </template>
                             </td>
                             <td v-if="col.visible && col.key === 'quotation'" :key="col.key">
@@ -234,8 +234,7 @@
                             <td v-if="col.visible && col.key === 'total_taxed'" :key="col.key" class="text-end text-nowrap">{{ row.currency_type_id === 'VES' ? 'Bs.' : '$' }} {{ displayUnitPrice(row, 'total_taxed', { group: ',' }) }}</td>
                             <td v-if="col.visible && col.key === 'total_igv'" :key="col.key" class="text-end text-nowrap">{{ row.currency_type_id === 'VES' ? 'Bs.' : '$' }} {{ displayUnitPrice(row, 'total_igv', { group: ',' }) }}</td>
                             <td v-if="col.visible && col.key === 'balance'" :key="col.key" class="text-end text-nowrap">
-                                <label v-if="row.documents.length > 0" :key="'doc_payment_' + index" v-text="calculatePayments(row.documents)"></label>
-                                <label v-if="row.sale_notes.length > 0" :key="'sale_note_payment_' + index" v-text="calculatePayments(row.sale_notes)"></label>
+                                {{ formatDecimal(row.balance) }}
                             </td>
                             <td v-if="col.visible && col.key === 'total'" :key="col.key" class="text-end text-nowrap">{{ row.currency_type_id === 'VES' ? 'Bs.' : '$' }} {{ formatDecimal(row.total) }}</td>
                             <td v-if="col.visible && col.key === 'pdf'" :key="col.key" class="text-end" @click.stop>
@@ -404,7 +403,6 @@ export default {
                 pdf:               { title: "PDF",                 visible: true,  order: 20 },
                 actions:           { title: "Acciones",            visible: true,  order: 21 },
             },
-            state_type_accepted: ["01", "03", "05", "07", "13"],
             customFieldColumns: [],
             savedCustomFieldVisibilities: {},
             decimal_quantity: 2,
@@ -539,49 +537,11 @@ export default {
             return document.number_full;
         },
         canAnulate(row) {
-            if (row.state_type_id === "11") return false;
+            const inactive = ['09', '11']
+            if (!row || inactive.includes(row.state_type_id)) return false
 
-            if (row && row.documents) {
-                if (row.documents.length == 0 && row.state_type_id != "11")
-                    return true;
-
-                if (row.documents.length > 0) {
-                    let can_anulate = false;
-
-                    const exist_accepted_document = row.documents.find(
-                        document => {
-                            return this.state_type_accepted.includes(
-                                document.state_type_id
-                            );
-                        }
-                    );
-
-                    if (!exist_accepted_document) can_anulate = true;
-
-                    return can_anulate;
-                }
-            }
-
-            return false;
-
-            // if(
-            //     row &&
-            //     row.documents
-            // ) {
-            //     if (
-            //         row.documents.length == 0 &&
-            //         row.state_type_id != '11'
-            //     ) return true;
-            //     if (
-            //         row.documents.length > 0
-            //     ) {
-            //         let sal = false;
-            //         row.documents.forEach(function(doc){
-            //             sal = doc.state_type_id === '11';
-            //         })
-            //         return sal;
-            //     }
-            // }
+            return [...(row.documents || []), ...(row.sale_notes || [])]
+                .every(document => inactive.includes(document.state_type_id))
         },
         clickEdit(id) {
             this.recordId = id;
@@ -630,14 +590,6 @@ export default {
                 let data = response.data;
                 this.$store.commit("setMiTiendaPe", data.configurationMiTienda);
             });
-        },
-        calculatePayments(documents) {
-            let payments = 0;
-            documents.forEach(doc => {
-                payments = payments + doc.total_payments;
-            });
-
-            return payments.toFixed(2);
         },
         handleCommand(command) {
             switch(command.action) {

@@ -105,7 +105,6 @@ class OrderFormRequest extends FormRequest
     public function messages()
     {
         return [
-            'transfer_reason_description.required' => 'El campo Descripción de motivo de traslado es obligatorio.',
             'observations.required' => 'El campo Observaciones es obligatorio.',
             'dispatcher.identity_document_type_id.required' => 'El campo Tipo Doc. Identidad es obligatorio.',
             'dispatcher.number.required' => 'El campo Número es obligatorio.',

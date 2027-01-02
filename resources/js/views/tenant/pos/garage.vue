@@ -825,6 +825,7 @@
                             :configuration="configuration"
                             :type-user="typeUser"
                             @series-filtered="current_series_count = $event"
+                            @select-document-type="setDocType"
                             @customer-required="customerError = true"
                         ></fast-payment>
                         <!-- ######### FIN CAMBIO AFECTACIÓN IVA -->
@@ -1425,9 +1426,11 @@ export default {
             // ######## FIN CALCULOS EXACTOS SAB ########
         },
         setDocType(typeId) {
+            this.explicitDocType = true;
             this.form.document_type_id = typeId;
             if (this.$refs.componentFastPaymentGarage)
                 this.$refs.componentFastPaymentGarage.filterSeries();
+            this.setFormPosLocalStorage();
         },
         handleFn112(response) {
             this.search_item_by_barcode = !this.search_item_by_barcode;
@@ -1555,6 +1558,10 @@ export default {
                 this.posRatePending = false;
                 this.posCurrencyRepriceRequired = form_pos._pos_currency_reprice_required === true || ((form_pos.items || []).length > 0 && !isValidPosRate(form_pos.exchange_rate_sale));
                 this.form = restorePosDraftRate(withoutDraftRetentions(form_pos), currentRate);
+                // Older drafts did not distinguish the initial invoice from a manual choice.
+                this.explicitDocType = ["01", "80"].includes(this.form.document_type_id)
+                    && (form_pos._pos_explicit_doc_type ?? Boolean(form_pos.items?.length));
+                delete this.form._pos_explicit_doc_type;
                 const previousDate = this.form.date_of_issue;
                 this.initDateTimeIssue();
                 if (previousDate !== this.form.date_of_issue || (this.prepareSalesRate && this.form.items?.length && !this.form.sales_rate_claim_id)) {
@@ -1579,17 +1586,9 @@ export default {
             this.form.date_of_due = moment().format("YYYY-MM-DD");
         },
         setFormPosLocalStorage(form_param = null) {
-            if (form_param) {
-                localStorage.setItem(
-                    "form_pos_garage",
-                    JSON.stringify(withoutDraftRetentions(form_param))
-                );
-            } else {
-                localStorage.setItem(
-                    "form_pos_garage",
-                    JSON.stringify(withoutDraftRetentions(this.form))
-                );
-            }
+            const draft = withoutDraftRetentions(form_param || this.form);
+            draft._pos_explicit_doc_type = this.explicitDocType === true;
+            localStorage.setItem("form_pos_garage", JSON.stringify(draft));
         },
         cancelFormPosLocalStorage() {
             localStorage.setItem("form_pos_garage", JSON.stringify(null));
@@ -1831,15 +1830,9 @@ export default {
             });
             this.customer = customer;
 
-            // ########## INICIO CAMBIO SOLO FACTURAS Y NOTAS DE VENTA
-            if (this.configuration.default_document_type_80) {
-                this.form.document_type_id = "80";
-            } else {
-                this.form.document_type_id = "01";
+            if (!this.explicitDocType) {
+                this.form.document_type_id = this.configuration.default_document_type_80 ? "80" : "01";
             }
-            // ######### FIN CAMBIO SOLO FACTURAS Y NOTAS DE VENTA
-
-            // console.log(this.customer);
 
             if (this.$refs.componentFastPaymentGarage)
                 this.$refs.componentFastPaymentGarage.filterSeries();
@@ -1933,6 +1926,7 @@ export default {
             this.initFocus();
         },
         initForm() {
+            this.explicitDocType = false;
             this.posCartGeneration++;
             this.posBarcodePending = 0;
             this.loading = false;

@@ -27,8 +27,12 @@ class OrderNoteDocumentCollection extends ResourceCollection
 
             // ########## INICIO CAMBIO FACTURAS Y NOTAS DE VENTA EN PEDIDOS
             $document_types = $all_document_types_invoice->values();
-            $series = $all_series->filter(function($row){ return $row->document_type_id === '01'; })->values();
+            $series = $all_series->filter(function($row){
+                return $row->document_type_id === '01' && !$row->contingency;
+            })->values();
             // ######### FIN CAMBIO FACTURAS Y NOTAS DE VENTA EN PEDIDOS
+
+            $orderNotePayload = (new OrderNoteResource($row))->resolve(request());
 
             return [
                 'id' => null,
@@ -46,7 +50,7 @@ class OrderNoteDocumentCollection extends ResourceCollection
                 'series_id' => count($series) > 0 ? $series->first()->id : null,
                 'series' => $series,
                 'document_types' => $document_types,
-                'order_note' => $row,
+                'order_note' => $orderNotePayload['order_note'],
             ];
         });
     }

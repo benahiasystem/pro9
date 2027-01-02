@@ -18,6 +18,29 @@ export function noteAmountLabel(record, field) {
 }
 export function noteIsPositive(record, field) { return exactValue(record,field).compare(0)>0; }
 export function noteCanReturnPartially(record) { return exactValue(record,'remaining_quantity').compare('0.000000000001')>=0; }
+export function noteSerialReturnCount(source, quantity) {
+    const serials = source.serials || [];
+    if (!serials.length) return 0;
+    try {
+        const remaining = exactValue(source, 'remaining_quantity');
+        if (remaining.compare(0) <= 0) return null;
+        const physical = exactAmount(quantity || 0).times(serials.length).dividedBy(remaining);
+        if (physical.d !== 1n || physical.n < 0n || physical.n > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+        return Number(physical.n);
+    } catch (_) { return null; }
+}
+export function noteSerialReturnsValid(form, context) {
+    if (form.document_type_id !== '07' || form.note_credit_or_debit_type_id !== '07') return true;
+    return form.items.every(row => {
+        const source = context.items.find(item => item.id === row.affected_document_item_id);
+        if (!source || !(source.serials || []).length) return true;
+        const count = noteSerialReturnCount(source, row.quantity);
+        const selected = row.serial_ids || [];
+        const available = new Set(source.serials.map(serial => String(serial.id)));
+        return count !== null && count > 0 && selected.length === count &&
+            new Set(selected.map(String)).size === selected.length && selected.every(id => available.has(String(id)));
+    });
+}
 function noteAdjustmentAmount(row) {
     const amount = exactAmount(row.adjustment_amount || 0);
     if (row.affected_document_item_id || !row.adjustment_amount_exact) return amount;
@@ -46,7 +69,7 @@ export function noteTotalLabel(form, context) {
     } catch (_) { return '0'; }
 }
 export function noteCanGenerate(form, context) {
-    try { return noteExactTotal(form,context).compare(0)>0; }
+    try { return noteExactTotal(form,context).compare(0)>0 && noteSerialReturnsValid(form, context); }
     catch (_) { return false; }
 }
 // ######## FIN SALDO ACREDITABLE EXACTO ########

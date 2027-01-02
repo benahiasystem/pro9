@@ -54,7 +54,6 @@
                 $itemCollection = $item->getCollectionData($configuration);
 
                 $itemCollection['description'] = substr($itemCollection['description'], 0, 49);
-                $itemCollection['internal_id'] = substr($itemCollection['internal_id'], 0, 10);
                 $itemCollection['unit_type_text'] = substr($itemCollection['unit_type_text'], 0, 10);
 
                 $item_transfers = !empty($data['item_transfers']) ? $data['item_transfers'] : null;
@@ -72,7 +71,7 @@
                 ?>
                 <tr>
                     <td class="celda text-center">{{$index + 1}}</td>
-                    <td class="celda text-left">{{$itemCollection['internal_id']}}</td>
+                    <td class="celda text-left" style="word-break: break-all; overflow-wrap: anywhere;">{{$itemCollection['internal_id']}}</td>
                     <td class="celda text-left">{{$itemCollection['description']}}</td>
                     <td class="celda">{{$itemCollection['unit_type_text']}}</td>
                     <td class="celda">{{$qty}}</td>

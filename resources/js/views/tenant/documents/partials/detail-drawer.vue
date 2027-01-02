@@ -83,6 +83,7 @@
                                         </tbody>
                                     </table>
                                 </div>
+                                <p v-else-if="loading" class="text-muted small mb-0">Cargando partidas del comprobante…</p>
                                 <p v-else class="text-muted small mb-0">Sin ítems registrados.</p>
                             </div>
                         </el-tab-pane>
@@ -614,7 +615,7 @@ export default {
                         return;
                     }
 
-                    const data = response.data?.data;
+                    const data = response.data?.data ?? response.data;
                     if (!data) {
                         throw new Error('missing document');
                     }

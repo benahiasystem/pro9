@@ -93,3 +93,84 @@ test('el cupón se valida con productos del servidor y descarta un carrito modif
         assert.equal(ctx.couponLoading,false)
     }
 })
+
+test('un cupón de reemplazo inválido elimina el descuento anterior',async()=>{
+    const run=loadMethod('applyCoupon',{axios:{post:async()=>{
+        throw {response:{status:422,data:{message:'El cupón no está disponible.',errors:{coupon:['El cupón no está disponible.']}}}}
+    }}})
+    const ctx={couponField:'INVALIDO',couponLoading:false,couponRequestId:0,records:[{id:4,cantidad:'2'}],
+        appliedCoupon:{id:8,code:'QARETIRO10',discount:'11.60'},isLoggedIn:false,
+        getHeaderConfig(){return {}},calculateSummary(){this.recalculated=true}}
+    await run.call(ctx)
+    assert.equal(ctx.appliedCoupon,null)
+    assert.equal(ctx.recalculated,true)
+    assert.match(ctx.couponMessage,/no está disponible/i)
+})
+
+test('una respuesta 200 inesperada no descarta el cupón actual',async()=>{
+    const run=loadMethod('applyCoupon',{axios:{post:async()=>({data:{success:false,message:'Respuesta no válida.'}})}})
+    const coupon={id:8,code:'QARETIRO10',discount:'11.60'}
+    const ctx={couponField:'QA-NUEVO',couponLoading:false,couponRequestId:0,records:[{id:4,cantidad:'2'}],
+        appliedCoupon:coupon,isLoggedIn:false,getHeaderConfig(){return {}},calculateSummary(){this.recalculated=true}}
+    await run.call(ctx)
+    assert.equal(ctx.appliedCoupon,coupon)
+    assert.equal(ctx.recalculated,undefined)
+})
+
+test('un cupón que deja de cumplir el mínimo se quita al recalcular el carrito',async()=>{
+    const run=loadMethod('refreshCheckoutPreview',{axios:{post:async()=>{
+        throw {response:{status:422,data:{message:'El monto no cumple los límites del cupón.',
+            errors:{coupon:['El monto no cumple los límites del cupón.']}}}}
+    }},exactAmount})
+    const ctx={records:[{id:4,cantidad:'1'}],isLoggedIn:false,
+        appliedCoupon:{id:8,code:'QARETIRO10',discount:'11.60'},checkoutPreviewSequence:1,
+        checkoutPreview:null,checkoutPreviewState:'loading',checkoutPreviewError:'',couponMessage:null,
+        getHeaderConfig(){return {}},calculateSummary(){this.recalculated=true}}
+    await run.call(ctx,1)
+    assert.equal(ctx.appliedCoupon,null)
+    assert.equal(ctx.recalculated,true)
+    assert.match(ctx.couponMessage,/límites del cupón/i)
+})
+
+test('el recálculo actualiza el descuento vigente del cupón sin iniciar otra consulta',async()=>{
+    const run=loadMethod('refreshCheckoutPreview',{axios:{post:async()=>({data:{success:true,discount:'17.40',
+        coupon:{id:8,code:'QARETIRO10',free_shipping:false},calculation_snapshot:{values:{discount:'17.40'}}}})},exactAmount})
+    const ctx={records:[{id:4,cantidad:'3'}],isLoggedIn:false,
+        appliedCoupon:{id:8,code:'QARETIRO10',discount:'11.60',discount_fraction:'11.60',free_shipping:false},
+        checkoutPreviewSequence:1,checkoutPreview:null,checkoutPreviewState:'loading',checkoutPreviewError:'',
+        getHeaderConfig(){return {}},calculateSummary(schedulePreview){this.recalculated=schedulePreview}}
+    await run.call(ctx,1)
+    assert.equal(ctx.appliedCoupon.discount,'17.40')
+    assert.equal(ctx.appliedCoupon.discount_fraction,'17.40')
+    assert.equal(ctx.checkoutPreviewState,'ready')
+    assert.equal(ctx.recalculated,false)
+})
+
+test('un error temporal del preview no elimina un cupón válido',async()=>{
+    const run=loadMethod('refreshCheckoutPreview',{axios:{post:async()=>{
+        throw {response:{status:500,data:{message:'Error interno al calcular cupón.'}}}
+    }}})
+    const coupon={id:8,code:'QARETIRO10',discount:'11.60'}
+    const ctx={records:[{id:4,cantidad:'2'}],isLoggedIn:false,appliedCoupon:coupon,
+        checkoutPreviewSequence:1,checkoutPreview:null,checkoutPreviewState:'loading',checkoutPreviewError:'',
+        getHeaderConfig(){return {}},calculateSummary(){this.recalculated=true}}
+    await run.call(ctx,1)
+    assert.equal(ctx.appliedCoupon,coupon)
+    assert.equal(ctx.recalculated,undefined)
+})
+
+test('un rechazo tardío para un cupón anterior no altera el cupón vigente',async()=>{
+    let reject
+    const run=loadMethod('applyCoupon',{axios:{post:()=>new Promise((resolve,rejectPromise)=>{reject=rejectPromise})}})
+    const ctx={couponField:'QA-INVALID-99',couponLoading:false,couponRequestId:0,records:[{id:4,cantidad:'2'}],
+        appliedCoupon:{id:8,code:'QARETIRO10',discount:'11.60'},isLoggedIn:false,
+        getHeaderConfig(){return {}},calculateSummary(){this.recalculated=true}}
+    const pending=run.call(ctx)
+    ctx.couponField='OTRO-CODIGO'
+    ctx.records[0].cantidad='3'
+    reject({response:{status:422,data:{message:'El cupón no está disponible.',errors:{coupon:['no disponible']}}}})
+    await pending
+    assert.equal(ctx.appliedCoupon.code,'QARETIRO10')
+    assert.match(ctx.couponMessage,/carrito cambió/i)
+    assert.equal(ctx.recalculated,undefined)
+})

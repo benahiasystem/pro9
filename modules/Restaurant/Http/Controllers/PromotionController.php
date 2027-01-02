@@ -67,9 +67,25 @@ class PromotionController extends Controller
 
         $id = $request->input('id');
 
+        $tempPath = $request->input('temp_path');
+        if ($tempPath) {
+            UploadFileHelper::checkIfValidFile($request->input('image'), $tempPath, true);
+            $dimensions = @getimagesize($tempPath);
+            if (!$dimensions || $dimensions[0] !== 1024 || $dimensions[1] !== 720) {
+                return response()->json([
+                    'message' => 'La imagen del banner debe medir 1024 × 720 px.',
+                    'errors' => ['image' => ['La imagen del banner debe medir 1024 × 720 px.']],
+                ], 422);
+            }
+        }
+
         if(!$id)
         {
-            $count = Promotion::where('apply_restaurant', 1)->count();
+            $count = Promotion::where('apply_restaurant', 1)
+                ->where(function ($query) {
+                    $query->whereNull('type')->orWhere('type', '!=', 'spots');
+                })
+                ->count();
             if($count > 2)
             {
                 return [
@@ -89,11 +105,10 @@ class PromotionController extends Controller
             UploadFileHelper::checkIfValidFile($request->input('image'), $temp_path, true);
 
             $directory = 'public'.DIRECTORY_SEPARATOR.'uploads'.DIRECTORY_SEPARATOR.'promotions'.DIRECTORY_SEPARATOR. 'restaurant'.DIRECTORY_SEPARATOR;
-            $file_name_old = $request->input('image');
-            $file_name_old_array = explode('.', $file_name_old);
+            $fileExtension = strtolower(pathinfo((string) $request->input('image'), PATHINFO_EXTENSION));
             $file_content = file_get_contents($temp_path);
             $datenow = date('YmdHis');
-            $file_name = Str::slug($item->description).'-'.$datenow.'.'.$file_name_old_array[1];
+            $file_name = Str::slug($item->description).'-'.$datenow.($fileExtension !== '' ? '.'.$fileExtension : '');
             Storage::put($directory.$file_name, $file_content);
             $item->image = $file_name;
 
@@ -140,6 +155,18 @@ class PromotionController extends Controller
             'spot_url.url' => 'Debe ingresar una URL válida',
         ]);
 
+        $temp_path = $request->input('temp_path');
+        if ($temp_path) {
+            UploadFileHelper::checkIfValidFile($request->input('image'), $temp_path, true);
+            $dimensions = @getimagesize($temp_path);
+            if (!$dimensions || $dimensions[0] !== 645 || $dimensions[1] !== 165) {
+                return response()->json([
+                    'message' => 'La imagen del anuncio debe medir 645 × 165 px.',
+                    'errors' => ['image' => ['La imagen del anuncio debe medir 645 × 165 px.']],
+                ], 422);
+            }
+        }
+
         // Validar que tenga imagen al crear (temp_path o image_url)
         if(!$id && !$request->input('temp_path') && !$request->input('image_url')) {
             return [
@@ -168,17 +195,15 @@ class PromotionController extends Controller
         $item->apply_restaurant = 1;
         $item->item_id = null; // Los spots no requieren item_id
 
-        $temp_path = $request->input('temp_path');
         if($temp_path) {
 
             UploadFileHelper::checkIfValidFile($request->input('image'), $temp_path, true);
 
             $directory = 'public'.DIRECTORY_SEPARATOR.'uploads'.DIRECTORY_SEPARATOR.'promotions'.DIRECTORY_SEPARATOR.'restaurant'.DIRECTORY_SEPARATOR;
-            $file_name_old = $request->input('image');
-            $file_name_old_array = explode('.', $file_name_old);
+            $fileExtension = strtolower(pathinfo((string) $request->input('image'), PATHINFO_EXTENSION));
             $file_content = file_get_contents($temp_path);
             $datenow = date('YmdHis');
-            $file_name = 'spot-'.$datenow.'.'.$file_name_old_array[1];
+            $file_name = 'spot-'.$datenow.($fileExtension !== '' ? '.'.$fileExtension : '');
             Storage::put($directory.$file_name, $file_content);
             $item->image = $file_name;
 

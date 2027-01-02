@@ -370,3 +370,16 @@ test('sale note tax follows cash rounding while retaining the original subject d
         assert.equal(quote.tax_in_document_currency,documentTax)
     }
 })
+
+test('Crédito con cuotas conserva el método opcional nulo del servidor', () => {
+    const {load} = runtime()
+    const {calculationPayload} = load('resources/js/helpers/calculation-expectation.js')
+    const form = {...draft(), payment_condition_id: '03', payments: [], fee: [
+        {date: '2027-01-14', amount: '30'},
+        {date: '2027-01-29', amount: '30', payment_method_type_id: null},
+    ]}
+    const payload = calculationPayload(form, {payments: [], balance: '60', total_with_tax: '60'}, 'cuotas')
+    assert.deepEqual(Array.from(payload.expected_calculation.fee, row => row.payment_method_type_id), [null, null])
+    assert.equal(payload.fee[0].payment_method_type_id, undefined)
+    assert.equal(payload.fee[1].payment_method_type_id, null)
+})

@@ -361,11 +361,15 @@ class Document extends ModelTenant
             if (\App\Services\Fiscal\HkaIgtfNote::applies($document)) \App\Services\Fiscal\FiscalDocumentPersistence::assertMutable($document);
         });
         static::created(function ($document){
+            // saved invalidates both tags for this same write.
+            if (\App\Services\Sellnow\CashContext::localInvoice()) return;
             CacheHelper::flush(['document_list']);
             CacheHelper::flush(['document_detail']);
         });
 
         static::updated(function ($document){
+            // saved invalidates both tags for this same write.
+            if (\App\Services\Sellnow\CashContext::localInvoice()) return;
             CacheHelper::flush(['document_list']);
             CacheHelper::flush(['document_detail']);
         });

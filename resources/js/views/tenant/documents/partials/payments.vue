@@ -39,9 +39,15 @@
                                         <small v-if="row.reversed_at">Cobro revertido</small>
                                         <small v-else-if="row.receipt_parent_id">IGTF del cobro PAGO-{{ row.receipt_parent_id }}</small>
                                         <small v-else-if="row.receipt_reused">Cobro reutilizado; no genera otra recepción</small>
-                                        <small v-else-if="row.tendered_original_amount != null">{{ row.currency_type_id }} {{ row.tendered_original_amount }} recibido; vuelto {{ row.currency_type_id }} {{ row.received_change }}; IGTF {{ row.tax_amount }}</small>
-                                        <small v-else-if="row.original_amount != null">{{ row.currency_type_id }} {{ row.original_amount }} neto recibido; IGTF {{ row.tax_amount }}</small>
-                                        <small v-else>Importe recibido no disponible; IGTF {{ row.tax_amount }}</small>
+                                        <small v-else>
+                                            <template v-if="row.tendered_original_amount != null">{{ row.currency_type_id }} {{ row.tendered_original_amount }} recibido; vuelto {{ row.currency_type_id }} {{ row.received_change }}</template>
+                                            <template v-else-if="row.original_amount != null">{{ row.currency_type_id }} {{ row.original_amount }} neto recibido</template>
+                                            <template v-else>Importe recibido no disponible</template>
+                                            · IGTF recibido {{ row.currency_type_id }} {{ row.tax_amount }}
+                                        </small>
+                                        <div v-if="!row.reversed_at && row.applied_igtf != null">
+                                            IGTF aplicado en factura: {{ document.currency_type_id }} {{ row.applied_igtf }}
+                                        </div>
                                         <br><small v-if="row.currency_type_id !== document.currency_type_id && row.exchange_rate">Tasa: {{ row.exchange_rate }} Bs./USD</small>
                                         <br><small v-if="hasPaymentAdjustment(row)">Ajuste de liquidación: {{ paymentAdjustmentText(row) }}</small>
                                     </td>

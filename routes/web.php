@@ -512,6 +512,8 @@ if ($hostname) {
             Route::delete('retentions/{retention}', 'Tenant\RetentionController@destroy');
             Route::get('retentions/document/tables', 'Tenant\RetentionController@document_tables');
             Route::get('retentions/table/{table}', 'Tenant\RetentionController@table');
+            Route::get('retentions/local-simulation', 'Tenant\HkaLocalSimulationController@index')->name('tenant.retentions.local-simulation');
+            Route::post('retentions/local-simulation', 'Tenant\HkaLocalSimulationController@store');
 
             /** Dispatches
              * dispatches

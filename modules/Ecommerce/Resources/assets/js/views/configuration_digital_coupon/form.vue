@@ -251,7 +251,7 @@ export default {
                 })
                 .catch(error => {
                     if (error.response && error.response.status === 422) {
-                        this.errors = error.response.data;
+                        this.errors = error.response.data.errors || error.response.data;
                     } else {
                         this.$message.error('Error al guardar el cupón');
                     }

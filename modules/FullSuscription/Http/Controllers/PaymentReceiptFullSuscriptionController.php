@@ -14,7 +14,6 @@
     use App\Models\Tenant\Configuration;
     use App\Models\Tenant\Item;
     use App\Models\Tenant\PaymentMethodType;
-    use App\Models\Tenant\Person;
     use App\Models\Tenant\PersonType;
     use Carbon\Carbon;
     use Illuminate\Contracts\View\Factory;
@@ -37,7 +36,6 @@ use Modules\FullSuscription\Http\Resources\SuscriptionPlansCollection;
                 'date_of_issue' => 'Fecha de emisión',
                 'name'          => 'Cliente',
                 'amount'        => 'Total',
-                'status'        => 'Estado',
             ];
         }
 
@@ -55,40 +53,51 @@ use Modules\FullSuscription\Http\Resources\SuscriptionPlansCollection;
             $orders = SuscriptionOrder::query();
             $orders->where('type', SuscriptionOrder::TYPE_SUSCRIPTION_ORDER);
 
-            if ($request->has('column') && $request->has('value')) {
-                $columns = $request->input('column');
-                $search  = $request->input('value');
-
-                if (is_array($search)) {
-                    $orders->whereIn($columns, $search);
-                } else {
-                    if (!empty($search) && !empty($columns)) {
-                        if ($columns === 'number' || $columns === 'name') {
-                            $person = Person::where($columns, 'like', "%$search%")->first();
-
-                            if ($person) {
-                                $orders->whereHas('suscription', function ($query) use ($person) {
-                                    $query->where('parent_customer_id', $person->id);
-                                });
+            $column = $request->input('column');
+            $value = $request->input('value');
+            if (is_string($column) && array_key_exists($column, $this->Columns()) && is_scalar($value)) {
+                $search = trim((string) $value);
+                if ($search !== '') {
+                    if ($column === 'number') {
+                        $orders->where('number', 'like', "%$search%");
+                    } elseif ($column === 'name') {
+                        $orders->whereHas('suscription', function ($query) use ($search) {
+                            $query->where('parent_customer->name', 'like', "%$search%");
+                        });
+                    } elseif ($column === 'date_of_issue') {
+                        try {
+                            $date = Carbon::createFromFormat('Y-m-d', $search);
+                            if ($date && (int) $date->format('Y') > 0 && $date->format('Y-m-d') === $search) {
+                                $orders->whereDate('date_of_issue', $search);
                             } else {
-                                $orders->where('id', null);
+                                $orders->whereRaw('1 = 0');
                             }
-                        } elseif ($columns === 'date_of_issue') {
-                            $orders->whereDate($columns, Carbon::parse($search)->format('Y-m-d'));
+                        } catch (\Throwable $exception) {
+                            $orders->whereRaw('1 = 0');
+                        }
+                    } elseif ($column === 'amount') {
+                        $normalizedAmount = str_replace(',', '.', $search);
+                        if (preg_match('/^-?\d+(?:\.\d+)?$/', $normalizedAmount)) {
+                            $orders->where('amount', $normalizedAmount);
                         } else {
-                            if ($columns === 'status') {
-                                $search = collect(SuscriptionOrder::getStatusTypes())
-                                    ->where('description', $search)
-                                    ->pluck('value')
-                                    ->first() ?? $search;
-                            }
-                            $orders->where($columns, 'like', "%$search%");
+                            $orders->whereRaw('1 = 0');
                         }
                     }
                 }
             }
 
-            return new SuscriptionOrderCollection($orders->latest('date_of_issue')->paginate(config('tenant.items_per_page')));
+            $orderStatus = $request->input('order_status');
+            if (in_array($orderStatus, [
+                SuscriptionOrder::STATUS_PENDING,
+                SuscriptionOrder::STATUS_PAID,
+                SuscriptionOrder::STATUS_REJECTED,
+                SuscriptionOrder::STATUS_EXPIRED,
+                SuscriptionOrder::STATUS_CANCELED,
+            ], true)) {
+                $orders->where('status', $orderStatus);
+            }
+
+            return new SuscriptionOrderCollection($orders->latest('date_of_issue')->orderByDesc('id')->paginate(config('tenant.items_per_page')));
         }
 
         public function statistics()

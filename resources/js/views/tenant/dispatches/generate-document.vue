@@ -769,6 +769,7 @@ export default {
             this.document = {
                 document_type_id: null,
                 series_id: null,
+                is_contingency: false,
                 establishment_id: null,
                 number: "#",
                 date_of_issue: moment().format("YYYY-MM-DD"),
@@ -864,6 +865,9 @@ export default {
             }
         },
         async submit() {
+            if (!this.prepareOrdinarySeries()) {
+                return this.$message.error('No hay una serie ordinaria disponible para este comprobante.');
+            }
             try {
                 this.document.exchange_rate_sale = normalizeExchangeRate(this.document.exchange_rate_sale);
             } catch (_) {
@@ -1099,11 +1103,23 @@ export default {
         },
         filterSeries() {
             this.document.series_id = null;
-            this.series = _.filter(this.all_series, {
-                document_type_id: this.document.document_type_id,
-            });
+            this.series = this.all_series.filter((series) =>
+                String(series.document_type_id) === String(this.document.document_type_id)
+                && !Boolean(series.contingency)
+            );
             this.document.series_id =
                 this.series.length > 0 ? this.series[0].id : null;
+        },
+        prepareOrdinarySeries() {
+            const selected = this.series.find((series) =>
+                String(series.id) === String(this.document.series_id)
+                && !Boolean(series.contingency)
+            );
+            if (!selected) return false;
+
+            this.document.series = selected.number || '';
+            this.document.is_contingency = false;
+            return true;
         },
         clickFinalize() {
             location.href = `/${this.resource}`;

@@ -10,6 +10,8 @@
 <table>
     <tr>
         <th>Comprobante</th>
+        <th>Sucursal</th>
+        <th>Ambiente</th>
         <th>Serie</th>
         <th class="text-center">N° Inicial</th>
         <th class="text-center">N° Final</th>
@@ -23,6 +25,8 @@
     @foreach($accepted_documents as $row)
     <tr>
         <td>{{$row['document_type_description']}}</td>
+        <td>{{$row['establishment']}}</td>
+        <td>{{$row['fiscal_environment']}}</td>
         <td>{{$row['series']}}</td>
         <td class="text-center">{{$row['start_number']}}</td>
         <td class="text-center">{{$row['end_number']}}</td>
@@ -33,7 +37,7 @@
     </tr>
     @endforeach
     <tr>
-        <td class="text-right" colspan="4">Total</td>
+        <td class="text-right" colspan="6">Total</td>
         <td class="text-right">{{$totals_accepted_documents['general_total_value']}}</td>
         <td class="text-right">{{$totals_accepted_documents['general_total_igv']}}</td>
 
@@ -48,6 +52,8 @@
 <table>
     <tr>
         <th>Comprobante</th>
+        <th>Sucursal</th>
+        <th>Ambiente</th>
         <th>Serie</th>
         <th class="text-center">Numeros</th>
         <th class="text-right">Importe</th>
@@ -55,13 +61,15 @@
     @foreach($voided_documents as $row)
     <tr>
         <td>{{$row['document_type_description']}}</td>
+        <td>{{$row['establishment']}}</td>
+        <td>{{$row['fiscal_environment']}}</td>
         <td>{{$row['series']}}</td>
         <td class="text-center">{{$row['voided']}}</td>
         <td class="text-right">{{$row['total']}}</td>
     </tr>
     @endforeach
     <tr>
-        <td class="text-right" colspan="3">Total</td>
+        <td class="text-right" colspan="5">Total</td>
         <td class="text-right">{{$totals_voided_documents['general_total']}}</td>
     </tr>
 </table>

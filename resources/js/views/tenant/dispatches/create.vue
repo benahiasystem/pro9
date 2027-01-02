@@ -1153,9 +1153,17 @@ export default {
             this.setDefaults();
         }
         if (this.order_form) {
+            const orderOriginSnapshot = this.order_form.origin;
+            const orderDeliverySnapshot = this.order_form.delivery;
             this.form = Object.assign({}, this.form, this.order_form);
+            const orderDriver = this.drivers.find(row => String(row.id) === String(this.form.driver_id));
+            const orderTransport = this.transports.find(row => String(row.id) === String(this.form.transport_id));
+            if (orderDriver) this.selectedDrivers = [orderDriver];
+            if (orderTransport) this.selectedTransports = [orderTransport];
             if (this.form.customer_id) { await this.reloadDataCustomers(this.form.customer_id); await this.getDeliveryAddresses(this.form.customer_id); }
             await this.changeEstablishment()
+            this.form.origin_address_id = this.resolveOrderFormAddress(this.origin_addresses, orderOriginSnapshot);
+            this.form.delivery_address_id = this.resolveOrderFormAddress(this.delivery_addresses, orderDeliverySnapshot);
         }
 
         this.$eventHub.$on('reloadDataPersons', (customer_id) => {
@@ -1750,6 +1758,10 @@ export default {
         },
         async submit() {
             if (this.loading_submit) return;
+            if (this.form.establishment_id && !this.series.length) {
+                this.$message.error('Configure una serie de Orden de entrega en Sucursales y Series para la sucursal seleccionada.')
+                return
+            }
             if (this.config.affect_all_documents) {
                 this.form.terms_condition = this.config.terms_condition_sale;
             }
@@ -2004,6 +2016,24 @@ export default {
             } finally {
                 if (request === this.deliveryAddressesRequest) this.loadingDeliveryAddresses = false;
             }
+        },
+        resolveOrderFormAddress(options, snapshot) {
+            if (!snapshot || !Array.isArray(options)) return null;
+            const snapshotId = snapshot.id;
+            if (snapshotId !== null && snapshotId !== undefined) {
+                const byId = options.find(row => String(row.id) === String(snapshotId));
+                if (byId) return byId.id;
+            }
+
+            const address = String(snapshot.address || '').trim();
+            if (!address) return null;
+            const snapshotLocation = snapshot.location_id;
+            const sameLocation = row => {
+                if (snapshotLocation === null || snapshotLocation === undefined) return true;
+                return JSON.stringify(row.location_id || null) === JSON.stringify(snapshotLocation);
+            };
+            const matches = options.filter(row => String(row.address || '').trim() === address && sameLocation(row));
+            return matches.length === 1 ? matches[0].id : null;
         },
         addVehicle() {
             if (this.selectedTransport && !this.selectedTransports.includes(this.selectedTransport)) {

@@ -15,17 +15,21 @@ class OrderFormResource extends JsonResource
      */
     public function toArray($request)
     {
-        $order_form = OrderForm::find($this->id);
+        /** @var OrderForm $orderForm */
+        $orderForm = $this->resource;
+        $order_form = $orderForm->toArray();
+        $user = $orderForm->user;
+        $order_form['user'] = $user ? $user->only(['id', 'name', 'type']) : null;
 
         return [
-            'id' => $this->id,
-            'external_id' => $this->external_id,
-            'number' => $this->number_full,
-            'date_of_issue' => $this->date_of_issue->format('Y-m-d'),
-            'customer_email' => $this->customer->email,
-            'customer_telephone' => optional($this->person)->telephone,
+            'id' => $orderForm->id,
+            'external_id' => $orderForm->external_id,
+            'number' => $orderForm->number_full,
+            'date_of_issue' => $orderForm->date_of_issue->format('Y-m-d'),
+            'customer_email' => $orderForm->customer->email,
+            'customer_telephone' => optional($orderForm->person)->telephone,
             'order_form' => $order_form,
-            'message_text' => "Su orden de pedido {$this->number_full} ha sido generada correctamente, puede revisarla en el siguiente enlace: ".url('')."/order-forms/print/{$this->external_id}/a4".""
+            'message_text' => "Su orden de pedido {$orderForm->number_full} ha sido generada correctamente, puede revisarla en el siguiente enlace: ".url('')."/order-forms/print/{$orderForm->external_id}/a4"
         ];
     }
 }

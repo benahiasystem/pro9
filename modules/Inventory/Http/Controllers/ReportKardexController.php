@@ -632,26 +632,26 @@ class ReportKardexController extends Controller
         $item_id = $request['item_id'];
         $date_start = $request['date_start'];
         $date_end = $request['date_end'];
-        $warehouse_id = $request['warehouse_id'];
 
-        $records = $this->data2($item_id, $date_start, $date_end, $warehouse_id);
+        $records = $this->data2($item_id, $date_start, $date_end);
 
         return $records;
     }
 
-    private function data2($item_id, $date_start, $date_end, $warehouse_id = null)
+    private function data2($item_id, $date_start, $date_end)
     {
 
         // $warehouse = Warehouse::where('establishment_id', auth()->user()->establishment_id)->first();
 
         if ($date_start && $date_end) {
 
-            $data = ItemLotsGroup::whereBetween('date_of_due', [$date_start, $date_end])
+            $data = ItemLotsGroup::with('item')
+                ->whereBetween('date_of_due', [$date_start, $date_end])
                 ->orderBy('item_id')->orderBy('id');
 
         } else {
 
-            $data = ItemLotsGroup::orderBy('item_id')->orderBy('id');
+            $data = ItemLotsGroup::with('item')->orderBy('item_id')->orderBy('id');
         }
 
         if ($item_id) {
@@ -664,9 +664,15 @@ class ReportKardexController extends Controller
 
     public function records_lots_kardex(Request $request)
     {
+        abort_if(
+            auth()->user()->type !== 'admin' || $request->attributes->get('sabReportBranch'),
+            403,
+            'El stock por lote solo está disponible para administración sin filtro de sucursal.'
+        );
+
         $records = $this->getRecords2($request->all());
 
-        return new ReportKardexLotsGroupCollection($records->paginate(config('tenant.items_per_page')), $request->warehouse_id);
+        return new ReportKardexLotsGroupCollection($records->paginate(config('tenant.items_per_page')));
 
 
     }

@@ -13,6 +13,25 @@ use Tests\Support\PostgresTestEnvironment;
 /** @group postgres-integration */
 final class SubscriptionPrecisionPostgresTest extends TestCase
 {
+    public function test_new_subscription_can_be_listed_before_the_first_sale_note(): void
+    {
+        $fixture = new FiscalEmissionSchemaTest();
+        (new ReflectionMethod($fixture, 'setUp'))->invoke($fixture);
+        try {
+            [$db] = (new ReflectionMethod($fixture, 'bootHkaFixture'))->invoke($fixture, false);
+            PostgresTestEnvironment::assertServer($db);
+            $plan = new UserRelSuscriptionPlan();
+            foreach ([null, '', ' , , '] as $notes) {
+                $plan->sale_notes = $notes;
+                self::assertNull($plan->getNextDueDate());
+                self::assertCount(0, $plan->getSalesNote());
+                self::assertCount(0, $plan->getInvoice());
+            }
+        } finally {
+            (new ReflectionMethod($fixture, 'tearDown'))->invoke($fixture);
+        }
+    }
+
     /** @dataProvider storedItemSources */
     public function test_stored_decimals_reach_the_invoice_snapshot(bool $fromPlan, string $rate, string $advance, string $expectedPrice, string $expectedLine, string $expectedAdvance, string $expectedTotal, ?string $adjustment = null, ?string $expectedDiscount = null, ?string $expectedCharge = null): void
     {

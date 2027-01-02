@@ -62,6 +62,24 @@ test('failed load removes old destinations and releases loading',async()=>{
     assert.equal(ctx.loadingDeliveryAddresses,false);
     assert.match(ctx.lastError,/No se pudieron cargar/);
 });
+test('order form address snapshot resolves the exact duplicate address by location',()=>{
+    const ctx=context(async()=>({data:[]}));
+    const options=[
+        {id:0,address:'QA Depósito',location_id:[1,2,3]},
+        {id:14,address:'QA Depósito',location_id:[4,5,6]},
+    ];
+    assert.equal(ctx.resolveOrderFormAddress(options,{address:'QA Depósito',location_id:[4,5,6]}),14);
+    assert.equal(ctx.resolveOrderFormAddress(options,{id:'0',address:'QA Depósito',location_id:[4,5,6]}),0);
+});
+test('order form address snapshot does not pick a stale or ambiguous destination',()=>{
+    const ctx=context(async()=>({data:[]}));
+    const options=[
+        {id:0,address:'QA Depósito',location_id:[1,2,3]},
+        {id:14,address:'QA Depósito',location_id:[4,5,6]},
+    ];
+    assert.equal(ctx.resolveOrderFormAddress(options,{address:'QA Depósito'}),null);
+    assert.equal(ctx.resolveOrderFormAddress(options,{address:'Dirección retirada',location_id:[1,2,3]}),null);
+});
 test('delivery order template compiles with loading and missing destination guidance',()=>{
     const result=compiler.compile(compiler.parseComponent(source).template.content);
     assert.deepEqual(result.errors,[]);

@@ -123,9 +123,13 @@ class CertificateQzTrayController extends Controller
 
         $type = $item['type'] ?? null;
         if ($roccia) {
+            $raster = ['language' => 'ESCPOS', 'imageEncoding' => 'gs_v_0', 'pageWidth' => 384];
             if ($type !== 'raw' || array_diff(array_keys($item), ['type', 'format', 'flavor', 'data', 'options'])
                 || !$this->validPrintOptions($options, 203)
-                || ($item['options'] ?? null) !== ['language' => 'ESCPOS', 'imageEncoding' => 'gs_v_0', 'pageWidth' => 384]) {
+                || !in_array($item['options'] ?? null, [
+                    $raster,
+                    $raster + ['quantization' => 'luma', 'threshold' => 160],
+                ], true)) {
                 return false;
             }
         } elseif ($type === 'pixel') {

@@ -764,6 +764,11 @@ class DocumentController extends Controller
         return $this->storeForChannel($request, true, true);
     }
 
+    public function storeFromOrderConversion(DocumentRequest $request)
+    {
+        return $this->storeForChannel($request, true, true);
+    }
+
     // ######## INICIO PERSISTENCIA FISCAL VENEZUELA ########
     public function storeFromSubscription(DocumentRequest $request)
     {
@@ -917,7 +922,7 @@ class DocumentController extends Controller
                 if ($deferPdfUntilCommit) {
                     DB::connection('tenant')->afterCommit(function () use ($facturalo) {
                         try { $facturalo->createPdf(); }
-                        catch (\Throwable $e) { \Log::warning('No se pudo generar el PDF de la factura de Hotel después del cierre.', ['document_id'=>$facturalo->getDocument()->id, 'error'=>get_class($e)]); }
+                        catch (\Throwable $e) { \Log::warning('No se pudo generar el PDF de la factura después del cierre.', ['document_id'=>$facturalo->getDocument()->id, 'error'=>get_class($e)]); }
                     });
                 } else {
                     $facturalo->createPdf();

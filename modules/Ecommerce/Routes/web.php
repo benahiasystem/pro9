@@ -148,6 +148,7 @@ Route::middleware(['check.permission', 'locked.tenant','check.email.verified'])-
         Route::get('/public', 'PickupBranchController@publicRecords');
         Route::post('/', 'PickupBranchController@store');
         Route::post('/sync', 'PickupBranchController@sync');
+        Route::post('/{id}', 'PickupBranchController@update');
         Route::post('/{id}/status', 'PickupBranchController@updateStatus');
         Route::delete('/{id}', 'PickupBranchController@destroy');
     });

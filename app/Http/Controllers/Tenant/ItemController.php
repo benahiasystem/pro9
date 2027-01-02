@@ -1247,14 +1247,21 @@ class ItemController extends Controller
         ]);
         if ($request->hasFile('file')) {
             try {
-                $old_digemid = CatDigemid::setInactiveMassive();
-                $import = new CatalogImport();
-                $import->import($request->file('file'), null, Excel::XLSX);
-                $updated  = $import->getUpdated();
+                $registered = 0;
+                DB::connection('tenant')->transaction(function () use ($request, &$registered) {
+                    CatDigemid::setInactiveMassive();
+                    $import = new CatalogImport();
+                    $import->import($request->file('file'), null, Excel::XLSX);
+                    $registered = count($import->getUpdated());
+                    if ($registered === 0) {
+                        throw new \RuntimeException('El archivo no contiene productos del catálogo DIGEMID que coincidan con códigos registrados. No se modificó el catálogo activo.');
+                    }
+                });
+                CacheHelper::flush(['items_list']);
                 return [
                     'success' => true,
                     'message' =>  __('app.actions.upload.success'),
-                    'data' => count($updated),
+                    'data' => $registered,
                 ];
             } catch (Exception $e) {
                 return [

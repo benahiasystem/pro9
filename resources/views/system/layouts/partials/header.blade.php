@@ -287,7 +287,10 @@
                 });
                 
                 const data = await response.json();
-                currentTheme = data.theme_color || 'white';
+                const requestedTheme = data.theme_color || 'white';
+                // Older installations may store `dark` or another mode name here,
+                // while themes.json only contains selectable palette keys.
+                currentTheme = themes[requestedTheme] ? requestedTheme : 'white';
                 
                 updateThemeSelection();
                 
@@ -531,10 +534,11 @@
                 const themesResponse = await fetch('/json/themes/themes.json?v=' + Date.now());
                 const themesData = await themesResponse.json();
                 
-                const colors = themesData[theme];
+                const resolvedTheme = themesData[theme] ? theme : 'white';
+                const colors = themesData[resolvedTheme];
                 if (colors) {
-                    localStorage.setItem('current_theme', theme);
-                    localStorage.setItem('theme_colors_' + theme, JSON.stringify(colors));
+                    localStorage.setItem('current_theme', resolvedTheme);
+                    localStorage.setItem('theme_colors_' + resolvedTheme, JSON.stringify(colors));
                     
                     let styleTag = document.getElementById("theme-styles");
                     if (!styleTag) {

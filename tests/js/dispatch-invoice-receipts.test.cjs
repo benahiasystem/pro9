@@ -155,10 +155,17 @@ test('delivery order keeps source price exact when IVA is added and currency is 
     assert.equal(document.total,'48.333333333285')
 })
 
+async function submitWithOrdinarySeries(ctx) {
+    ctx.series = [{id: 1, number: 'F001', contingency: false}]
+    ctx.document.series_id = 1
+    ctx.prepareOrdinarySeries = component.methods.prepareOrdinarySeries
+    return component.methods.submit.call(ctx)
+}
+
 test('delivery order refuses to submit without a positive document rate',async()=>{
     const errors=[],posts=[]
     const ctx={document:{exchange_rate_sale:0},$message:{error:m=>errors.push(m)},$http:{post:async()=>posts.push(1)}}
-    await component.methods.submit.call(ctx)
+    await submitWithOrdinarySeries(ctx)
     assert.equal(posts.length,0)
     assert.match(errors[0],/tasa documental válida/)
 })
@@ -169,7 +176,7 @@ test('delivery order displays non-payment validation errors without discarding r
         assignDocument(){},onCalculateTotals(){},validatePaymentDestination:async()=>({error_by_item:0}),
         ensureFiscalPaymentsReady:async()=>true,$message:{error:m=>errors.push(m)},
         $http:{post:async()=>{throw {response:{status:422,data:{errors:{series_id:['Seleccione una serie.']}}}}}}}
-    await component.methods.submit.call(ctx)
+    await submitWithOrdinarySeries(ctx)
     await new Promise(resolve=>setImmediate(resolve))
     assert.deepEqual(errors,['Seleccione una serie.'])
     assert.equal(ctx.document.payments[0],receipt)
@@ -196,10 +203,10 @@ test('delivery order submission waits for fiscal readiness and reports receipt e
         $message: {error: message => messages.push(message)},
         $http: {post: async (url, data) => {requests.push({url, data}); throw {response: {status: 422, data: {errors: {currency_type_id: ['La moneda no coincide.']}}}}}},
     }
-    await component.methods.submit.call(ctx)
+    await submitWithOrdinarySeries(ctx)
     assert.equal(requests.length, 0)
     ctx.ensureFiscalPaymentsReady = async () => true
-    await component.methods.submit.call(ctx)
+    await submitWithOrdinarySeries(ctx)
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(requests.length, 1)
     assert.equal(requests[0].data.payments[0].original_amount, '2.50')
@@ -215,12 +222,12 @@ test('delivery order sends credit receipts and omits installments only for cash'
     const ctx={document,assignDocument(){},onCalculateTotals(){},validatePaymentDestination:async()=>({error_by_item:0}),
         ensureFiscalPaymentsReady:async()=>true,$message:{error:m=>messages.push(m)},
         $http:{post:async (url,data)=>{posts.push(data);return {data:{success:false,message:'Conservar borrador'}}}}}
-    await component.methods.submit.call(ctx)
+    await submitWithOrdinarySeries(ctx)
     await new Promise(resolve=>setImmediate(resolve))
     assert.equal(posts[0].payments[0],receipt)
     assert.equal(posts[0].fee[0],fee)
     document.payment_condition_id='01'
-    await component.methods.submit.call(ctx)
+    await submitWithOrdinarySeries(ctx)
     await new Promise(resolve=>setImmediate(resolve))
     assert.equal(posts[1].fee.length,0)
     assert.equal(document.fee[0],fee)

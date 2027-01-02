@@ -151,3 +151,22 @@ test('series accepts both letter cases, numbers and hyphens but never posts othe
         assert.ok(ctx.form.error.includes('guiones'));
     }
 });
+
+test('IVA: el alta y la edición rechazan correlativos inválidos sin truncar ni enviar', async () => {
+    const ctx = context();
+    ctx.seriesTypes = [{key:'iva', document_type_id:'20', category:'advanced'}];
+    ctx.form = {seriesTypeKey:'iva', number:'QA-IVA', emission:'normal'};
+    const sent = [];
+    ctx.$http = {post:async (_, data)=>{sent.push(data);return {data:{success:true}}}};
+    ctx.getData = async () => {};
+    for (const value of ['', 0, -1, 1.5, 2147483648, '1e21', '42abc']) {
+        ctx.form.correlative = value;
+        await ctx.confirmCreate();
+        assert.match(ctx.form.error, /entero entre 1 y 2147483647/);
+        assert.equal(ctx.form.correlative, value);
+        await ctx.updateCorrelative({id:2, correlative:value});
+    }
+    assert.equal(sent.length, 0);
+    await ctx.updateCorrelative({id:2, correlative:'2147483647'});
+    assert.equal(sent[0].correlative, 2147483647);
+});

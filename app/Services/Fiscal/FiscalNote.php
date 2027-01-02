@@ -138,7 +138,13 @@ final class FiscalNote
             }, self::entitlements($invoice))),
             'notes'=>Note::where('affected_document_id',$invoice->id)->get()->map(fn ($n)=>[
                 'id'=>$n->document_id,'number'=>$n->document->number_full,'type'=>$n->note_type,'total'=>$n->document->total,
-                'fiscal_status'=>$n->document->emission->status ?? null])->all()];
+                'fiscal_status'=>$n->document->emission->status ?? null,
+                'fiscal_description'=>isset($n->document->emission->status)
+                    ? DocumentEmissionView::statusDescription(
+                        $n->document->emission->status,
+                        HkaCreditNumbering::applies($n->document) && HkaCreditNumbering::conflict($n->document->emission) !== null
+                    )
+                    : 'Local'])->all()];
     }
 
     public static function hash(array $input): string

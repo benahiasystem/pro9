@@ -508,12 +508,11 @@ export default {
             this.$emit("updateFiles");
         },
         fileAdded(file) {
-            console.log("File Dropped => ", file);
             let attachment = {};
             attachment._id = file.upload.uuid;
             attachment.title = file.name;
             attachment.type = "file";
-            attachment.extension = "." + file.type.split("/")[1];
+            attachment.extension = file.type && file.type.includes('/') ? "." + file.type.split("/")[1] : "";
             attachment.user = JSON.parse(localStorage.getItem("user"));
             attachment.content = "File Upload by Select or Drop";
             attachment.thumb = file.dataURL;
@@ -525,6 +524,7 @@ export default {
         },
         sendingFiles(files, xhr, formData) {
             this.current_files = files;
+            files.forEach(file => formData.append("attachments[]", file));
         },
         uploadProgress(file, progress, bytesSent) {
             this.tempAttachments.map(attachment => {
@@ -534,33 +534,28 @@ export default {
             });
         },
         error(file, response) {
-            if (response !== undefined && response.status !== undefined) {
-                this.axiosError(response)
-            }
-            if (response !== undefined && response.message !== undefined) {
-                this.errors = response.message
-            }
+            const details = this.dropzoneErrorDetails(response);
+            if (details) this.$message({ type: 'error', message: details });
             let dropzone = this.$refs.myVueDropzone.dropzone;
-            file.previewTemplate.classList.toggle('dz-error');
+            if (file.previewTemplate) file.previewTemplate.classList.add('dz-error');
             if (file.status === 'error') file.status = 'added';
             this.addOnError(dropzone, file)
 
         },
         errormultiple(file, response, other) {
-            console.log('errormultiple')
-            if (response.message !== undefined) {
-                response.status = 422
-                if (response.data === undefined) {
-                    response.data = {
-                        message: response.message,
-                    }
-
-
-                }
+            const details = this.dropzoneErrorDetails(response);
+            if (details) this.$message({ type: 'error', message: details });
+        },
+        dropzoneErrorDetails(response) {
+            if (typeof response === 'string') {
+                try { response = JSON.parse(response); } catch (_) { return response; }
             }
-            if (response !== undefined && response.status !== undefined) {
-                this.axiosError(response)
-            }
+            if (!response) return 'No se pudo cargar el archivo.';
+            if (response.response && response.response.data && response.response.data.message) return response.response.data.message;
+            if (response.data && response.data.message) return response.data.message;
+            if (response.message) return response.message;
+            if (response.status) return `No se pudo cargar el archivo (HTTP ${response.status}).`;
+            return 'No se pudo cargar el archivo.';
         },
         addOnError(dropzone, file) {
             dropzone.enqueueFile(file)
@@ -592,9 +587,6 @@ export default {
             formData.append("observation", this.form.observation || "");
             if (this.attachFile) {
                 formData.append("attachFile", this.attachFile);
-            }
-            for (let files in this.$refs.myVueDropzone.dropzone.files) {
-                formData.append("attachments[]", this.$refs.myVueDropzone.dropzone.files[files]);
             }
         },
         getFileCount() {

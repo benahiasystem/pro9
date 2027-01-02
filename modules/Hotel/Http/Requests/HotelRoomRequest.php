@@ -17,7 +17,7 @@ class HotelRoomRequest extends FormRequest
 		$rules = [
             'name' => [
                 'required', 
-                'max:50', 
+                'max:25',
                 Rule::unique('tenant.hotel_rooms', 'name')
                     ->where(function ($query){
                         $query->where('establishment_id', $this->establishment_id);

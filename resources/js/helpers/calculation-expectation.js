@@ -48,7 +48,11 @@ export function calculationExpectation(form, quote, revision, methods = [], dest
         }
         if (weights.every(value => D(value).compare(0) === 0)) weights = weights.map(() => '1')
         const amounts = allocateExact(balance, weights, 2)
-        fee = form.fee.map((row,index) => ({date:row.date, payment_method_type_id:String(row.payment_method_type_id), amount:amounts[index]}))
+        fee = form.fee.map((row,index) => ({
+            date: row.date,
+            payment_method_type_id: row.payment_method_type_id == null ? null : String(row.payment_method_type_id),
+            amount: amounts[index],
+        }))
     }
     return {version:1, revision, currency_type_id:form.currency_type_id, exchange_rate_sale:form.exchange_rate_sale,
         igtf_enabled:quote?.igtf_enabled ?? false,igtf_rate:quote?.igtf_rate ?? null,

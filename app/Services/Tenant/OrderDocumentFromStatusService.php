@@ -14,6 +14,7 @@ use App\Models\Tenant\Series;
 use App\Models\Tenant\StatusOrder;
 use App\Models\Tenant\User;
 use Illuminate\Support\Facades\Log;
+use Modules\Ecommerce\Models\Tenant\PickupBranch;
 use Modules\Sale\Helpers\SaleNoteHelper;
 use Throwable;
 
@@ -111,9 +112,35 @@ class OrderDocumentFromStatusService
                 ->first()
                 ?: User::query()->orderBy('id')->first();
 
-            $establishmentId = $purchase['establishment_id']
-                ?? optional($emitterUser)->establishment_id
-                ?? optional(Establishment::query()->orderBy('id')->first())->id;
+            $pickup = data_get($purchase, 'checkout.pickup');
+            if (is_array($pickup) && !empty($pickup['branch_id'])) {
+                // Re-resolve the branch from tenant data at document time. Persisted checkout
+                // metadata can be edited by clients, so its establishment label is not authority.
+                $pickupBranch = PickupBranch::query()
+                    ->whereKey((int) $pickup['branch_id'])
+                    ->whereNotNull('establishment_id')
+                    ->first();
+                if (!$pickupBranch) {
+                    return array_merge($empty, [
+                        'message' => 'La sucursal de recojo ya no tiene un establecimiento válido',
+                        'type' => 'warning',
+                    ]);
+                }
+                $establishmentId = (int) $pickupBranch->establishment_id;
+                $snapshotEstablishmentId = (int) ($pickup['establishment_id'] ?? 0);
+                if ($snapshotEstablishmentId && $snapshotEstablishmentId !== $establishmentId) {
+                    return array_merge($empty, [
+                        'message' => 'El establecimiento de la sucursal cambió después de crear el pedido. Revisa la configuración antes de emitir el comprobante.',
+                        'type' => 'warning',
+                    ]);
+                }
+                $purchase['establishment_id'] = $establishmentId;
+                $purchase['checkout']['pickup']['establishment_id'] = $establishmentId;
+            } else {
+                $establishmentId = $purchase['establishment_id']
+                    ?? optional($emitterUser)->establishment_id
+                    ?? optional(Establishment::query()->orderBy('id')->first())->id;
+            }
 
             if (! $establishmentId) {
                 Log::error('No hay establecimiento disponible para generar el comprobante del pedido '.$order->id);
@@ -126,7 +153,7 @@ class OrderDocumentFromStatusService
 
             $purchase['establishment_id'] = $establishmentId;
 
-            $series = Series::where('establishment_id', $establishmentId)
+            $series = app(\App\Services\SeriesResolver::class)->usableQuery((int) $establishmentId)
                 ->where('document_type_id', $tipoDoc)
                 ->first();
 
@@ -140,14 +167,21 @@ class OrderDocumentFromStatusService
             }
 
             if ($tipoDoc == '80') {
+                $warehouse = \Modules\Inventory\Models\Warehouse::query()
+                    ->where('establishment_id', $establishmentId)
+                    ->first();
+                if (!$warehouse) {
+                    return array_merge($empty, [
+                        'message' => 'El establecimiento del pedido no tiene un almacén configurado para la nota de venta',
+                        'type' => 'warning',
+                    ]);
+                }
                 $purchase['serie_documento'] = $series->id;
-                $saleNoteData = SaleNoteHelper::transformForOrder($purchase);
+                $saleNoteData = SaleNoteHelper::transformForOrder($purchase, true, (int) $warehouse->id);
                 $saleNoteData['series_id'] = $series->id;
                 $saleNoteData['prefix'] = 'NV';
                 $saleNoteData['order_id'] = $order->id;
-                if (empty($saleNoteData['establishment_id'])) {
-                    $saleNoteData['establishment_id'] = $establishmentId;
-                }
+                $saleNoteData['establishment_id'] = $establishmentId;
 
                 $response = app(SaleNoteController::class)->storeWithData($saleNoteData);
 
@@ -179,8 +213,21 @@ class OrderDocumentFromStatusService
 
             $inputs = DocumentTransform::transform($purchase);
             $inputs['establishment_id'] = $establishmentId;
-            $inputs = DocumentValidation::validation($inputs);
+            $inputs = DocumentValidation::validation($inputs, true);
+            // The server-validated pickup branch may differ from the logged-in admin branch.
+            $inputs['establishment_id'] = $establishmentId;
             $inputs = DocumentInput::set($inputs);
+            $documentWarehouseId = \App\Models\Tenant\Warehouse::query()
+                ->where('establishment_id', $establishmentId)
+                ->value('id');
+            if ($documentWarehouseId) {
+                foreach ($inputs['items'] as &$documentItem) {
+                    if (empty($documentItem['warehouse_id'])) {
+                        $documentItem['warehouse_id'] = (int) $documentWarehouseId;
+                    }
+                }
+                unset($documentItem);
+            }
 
             // Tienda / invitado: auth()->id() puede ser null; Facturalo exige usuario emisor.
             if (empty($inputs['user_id'])) {

@@ -185,7 +185,7 @@
                                                 </tr>
                                                 <tr v-if="form.total_igv > 0">
                                                     <!-- ########## INICIO CAMBIO IGV A IVA -->
-                                                    <td class="text-muted py-1">IVA<template v-if="percentage_igv"> ({{ percentage_igv }}%)</template></td>
+                                                    <td class="text-muted py-1">IVA<template v-if="percentage_igv"> ({{ Number(percentage_igv) * 100 }}%)</template></td>
                                                     <!-- ######### FIN CAMBIO IGV A IVA -->
                                                     <td class="text-end py-1">{{ getSymbol(currency_type) }} {{ displayUnitPrice(form, 'total_igv') }}</td>
                                                 </tr>
@@ -953,8 +953,8 @@ export default {
             this.form.total_other_taxes = 0;
             this.form.total_taxes = 0;
             this.form.total_value = 0;
-            this.form.total = 0;
-            if (plan !== undefined && plan.items !== undefined && plan.items.length > 0) {
+            this.form.total = plan?.total ?? 0;
+            if (plan?.items?.length) {
                 this.form.items = plan.items;
                 this.form.total_prepayment = plan.total_prepayment
                 this.form.total_charge = plan.total_charge
@@ -972,7 +972,6 @@ export default {
                 this.form.total_other_taxes = plan.total_other_taxes
                 this.form.total_taxes = plan.total_taxes
                 this.form.total_value = plan.total_value
-                this.form.total = plan.total
             }
 
 

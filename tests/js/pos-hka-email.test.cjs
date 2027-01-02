@@ -1022,6 +1022,11 @@ test(file + ' preserves the gross mixed tenders and refreshes settlement when sw
     useLocalCalculations:true, form:{document_type_id:'01', currency_type_id:'VES', exchange_rate_sale:rate, total:'1950', payments},
     payment_method_types:methods, localCalculationContext:{enabled:true, rate:'3', dates:{[date]:{issuer_spe:true}}, methods},
     igtfSettings:{enabled:true, rate:'3'}, enter_amount:'2443.68',
+    $emit(event, type) {
+      assert.equal(event, 'select-document-type')
+      this.form.document_type_id = type
+      this.filterSeries()
+    },
     $set:(row, key, value) => { row[key] = value }, $delete:(row, key) => delete row[key],
     refreshScaleTotals:() => true, filterSeries:() => {}, isRecordedReceipt:() => false,
   }

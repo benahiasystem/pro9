@@ -5881,7 +5881,7 @@ return array (
           'cat_period_id' => 1,
           'name' => 'Matricula Escolar',
           'description' => 'Demostración de matricula escolar',
-          'total' => 1.0,
+          'total' => 0.0,
           'currency_type_id' => 'VES',
           'payment_method_type_id' => '01',
           'quantity_period' => 12,

@@ -6,8 +6,15 @@ const parser=require('@babel/parser'),generate=require('@babel/generator').defau
 const source=compiler.parseComponent(fs.readFileSync('modules/Suscription/Resources/assets/js/payments/form.vue','utf8'))
 const tree=parser.parse(source.script.content,{sourceType:'module'})
 const methods=tree.program.body.find(node=>node.type==='ExportDefaultDeclaration').declaration.properties.find(node=>node.key.name==='methods').value
+const planSource=compiler.parseComponent(fs.readFileSync('modules/Suscription/Resources/assets/js/plans/form.vue','utf8'))
+const planTree=parser.parse(planSource.script.content,{sourceType:'module'})
+const planMethods=planTree.program.body.find(node=>node.type==='ExportDefaultDeclaration').declaration.properties.find(node=>node.key.name==='methods').value
 const node=methods.properties.find(method=>method.key?.name==='changePlan')
 const changePlan=vm.runInNewContext(`({${generate(node).code}}).changePlan`,{_: {find:(rows,where)=>rows.find(row=>row.id===where.id)}})
+const addPlanRowNode=planMethods.properties.find(method=>method.key?.name==='addRow')
+const addPlanRow=vm.runInNewContext(`({${generate(addPlanRowNode).code}}).addRow`,{})
+const changeChildNode=methods.properties.find(method=>method.key?.name==='changeCustomerChild')
+const changeCustomerChild=vm.runInNewContext(`({${generate(changeChildNode).code}}).changeCustomerChild`,{_: {find:(rows,where)=>rows.find(row=>row.id===where.id)}})
 const load=require('./helpers/load-module.cjs'),path=require('node:path')
 const {normalizeExchangeRate}=load(path.resolve('resources/js/helpers/exchange-rate-math.js'))
 const {ensureExchangeRateSale}=load(path.resolve('resources/js/helpers/ensure-exchange-rate-sale.js'))
@@ -36,6 +43,30 @@ test('classic enrollment copies the selected plan without changing its lines or 
     assert.equal(item.item.description,'Servicio')
     assert.equal(ctx.form.payments.length,0)
     assert.deepEqual(compiler.compile(source.template.content).errors,[])
+})
+
+test('school plan preserves the tax calculation returned for an exempt service',()=>{
+    const row={item_id:4,quantity:1,unit_price:25,total:25,total_value:25,total_base_igv:25,total_igv:0,
+        percentage_igv:0,affectation_igv_type_id:'20',item:{description:'Servicio exento QA'}}
+    const ctx={fakeForm:{items:[]},recordItem:null,$store:{commit(){}},calculateTotal(){}}
+    addPlanRow.call(ctx,row)
+    assert.equal(ctx.fakeForm.items[0].total,25)
+    assert.equal(ctx.fakeForm.items[0].total_value,25)
+    assert.equal(ctx.fakeForm.items[0].total_igv,0)
+    assert.notEqual(ctx.fakeForm.items[0],row)
+})
+
+test('selecting a student synchronizes its actual parent even when another parent was selected first',()=>{
+    const parentA={id:1,name:'Parent A'},parentB={id:2,name:'Parent B'}
+    const child={id:3,parent:parentB}
+    const commits=[]
+    const ctx={form:{parent_customer_id:1,children_customer_id:3},childrens:[child],customers:[parentA,parentB],
+        parent_customer:parentA,customer:parentA,$store:{commit:(...args)=>commits.push(args)},$message:{error(){}}}
+    changeCustomerChild.call(ctx)
+    assert.equal(ctx.form.parent_customer_id,2)
+    assert.equal(ctx.customer,parentB)
+    assert.ok(commits.some(([name,value])=>name==='setParentCustomer'&&value===parentB))
+    assert.ok(commits.some(([name,value])=>name==='setChildrenCustomer'&&value===child))
 })
 
 test('classic enrollment obtains a visible valid rate and rejects an invalid manual rate',async()=>{

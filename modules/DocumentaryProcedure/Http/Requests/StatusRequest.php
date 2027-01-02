@@ -15,7 +15,7 @@ class StatusRequest extends FormRequest
 	public function rules()
 	{
 		return [
-			'name' => ['required', 'max:50', Rule::unique('tenant.documentary_offices', 'name')->ignore($this->id)],
+			'name' => ['required', 'max:50', Rule::unique('tenant.documentary_guides_number_status', 'name')->ignore($this->id)],
 
 		];
 	}

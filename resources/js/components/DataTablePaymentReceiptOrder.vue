@@ -20,7 +20,8 @@
                     <div class="col-lg-2 col-md-4 col-sm-12 pb-2">
                         <div class="d-flex">
                             <el-select v-model="search.column"
-                                       placeholder="Select">
+                                       placeholder="Filtrar por"
+                                       @change="changeColumn">
                                 <el-option v-for="(label, key) in columns"
                                            :key="key"
                                            :label="label"
@@ -29,7 +30,7 @@
                         </div>
                     </div>
                     <div class="col-lg-3 col-md-4 col-sm-12 pb-2">
-                        <template v-if="search.column=='date_of_issue' || search.column=='date_of_due' || search.column=='date_of_payment'">
+                        <template v-if="search.column=='date_of_issue'">
                             <el-date-picker
                                 v-model="search.value"
                                 placeholder="Buscar"
@@ -40,30 +41,20 @@
                         </template>
                         <template v-else>
                             <el-input v-model="search.value"
-                                      placeholder="Nombre del cliente"
+                                      :placeholder="searchPlaceholder"
                                       style="width: 100%;">
                             </el-input>
                         </template>
                     </div>
-                    <div class="col-lg-2 col-md-2 form-group">
-                        <el-select v-model="search.series"
-                                   clearable
-                                   filterable
-                                   placeholder="Serie">
-                            <el-option v-for="option in series"
-                                       :key="option.number"
-                                       :label="option.number || '\u00a0'"
-                                       :value="option.number"></el-option>
-                        </el-select>
-                    </div>
                     <div class="col-lg-2 col-md-3 form-group">
-                        <el-select v-model="search.total_canceled"
+                        <el-select v-model="search.order_status"
                                    clearable
                                    placeholder="Estado de pago">
-                            <el-option :value="1"
-                                       label="Pagado"></el-option>
-                            <el-option :value="0"
-                                       label="Pendiente"></el-option>
+                            <el-option value="paid" label="Pagado"></el-option>
+                            <el-option value="pending" label="Pendiente"></el-option>
+                            <el-option value="rejected" label="Rechazado"></el-option>
+                            <el-option value="expired" label="Expirado"></el-option>
+                            <el-option value="canceled" label="Cancelado"></el-option>
                         </el-select>
                     </div>
                     <!--
@@ -110,7 +101,7 @@
                             :page-size="pagination.per_page"
                             :total="pagination.total"
                             layout="total, prev, pager, next"
-                            @current-change="getRequestData">
+                            @current-change="getRecords">
                         </el-pagination>
                     </div>
                 </div>
@@ -145,37 +136,31 @@ export default {
             search: {
                 column: null,
                 value: null,
-                series: null,
-                total_canceled: null
+                order_status: null
             },
             columns: [],
             records: [],
             pagination: {},
             isVisible: false,
-            series: [],
             showLeftShadow: false,
             showRightShadow: false,
         }
     },
-    computed: {},
+    computed: {
+        searchPlaceholder() {
+            const label = this.columns[this.search.column]
+            return label ? `Buscar ${label.toLowerCase()}` : 'Buscar'
+        }
+    },
     created() {
         this.$eventHub.$on('reloadData', () => {
             this.getRecords()
         })
     },
     async mounted() {
-        // let column_resource = _.split(this.resource, '/')
-        // // console.log(column_resource)
-        // await this.$http.get(`/${_.head(column_resource)}/columns`).then((response) => {
-        //     this.columns = response.data
-        //     this.search.column = _.head(Object.keys(this.columns))
-        // });
-
-        // await this.$http.get(`/${_.head(column_resource)}/columns2`).then((response) => {
-        //     this.series = response.data.series
-        // });
-
-
+        const response = await this.$http.get('/full-suscription/receipts/columns')
+        this.columns = response.data || {}
+        this.search.column = Object.keys(this.columns)[0] || null
         await this.getRecords()
 
         this.$nextTick(() => {
@@ -205,8 +190,6 @@ export default {
         },
         getRecords() {
             return this.$http.get(`/full-suscription/receipts/records?${this.getQueryParameters()}`).then((response) => {
-                console.log(response.data);
-
                 this.records = response.data.data
                 this.pagination = response.data.meta
                 this.pagination.per_page = parseInt(response.data.meta.per_page)
@@ -222,10 +205,16 @@ export default {
         },
         async changeClearInput() {
             this.search.value = ''
+            this.pagination.current_page = 1
             await this.getRecords()
 
         },
+        changeColumn() {
+            this.search.value = null
+            this.pagination.current_page = 1
+        },
         async getRequestData() {
+            this.pagination.current_page = 1
             await this.getRecords()
         }
     }

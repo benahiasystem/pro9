@@ -20,7 +20,6 @@ export default {
   data() {
     return {
       resource: 'order-notes',
-      form: {},
       state_types: [
         {id:'01', description: 'Pendiente', class: 'btn-warning'},
         {id:'03', description: 'Por Entregar', class: 'btn-info'},
@@ -28,31 +27,21 @@ export default {
       ],
     }
   },
-  created() {
-    this.initForm()
-  },
   methods: {
-    initForm() {
-      this.form.id = this.id
-      this.form.state_type_id = this.state
-    },
     send(id) {
-      this.form.id = this.id
-      this.form.state_type_id = id
-
-      this.$http.post(`${this.resource}/update/state`, this.form)
+      this.$http.get(`${this.resource}/state-type/${id}/${this.id}`)
         .then(response => {
           if (response.data.success) {
             this.$message.success(response.data.message)
+            this.reload()
           } else {
             this.$message.error('No se guardaron los cambios')
           }
         })
         .catch(error => {
-          console.log(error)
+          const message = error && error.response && error.response.data && error.response.data.message
+          this.$message.error(message || 'No se pudo actualizar el estado del pedido')
         })
-
-      this.reload()
     },
     reload(){
       this.$eventHub.$emit('reloadData')

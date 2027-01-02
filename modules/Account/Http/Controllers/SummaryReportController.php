@@ -8,13 +8,14 @@ namespace Modules\Account\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant\Company;
 use App\Models\Tenant\Document;
+use App\Models\Tenant\Establishment;
 use App\Models\Tenant\Purchase;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Modules\Account\Exports\ReportFormatPurchaseExport;
 use Modules\Account\Exports\ReportFormatSummaryReportExport;
-use App\Models\Tenant\Series;
-use App\Models\Tenant\Catalogs\DocumentType;
+use App\Support\Exact\Decimal;
+use App\Services\ExchangeRates\ExchangeRateMath;
 
 class SummaryReportController extends Controller
 {
@@ -37,12 +38,13 @@ class SummaryReportController extends Controller
     }
 
     private function getRecords($request){
+        $acceptedSeries = $this->branchSeries($request, '05');
+        $voidedSeries = $this->branchSeries($request, '11');
+        $accepted_documents = $this->getAcceptedDocuments($acceptedSeries);
+        $voided_documents = $this->getVoidedDocuments($voidedSeries);
 
-        $accepted_documents = $this->getAcceptedDocuments($request);
-        $voided_documents = $this->getVoidedDocuments($request);
-
-        $totals_accepted_documents = $this->getTotalsAcceptedDocuments($accepted_documents);
-        $totals_voided_documents = $this->getTotalsVoidedDocuments($voided_documents);
+        $totals_accepted_documents = $this->getTotalsAcceptedDocuments($acceptedSeries);
+        $totals_voided_documents = $this->getTotalsVoidedDocuments($voidedSeries);
 
         return [
             'accepted_documents' => $accepted_documents,
@@ -70,105 +72,106 @@ class SummaryReportController extends Controller
     }
 
 
-    private function getTotalsAcceptedDocuments($accepted_documents){
-
-        $general_total_igv = 0;
-        $general_total_value = 0;
-        $general_total = 0;
-
-        $general_total_igv +=  number_format($accepted_documents->sum('total_igv'), 2, ".", "");
-        $general_total_value +=  number_format($accepted_documents->sum('total_value'), 2, ".", "");
-        $general_total +=  number_format($accepted_documents->sum('total'), 2, ".", "");
+    private function getTotalsAcceptedDocuments($acceptedSeries){
+        $documents = $acceptedSeries->flatMap(fn ($series) => $series->documents);
+        $general_total_igv = $this->convertedDocumentTotal($documents, 'total_igv');
+        $general_total_value = $this->convertedDocumentTotal($documents, 'total_value');
+        $general_total = $this->convertedDocumentTotal($documents, 'total');
 
         return [
-            'general_total_igv' => $general_total_igv,
-            'general_total_value' => $general_total_value,
-            'general_total' => $general_total,
+            'general_total_igv' => Decimal::format($general_total_igv),
+            'general_total_value' => Decimal::format($general_total_value),
+            'general_total' => Decimal::format($general_total),
         ];
 
     }
 
-    private function getTotalsVoidedDocuments($voided_documents){
-
-        $general_total = 0;
-        $general_total +=  number_format($voided_documents->sum('total'), 2, ".", "");
+    private function getTotalsVoidedDocuments($voidedSeries){
+        $documents = $voidedSeries->flatMap(fn ($series) => $series->documents);
+        $general_total = $this->convertedDocumentTotal($documents, 'total');
 
         return [
-            'general_total' => $general_total,
+            'general_total' => Decimal::format($general_total),
         ];
 
     }
 
-    // Series::documents depends on instance fields unavailable during eager loading.
+    // Build each report series from its matching documents. Some valid sales no
+    // longer have a corresponding master-series row, and the relationship uses
+    // parent fields that are unavailable to a partial eager-load projection.
     private function branchSeries(Request $request, string $state)
     {
-        $branch = $request->attributes->get('sabReportBranch');
-        $series = Series::query()->where('establishment_id', $branch)
-            ->where('document_type_id', '01')->get(['number', 'document_type_id']);
-        $documents = Document::query()->where('establishment_id', $branch)
-            ->where('document_type_id', '01')->whereIn('series', $series->pluck('number'))
+        if ($request->attributes->has('sabReportBranch')) {
+            $branch = $request->attributes->get('sabReportBranch');
+        } else {
+            $branch = null;
+        }
+        $documents = Document::withoutEagerLoads()->where('document_type_id', '01')
+            ->when($request->attributes->has('sabReportBranch'), fn ($query) => $query->where('establishment_id', $branch))
             ->whereBetween('date_of_issue', [$request->date_start, $request->date_end])
             ->where('state_type_id', $state)->orderBy('number')
-            ->get(['series', 'number', 'total_igv', 'total_value', 'total', 'currency_type_id', 'exchange_rate_sale'])
-            ->groupBy('series');
+            ->get(['establishment_id', 'document_type_id', 'fiscal_environment', 'series', 'number', 'state_type_id', 'total_igv', 'total_value', 'total', 'currency_type_id', 'exchange_rate_sale', 'calculation_snapshot'])
+            ->groupBy(fn ($document) => $this->seriesKey($document->establishment_id, $document->document_type_id, $document->fiscal_environment, $document->series));
 
-        return $series->filter(fn ($row) => $documents->has($row->number))->values()
-            ->each(fn ($row) => $row->setRelation('documents', $documents->get($row->number)));
+        $establishments = Establishment::query()->whereIn('id', $documents->flatten(1)->pluck('establishment_id')->unique())
+            ->pluck('description', 'id');
+
+        return $documents->map(function ($rows) {
+            $first = $rows->first();
+            $series = new \stdClass();
+            $series->establishment_id = $first->establishment_id;
+            $series->establishment = $first->establishment_id;
+            $series->document_type_id = $first->document_type_id;
+            $series->fiscal_environment = $first->fiscal_environment;
+            $series->number = $first->series;
+            $series->documents = $rows;
+            return $series;
+        })->map(function ($series) use ($establishments) {
+            $series->establishment = $establishments[$series->establishment_id] ?? (string) $series->establishment_id;
+            return $series;
+        })->values();
     }
 
-    private function getAcceptedDocuments($request){
+    private function seriesKey($establishmentId, $documentTypeId, $fiscalEnvironment, $number): string
+    {
+        return $establishmentId.'|'.$documentTypeId.'|'.$fiscalEnvironment.'|'.$number;
+    }
 
-        $total_igv = 0;
-        $total_value = 0;
-        $total = 0;
+    private function convertedDocumentTotal($documents, string $field)
+    {
+        $values = [];
+        foreach ($documents as $document) {
+            $amount = Decimal::readRequired($document, $field);
+            if ($document->currency_type_id === 'USD') {
+                $storedRate = $document->getAttributes()['exchange_rate_sale'] ?? null;
+                $amount = $amount->multipliedBy(Decimal::of(ExchangeRateMath::rate($storedRate, 'exchange_rate_sale')));
+            }
+            if (in_array($document->currency_type_id, ['VES', 'USD'], true)) $values[] = $amount;
+        }
+        return Decimal::sum($values);
+    }
 
-        $accepted_documents = $request->attributes->has('sabReportBranch')
-            ? $this->branchSeries($request, '05')
-            : Series::query()
-                    ->select('number', 'document_type_id')
-                    ->whereIn('document_type_id', ['01'])
-                    ->whereHas('documents')
-                    ->with(['documents' => function($query) use($request) {
-                            $query->whereBetween('date_of_issue', [$request->date_start, $request->date_end])
-                                  ->where('state_type_id', '05')
-                                  ->select('series', 'number', 'state_type_id', 'total_igv', 'total_value', 'total', 'currency_type_id', 'exchange_rate_sale');
-                    }])
-                    ->get();
+    private function getAcceptedDocuments($acceptedSeries){
+        return $acceptedSeries->map(function($series){
 
-        return $accepted_documents->map(function($series) use($total_igv, $total_value, $total){
-
-                        $quantity = count($series->documents);
                         $start_number = $series->documents->min('number') ?? 0;
                         $end_number = $series->documents->max('number') ?? 0;
 
-                        $total_igv = (string) \App\Services\ExchangeRates\ExchangeRateMath::rational($total_igv)->plus(\App\Services\ExchangeRates\ExchangeRateMath::rational($series->documents->where('currency_type_id', 'VES')->sum('total_igv')))->toBigDecimal();
-
-                        $doc_dollar = collect($series->documents->where('currency_type_id', 'USD'));
-                        foreach ($doc_dollar as $doc) {
-                            $total_igv = (string) \App\Services\ExchangeRates\ExchangeRateMath::rational($total_igv)->plus(\App\Services\ExchangeRates\ExchangeRateMath::rational($doc->total_igv)->multipliedBy(\App\Services\ExchangeRates\ExchangeRateMath::rational($doc->exchange_rate_sale)))->toBigDecimal();
-                        }
-
-
-
-                        $total_value = (string) \App\Services\ExchangeRates\ExchangeRateMath::rational($total_value)->plus(\App\Services\ExchangeRates\ExchangeRateMath::rational($series->documents->where('currency_type_id', 'VES')->sum('total_value')))->toBigDecimal();
-                        foreach ($doc_dollar as $doc) {
-                            $total_value = (string) \App\Services\ExchangeRates\ExchangeRateMath::rational($total_value)->plus(\App\Services\ExchangeRates\ExchangeRateMath::rational($doc->total_value)->multipliedBy(\App\Services\ExchangeRates\ExchangeRateMath::rational($doc->exchange_rate_sale)))->toBigDecimal();
-                        }
-
-                        $total = (string) \App\Services\ExchangeRates\ExchangeRateMath::rational($total)->plus(\App\Services\ExchangeRates\ExchangeRateMath::rational($series->documents->where('currency_type_id', 'VES')->sum('total')))->toBigDecimal();
-                        foreach ($doc_dollar as $doc) {
-                            $total = (string) \App\Services\ExchangeRates\ExchangeRateMath::rational($total)->plus(\App\Services\ExchangeRates\ExchangeRateMath::rational($doc->total)->multipliedBy(\App\Services\ExchangeRates\ExchangeRateMath::rational($doc->exchange_rate_sale)))->toBigDecimal();
-                        }
+                        $total_igv = $this->convertedDocumentTotal($series->documents, 'total_igv');
+                        $total_value = $this->convertedDocumentTotal($series->documents, 'total_value');
+                        $total = $this->convertedDocumentTotal($series->documents, 'total');
 
                         return [
                             'document_type_description' => ($series->document_type_id == '01') ? 'FAC':'BV',
+                            'establishment' => $series->establishment,
+                            'fiscal_environment' => $series->fiscal_environment,
                             // 'series' => $series,
                             'series' => $series->number,
                             'start_number' => $start_number,
                             'end_number' => $end_number,
-                            'total_igv' => number_format((float) \App\Services\ExchangeRates\ExchangeRateMath::finalAmount($total_igv, 2), 2, ".", ""),
-                            'total_value' => number_format( (float) \App\Services\ExchangeRates\ExchangeRateMath::finalAmount($total_value, 2), 2, ".", ""),
-                            'total' => number_format( (float) \App\Services\ExchangeRates\ExchangeRateMath::finalAmount($total, 2), 2, ".", ""),
+                            'total_igv' => Decimal::format($total_igv),
+                            'total_value' => Decimal::format($total_value),
+                            'total' => Decimal::format($total),
                         ];
                     });
 
@@ -177,44 +180,24 @@ class SummaryReportController extends Controller
     }
 
 
-    private function getVoidedDocuments($request)
+    private function getVoidedDocuments($voidedSeries)
     {
-        $total = 0;
-
-        $voided_documents = $request->attributes->has('sabReportBranch')
-            ? $this->branchSeries($request, '11')
-            : Series::query()
-            ->select('number', 'document_type_id')
-            ->whereIn('document_type_id', ['01'])
-            ->whereHas('documents', function($query) use($request) {
-                    $query->whereBetween('date_of_issue', [$request->date_start, $request->date_end])
-                            ->where('state_type_id', '11');
-            })
-            ->with(['documents' => function($query) use($request) {
-                    $query->whereBetween('date_of_issue', [$request->date_start, $request->date_end])
-                            ->where('state_type_id', '11')
-                            ->select('series', 'number', 'state_type_id', 'total_igv', 'total_value', 'total', 'currency_type_id');
-            }])
-            ->get();
-
-        return $voided_documents->map(function($series) use($total){
+        return $voidedSeries->map(function($series){
                 // Estas variables no se usan
                 // $start_number = $series->documents->min('number') ?? 0;
                 // $end_number = $series->documents->max('number') ?? 0;
                 // Eliminando esta linea porque esta volviendo a llamar a la base de datos y no esta filtrando por fechas
                 // $voided = (count($series->documents) > 0) ? $series->documents()->where('state_type_id', '11')->pluck('number')->toArray() : [];
                 $voided = $series->documents->pluck('number')->toArray();
-                $total = (string) \App\Services\ExchangeRates\ExchangeRateMath::rational($total)->plus(\App\Services\ExchangeRates\ExchangeRateMath::rational($series->documents->where('currency_type_id', 'VES')->sum('total')))->toBigDecimal();
-                $doc_dollar = collect($series->documents->where('currency_type_id', 'USD'));
-                foreach ($doc_dollar as $doc) {
-                    $total = (string) \App\Services\ExchangeRates\ExchangeRateMath::rational($total)->plus(\App\Services\ExchangeRates\ExchangeRateMath::rational($doc->total)->multipliedBy(\App\Services\ExchangeRates\ExchangeRateMath::rational($doc->exchange_rate_sale)))->toBigDecimal();
-                }
+                $total = $this->convertedDocumentTotal($series->documents, 'total');
 
                 return [
                     'document_type_description' => ($series->document_type_id == '01') ? 'FAC':'BV',
+                    'establishment' => $series->establishment,
+                    'fiscal_environment' => $series->fiscal_environment,
                     'series' => $series->number,
                     'voided' => join('; ', $voided),
-                    'total' => number_format((float) \App\Services\ExchangeRates\ExchangeRateMath::finalAmount($total, 2), 2, ".", ""),
+                    'total' => Decimal::format($total),
                 ];
             });
     }

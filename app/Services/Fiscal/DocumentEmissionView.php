@@ -8,6 +8,15 @@ use Illuminate\Support\Str;
 
 final class DocumentEmissionView
 {
+    public static function statusDescription(?string $status, bool $numberingConflict = false): string
+    {
+        if ($numberingConflict) return 'Conflicto de numeración';
+
+        return [null => 'No aplica', 'not_requested' => 'Sin solicitar', 'prepared' => 'Preparado',
+                'pending' => 'Enviando', 'confirmed' => 'Confirmado', 'rejected' => 'Rechazado',
+                'uncertain' => 'Por conciliar', 'cancelled' => 'Cancelado'][$status] ?? 'Por conciliar';
+    }
+
     public static function versionKey(): string
     {
         return 'document_emission_revision:'.hash('sha256', (new Document)->getConnection()->getDatabaseName());
@@ -50,9 +59,7 @@ final class DocumentEmissionView
             && ($user->type === 'admin' || (int) $user->establishment_id === (int) $document->establishment_id);
         return [
             'status' => $status,
-            'description' => $numberingConflict ? 'Conflicto de numeración' : ([null => 'No aplica', 'not_requested' => 'Sin solicitar', 'prepared' => 'Preparado',
-                'pending' => 'Enviando', 'confirmed' => 'Confirmado', 'rejected' => 'Rechazado',
-                'uncertain' => 'Por conciliar', 'cancelled' => 'Cancelado'][$status] ?? 'Por conciliar'),
+            'description' => self::statusDescription($status, $numberingConflict),
             'numbering_conflict' => $numberingConflict,
             'environment' => $document->fiscal_environment,
             'control_number' => $document->control_number,

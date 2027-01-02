@@ -73,7 +73,7 @@
                         'data' => $office,
                         'message' => 'El nombre ya se encuentra registrado.',
                         'succes' => false,
-                    ], 500);
+                    ], 422);
                 }
                 $office = new DocumentaryGuidesNumberStatus($find);
                 $office->push();

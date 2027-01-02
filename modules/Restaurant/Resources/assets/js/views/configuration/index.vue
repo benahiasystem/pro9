@@ -599,7 +599,10 @@
               <div class="row mt-3">
                 <div class="col-md-12">
                   <h5><b>Áreas de preparación:</b></h5>
-                  <span class="text-muted">
+                  <span v-if="screenArea && !areaPrinterModel" class="text-muted">
+                    Las comandas de esta área se mostrarán en la pantalla de cocina.
+                  </span>
+                  <span v-else class="text-muted">
                     Por defecto, todas las áreas utilizarán la impresora configurada en “Impresora - Comanda”.<br>
                     Si deseas asignar una impresora diferente para cada área, activa la opción a continuación.
                   </span>
@@ -675,7 +678,7 @@
                       <tbody>
                         <tr v-for="area in preparation_areas" :key="area.id">
                           <td>{{ area.name }}</td>
-                          <td>{{ area.printer }}</td>
+                          <td>{{ area.printer || 'Pantalla de cocina' }}</td>
                           <td class="text-end">
                             <button type="button" class="btn btn-xs btn-info btn-shad" title="Editar" @click="editArea(area)">
                               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-edit"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" /><path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415" /><path d="M16 5l3 3" /></svg>
@@ -810,12 +813,16 @@ export default {
       isFormRole: function () {
         return (this.form_role.user_id != '' && this.form_role.role_id != '') ? false : true
       },
+      screenArea() {
+        return this.form.enabled_send_command && !this.form.enabled_printsend_command &&
+          !this.form.printer_enabled && !this.form.enabled_server_print
+      },
       canSaveArea() {
         const effectivePrinter = this.form_assignment.printer_per_area_enabled
           ? this.form_preparation_area.printer
           : this.form_assignment.printer_name_comanda;
         return this.form_preparation_area.name.trim() !== '' &&
-               !!(effectivePrinter || '').trim();
+               (this.screenArea || !!(effectivePrinter || '').trim());
       },
       /**
        * Modelo del select Impresora del form de áreas.
@@ -1137,7 +1144,7 @@ export default {
 
           const response = await this.$http[method](url, {
             name: this.form_preparation_area.name,
-            printer: effectivePrinter,
+            printer: effectivePrinter || '',
           });
 
           if (response.data.success) {

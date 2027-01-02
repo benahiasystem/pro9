@@ -1034,7 +1034,16 @@ export default {
 
         submit() {
             this.loading_submit = true
-            this.$http.post(`/suscription/${this.resource}`, this.form)
+            const payload = _.cloneDeep(this.form)
+            // La ficha de lectura devuelve fiscal_profile, pero su edición tiene
+            // una acción administrativa separada y PersonController rechaza ese
+            // campo en los guardados normales.
+            delete payload.fiscal_profile
+            if (Array.isArray(payload.childrens)) {
+                payload.childrens.forEach(child => delete child.fiscal_profile)
+            }
+
+            this.$http.post(`/suscription/${this.resource}`, payload)
                 .then(response => {
                     if (response.data.success) {
                         this.$message.success(response.data.message)
@@ -1062,6 +1071,25 @@ export default {
         close() {
             this.$emit('update:showDialog', false)
             this.initForm()
+        },
+        clickAddAddress() {
+            if (!Array.isArray(this.form.addresses)) this.form.addresses = []
+            this.form.addresses.push({
+                id: null,
+                country_id: 'VE',
+                location_id: [],
+                address: null,
+                email: null,
+                phone: null,
+                main: this.form.addresses.length === 0,
+            })
+        },
+        clickRemoveAddress(index) {
+            if (!Array.isArray(this.form.addresses)) return
+            this.form.addresses.splice(index, 1)
+            if (this.form.addresses.length > 0 && !this.form.addresses.some(address => address.main)) {
+                this.form.addresses[0].main = true
+            }
         },
         searchCustomer() {
             this.searchServiceNumberByType()

@@ -15,6 +15,9 @@
     use Illuminate\Http\Request;
     use Illuminate\Http\UploadedFile;
     use Illuminate\Routing\Controller;
+    use Illuminate\Support\Facades\DB;
+    use Illuminate\Support\Str;
+    use Illuminate\Validation\ValidationException;
     use Illuminate\View\View;
     use InvalidArgumentException;
     use Modules\DocumentaryProcedure\Exports\TramiteExport;
@@ -33,6 +36,7 @@
     use Modules\DocumentaryProcedure\Models\RelUserToDocumentaryOffices as UserRelStages;
     use Throwable;
     use Modules\Finance\Helpers\UploadFileHelper;
+    use Modules\DocumentaryProcedure\Services\DocumentaryFileAccess;
 
     /**
      * Class DocumentaryFileController
@@ -353,6 +357,7 @@
             $file =   Expediente::find($id);
             $data = [];
             if(!empty($file)) {
+                DocumentaryFileAccess::authorize(request(), $file);
                 $data = $file->getCollectionData();
             }
             return $data;
@@ -398,9 +403,62 @@
                 return $this->createInWindow($request);
             }
 
-            $id = $request->has('id')?$request->id:null;
-            $guides = $request->guides;
+            $id = $request->filled('id') ? (int) $request->id : null;
+            $guides = $request->input('guides', []);
             $date_register = Carbon::createFromFormat('Y-m-d H:i:s',$request->date_register." ".$request->time_register);
+
+            $file = $id ? Expediente::query()->findOrFail($id) : new Expediente();
+            $process = null;
+            if ($id) {
+                DocumentaryFileAccess::authorize($request, $file, (int) $file->documentary_office_id);
+            } else {
+                $process = Tramite::query()->findOrFail((int) $request->documentary_process_id);
+                $initialStageId = $process->getDocumentaryOfficesOrder()[0] ?? $process->getDocumentaryOffices()[0] ?? null;
+                abort_unless($initialStageId, 422, 'El trámite debe tener al menos una etapa activa.');
+                $file->setDocumentaryOfficeId((int) $initialStageId);
+                DocumentaryFileAccess::authorize($request, $file, (int) $initialStageId);
+            }
+
+            // Check every submitted guide against the persisted guide and the target
+            // office before mutating the expediente. Existing guide ownership cannot
+            // be used to move a record across offices the actor cannot access.
+            $stageIds = $id
+                ? $this->orderedStageIds($file)
+                : array_values(array_unique(array_map('intval', $process->getDocumentaryOfficesOrder()
+                    ?: $process->getDocumentaryOffices())));
+            $existingGuides = [];
+            foreach ($guides as $guide) {
+                $guide = is_array($guide) ? $guide : [];
+                $guideId = (int) ($guide['id'] ?? 0);
+                $requestedOfficeId = isset($guide['doc_office_id']) ? (int) $guide['doc_office_id'] : null;
+                if ($guideId > 0) {
+                    abort_unless($id, 422, 'No se puede actualizar una guía sin un expediente existente.');
+                    $existingGuide = DocumentaryGuidesNumber::query()
+                        ->where('doc_file_id', $file->id)
+                        ->findOrFail($guideId);
+                    $officeId = (int) $existingGuide->doc_office_id;
+                    abort_if($requestedOfficeId !== null && $requestedOfficeId !== $officeId, 422,
+                        'La oficina de origen de la guía no se puede cambiar al editarla.');
+                    $existingGuides[$guideId] = $existingGuide;
+                } else {
+                    $officeId = $requestedOfficeId ?? (int) $file->documentary_office_id;
+                }
+                abort_unless($officeId > 0 && in_array($officeId, $stageIds, true), 422,
+                    'La guía debe pertenecer a una etapa del expediente.');
+                DocumentaryFileAccess::authorize($request, $file, $officeId);
+
+                if ($guideId === 0) {
+                    $responsibleId = (int) ($guide['user_id'] ?? 0);
+                    $actor = $request->user('web') ?: $request->user();
+                    abort_unless($responsibleId > 0 && $actor
+                        && $this->windowSellers($actor)->whereKey($responsibleId)->exists(), 403,
+                        'El responsable seleccionado no está habilitado para esta oficina.');
+                }
+
+                if ($guideId > 0) {
+                    DocumentaryFileAccess::authorize($request, $file, (int) $existingGuide->doc_office_id);
+                }
+            }
 
 
             /*    'user_id',
@@ -423,23 +481,81 @@
             $request->merge([
                 'year'=>$date_register->format('Y')
             ]);
-            try {
-                // $file = new Expediente();
-                $data = $request->all();
-                $data['is_simplify'] = true;
-                $file = Expediente::firstOrCreate(['id'=>$id],$data);
+            return DB::connection('tenant')->transaction(function () use ($request, $file, $guides, $existingGuides) {
+                $process = Tramite::query()->lockForUpdate()->findOrFail((int) $request->documentary_process_id);
+                if ($file->exists) {
+                    $file = Expediente::query()->lockForUpdate()->findOrFail($file->id);
+                    DocumentaryFileAccess::authorize($request, $file, (int) $file->documentary_office_id);
+                    if ((int) $request->documentary_process_id !== (int) $file->documentary_process_id
+                        && ($file->offices()->exists() || $file->documentary_guide_number()->exists())) {
+                        throw ValidationException::withMessages([
+                            'documentary_process_id' => 'No se puede cambiar el trámite de un expediente que ya tiene etapas o seguimientos.',
+                        ]);
+                    }
+                } else {
+                    $initialStageId = $process->getDocumentaryOfficesOrder()[0]
+                        ?? $process->getDocumentaryOffices()[0]
+                        ?? null;
+                    abort_unless($initialStageId, 422, 'El trámite debe tener al menos una etapa activa.');
+                    $file->setDocumentaryOfficeId((int) $initialStageId);
+                    DocumentaryFileAccess::authorize($request, $file, (int) $initialStageId);
+                }
+                $stageIds = $file->exists && (int) $file->documentary_process_id === (int) $process->id
+                    ? $this->orderedStageIds($file)
+                    : array_values(array_unique(array_map('intval', $process->getDocumentaryOfficesOrder()
+                        ?: $process->getDocumentaryOffices())));
+                foreach ($guides as $guide) {
+                    $guide = is_array($guide) ? $guide : [];
+                    $guideId = (int) ($guide['id'] ?? 0);
+                    $officeId = $guideId > 0
+                        ? (int) DocumentaryGuidesNumber::query()->where('doc_file_id', $file->id)
+                            ->lockForUpdate()->findOrFail($guideId)->doc_office_id
+                        : (int) ($guide['doc_office_id'] ?? $file->documentary_office_id);
+                    abort_unless($officeId > 0 && in_array($officeId, $stageIds, true), 422,
+                        'La guía debe pertenecer a una etapa del expediente.');
+                    DocumentaryFileAccess::authorize($request, $file, $officeId);
+                    if ($guideId === 0) {
+                        $responsibleId = (int) ($guide['user_id'] ?? 0);
+                        $actor = $request->user('web') ?: $request->user();
+                        $responsible = $responsibleId > 0
+                            ? User::query()->lockForUpdate()->find($responsibleId)
+                            : null;
+                        abort_unless($responsible && $actor
+                            && $this->windowSellers($actor)->whereKey($responsible->id)->exists(), 403,
+                            'El responsable seleccionado no está habilitado para esta oficina.');
+                    }
+                }
                 $file = $this->saveExpediente($request, $file);
                 if(empty($file->sender) && !empty($request->sender)){
                     $file->sender = $request->sender;
-                    $file->push();
+                    $file->saveOrFail();
                 }
-                $ids = [];
                 foreach($guides as $guide){
-                    $guide['visible'] = (bool)($guide['visible']??true);
-                    $guide['id'] = (int)($guide['id']??null);
-                    $guide['doc_file_id'] = $file->id;
-                    $g = DocumentaryGuidesNumber::firstOrCreate(['id'=>$guide['id']],$guide);
-                    $g->fill(($guide))->push();
+                    $guide = is_array($guide) ? $guide : [];
+                    $guideId = (int) ($guide['id'] ?? 0);
+                    if ($guideId > 0) {
+                        $g = DocumentaryGuidesNumber::query()
+                            ->where('doc_file_id', $file->id)
+                            ->lockForUpdate()
+                            ->findOrFail($guideId);
+                        $officeId = (int) $existingGuides[$guideId]->doc_office_id;
+                        abort_unless((int) $g->doc_office_id === $officeId, 409,
+                            'La guía cambió de oficina durante la edición; vuelva a cargar el expediente.');
+                        DocumentaryFileAccess::authorize($request, $file, $officeId);
+                    } else {
+                        $g = new DocumentaryGuidesNumber();
+                        $officeId = (int) ($guide['doc_office_id'] ?? $file->documentary_office_id);
+                    }
+
+                    $responsibleId = (int) ($guide['user_id'] ?? 0);
+                    unset($guide['id'], $guide['doc_file_id'], $guide['user_id']);
+                    $g->fill($guide);
+                    $g->doc_file_id = $file->id;
+                    $g->doc_office_id = $officeId;
+                    if (!$g->exists) {
+                        $g->user_id = $responsibleId;
+                    }
+                    $g->saveOrFail();
 
                 }
 
@@ -448,12 +564,7 @@
                     'message' => 'Expediente guardada de forma correcta.',
                     'succes' => true,
                 ], 200);
-            } catch (Throwable $th) {
-                return response()->json([
-                    'message' => 'Ocurrió un error al procesar su petición. Detalles: ' . $th->getMessage(),
-                    'succes' => false,
-                ], 500);
-            }
+            });
         }
 
 
@@ -474,7 +585,7 @@
 
             $request->merge(['sender' => $sender]);
             if ($request->hasFile('attachFile') && $request->file('attachFile')->isValid()) {
-                $request->merge(['attached_file' => $this->storeFile($request->file('attachFilefile'))]);
+                $request->merge(['attached_file' => $this->storeFile($request->file('attachFile'))]);
             }
             $file
                 // ->setDocumentaryOfficeId($request->documentary_process_id)
@@ -541,16 +652,17 @@
                 }
             }
 
-            if ($request->has('attachments')) {
+            if ($request->hasFile('attachments')) {
                 $file_documentary_office_id = (int)$file->documentary_office_id;
-                foreach ($request->attachments as $attachment) {
+                foreach ($request->file('attachments', []) as $attachment) {
                     /** @var UploadedFile $attachment */
                     $data = [
                         'user_id' => auth()->user()->id,
                         'documentary_file_id' => $file_id,
                         'documentary_office_id' => $file_documentary_office_id,
+                        'documentary_guides_number_id' => 0,
                         'observation' => '',
-                        'attached_file' => FilesFolder::saveFile($attachment),
+                        'attached_file' => $this->storeFile($attachment),
                     ];
                     $files = new FilesFolder($data);
                     $files->push();
@@ -567,14 +679,15 @@
          */
         private function storeFile(UploadedFile $file): string
         {
-            $ext = $file->getClientOriginalExtension();
-            $filenameOriginal = str_replace('.' . $ext, '', $file->getClientOriginalName());
-            $name = $filenameOriginal . '-' . time() . '.' . $ext;
+            $ext = strtolower($file->getClientOriginalExtension());
+            $filenameOriginal = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+            $filenameOriginal = preg_replace('/[^A-Za-z0-9._-]+/', '-', $filenameOriginal) ?: 'adjunto';
+            $name = $filenameOriginal . '-' . Str::uuid() . ($ext !== '' ? '.' . $ext : '');
 
-            $allowed_file_types_images = ['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg', 'image/webp'];
+            $allowed_file_types_images = ['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg', 'image/svg+xml', 'image/webp'];
             $is_image = UploadFileHelper::getIsImage($file->getPathName(), $allowed_file_types_images);
 
-            $allowed_file_types = ['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg', 'image/webp', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+            $allowed_file_types = ['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg', 'image/svg+xml', 'image/webp', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
             UploadFileHelper::checkIfValidFile($name, $file->getPathName(), $is_image, 'jpg,jpeg,png,gif,svg,webp,docx,pdf,xlsx', $allowed_file_types);
 
             $path = 'storage/uploads/files/';
@@ -591,33 +704,27 @@
          */
         public function nextStep(Request $request)
         {
-            $guides = json_decode($request->guides);
+            $guides = $this->normalizeGuideNumbers($request->input('guides', []));
             $documentary_action_id = (int)$request->documentary_action_id;
             $documentary_office_id = (int)$request->documentary_office_id;
             $next = null;
             $hadObservation = ($request->hadObservation == 'true') ? true : false;
             $observation = $request->observation;
             if (empty($observation)) $observation = null;
-            $office = Expediente::find($request->id);
+            $office = Expediente::query()->findOrFail($request->id);
+            DocumentaryFileAccess::authorize($request, $office, (int) $office->documentary_office_id);
+            $stageFiles = $this->validatedStageFiles($request);
             $currentStage = FileRelStage::where([
                 'documentary_file_id' => $office->id,
                 'documentary_office_id' => $office->documentary_office_id,
             ])->first();
             $current_office = (int)$office->documentary_office_id;
-            $next = FileRelStage::where('documentary_file_id', $office->id)
-                ->where('documentary_office_id', '>', $office->documentary_office_id)
-                ->first();
-            if ($current_office <= $documentary_office_id) {
-                if ($hadObservation === true) {
-                    // No debe avanzar por tener observacion
-                    $documentary_office_id = $current_office;
-                } elseif ($current_office == $documentary_office_id) {
-                    if (!empty($next)) {
-                        /*Se toma el siguiente id */
-                        $documentary_office_id = $next->documentary_office_id;
-                    }
-                }
-            }
+            $documentary_office_id = $this->resolveStageDestination(
+                $office,
+                $documentary_office_id,
+                'next',
+                $hadObservation
+            );
             // Se genera la observacion si existe
             if ($hadObservation == true) {
                 $ob = new Observation();
@@ -625,15 +732,7 @@
                 $ob->push();
             }
             // Si tiene numeros de referencia, se almacenan
-            if (!empty($guides)) {
-                foreach ($guides as $guide) {
-                    $guide = (array)$guide;
-                    $guide['doc_file_id'] = $guide['doc_file_id'] ?? $office->id;
-                    $guide['doc_office_id'] = $guide['doc_office_id'] ?? $office->documentary_office_id;
-                    $guide_record = DocumentaryGuidesNumber::firstOrCreate($guide);
-                    $guide_record->push();
-                }
-            }
+            $this->persistGuideNumbers($office, $guides);
 
             if ($hadObservation == false) {
                 $office
@@ -644,11 +743,12 @@
             // Si no tiene observacion y si existe la etapa actual, se guarda
             $nextstages = null;
             if ($hadObservation == false && !empty($currentStage)) {
-                if ($currentStage->getDocumentaryOfficeId() <= $documentary_office_id) {
-                    $nextstages = FileRelStage::where([
-                        'documentary_file_id' => $office->id,
-                        //'documentary_office_id' => $office->documentary_office_id,
-                    ])->where('documentary_office_id', '<=', $documentary_office_id)
+                $orderedIds = $this->orderedStageIds($office);
+                $destinationPosition = array_search($documentary_office_id, $orderedIds, true);
+                if ($destinationPosition !== false) {
+                    $completedIds = array_slice($orderedIds, 0, $destinationPosition + 1);
+                    $nextstages = FileRelStage::where('documentary_file_id', $office->id)
+                        ->whereIn('documentary_office_id', $completedIds)
                         ->get();
                     foreach ($nextstages as $st) {
                         $st->setComplete(1)->push();
@@ -656,20 +756,15 @@
                 }
             }
 
-            $files = $this->getRecords($request)
-                ->get()
-                ->transform(function (Expediente $row) {
-                    return $row->getCollectionData();
-                });
-
             // Si existen archivos, se guardan
-            if ($request->has('file')) {
-                foreach ($request->file as $file) {
+            if ($stageFiles) {
+                foreach ($stageFiles as $file) {
                     /** @var UploadedFile $file */
                     $data = [
                         'user_id' => auth()->user()->id,
                         'documentary_file_id' => $request->id,
                         'documentary_office_id' => $current_office,
+                        'documentary_guides_number_id' => 0,
                         'observation' => $observation,
                         'attached_file' => $this->storeFile($file),
                     ];
@@ -678,6 +773,11 @@
                 }
 
             }
+            $files = $this->getRecords($request)
+                ->get()
+                ->transform(function (Expediente $row) {
+                    return $row->getCollectionData();
+                });
             return response()->json([
                 'data' => $office,
                 'nextstages' => $nextstages,
@@ -697,7 +797,7 @@
         public function backStep(Request $request)
         {
 
-            $guides = json_decode($request->guides);
+            $guides = $this->normalizeGuideNumbers($request->input('guides', []));
             $next = null;
             $documentary_action_id = (int)$request->documentary_action_id;
             $documentary_office_id = (int)$request->documentary_office_id;
@@ -705,26 +805,21 @@
             $hadObservation = ($request->hadObservation == 'true') ? true : false;
             if (empty($observation)) $observation = null;
 
-            $office = Expediente::find($request->id);
+            $office = Expediente::query()->findOrFail($request->id);
+            DocumentaryFileAccess::authorize($request, $office, (int) $office->documentary_office_id);
+            $stageFiles = $this->validatedStageFiles($request);
             $currentStage = FileRelStage::where([
                 'documentary_file_id' => $office->id,
                 'documentary_office_id' => $office->documentary_office_id,
             ])->first();
             $current_office = $office->documentary_office_id;
 
-            if (($current_office > $documentary_office_id) && $hadObservation === true) {
-                // No debe avanzar por tener observacion
-                $documentary_office_id = $current_office;
-            } else {
-                if ($current_office === $documentary_office_id) {
-                    $next = FileRelStage::where('documentary_file_id', $office->id)
-                        ->where('documentary_office_id', '<', $office->documentary_office_id)
-                        ->first();
-                    if (!empty($next)) {
-                        $documentary_office_id = $next->documentary_office_id;
-                    }
-                }
-            }
+            $documentary_office_id = $this->resolveStageDestination(
+                $office,
+                $documentary_office_id,
+                'back',
+                $hadObservation
+            );
 
             if ($hadObservation == true) {
                 $ob = new Observation();
@@ -732,15 +827,7 @@
                 $ob->push();
             }
 
-            if (!empty($guides)) {
-                foreach ($guides as $guide) {
-                    $guide = (array)$guide;
-                    $guide['doc_file_id'] = $guide['doc_file_id'] ?? $office->id;
-                    $guide['doc_office_id'] = $guide['doc_office_id'] ?? $office->documentary_office_id;
-                    $guide_record = DocumentaryGuidesNumber::firstOrCreate($guide);
-                    $guide_record->push();
-                }
-            }
+            $this->persistGuideNumbers($office, $guides);
 
             if ($hadObservation == false) {
 
@@ -750,11 +837,12 @@
                 $office->push();
             }
             if ($hadObservation == false && !empty($currentStage)) {
-                if ($currentStage->getDocumentaryOfficeId() <= $documentary_office_id) {
-                    $nextstages = FileRelStage::where([
-                        'documentary_file_id' => $office->id,
-                        //'documentary_office_id' => $office->documentary_office_id,
-                    ])->where('documentary_office_id', '>=', $documentary_office_id)
+                $orderedIds = $this->orderedStageIds($office);
+                $destinationPosition = array_search($documentary_office_id, $orderedIds, true);
+                if ($destinationPosition !== false) {
+                    $incompleteIds = array_slice($orderedIds, $destinationPosition);
+                    $nextstages = FileRelStage::where('documentary_file_id', $office->id)
+                        ->whereIn('documentary_office_id', $incompleteIds)
                         ->get();
                     foreach ($nextstages as $st) {
                         $st->setComplete(0)->push();
@@ -762,19 +850,14 @@
                 }
             }
 
-            $files = $this->getRecords($request)
-                ->get()
-                ->transform(function ($row) {
-                    /** @var Expediente $row */
-                    return $row->getCollectionData();
-                });
-            if ($request->has('file')) {
-                foreach ($request->file as $file) {
+            if ($stageFiles) {
+                foreach ($stageFiles as $file) {
                     /** @var UploadedFile $file */
                     $data = [
                         'user_id' => auth()->user()->id,
                         'documentary_file_id' => $request->id,
                         'documentary_office_id' => $current_office,
+                        'documentary_guides_number_id' => 0,
                         'observation' => $observation,
                         'attached_file' => $this->storeFile($file),
                     ];
@@ -783,6 +866,12 @@
                 }
 
             }
+            $files = $this->getRecords($request)
+                ->get()
+                ->transform(function ($row) {
+                    /** @var Expediente $row */
+                    return $row->getCollectionData();
+                });
 
             return response()->json([
                 'data' => $office,
@@ -792,6 +881,154 @@
                 'current_office' => $current_office,
                 'succes' => true,
             ], 200);
+        }
+
+        private function normalizeGuideNumbers($guides): array
+        {
+            if (is_string($guides)) {
+                $guides = json_decode($guides, true);
+            }
+            if (!is_array($guides)) {
+                return [];
+            }
+
+            $normalized = [];
+            foreach ($guides as $guide) {
+                if (is_object($guide)) {
+                    $guide = (array) $guide;
+                }
+                if (!is_array($guide)) {
+                    continue;
+                }
+
+                $origin = $guide['origin'] ?? '';
+                $number = $guide['guide'] ?? '';
+                if (!is_scalar($origin) || !is_scalar($number)) {
+                    continue;
+                }
+                $origin = trim((string) $origin);
+                $number = trim((string) $number);
+                if ($origin === '' && $number === '') {
+                    continue;
+                }
+
+                $normalized[] = ['origin' => $origin === '' ? null : $origin, 'guide' => $number];
+            }
+            return $normalized;
+        }
+
+        /**
+         * Resolve the requested destination only against stages attached to this expediente.
+         * A same-stage selection advances to the adjacent stage; observations keep the current stage.
+         */
+        private function resolveStageDestination(Expediente $file, int $requestedOfficeId, string $direction, bool $hadObservation): int
+        {
+            $currentOfficeId = (int) $file->documentary_office_id;
+            if ($hadObservation) {
+                return $currentOfficeId;
+            }
+
+            $stageIds = $this->orderedStageIds($file);
+
+            abort_unless(in_array($currentOfficeId, $stageIds, true), 422, 'La etapa actual no pertenece al expediente.');
+            abort_unless(in_array($requestedOfficeId, $stageIds, true), 422, 'La etapa seleccionada no pertenece al expediente.');
+
+            $currentPosition = array_search($currentOfficeId, $stageIds, true);
+            $requestedPosition = array_search($requestedOfficeId, $stageIds, true);
+
+            if ($direction === 'next') {
+                abort_unless($requestedPosition >= $currentPosition, 422, 'No se puede avanzar a una etapa anterior.');
+                if ($requestedPosition === $currentPosition) {
+                    return $stageIds[$currentPosition + 1] ?? $currentOfficeId;
+                }
+                return $requestedOfficeId;
+            }
+
+            abort_unless($requestedPosition <= $currentPosition, 422, 'No se puede retroceder a una etapa posterior.');
+            if ($requestedPosition === $currentPosition) {
+                return $stageIds[$currentPosition - 1] ?? $currentOfficeId;
+            }
+            return $requestedOfficeId;
+        }
+
+        /** Return the stage sequence stored on the expediente. */
+        private function orderedStageIds(Expediente $file): array
+        {
+            return FileRelStage::query()
+                ->where('documentary_file_id', $file->id)
+                ->orderBy('id')
+                ->pluck('documentary_office_id')
+                ->map(static fn ($id) => (int) $id)
+                ->all();
+        }
+
+        /** Validate every attachment before changing the expediente or its stage records. */
+        private function validatedStageFiles(Request $request): array
+        {
+            $files = $request->file('file', []);
+            if ($files instanceof UploadedFile) {
+                $files = [$files];
+            }
+            if (!is_array($files)) {
+                return [];
+            }
+
+            foreach ($files as $file) {
+                abort_unless($file instanceof UploadedFile && $file->isValid(), 422, 'El archivo adjunto no se pudo cargar.');
+                if ($file->getSize() > 10 * 1024 * 1024) {
+                    throw ValidationException::withMessages(['file' => 'El archivo no puede superar 10 MB.']);
+                }
+                $extension = strtolower($file->getClientOriginalExtension());
+                $name = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . ($extension !== '' ? '.' . $extension : '');
+                $allowedImageTypes = ['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg', 'image/webp'];
+                $isImage = UploadFileHelper::getIsImage($file->getPathName(), $allowedImageTypes);
+                try {
+                    UploadFileHelper::checkIfValidFile(
+                        $name,
+                        $file->getPathName(),
+                        $isImage,
+                        'jpg,jpeg,png,gif,svg,webp,docx,pdf,xlsx',
+                        ['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg+xml', 'image/webp', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+                    );
+                } catch (\Exception $exception) {
+                    throw ValidationException::withMessages(['file' => $exception->getMessage()]);
+                }
+            }
+
+            return $files;
+        }
+
+        /**
+         * Persist stage guide numbers without duplicating legacy rows whose
+         * empty origin was stored as either NULL or an empty string.
+         */
+        private function persistGuideNumbers(Expediente $office, array $guides): void
+        {
+            foreach ($guides as $guide) {
+                $record = DocumentaryGuidesNumber::query()
+                    ->where('doc_file_id', $office->id)
+                    ->where('doc_office_id', $office->documentary_office_id)
+                    ->where('guide', $guide['guide'])
+                    ->where(function ($query) use ($guide) {
+                        if ($guide['origin'] === null) {
+                            $query->whereNull('origin')->orWhere('origin', '');
+                            return;
+                        }
+
+                        $query->where('origin', $guide['origin']);
+                    })
+                    ->first();
+
+                if (!$record) {
+                    $record = new DocumentaryGuidesNumber();
+                    $record->doc_file_id = $office->id;
+                    $record->doc_office_id = $office->documentary_office_id;
+                    $record->origin = $guide['origin'];
+                    $record->guide = $guide['guide'];
+                }
+
+                $record->push();
+            }
         }
 
         /**
@@ -834,13 +1071,22 @@
          */
         public function update(Request $request, $id)
         {
-            $file = Expediente::findOrFail($id);
-            $file = $this->saveExpediente($request, $file);
-            return response()->json([
-                'data' => $file,
-                'message' => 'Expediente actualizada de forma correcta.',
-                'succes' => true,
-            ], 200);
+            return DB::connection('tenant')->transaction(function () use ($request, $id) {
+                $file = Expediente::query()->lockForUpdate()->findOrFail($id);
+                DocumentaryFileAccess::authorize($request, $file, (int) $file->documentary_office_id);
+                if ((int) $request->documentary_process_id !== (int) $file->documentary_process_id
+                    && ($file->offices()->exists() || $file->documentary_guide_number()->exists())) {
+                    throw ValidationException::withMessages([
+                        'documentary_process_id' => 'No se puede cambiar el trámite de un expediente que ya tiene etapas o seguimientos.',
+                    ]);
+                }
+                $file = $this->saveExpediente($request, $file);
+                return response()->json([
+                    'data' => $file,
+                    'message' => 'Expediente actualizada de forma correcta.',
+                    'succes' => true,
+                ], 200);
+            });
         }
 
         /**
@@ -850,8 +1096,9 @@
          */
         public function destroy($id)
         {
+            $file = Expediente::findOrFail($id);
+            DocumentaryFileAccess::authorize(request(), $file, (int) $file->documentary_office_id);
             try {
-                $file = Expediente::findOrFail($id);
                 $file->delete();
 
                 return response()->json([
@@ -875,8 +1122,9 @@
          */
         public function archive(Request $request, $id)
         {
+            $file = Expediente::findOrFail($id);
+            DocumentaryFileAccess::authorize($request, $file, (int) $file->documentary_office_id);
             try {
-                $file = Expediente::findOrFail($id);
                 $reason = $request->reason;
                 if(!empty($reason)){
                     $file->setObservation($reason);
@@ -901,8 +1149,9 @@
          */
         public function complete($id)
         {
+            $file = Expediente::findOrFail($id);
+            DocumentaryFileAccess::authorize(request(), $file, (int) $file->documentary_office_id);
             try {
-                $file = Expediente::findOrFail($id);
                 $file->setComplete(true)->push();
                 return response()->json([
                     'data' => null,
@@ -923,8 +1172,9 @@
          */
         public function reactive($id)
         {
+            $file = Expediente::findOrFail($id);
+            DocumentaryFileAccess::authorize(request(), $file, (int) $file->documentary_office_id);
             try {
-                $file = Expediente::findOrFail($id);
                 $file->setArchive(false)->push();
                 return response()->json([
                     'data' => null,
@@ -1045,9 +1295,9 @@
                 ->transform(function (Stage $row) {
                     return $row->getCollectionData();
                 });
-            $sellers = request()->attributes->get('sabDocumentaryWindow')
-                ? $this->windowSellers(auth('web')->user())->get(['id', 'name'])->map->only(['id', 'name'])
-                : User::GetSellers(false)->get();
+            $sellers = $this->windowSellers(auth('web')->user())
+                ->get(['id', 'name'])
+                ->map->only(['id', 'name']);
 
             return response()->json([
                 'success' => true,
@@ -1150,6 +1400,8 @@
         public function pdfIndividual(Expediente $id)
         {
 
+            DocumentaryFileAccess::authorize(request(), $id, (int) $id->documentary_office_id);
+
             $company = Company::first();
             $establishment = auth()->user()->establishment;
             $records = $id->getCollectionData();
@@ -1173,18 +1425,26 @@
 
         public function uploadFile(Request  $request){
 
-            $stage = (int) $request->stage_id;
+            $request->validate([
+                'stage_id' => ['required', 'integer', 'min:1'],
+                'file' => ['required', 'file', 'max:10240'],
+            ]);
+            $stage = DocumentaryGuidesNumber::query()->findOrFail((int) $request->stage_id);
+            $documentaryFile = Expediente::query()->findOrFail((int) $stage->doc_file_id);
+            DocumentaryFileAccess::authorize($request, $documentaryFile, (int) $stage->doc_office_id);
             $resp = $request->all();
             $resp['success'] = false;
             $resp['message'] = '';
-            $resp['withStage'] = ($stage != 0)?1:0;
-            if ($request->has('file') && $stage != 0) {
-                $file = $request->file;
+            $resp['withStage'] = 1;
+            if ($request->hasFile('file')) {
+                $file = $request->file('file');
                 // foreach ($request->file as $file) {
                 /** @var UploadedFile $file */
                 $data = [
                     'user_id' => auth()->user()->id,
-                    'documentary_guides_number_id' => $stage,
+                    'documentary_file_id' => $documentaryFile->id,
+                    'documentary_office_id' => $stage->doc_office_id,
+                    'documentary_guides_number_id' => $stage->id,
                     'attached_file' => $this->storeFile($file),
                 ];
                 $resp = array_merge_recursive($resp, $data);
@@ -1198,10 +1458,45 @@
             return $resp;
         }
 
+        public function stageFiles($id): JsonResponse
+        {
+            $stage = DocumentaryGuidesNumber::query()->findOrFail($id);
+            $documentaryFile = Expediente::query()->findOrFail((int) $stage->doc_file_id);
+            DocumentaryFileAccess::authorize(request(), $documentaryFile, (int) $stage->doc_office_id);
 
-        public function removeGuide( $id){
-            $id = DocumentaryGuidesNumber::find($id);
-            if(!empty($id)) $id->delete();
+            $files = FilesFolder::query()
+                ->where('documentary_guides_number_id', $stage->id)
+                ->where(function ($query) use ($documentaryFile) {
+                    $query->where('documentary_file_id', $documentaryFile->id)->orWhere('documentary_file_id', 0);
+                })
+                ->where(function ($query) use ($stage) {
+                    $query->where('documentary_office_id', $stage->doc_office_id)->orWhere('documentary_office_id', 0);
+                })
+                ->orderBy('id')
+                ->get()
+                ->map(function (FilesFolder $file) {
+                    $name = $file->getPublicName();
+                    $url = $file->getPublicUrl();
+                    return [
+                        'id' => $file->id,
+                        'name' => $name,
+                        'url' => $url,
+                        'public_name' => $name,
+                        'public_url' => $url,
+                    ];
+                })
+                ->values();
+
+            return response()->json(['data' => $files]);
+        }
+
+
+        public function removeGuide($id)
+        {
+            $guide = DocumentaryGuidesNumber::query()->findOrFail($id);
+            $file = Expediente::query()->findOrFail((int) $guide->doc_file_id);
+            DocumentaryFileAccess::authorize(request(), $file, (int) $guide->doc_office_id);
+            $guide->delete();
             return [
                 'message'=>'Borrado existoso'
             ];
@@ -1245,14 +1540,12 @@
 
         }
         public function updateStatus(Request $request,  $id){
-
-            $guide = DocumentaryGuidesNumber::find($id);
-            if(!empty($guide)){
-                $guide->documentary_guides_number_status_id = $request->status;
-                $guide->push();
-            }else{
-                $guide = new DocumentaryGuidesNumber(['documentary_guides_number_status_id'=>$request->status]);
-            }
+            $request->validate(['status' => 'required|integer|min:1|exists:tenant.documentary_guides_number_status,id']);
+            $guide = DocumentaryGuidesNumber::query()->findOrFail($id);
+            $file = Expediente::query()->findOrFail((int) $guide->doc_file_id);
+            DocumentaryFileAccess::authorize($request, $file, (int) $guide->doc_office_id);
+            $guide->documentary_guides_number_status_id = (int) $request->status;
+            $guide->push();
             return [
                 'message'=>'Se ha actualizado correctamente',
                 'data'=> $guide->toArray(),

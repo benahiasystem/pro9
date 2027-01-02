@@ -14,6 +14,7 @@ use App\Models\Tenant\ItemWarehouse;
 use App\Models\Tenant\StatusOrder;
 use App\Services\Tenant\OrderDocumentFromStatusService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use App\Tenancy\Contracts\CurrentHostname;
 use App\Http\Resources\Tenant\OrderCollection;
 use App\CoreFacturalo\Helpers\Storage\StorageDocument;
@@ -90,8 +91,17 @@ class OrderController extends Controller
 
     public function records(Request $request)
     {
+        $column = $request->input('column');
+        $value = $request->input('value');
+
         $records = Order::with('sale_note')
-            ->where($request->column, 'like', "%{$request->value}%")
+            ->when(
+                is_string($column)
+                    && array_key_exists($column, $this->columns())
+                    && is_string($value)
+                    && $value !== '',
+                fn ($query) => $query->where($column, 'like', "%{$value}%")
+            )
             ->when($request->status_order_id, function ($q) use ($request) {
                 $q->where('status_order_id', $request->status_order_id);
             })
@@ -169,26 +179,73 @@ class OrderController extends Controller
 
         // Descuento de stock: antes hardcodeado para id=3, ahora guiado por el flag del estado
         if ($statusOrder && $statusOrder->action_discount_stock) {
-            // Obtener la orden para verificar si ya se descontó stock
-            $order = Order::where('id', $request->record['id'])->first();
-
-            if ($order && $order->stock_discounted) {
-                return ['message' => 'El stock ya fue descontado para esta orden'];
-            }
-            for ($i = 0; $i <= count($request->discount) - 1; $i++) {
-                if (isset($request->discount[$i]['id'])) {
-                    $itemWarehouse = ItemWarehouse::where('id', $request->discount[$i]['id'])->first();
-
-                    ItemWarehouse::where('id', $itemWarehouse->id)->update([
-                        'stock' => ($itemWarehouse->stock - $request->discount[$i]['cantidad'])
-                    ]);
+            $discountResult = DB::connection('tenant')->transaction(function () use ($request, $field, $statusOrder) {
+                $order = Order::query()->lockForUpdate()->find($request->record['id']);
+                if (!$order) {
+                    return ['message' => 'Pedido no encontrado', 'type' => 'error'];
                 }
-            }
+                if ($order->isVoided()) {
+                    return ['message' => 'No se puede descontar stock de un pedido anulado', 'type' => 'error'];
+                }
 
-            Order::where('id', $request->record['id'])->update([
-                $field => $request->record[$field],
-                'stock_discounted' => true
-            ]);
+                // La nota/factura genera el kardex y ya descuenta este pedido.
+                if ($order->sale_note || $order->document_external_id) {
+                    $order->update([$field => $request->record[$field]]);
+                    return ['message' => 'Estado actualizado; el comprobante ya registró la salida de inventario'];
+                }
+                if ($order->stock_discounted) {
+                    return ['message' => 'El stock ya fue descontado para esta orden'];
+                }
+
+                $discountRows = $request->input('discount');
+                if (!is_array($discountRows) || !$discountRows) {
+                    return ['message' => 'No se recibieron almacenes para descontar el inventario', 'type' => 'error'];
+                }
+
+                $orderItems = collect($order->items ?: [])->keyBy(fn ($item) => (int) data_get($item, 'id'));
+                $seenItems = [];
+                $reservation = [];
+                foreach ($discountRows as $row) {
+                    $itemWarehouseId = (int) ($row['id'] ?? 0);
+                    $quantity = $row['cantidad'] ?? null;
+                    $itemWarehouse = ItemWarehouse::query()->lockForUpdate()->find($itemWarehouseId);
+                    $orderItem = $itemWarehouse ? $orderItems->get((int) $itemWarehouse->item_id) : null;
+
+                    if (!$itemWarehouse || !$orderItem || isset($seenItems[$itemWarehouse->item_id])
+                        || !\App\Support\Exact\Decimal::of($quantity)
+                            ->isEqualTo(\App\Support\Exact\Decimal::of(data_get($orderItem, 'cantidad')))) {
+                        return ['message' => 'Los productos o cantidades para descontar no coinciden con el pedido', 'type' => 'error'];
+                    }
+
+                    $seenItems[$itemWarehouse->item_id] = true;
+                    $itemWarehouse->addStock(\App\Support\Exact\Decimal::of($quantity)->negated());
+                    $itemWarehouse->save();
+                    $reservation[] = [
+                        'item_id' => (int) $itemWarehouse->item_id,
+                        'warehouse_id' => (int) $itemWarehouse->warehouse_id,
+                        'quantity' => (string) $quantity,
+                    ];
+                }
+
+                $purchase = (array) $order->purchase;
+                $purchase['checkout'] = array_merge((array) ($purchase['checkout'] ?? []), [
+                    'stock_reservation' => $reservation,
+                ]);
+                $order->update([
+                    $field => $request->record[$field],
+                    'stock_discounted' => true,
+                    'purchase' => $purchase,
+                ]);
+
+                return ['message' => 'Estatus y Stock actualizado'];
+            });
+
+            if (($discountResult['type'] ?? null) === 'error') {
+                return $discountResult;
+            }
+            if (($discountResult['message'] ?? '') !== 'Estatus y Stock actualizado') {
+                return $discountResult;
+            }
 
             // Encolar notificación por correo si el estado lo requiere
             if ($statusOrder->action_send_email ?? false) {
@@ -199,7 +256,7 @@ class OrderController extends Controller
                 }
             }
 
-            return ['message' => 'Estatus y Stock actualizado'];
+            return $discountResult;
         }
 
         // Lógica de reversión de stock cuando se rechaza/cancela un pedido
@@ -312,55 +369,62 @@ class OrderController extends Controller
      */
     private function voidOrder(Request $request, string $field): array
     {
-        $order = Order::where('id', $request->record['id'])->first();
+        return DB::connection('tenant')->transaction(function () use ($request, $field) {
+            $order = Order::query()->with('sale_note')->lockForUpdate()->find($request->record['id']);
+            if (!$order) {
+                return ['message' => 'Pedido no encontrado', 'type' => 'error'];
+            }
 
-        if (!$order) {
-            return ['message' => 'Pedido no encontrado'];
-        }
+            if ($order->sale_note && (string) $order->sale_note->state_type_id !== '11') {
+                // La transacción exterior también revierte el estado si la NV no se puede anular.
+                app(SaleNoteController::class)->anulate($order->sale_note->id);
+            } elseif ($order->stock_discounted && !$this->revertOrderStock($order)) {
+                return [
+                    'message' => 'No se puede devolver el stock: el pedido no conserva el almacén reservado. Revisa el inventario antes de anularlo.',
+                    'type' => 'warning',
+                ];
+            }
 
-        // Persistir el estado de anulación
-        Order::where('id', $order->id)->update([$field => $request->record[$field]]);
-
-        // Revertir stock según el caso
-        if ($order->sale_note && (string) $order->sale_note->state_type_id !== '11') {
-            // Caso con NV: reutiliza la anulación de nota de venta (revierte stock y lotes)
-            app(SaleNoteController::class)->anulate($order->sale_note->id);
-        } elseif ($order->stock_discounted) {
-            // Caso sin NV: revierte el stock descontado directamente
-            $this->revertOrderStock($order);
-        }
-
-        return ['message' => 'Pedido anulado'];
+            $order->update([$field => $request->record[$field]]);
+            return ['message' => 'Pedido anulado'];
+        });
     }
 
     /**
      * Revierte el stock descontado de un pedido sin nota de venta, devolviendo las
      * cantidades al almacén del establecimiento del usuario. Marca stock_discounted = false.
      */
-    private function revertOrderStock(Order $order): void
+    private function revertOrderStock(Order $order): bool
     {
-        $warehouse = ModuleWarehouse::where('establishment_id', auth()->user()->establishment_id)->first();
+        $reservation = data_get($order->purchase, 'checkout.stock_reservation');
+        if (!is_array($reservation) || !$reservation) {
+            return false;
+        }
 
-        if ($warehouse) {
-            foreach ($order->items as $item) {
-                $itemId  = $item->id ?? null;
-                $quantity = $item->cantidad ?? 0;
-
-                if (!$itemId || !$quantity) {
-                    continue;
-                }
-
-                $itemWarehouse = ItemWarehouse::where('item_id', $itemId)
-                    ->where('warehouse_id', $warehouse->id)
-                    ->first();
-
-                if ($itemWarehouse) {
-                    $itemWarehouse->update(['stock' => $itemWarehouse->stock + $quantity]);
-                }
+        $lockedRows = [];
+        foreach ($reservation as $row) {
+            // El JSON de purchase puede hidratar las filas internas como stdClass.
+            // Normalizarlas permite procesar tanto arrays como objetos sin abortar
+            // la transacción de anulación.
+            $row = is_array($row) ? $row : (array) $row;
+            $itemWarehouse = ItemWarehouse::query()
+                ->where('item_id', (int) ($row['item_id'] ?? 0))
+                ->where('warehouse_id', (int) ($row['warehouse_id'] ?? 0))
+                ->lockForUpdate()
+                ->first();
+            if (!$itemWarehouse || empty($row['quantity'])) {
+                return false;
             }
+            $lockedRows[] = [$itemWarehouse, $row['quantity']];
+        }
+
+        foreach ($lockedRows as [$itemWarehouse, $quantity]) {
+            $itemWarehouse->addStock(\App\Support\Exact\Decimal::of($quantity));
+            $itemWarehouse->save();
         }
 
         $order->update(['stock_discounted' => false]);
+        return true;
     }
 
     /**

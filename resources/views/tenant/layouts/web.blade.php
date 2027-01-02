@@ -89,6 +89,5 @@
     {{--<script src="{{asset('porto-light/js/theme.js')}}"></script>--}}
     <!-- Vendor -->
     <script src="{{ asset('porto-light/vendor/jquery/jquery.js')}}"></script>
-    {{--
 </body>
 </html>

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Tenant;
 
 use App\Database\IntegerTransport;
 use App\Models\Tenant\Item;
+use App\Models\Tenant\Series;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 use Illuminate\Validation\Rule;
@@ -63,6 +64,7 @@ class DocumentRequest extends FormRequest
             'series' => [
                 'nullable', 'string', 'max:20', 'regex:/\A[A-Za-z0-9-]*\z/',
             ],
+            'is_contingency' => ['sometimes', 'boolean'],
             'date_of_issue' => [
                 'required',
             ],
@@ -97,6 +99,28 @@ class DocumentRequest extends FormRequest
      */
     public function withValidator(Validator $validator)
     {
+        $validator->after(function (Validator $validator) {
+            if (!$this->exists('is_contingency')) {
+                return;
+            }
+
+            $seriesMatchesMode = Series::query()
+                ->where('establishment_id', (int) $this->input('establishment_id'))
+                ->where('document_type_id', (string) $this->input('document_type_id'))
+                ->where('number', \App\Services\SeriesNumbering::normalizeCode($this->input('series')))
+                ->where('contingency', $this->boolean('is_contingency'))
+                ->exists();
+
+            if (!$seriesMatchesMode) {
+                $validator->errors()->add(
+                    'series',
+                    $this->boolean('is_contingency')
+                        ? 'Configure una serie de contingencia para esta sucursal y tipo de comprobante.'
+                        : 'La serie seleccionada no corresponde a una emisión ordinaria.'
+                );
+            }
+        });
+
         $validator->after(function (Validator $validator) {
             $this->validatePenaltyDebitNote($validator);
         });

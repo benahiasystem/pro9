@@ -37,10 +37,15 @@ class RetentionController extends Controller
 
     public function records(Request $request)
     {
-        $records = Retention::where($request->column, 'like', "%{$request->value}%")
-                            // ->orderBy('series')
-                            // ->orderBy('number', 'desc');
-                            ->latest();
+        $records = Retention::query()->latest();
+        $column = $request->input('column');
+        $value = $request->input('value');
+
+        // DataTable can request the endpoint before its searchable column is
+        // initialized. Only the declared number column may be used in SQL.
+        if (is_string($column) && array_key_exists($column, $this->columns()) && $value !== null && $value !== '') {
+            $records->whereRaw('CAST(number AS TEXT) ILIKE ?', ['%'.(string) $value.'%']);
+        }
 
         return new RetentionCollection($records->paginate(config('tenant.items_per_page')));
     }

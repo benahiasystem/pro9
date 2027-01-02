@@ -32,7 +32,7 @@
                     >
                         <div class="col-md-6 text-start d-flex align-items-end">
                             <h2 class="m-0 fw-bold title-document" style="line-height: 25px;">
-                                Nuevo Combrobante Electrónico
+                                Nuevo Comprobante Electrónico
                                 <button type="button" title="Personalizar datos generales" @click="enterLayoutEditFromHeader" class="btn btn-sm second-buton ms-3 edit-layout-btn" v-if="!editingLayout">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-adjustments-horizontal"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /><path d="M4 6l8 0" /><path d="M16 6l4 0" /><path d="M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /><path d="M4 12l2 0" /><path d="M10 12l10 0" /><path d="M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /><path d="M4 18l11 0" /><path d="M19 18l1 0" /></svg>
                                 </button>
@@ -4582,7 +4582,13 @@ export default {
             this.form.date_of_issue = moment(data.date_of_issue).format(
                 "YYYY-MM-DD"
             );
-            this.form.date_of_due = moment((data.invoice && data.invoice.date_of_due) || data.date_of_due || data.date_of_issue).format("YYYY-MM-DD");
+            const sourceDueDate = (data.invoice && data.invoice.date_of_due) || data.date_of_due;
+            const normalizedSourceDueDate = String(sourceDueDate || '');
+            const isSourceDueDate = /^\d{4}-\d{2}-\d{2}$/.test(normalizedSourceDueDate)
+                && moment(normalizedSourceDueDate, 'YYYY-MM-DD', true).isValid();
+            this.form.date_of_due = isSourceDueDate
+                ? normalizedSourceDueDate
+                : this.form.date_of_issue;
             this.form.time_of_issue = data.time_of_issue;
             this.form.customer_id = data.customer_id;
 
@@ -4676,8 +4682,8 @@ export default {
                     ? data.invoice.operation_type_id
                     : data.operation_type_id,
                 date_of_due: data.invoice
-                    ? data.invoice.date_of_due
-                    : data.date_of_due
+                    ? (isSourceDueDate ? normalizedSourceDueDate : this.form.date_of_issue)
+                    : this.form.date_of_due
             };
             // this.form.payment_condition_id = '01';
 
@@ -6279,7 +6285,9 @@ export default {
         },
         documentSubmission() {
             const form = paymentConditionPayload(withoutDraftRetentions(this.form));
-            return this.isUpdateDocument ? {...form, payments: [], received_retentions: [], guarantee_fund: null} : {...form, payments: this.activeInvoicePayments};
+            const submission = this.isUpdateDocument ? {...form, payments: [], received_retentions: [], guarantee_fund: null} : {...form, payments: this.activeInvoicePayments};
+            submission.is_contingency = Boolean(this.is_contingency);
+            return submission;
         },
         async submit() {
             if (this.ensureSalesRateForSubmit && !await this.ensureSalesRateForSubmit()) return
@@ -6404,6 +6412,18 @@ export default {
             if (!this.validateChangeSelections()) return
 
             const submission = this.documentSubmission();
+            const selectedFiscalSeries = (this.all_series || []).find(series =>
+                String(series.id) === String(submission.series_id) &&
+                String(series.establishment_id) === String(submission.establishment_id) &&
+                String(series.document_type_id) === String(submission.document_type_id) &&
+                Boolean(series.contingency) === Boolean(submission.is_contingency)
+            );
+            if (!selectedFiscalSeries) {
+                this.$message.error(submission.is_contingency
+                    ? 'Configure una serie de contingencia para esta sucursal y tipo de comprobante.'
+                    : 'Seleccione una serie ordinaria para este tipo de comprobante.');
+                return false;
+            }
             const approved = this.useLocalCalculations ? this.prepareCalculationSubmission(submission) : submission;
             this.loading_submit = true;
             const payload = this.isUpdate ? approved : await confirmInvoiceSourcePrice(this, approved, resolveSalesRate);

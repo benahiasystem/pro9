@@ -52,6 +52,9 @@ final class DeliveryOrderInvoiceInventory
             if ((int)$order->establishment_id!==(int)$input['establishment_id'] || (int)$order->customer_id!==(int)$input['customer_id'] || $order->reference_document_id || in_array($order->state_type_id,['09','11'],true)) FiscalAmounts::error('dispatches_relateds','La orden debe estar vigente, sin facturar, y pertenecer al cliente y sucursal.');
             $source=$order->sale_note ?: $order->order_note;$sourceKey=$source ? get_class($source).':'.$source->id:null;
             if ($source && in_array($source->state_type_id,['09','11'],true)) FiscalAmounts::error('dispatches_relateds','El documento de origen de la orden debe estar vigente.');
+            if ($order->hasBilledOrderNote()) {
+                FiscalAmounts::error('dispatches_relateds', 'El pedido de origen ya tiene un comprobante vigente.');
+            }
             if ($source && !isset($sourceAvailable[$sourceKey])) {
                 $sourceAvailable[$sourceKey]=$source->items->groupBy('item_id')->map(fn($lines)=>D::sum($lines->map(fn($line)=>$line->exactValue('quantity')->multipliedBy($line->item->presentation->quantity_unit ?? 1))))->all();
                 $sourceGlobalAvailable[$sourceKey]=[];

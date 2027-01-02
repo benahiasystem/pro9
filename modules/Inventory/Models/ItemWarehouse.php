@@ -62,6 +62,25 @@
         }
 
 
+        public function scopeReportStock(Builder $query, $filter)
+        {
+            switch ($filter) {
+                case '02':
+                    return $query->where('stock', '<', 0);
+                case '03':
+                    return $query->where('stock', 0);
+                case '04':
+                    return $query->where('stock', '>', 0)
+                        ->whereHas('item', fn ($item) => $item->whereColumn('item_warehouse.stock', '<=', 'items.stock_min'));
+                case '05':
+                    return $query->whereHas('item', fn ($item) => $item->whereColumn('item_warehouse.stock', '>', 'items.stock_min'));
+                case '06':
+                    return $query->where('stock', '>', 0);
+                default:
+                    return $query;
+            }
+        }
+
         /**
          * @param Builder $query
          * @param         $warehouse_id

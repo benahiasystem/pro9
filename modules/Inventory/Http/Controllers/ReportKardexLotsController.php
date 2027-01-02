@@ -25,6 +25,15 @@ use Modules\Inventory\Helpers\InventoryKardexLots;
 
 class ReportKardexLotsController extends Controller
 { 
+
+    private function ensureTenantWideLotScope(Request $request): void
+    {
+        abort_if(
+            auth()->user()->type !== 'admin' || $request->attributes->get('sabReportBranch'),
+            403,
+            'El stock por lote solo está disponible para administración sin filtro de sucursal.'
+        );
+    }
  
     public function getRecords($request){
 
@@ -63,6 +72,8 @@ class ReportKardexLotsController extends Controller
  
     public function pdf(Request $request) {
 
+        $this->ensureTenantWideLotScope($request);
+
         $records = InventoryKardexLots::transformRecords($this->getRecords($request->all())->get());
         $company = Company::first();
         $establishment = Establishment::first();
@@ -76,6 +87,8 @@ class ReportKardexLotsController extends Controller
 
     
     public function excel(Request $request) {
+
+        $this->ensureTenantWideLotScope($request);
 
         $company = Company::first();
         $establishment = Establishment::first();

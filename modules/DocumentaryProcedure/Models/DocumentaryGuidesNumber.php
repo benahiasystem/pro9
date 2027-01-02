@@ -87,10 +87,13 @@
 
             $doc_file_id = (int)$model->doc_file_id;
             // $files =DocumentaryFile::where('id',$doc_file_id)->last();
-            $steps =self::where('doc_file_id',$doc_file_id)->orderBy('created_at','desc')->first();
+            $steps = self::where('doc_file_id', $doc_file_id)
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->first();
             $doc_file_id = DocumentaryFile::find($doc_file_id);
             if(!empty($doc_file_id) && !empty($steps)) {
-                $doc_file_id->documentary_guides_number_status_id = $steps->doc_office_id;
+                $doc_file_id->documentary_guides_number_status_id = $steps->documentary_guides_number_status_id;
                 $doc_file_id->date_end = $steps->date_end;
                 $doc_file_id->push();
             }
@@ -167,8 +170,18 @@
 
 
             // An empty guide must never collect unrelated attachments with a null foreign key.
-            $this->files = $this->exists
-                ? DocumentaryFilesArchives::where('documentary_guides_number_id', $this->id)->get()
+            $documentaryFile = $this->doc_file_id ? DocumentaryFile::query()->find((int) $this->doc_file_id) : null;
+            $this->files = $this->exists && $documentaryFile
+                && \Modules\DocumentaryProcedure\Services\DocumentaryFileAccess::allows(request(), $documentaryFile, (int) $this->doc_office_id)
+                ? DocumentaryFilesArchives::query()
+                    ->where('documentary_guides_number_id', $this->id)
+                    ->where(function ($query) use ($documentaryFile) {
+                        $query->where('documentary_file_id', $documentaryFile->id)->orWhere('documentary_file_id', 0);
+                    })
+                    ->where(function ($query) {
+                        $query->where('documentary_office_id', $this->doc_office_id)->orWhere('documentary_office_id', 0);
+                    })
+                    ->get()
                     ->map(fn (DocumentaryFilesArchives $row) => $row->getCollectionData())
                 : collect();
             $this->office = $this->doc_office ;

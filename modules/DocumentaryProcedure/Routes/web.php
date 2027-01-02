@@ -56,7 +56,7 @@
                     Route::post('files/back', 'DocumentaryFileController@backStep');
                     Route::get('files/download/{id}', 'DocumentaryFilesArchivesController@download')
                         ->name('documentaryprocedure.download.file');
-                    route::get('file/remove/{id}', 'DocumentaryFilesArchivesController@destroy');
+                    Route::post('file/remove/{id}', 'DocumentaryFilesArchivesController@destroy');
                     route::post('file/reload/{id?}', 'DocumentaryFileController@getData');
 
                     route::post('files/addStage', 'DocumentaryFileController@addStage');
@@ -108,6 +108,7 @@
                             Route::get('/export/pdf', 'DocumentaryFileController@pdf');
                             Route::post('/upload/{id}/update', 'DocumentaryFileController@uploadFile');
                             Route::post('/upload/store', 'DocumentaryFileController@uploadFile');
+                            Route::get('/upload/{id}/files', 'DocumentaryFileController@stageFiles');
                             Route::get('/search/customers/{id?}', 'DocumentaryFileController@searchCustomerById');
                         });
 

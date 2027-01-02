@@ -50,14 +50,26 @@ class PendingPaymentFullSuscriptionController extends Controller
 
     public function changeStatus(string $id, Request $request)
     {
-        $order         = SuscriptionOrder::findOrFail($id);
-        $order->status = $request->input('status');
+        $validated = $request->validate([
+            'status' => 'required|in:' . implode(',', array_column(SuscriptionOrder::getStatusTypes(), 'value')),
+        ]);
 
-        if ($order->status === SuscriptionOrder::STATUS_PAID) {
+        $order         = SuscriptionOrder::findOrFail($id);
+        $status = $validated['status'];
+
+        if ($status === SuscriptionOrder::STATUS_PAID) {
+            $result = $order->generate();
+            if (empty($result['success'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['message'] ?? 'No se pudo generar el comprobante de la suscripción.',
+                ], 422);
+            }
+
             $order->date_of_payment = now();
-            $order->generate();
         }
 
+        $order->status = $status;
         $order->save();
 
         return response()->json(['success' => true]);
@@ -73,9 +85,16 @@ class PendingPaymentFullSuscriptionController extends Controller
         $order= SuscriptionOrder::findOrFail($validated['order_id']);
 
         if ($this->returnStatusOrder($validated['status']) === SuscriptionOrder::STATUS_PAID) {
-            $order->status = SuscriptionOrder::STATUS_PAID;
+            $result = $order->generate();
+            if (empty($result['success'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['message'] ?? 'No se pudo generar el comprobante de la suscripción.',
+                ], 422);
+            }
+
             $order->date_of_payment = now();
-            $order->generate();
+            $order->status = SuscriptionOrder::STATUS_PAID;
             $order->save();
         } else if ($this->returnStatusOrder($validated['status']) === SuscriptionOrder::STATUS_REJECTED) {
             $order->status = SuscriptionOrder::STATUS_REJECTED;

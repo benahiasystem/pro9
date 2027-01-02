@@ -71,6 +71,7 @@
 
 <script>
     import { hasNamedSeries } from '@helpers/document-series';
+    import { checkoutValidationMessage } from '@helpers/payment-classification';
 
     import moment from 'moment'
     import queryString from 'query-string'
@@ -85,6 +86,7 @@
                 search_series_by_barcode:false,
                 loading: false,
                 loading_submit: false,
+                errors: {},
                 records: [],
                 document_types: [],
                 all_series: [],
@@ -128,12 +130,15 @@
             },
             changeDocumentType(row, index) {
                 this.filterSeries(row, index);
+                row.payment_condition_id = row.document_type_id === '01' ? '02' : '01'
             },
             filterSeries(row, index) {
                 this.records[index].series_id = null
-                this.records[index].series = _.filter(this.all_series, {'establishment_id': this.establishment.id,
-                                                         'document_type_id': this.records[index].document_type_id,
-                                                         'contingency': 0});
+                this.records[index].series = this.all_series.filter(series =>
+                    Number(series.establishment_id) === Number(this.establishment.id)
+                    && String(series.document_type_id) === String(this.records[index].document_type_id)
+                    && ![true, 1, '1', 'true'].includes(series.contingency)
+                )
                 this.records[index].series_id = (this.records[index].series.length > 0)?this.records[index].series[0].id:null
             },
             validateDocuments(){
@@ -168,12 +173,9 @@
                     }
                 }).catch(error => {
 
-                    if (error.response.status === 422) {
-                        this.errors = error.response.data;
-                    }
-                    else {
-                        this.$message.error(error.response.data.message);
-                    }
+                    const data = error && error.response ? (error.response.data || {}) : {}
+                    if (error && error.response && error.response.status === 422) this.errors = data.errors || data
+                    this.$message.error(checkoutValidationMessage(data))
 
                 }).then(() => {
                     this.loading_submit = false;
@@ -220,12 +222,13 @@
                 row.total_value = q.total_value
                 row.total = q.total
                 row.operation_type_id = "0101"
-                row.date_of_due = q.date_of_issue
+                row.date_of_due = q.date_of_due || q.date_of_issue
                 row.items = q.items
                 row.charges = q.charges
                 row.discounts = q.discounts
                 row.attributes = []
                 row.payments = []
+                row.payment_condition_id = row.document_type_id === '01' ? '02' : '01'
                 row.guides = q.guides
                 row.additional_information = null
                 row.actions = {

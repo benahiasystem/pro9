@@ -16,6 +16,7 @@ use App\Models\Tenant\{
 use Exception, Illuminate\Support\Facades\DB;
 use Modules\Payment\Http\Requests\PaymentLinkRequest;
 use Modules\Payment\Models\{
+    LocalPaymentLinkApproval,
     PaymentLink,
     PaymentLinkPayment,
     PaymentLinkType,
@@ -199,9 +200,11 @@ class PaymentLinkController extends Controller
 
         $data = DB::connection('tenant')->transaction(function () use ($request, $id) {
 
-            $payment_link = PaymentLink::firstOrNew(['id' => $id]);
+            $payment_link = $id ? PaymentLink::lockForUpdate()->findOrFail($id) : new PaymentLink();
 
-            if($payment_link->is_paid) throw new Exception('El link de pago ya fue pagado, no se puede modificar');
+            if ($payment_link->is_paid) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['total' => 'El link de pago ya fue pagado, no se puede modificar']);
+            }
 
             $with_customer = $request->boolean('with_customer', false);
             $person = $with_customer ? $this->getCustomer($request->input('customer_id')) : $this->getGeneralCustomer();
@@ -430,15 +433,13 @@ class PaymentLinkController extends Controller
 
         $payment_link = PaymentLink::findOrFail($request->input('id'));
 
-        if($payment_link->is_paid)
-        {
+        $total_payments = $this->setPaymentLinkAsPaid($payment_link);
+        if ($total_payments === 0) {
             return [
                 'success' => false,
-                'message' => 'El link de pago ya fue marcado como pagado'
+                'message' => 'El link de pago ya fue marcado como pagado',
             ];
         }
-
-        $total_payments = $this->setPaymentLinkAsPaid($payment_link);
 
         return [
             'success' => true,
@@ -447,6 +448,21 @@ class PaymentLinkController extends Controller
 
     }
 
+
+    /** Emulate the local provider in the issuing administrator's session only. */
+    public function simulateApproval(Request $request, string $uuid)
+    {
+        abort_unless(LocalPaymentLinkApproval::enabled($request, $uuid), 404);
+        $proof = DB::connection('tenant')->transaction(function () use ($uuid) {
+            $link = PaymentLink::where('uuid', $uuid)->lockForUpdate()->firstOrFail();
+            abort_if($link->is_paid, 409, 'El enlace ya fue pagado.');
+            return LocalPaymentLinkApproval::fingerprint($link);
+        });
+        $request->session()->put('qa_link_approval', [
+            'uuid' => $uuid, 'proof' => $proof, 'expires' => time() + 180,
+        ]);
+        return redirect(PaymentLink::where('uuid', $uuid)->firstOrFail()->user_payment_link);
+    }
 
     /**
      *
@@ -461,43 +477,42 @@ class PaymentLinkController extends Controller
     public function publicConfirmPayment(Request $request, $uuid)
     {
 
-        $payment_link = PaymentLink::where('uuid', $uuid)->firstOrFail();
-
-        if($payment_link->is_paid)
-        {
-            return [
-                'success' => true,
-                'message' => 'El link de pago ya fue registrado como pagado',
-            ];
+        // The local provider stores its approval server-side, bound to the exact pending rows.
+        if ($request->hasSession() && $request->session()->get('qa_link_approval.uuid') === $uuid
+            && LocalPaymentLinkApproval::enabled($request, $uuid)) {
+            $approval = $request->session()->get('qa_link_approval');
+            $result = DB::connection('tenant')->transaction(function () use ($uuid, $approval) {
+                $link = PaymentLink::where('uuid', $uuid)->lockForUpdate()->firstOrFail();
+                if ($link->is_paid) {
+                    return ['success' => true, 'processed' => 0, 'message' => 'Ya confirmado.'];
+                }
+                abort_unless($approval['expires'] > time()
+                    && hash_equals($approval['proof'], LocalPaymentLinkApproval::fingerprint($link)),
+                    409, 'La autorización venció o cambió el enlace.');
+                $count = $this->setPaymentLinkAsPaid($link);
+                return ['success' => true, 'processed' => $count, 'message' => 'Pago de prueba confirmado localmente.'];
+            });
+            $request->session()->forget('qa_link_approval');
+            return response()->json($result);
         }
 
-        if(!$request->boolean('paid'))
-        {
-            return [
-                'success' => false,
-                'message' => 'El pago no fue aprobado por la pasarela',
-            ];
-        }
-
+        // Outside the opt-in QA simulator, enforce the active provider and currency.
+        // Apply the same availability guard as the gateway endpoints before
+        // loading a link or accepting any client-provided `paid` flag.
         try {
-
-            $total_payments = $this->setPaymentLinkAsPaid($payment_link);
-
-        } catch (Exception $e) {
-
-            // el link queda pendiente para poder confirmarlo desde el listado
+            \App\Support\Exact\CheckoutAvailability::assertAvailable();
+        } catch (\Illuminate\Validation\ValidationException $e) {
             return [
                 'success' => false,
-                'message' => "El pago fue aprobado pero no se pudo registrar: {$e->getMessage()}",
+                'message' => $e->errors()['currency'][0] ?? 'El checkout no está disponible para esta moneda.',
             ];
-
         }
 
+        // Solo una verificación del proveedor en el servidor puede acreditar el pago.
         return [
-            'success' => true,
-            'message' => "Pago registrado con éxito, se registraron {$total_payments} pago(s)",
+            'success' => false,
+            'message' => 'La confirmación requiere una transacción verificada por la pasarela.',
         ];
-
     }
 
 
@@ -513,8 +528,18 @@ class PaymentLinkController extends Controller
 
         return DB::connection('tenant')->transaction(function () use ($payment_link) {
 
+            $payment_link = PaymentLink::lockForUpdate()->findOrFail($payment_link->id);
+            if ($payment_link->is_paid) {
+                return 0;
+            }
+
             $total_payments = $this->registerPaymentLinkPayments($payment_link);
 
+            if ($total_payments === 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'payments' => 'El enlace no tiene abonos pendientes para registrar.',
+                ]);
+            }
             $payment_link->setAsPaid();
 
             return $total_payments;
@@ -639,25 +664,28 @@ class PaymentLinkController extends Controller
      */
     public function storeWithoutPayment(PaymentLinkRequest $request)
     {
+        return DB::connection('tenant')->transaction(function () use ($request) {
+            $id = $request->input('id');
+            $record = $id ? PaymentLink::lockForUpdate()->findOrFail($id) : new PaymentLink();
+            if ($record->is_paid || ($record->exists && $record->payments()->exists())) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['total' => 'El link tiene pagos asociados.']);
+            }
 
-        $id = $request->input('id');
-        $record = PaymentLink::firstOrNew(['id' => $id]);
+            $record->fill([
+                'user_id' => $record->user_id ?? auth()->id(),
+                'uuid' => $record->uuid ?? Str::uuid()->toString(),
+                'fiscal_environment' => $record->fiscal_environment ?? Company::select('fiscal_environment')->firstOrFail()->fiscal_environment,
+                'payment_link_type_id' => $request->payment_link_type_id,
+                'total' => PaymentLinkAmounts::input($request->total),
+            ]);
 
-        $record->fill([
-            'user_id' => auth()->id(),
-            'uuid' => Str::uuid()->toString(),
-            'fiscal_environment' => $record->fiscal_environment ?? Company::select('fiscal_environment')->firstOrFail()->fiscal_environment,
-            'payment_link_type_id' => $request->payment_link_type_id,
-            'total' => PaymentLinkAmounts::input($request->total),
-        ]);
+            $record->save();
 
-        $record->save();
-
-        return [
-            'success' => true,
-            'message' => $id ? 'Link actualizado con éxito' : 'Link generado con éxito'
-        ];
-
+            return [
+                'success' => true,
+                'message' => $id ? 'Link actualizado con éxito' : 'Link generado con éxito'
+            ];
+        });
     }
 
 
@@ -701,30 +729,32 @@ class PaymentLinkController extends Controller
     public function destroy($id)
     {
         throw_unless(auth()->user()->isAdmin(), \Illuminate\Auth\Access\AuthorizationException::class);
-        $payment_link = PaymentLink::findOrFail($id);
+        return DB::connection('tenant')->transaction(function () use ($id) {
+            $payment_link = PaymentLink::lockForUpdate()->findOrFail($id);
 
-        if($payment_link->transactions->count() > 0)
-        {
+            if($payment_link->transactions()->exists())
+            {
+                return [
+                    'success' => false,
+                    'message' => 'El link de pago tiene transacciones relacionadas'
+                ];
+            }
+
+            if($payment_link->is_paid)
+            {
+                return [
+                    'success' => false,
+                    'message' => 'El link de pago ya fue pagado, tiene pagos registrados'
+                ];
+            }
+
+            $payment_link->delete();
+
             return [
-                'success' => false,
-                'message' => 'El link de pago tiene transacciones relacionadas'
+                'success' => true,
+                'message' => 'Link de pago eliminado con éxito'
             ];
-        }
-
-        if($payment_link->is_paid)
-        {
-            return [
-                'success' => false,
-                'message' => 'El link de pago ya fue pagado, tiene pagos registrados'
-            ];
-        }
-
-        $payment_link->delete();
-
-        return [
-            'success' => true,
-            'message' => 'Link de pago eliminado con éxito'
-        ];
+        });
     }
 
 

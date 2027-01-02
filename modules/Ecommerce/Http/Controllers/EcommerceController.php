@@ -88,11 +88,21 @@ class EcommerceController extends Controller
     // }
     public function index($name = null, $brand = null)
     {
-        if ($name) {
-            $name = str_replace('-', ' ', $name);
-        }
+        // Las URLs públicas usan slugs (incluida la categoría «QA Integral
+        // Alimentos» → «qa-integral-alimentos»). La comparación literal
+        // anterior fallaba por mayúsculas, tildes y signos, dejando el
+        // catálogo sin filtrar aunque el usuario hubiese elegido categoría.
+        $categories_filtered = Category::orderBy('name')->get();
+        $categorySlug = $name ? Str::slug($name) : null;
+        $category = $categorySlug
+            ? $categories_filtered->first(function ($candidate) use ($categorySlug) {
+                return Str::slug($candidate->name) === $categorySlug;
+            })
+            : null;
 
-        $category = Category::where('name', $name)->first();
+        if ($categorySlug && !$category) {
+            abort(404);
+        }
 
         // Obtener preferencias de configuración
         $configEcommerce = ConfigurationEcommerce::first();
@@ -175,8 +185,6 @@ class EcommerceController extends Controller
         // Mostrar también las categorías recién creadas aunque todavía no tengan
         // productos asociados. Antes `has('items')` hacía que desaparecieran de
         // la navegación y de la sección "Nuestras Categorías".
-        $categories_filtered = Category::orderBy('name')->get();
-
         // Obtener los anuncios publicitarios (spots) activos
         $spots = Promotion::where('apply_restaurant', 0)
             ->where('type', 'spots')
@@ -665,7 +673,7 @@ class EcommerceController extends Controller
 
         // Sucursales de recojo activas para el checkout
         $pickup_branches = $enable_store_pickup
-            ? PickupBranch::active()->orderBy('name')->get(['id', 'name', 'address'])->toArray()
+            ? PickupBranch::active()->whereNotNull('establishment_id')->orderBy('name')->get(['id', 'name', 'address', 'establishment_id'])->toArray()
             : [];
 
         $payment_configuration = PaymentConfiguration::first();
@@ -1161,6 +1169,55 @@ class EcommerceController extends Controller
         return $result;
     }
 
+    /** Resolve pickup routing from the active branch in this tenant, never from browser labels. */
+    private function applyPickupSelection(array $delivery, array $purchase, string $shippingAddress): array
+    {
+        if (($delivery['mode'] ?? null) !== 'pickup') {
+            unset($purchase['establishment_id']);
+            if (isset($purchase['checkout']) && is_array($purchase['checkout'])) {
+                unset($purchase['checkout']['pickup']);
+            }
+            return [$purchase, $shippingAddress];
+        }
+
+        $configuration = ConfigurationEcommerce::query()->first();
+        if (!$configuration || !(bool) $configuration->enable_store_pickup) {
+            \App\Services\Fiscal\FiscalAmounts::error('delivery.pickup_branch_id', 'El recojo en tienda no está habilitado.');
+        }
+
+        $branchId = filter_var($delivery['pickup_branch_id'] ?? null, FILTER_VALIDATE_INT);
+        if (!$branchId || $branchId < 1) {
+            \App\Services\Fiscal\FiscalAmounts::error('delivery.pickup_branch_id', 'Selecciona una sucursal activa para recoger el pedido.');
+        }
+
+        $branch = PickupBranch::query()
+            ->active()
+            ->whereNotNull('establishment_id')
+            ->with('establishment')
+            ->whereKey($branchId)
+            ->lockForUpdate()
+            ->first();
+        if (!$branch || !$branch->establishment) {
+            \App\Services\Fiscal\FiscalAmounts::error('delivery.pickup_branch_id', 'La sucursal seleccionada no está disponible para pedidos.');
+        }
+
+        $name = trim((string) $branch->name);
+        $address = trim((string) ($branch->address ?? ''));
+        $purchase['establishment_id'] = (int) $branch->establishment_id;
+        $purchase['checkout'] = (array) ($purchase['checkout'] ?? []);
+        $purchase['checkout']['pickup'] = [
+            'branch_id' => (int) $branch->id,
+            'establishment_id' => (int) $branch->establishment_id,
+            'branch_name' => $name,
+            'branch_address' => $address,
+        ];
+
+        // The browser submits a display label only. Persist a fresh label from tenant records.
+        $shippingAddress = 'Recojo en tienda: '.$name.($address !== '' ? ' — '.$address : '');
+
+        return [$purchase, $shippingAddress];
+    }
+
     public function checkoutPreview(Request $request)
     {
         if ($blocked = $this->rejectPurchaseIfQuoteOnly()) return $blocked;
@@ -1199,7 +1256,8 @@ class EcommerceController extends Controller
                     'free_shipping'=>$calculation['coupon']['free_shipping'],
                 ] : null];
         } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json(['success'=>false,'message'=>collect($e->errors())->flatten()->first()],422);
+            return response()->json(['success'=>false,'message'=>collect($e->errors())->flatten()->first(),
+                'errors'=>$e->errors()],422);
         }
     }
 
@@ -1295,6 +1353,11 @@ class EcommerceController extends Controller
                 [$order,$calculation] = \Illuminate\Support\Facades\DB::connection('tenant')->transaction(function () use (
                     $request,$purchase,$delivery,$personId,$initialStatusId,$initialPaymentStatusId
                 ) {
+                    [$purchase, $shippingAddress] = $this->applyPickupSelection(
+                        $delivery,
+                        $purchase,
+                        (string) $request->input('shipping_address', '')
+                    );
                     $calculator = app(\Modules\Ecommerce\Services\StorefrontCheckoutCalculation::class);
                     $calculation = $this->calculateManualCheckout($request,$delivery,$personId);
                     $submitted=\App\Support\Exact\Decimal::input($request->input('order_total'),'total');
@@ -1303,7 +1366,7 @@ class EcommerceController extends Controller
                     }
                     $order = Order::create([
                         'external_id'=>Str::uuid()->toString(), 'customer'=>$request->customer,
-                        'shipping_address'=>$request->input('shipping_address',''),
+                        'shipping_address'=>$shippingAddress,
                         'items'=>$calculator->orderItems($calculation),
                         'total'=>\App\Support\Exact\Decimal::represent($calculation['total']),
                         'total_discount'=>\App\Support\Exact\Decimal::represent($calculation['discount']),
@@ -1427,6 +1490,7 @@ class EcommerceController extends Controller
             [$result, $order] = \Illuminate\Support\Facades\DB::connection('tenant')->transaction(function () use (
                 $request, $delivery, $personId, $formData, $purchase, $customer, $shippingAddress
             ) {
+                [$purchase, $shippingAddress] = $this->applyPickupSelection($delivery, $purchase, $shippingAddress);
                 $calculation = $this->calculateManualCheckout($request, $delivery, $personId);
                 $payable = $calculation['total_payable'];
                 $submitted = Decimal::input($request->input('order_total'), 'total', 2);
@@ -1553,11 +1617,23 @@ class EcommerceController extends Controller
         $purchase = Order::attachEcommerceCheckoutMeta($purchase, $ecommerceUser, $isGuestOverride);
 
         // Pedido previo al formulario: inicia en pago pendiente hasta confirmar PAID.
+        $delivery = $request->input('delivery');
+        $shippingAddress = (string) $request->input('shipping_address', '');
+        if (!is_array($delivery)) {
+            $delivery = ['mode' => $this->isPickupShippingAddress($shippingAddress) ? 'pickup' : 'delivery'];
+        }
+        try {
+            [$purchase, $shippingAddress] = \Illuminate\Support\Facades\DB::connection('tenant')->transaction(
+                fn () => $this->applyPickupSelection($delivery, $purchase, $shippingAddress)
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first()], 422);
+        }
         $rawItems = is_string($request->items) ? json_decode($request->items, true) : $request->items;
         $order = Order::create([
             'external_id' => Str::uuid()->toString(),
             'customer' => $customer,
-            'shipping_address' => $request->input('shipping_address', ''),
+            'shipping_address' => $shippingAddress,
             'items' => $this->applyAuthoritativeCampaignPrices((array) $rawItems),
             'total' => $request->order_total,
             'reference_payment' => 'izipay',

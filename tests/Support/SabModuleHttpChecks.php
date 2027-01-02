@@ -77,13 +77,20 @@ final class SabModuleHttpChecks
         foreach (['/qrapi/configuration' => 'qr_api_enable_ws', '/qrchat/configuration' => 'qrchat_enable',
             '/cuenta/payment_records' => 'pays', '/inventory/records?column=description' => 'data', '/bank_loan/tables' => 'establishment',
             '/charge_discounts/records/charge' => 'data', '/order-forms/records?column=id' => 'data',
+            '/retentions/records?column=number&value=QA' => 'data',
             '/order-notes/records?column=id' => 'data', '/orders/records?column=id' => 'data'] as $path => $field) {
             Assert::assertArrayHasKey($field, json_decode($get($path, 200), true, 512, JSON_THROW_ON_ERROR), $path);
         }
+        Assert::assertArrayHasKey('data', json_decode($get('/order-forms/records', 200), true, 512, JSON_THROW_ON_ERROR));
+        Assert::assertArrayHasKey('data', json_decode($get('/retentions/records', 200), true, 512, JSON_THROW_ON_ERROR));
         $tables = json_decode($get('/mill-production/item/tables', 200), true, 512, JSON_THROW_ON_ERROR);
         Assert::assertSame([2], array_column($tables['items'], 'id'));
         Assert::assertStringContainsString('Ingresando a Mozo', $get('/mozo/directo', 200));
-        Assert::assertStringContainsString('MOCK-PRODUCTO', $get('/order-forms/dispatch-create/1', 200));
+        $deliveryForm = $get('/order-forms/dispatch-create/1', 200);
+        Assert::assertStringContainsString('MOCK-PRODUCTO', $deliveryForm);
+        Assert::assertStringContainsString('"reference_order_form_id":1', $deliveryForm);
+        Assert::assertStringContainsString('"total_weight":"1.000000000000"', $deliveryForm);
+        Assert::assertStringContainsString('"packages_number":1', $deliveryForm);
         Assert::assertStringContainsString('http://qa-central.localhost/pago/', $get('/guest-register/pending-payment', 200));
         $get('/order-forms/dispatch-create/1', 403, 'seller');
         $get('/charge_discounts/records/discount', 403, 'seller');

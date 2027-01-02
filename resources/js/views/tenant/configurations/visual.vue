@@ -622,9 +622,8 @@ export default {
             }
         },
         applyTheme(theme) {
-            let colors = this.themes[theme];
+            let colors = this.themes[theme] || this.themes.white;
             if (!colors) {
-                console.error(`Theme "${theme}" not found.`);
                 return;
             }
 

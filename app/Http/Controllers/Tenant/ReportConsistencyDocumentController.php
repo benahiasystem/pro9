@@ -28,57 +28,65 @@ class ReportConsistencyDocumentController extends Controller
      * @return \Illuminate\Http\Response
      */
     public function lists(Request $request) {
-        $dates = [
-            'min' =>  Carbon::parse(Document::select('created_at')->min('created_at')),
-            'max' =>  Carbon::parse(Document::select('created_at')->max('created_at')),
-        ];
-        $dates['start_date'] = ($dates['max']->addMonth(-1) < $dates['max'])?$dates['max']->addMonth(-1):$dates['max'];
-        $dates['end_date'] = $dates['max'];
-        if ($request->has('date_start') && !empty($request->date_start) && is_array($request->date_start)) {
-            $start_date = Carbon::parse($request->date_start[0]);
-            $end_date = Carbon::parse($request->date_start[1]);
-            /*
-             // Se remueve la validacion de  getIsClient por la aplicacion del issue #425
-            if (!$this->getIsClient()) {
-                $dates['start_date'] = ($start_date < Carbon::now()->startOfMonth()) ? $dates['start_date'] : $start_date;
-                $dates['end_date'] = ($end_date > Carbon::now()) ? $dates['end_date'] : $end_date;
-            } else {
-                $dates['start_date'] = $start_date;
-                $dates['end_date'] = $end_date;
-            }
-            */
-            $dates['start_date'] = $start_date;
-            $dates['end_date'] = $end_date;
+        $request->validate([
+            'date_start' => 'nullable|array|size:2',
+            'date_start.0' => 'required_with:date_start|date',
+            'date_start.1' => 'required_with:date_start|date',
+        ]);
+        $documents = Document::query()->withoutEagerLoads()->whereTypeUser()->reorder();
+        $branch = $request->attributes->get('sabReportBranch');
+        if ($branch) {
+            $documents->where('establishment_id', $branch);
         }
+        $dates = [
+            'min' => Carbon::parse((clone $documents)->min('created_at')),
+            'max' => Carbon::parse((clone $documents)->max('created_at')),
+        ];
+        $range = $request->input('date_start') ?: [$dates['max']->copy()->subMonthNoOverflow(), $dates['max']];
+        $startDay = Carbon::parse($range[0])->startOfDay();
+        $afterLastDay = Carbon::parse($range[1])->startOfDay()->addDay();
+
+        // Series::documents() depende de la sucursal y tipo de cada instancia.
+        $key = static fn ($branchId, $type, $series) => implode('|', [$branchId, $type, $series ?? '']);
+        $groups = $documents->where('created_at', '>=', $startDay)
+            ->where('created_at', '<', $afterLastDay)
+            ->orderBy('number')
+            ->get(['establishment_id', 'document_type_id', 'series', 'number', 'state_type_id'])
+            ->groupBy(fn ($doc) => $key($doc->establishment_id, $doc->document_type_id, $doc->series));
 
         return Series::query()
-            ->select('number')
-            ->with(['documents' => function ($queryDocuments) use ($dates) {
-                $queryDocuments->whereBetween('created_at', [
-                        $dates['start_date'],
-                        $dates['end_date']
-                    ]);
-
-                $queryDocuments->select('series', 'number', 'state_type_id');
-            }])
-            ->get()
-            ->map(function ($serie) use ($dates) {
-                $start = $serie->documents->min('number') ?? 0;
-                $end = $serie->documents->max('number') ?? 0;
-                $numbers = (count($serie->documents) > 0) ? $serie->documents->pluck('number')->toArray() : [0];
-                $registered = (count($serie->documents) > 0) ? $serie->documents()->where('state_type_id', '01')->pluck('number')->toArray() : [];
-                $sent = (count($serie->documents) > 0) ? $serie->documents()->where('state_type_id', '03')->pluck('number')->toArray() : [];
-                $accepted = (count($serie->documents) > 0) ? $serie->documents()->where('state_type_id', '05')->pluck('number')->toArray() : [];
-                $observed = (count($serie->documents) > 0) ? $serie->documents()->where('state_type_id', '07')->pluck('number')->toArray() : [];
-                $rejected = (count($serie->documents) > 0) ? $serie->documents()->where('state_type_id', '09')->pluck('number')->toArray() : [];
-                $canceled = (count($serie->documents) > 0) ? $serie->documents()->where('state_type_id', '11')->pluck('number')->toArray() : [];
-                $byVoiding = (count($serie->documents) > 0) ? $serie->documents()->where('state_type_id', '13')->pluck('number')->toArray() : [];
+            ->when($branch, fn ($query) => $query->where('establishment_id', $branch))
+            ->get(['number', 'establishment_id', 'document_type_id'])
+            ->map(function ($serie) use ($dates, $groups, $key) {
+                $records = $groups->get($key($serie->establishment_id, $serie->document_type_id, $serie->number), collect());
+                $numbers = $records->pluck('number')->map(fn ($number) => (int) $number)->unique()->values();
+                $start = $numbers->first() ?? 0;
+                $end = $numbers->last() ?? 0;
+                $missing = [];
+                $previous = $start;
+                foreach ($numbers as $number) {
+                    if ($number > $previous + 1) {
+                        $first = $previous + 1;
+                        $last = $number - 1;
+                        $missing[] = $last - $first > 1000 ? "$first–$last" : implode(', ', range($first, $last));
+                    }
+                    $previous = $number;
+                }
+                $byState = $records->groupBy('state_type_id');
+                $numbersFor = fn ($state) => $byState->get($state, collect())->pluck('number')->all();
+                $registered = $numbersFor('01');
+                $sent = $numbersFor('03');
+                $accepted = $numbersFor('05');
+                $observed = $numbersFor('07');
+                $rejected = $numbersFor('09');
+                $canceled = $numbersFor('11');
+                $byVoiding = $numbersFor('13');
 
                 return [
                     'serie' => $serie,
                     'start' => $start,
                     'end' => $end,
-                    'diff' => join(', ', array_diff(range($start, $end), $numbers)),
+                    'diff' => implode(', ', $missing),
                     'registered' => join(', ', $registered),
                     'sent' => join(', ', $sent),
                     'accepted' => join(', ', $accepted),

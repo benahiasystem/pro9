@@ -45,6 +45,12 @@
                             -->
                         </el-upload>
 
+                        <ul v-if="current_files.length" class="list-unstyled text-left mt-3">
+                            <li v-for="file in current_files" :key="file.id">
+                                <a :href="file.url" target="_blank" rel="noopener">{{ file.name }}</a>
+                            </li>
+                        </ul>
+
                         <!--
                         <vue-dropzone
                             id="dropzone"
@@ -222,6 +228,18 @@ export default {
         updateFiles() {
             this.$emit("updateFiles");
         },
+        loadStageFiles() {
+            if (!this.stageId) {
+                this.current_files = [];
+                return;
+            }
+            this.$http
+                .get(`${this.basePath}/${this.stageId}/files`)
+                .then((response) => {
+                    this.current_files = Array.isArray(response.data.data) ? response.data.data : [];
+                })
+                .catch((error) => this.axiosError(error));
+        },
 
         success(file, response) {
             this.$emit("onUploadComplete", null);
@@ -338,6 +356,7 @@ export default {
                         });
                         this.$emit("onUpdateItem", data.data);
                         this.$emit("updateStage", true);
+                        this.loadStageFiles();
                     }
                 })
                 .finally(() => {
@@ -460,6 +479,7 @@ export default {
         },
         onCreate() {
             this.canSubmit()
+            this.loadStageFiles()
             return null;
             this.tabActive = 'first'
             if (this.file == null) {

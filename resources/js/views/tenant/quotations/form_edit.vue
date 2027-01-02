@@ -904,9 +904,9 @@ export default {
                     // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
                     this.form.payment_method_type_id = dato.payment_method_type_id || null
                     // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-                    this.form.date_of_due = this.normalizeDate(dato.date_of_due)
+                    this.form.date_of_due = dato.date_of_due || null
                     this.form.date_of_issue = this.normalizeDate(dato.date_of_issue) || moment().format('YYYY-MM-DD')
-                    this.form.delivery_date = this.normalizeDate(dato.delivery_date)
+                    this.form.delivery_date = dato.delivery_date || null
                     this.form.exchange_rate_sale = dato.exchange_rate_sale
                     this.form.description = dato.description
                     this.form.shipping_address = dato.shipping_address

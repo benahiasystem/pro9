@@ -232,6 +232,7 @@ if($current_hostname) {
             Route::get('/records/{record}', 'TechnicalServicePaymentController@records');
             Route::get('/document/{record}', 'TechnicalServicePaymentController@document');
             Route::get('/tables', 'TechnicalServicePaymentController@tables');
+            Route::post('/reconcile/{record}', 'TechnicalServicePaymentController@reconcile')->whereNumber('record');
             Route::post('', 'TechnicalServicePaymentController@store');
             Route::delete('/{record_payment}', 'TechnicalServicePaymentController@destroy');
 

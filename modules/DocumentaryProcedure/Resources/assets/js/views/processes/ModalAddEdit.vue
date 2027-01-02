@@ -98,28 +98,38 @@
 
                     </div>
                 </el-tab-pane>
-                <!--
-                <el-tab-pane class name="second">
+                <el-tab-pane class name="third">
                     <span slot="label">Seleccion de etapas</span>
 
-                    <div v-if="stages!==undefined" class="col-md-12">
-                        <div :class="{'has-danger': errors.stages_order}" class="form-group">
+                    <div class="col-md-12">
+                        <div :class="{'has-danger': errors.stages}" class="form-group">
                             <label class="control-label">Etapas</label>
-                            <el-transfer
-                                v-model="form.stages"
-                                :data="stages"
-                                :filterable="true"
-                                :props="{ key: 'id', label: 'selector_name',disabled:'disable' }"
-                                :target-order="'push'"
-                                :titles="titles"
-
+                            <label
+                                v-for="stage in stagesData"
+                                :key="stage.id"
+                                class="d-block"
                             >
-                            </el-transfer>
-                            <small v-if="errors.stages_order" class="form-control-feedback"
-                                   v-text="errors.stages_order[0]"></small>
+                                <input
+                                    v-model="form.stages"
+                                    type="checkbox"
+                                    name="stages[]"
+                                    :value="stage.id"
+                                    :disabled="stage.disabled"
+                                >
+                                {{ stage.selector_name }}
+                            </label>
+                            <small class="d-block">Etapas seleccionadas: {{ form.stages.length }}</small>
+                            <small
+                                v-for="(message, index) in validationMessages"
+                                :key="`validation-${index}`"
+                                class="form-control-feedback d-block"
+                            >{{ message }}</small>
+                            <small v-if="errors.stages" class="form-control-feedback"
+                                   v-text="errors.stages[0]"></small>
                         </div>
                     </div>
                 </el-tab-pane>
+                <!--
                 <el-tab-pane class name="third">
                     <span slot="label">Lista de requirimientos</span>
                     <div v-if="stages!==undefined" class="col-md-12">
@@ -194,7 +204,12 @@ export default {
             activeName: 'first',
             titles: ['Etapas', 'Seleccionadas'],
             titles_requirements: ['Requisitos', 'Seleccionadas'],
-            form: {},
+            form: {
+                stages: [],
+                requirements_id: [],
+                price: 0,
+                active: true,
+            },
             title: "",
             errors: {},
             loading: false,
@@ -219,7 +234,7 @@ export default {
                     this.errors = {};
                 })
                 .catch((error) => {
-                    this.axiosError(error);
+                    this.handleRequestError(error);
                 });
         },
         onStore() {
@@ -239,7 +254,7 @@ export default {
                     this.errors = {};
                 })
                 .catch((error) => {
-                    this.axiosError(error);
+                    this.handleRequestError(error);
                 });
         },
         onSubmit() {
@@ -249,37 +264,59 @@ export default {
                 this.onStore();
             }
         },
+        handleRequestError(error) {
+            const response = error && error.response;
+            if (response && response.status === 422) {
+                // Laravel wraps field errors in response.data.errors.
+                this.errors = response.data.errors || response.data;
+                return;
+            }
+            this.axiosError(error);
+        },
         onClose() {
-            this.tabActive = 'first';
+            this.activeName = 'first';
             this.$emit("update:visible", false);
         },
         onCreate() {
-            this.tabActive = 'first';
+            this.activeName = 'first';
 
             if (this.process) {
-                this.form = this.process;
+                this.form = {
+                    ...this.process,
+                    stages: Array.isArray(this.process.stages) ? [...this.process.stages] : [],
+                    requirements_id: Array.isArray(this.process.requirements_id) ? [...this.process.requirements_id] : [],
+                };
                 this.title = "Editar trámite";
             } else {
                 this.title = "Crear trámite";
                 this.form = {
+                    description: '',
+                    price: 0,
                     active: true,
+                    stages: [],
+                    requirements_id: [],
                 };
             }
         },
     },
     computed: {
-        stagesData: function () {
-            let data = [];
-            this.stages.forEach((val, index) => {
-                    data.push({
-                        value: val.id,
-                        desc: val.selector_name,
-                        label: val.selector_name,
-                        disabled: !val.active
-                    })
+        validationMessages() {
+            return Object.keys(this.errors || {}).reduce((messages, field) => {
+                const value = this.errors[field];
+                if (Array.isArray(value)) {
+                    return messages.concat(value);
                 }
-            )
-            return data;
+                if (typeof value === 'string') {
+                    messages.push(value);
+                }
+                return messages;
+            }, []);
+        },
+        stagesData: function () {
+            return this.stages.map((stage) => ({
+                ...stage,
+                disabled: !stage.active,
+            }));
         }
 
 

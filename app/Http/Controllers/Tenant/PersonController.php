@@ -483,7 +483,7 @@ class PersonController extends Controller
             'phone'                => $row['phone'] ?? null,
             'email'                => $row['email'] ?? null,
             'main'                 => (bool) ($row['main'] ?? false),
-            'establishment_code'   => $row['establishment_code'] ?? null,
+            'establishment_code'   => $row['establishment_code'] ?? '0000',
             'has_consigned'        => (bool) ($row['has_consigned'] ?? false),
             'consigned_id'         => $row['consigned_id'] ?? null,
             'department_id'        => $departmentId,

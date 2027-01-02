@@ -27,6 +27,18 @@ final class InvoiceItemKeyPostgresTest extends \PHPUnit\Framework\TestCase
             }
             $input['items'][0]['item_id'] = $id;
             self::assertSame($id, (string) DocumentInput::items($input)[0]['item_id']);
+            $input['items'][] = $input['items'][0];
+            $input['items'][1]['additional_information'] = 'Segunda partida';
+            $cash = \App\Models\Tenant\Cash::where('user_id', auth()->id())->firstOrFail();
+            $db->flushQueryLog();
+            $db->enableQueryLog();
+            $rows = \App\Services\Sellnow\CashContext::run($cash, fn () => DocumentInput::items($input), true);
+            self::assertFalse(\App\Services\Sellnow\CashContext::localInvoice());
+            $queries = $db->getQueryLog();
+            $db->disableQueryLog();
+            self::assertCount(1, array_filter($queries, fn ($q) => str_contains($q['query'], 'from "items"')));
+            self::assertCount(2, $rows);
+            self::assertSame('Segunda partida', $rows[1]['additional_information']);
             self::assertSame(0, $db->table('documents')->count());
         } finally {
             (new \ReflectionMethod($fixture, 'tearDown'))->invoke($fixture);

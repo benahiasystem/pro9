@@ -27,6 +27,19 @@
         }
     </style>
 
+    @if (!$payment_link['is_paid'] && \Modules\Payment\Models\LocalPaymentLinkApproval::enabled(request(), $payment_link['uuid']))
+        @php
+            $approved = session('qa_link_approval.uuid') === $payment_link['uuid'] && session('qa_link_approval.expires') > time();
+        @endphp
+        <form class="alert alert-warning" method="post"
+              action="{{ $approved ? '/pagos/'.$payment_link['uuid'].'/confirmar' : '/payment-links/'.$payment_link['uuid'].'/simulate-approval' }}">
+            @csrf
+            <p>Simulación local de administrador · Sin transferencia externa</p>
+            <button class="btn btn-primary" type="submit">
+                {{ $approved ? 'Confirmar abono local autorizado' : 'Autorizar pago de prueba por Bs. '.$total }}
+            </button>
+        </form>
+    @endif
     <tenant-public-payment-links-index
         :payment_link="{{json_encode($payment_link)}}"
         :company="{{json_encode($company)}}"

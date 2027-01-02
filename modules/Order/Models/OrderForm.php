@@ -19,6 +19,16 @@ use Modules\Dispatch\Models\Driver;
 
 class OrderForm extends ModelTenant
 {
+    public function scopeWhereTypeUser($query)
+    {
+        $user = auth()->user();
+        if ($user && $user->type === 'seller') {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query;
+    }
+
     protected $with = ['user', 'fiscal_environment_type', 'state_type', 'unit_type', 'transport_mode_type',
                        'transfer_reason_type', 'items', 'driver', 'dispatcher'];
 

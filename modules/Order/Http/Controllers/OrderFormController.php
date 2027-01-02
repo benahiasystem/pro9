@@ -41,6 +41,7 @@ use Illuminate\Support\Facades\Mail;
 use App\CoreFacturalo\Helpers\QrCode\QrCodeGenerate;
 use Modules\Dispatch\Models\Dispatcher;
 use Modules\Dispatch\Models\Driver;
+use Modules\Dispatch\Models\Transport;
 
 class OrderFormController extends Controller
 {
@@ -61,9 +62,19 @@ class OrderFormController extends Controller
     }
 
     public function records(Request $request) {
+        $records = $this->visibleOrderForms()->latest();
+        $column = $request->input('column');
+        $value = $request->input('value');
 
-        $records = OrderForm::where($request->column, 'like', "%{$request->value}%")
-                            ->latest();
+        // DataTable may request this endpoint before its searchable columns are
+        // initialized. Never pass a missing or arbitrary column to PostgreSQL.
+        if (is_string($column) && array_key_exists($column, $this->columns()) && $value !== null && $value !== '') {
+            if ($column === 'id') {
+                $records->whereRaw('CAST(id AS TEXT) ILIKE ?', ['%'.(string) $value.'%']);
+            } elseif ($column === 'date_of_issue') {
+                $records->whereDate('date_of_issue', $value);
+            }
+        }
 
         return new OrderFormCollection($records->paginate(config('tenant.items_per_page')));
     }
@@ -80,7 +91,7 @@ class OrderFormController extends Controller
         $pwa = \App\Http\Middleware\SabPwaWeb::requested(request());
         $orderFormFind = $pwa
             ? \App\Http\Middleware\SabPwaDeliveries::orderForm(request(), $order_form_id)
-            : OrderForm::findOrFail($order_form_id);
+            : $this->visibleOrderForms()->findOrFail($order_form_id);
         if ($pwa) {
             \App\Http\Middleware\SabPwaDeliveries::customer($orderFormFind->customer_id);
         }
@@ -89,9 +100,32 @@ class OrderFormController extends Controller
             "establishment_id" => $orderFormFind->establishment_id, 
             'items' => [],
             "customer_id" => $orderFormFind->customer_id,
+            'date_of_issue' => $orderFormFind->date_of_issue->format('Y-m-d'),
+            'date_of_shipping' => $orderFormFind->date_of_shipping->format('Y-m-d'),
+            'observations' => $orderFormFind->observations,
             'transport_mode_type_id' => $orderFormFind->transport_mode_type_id,
-            "transfer_reason_type_id" => $orderFormFind->transfer_reason_type_id
+            'transfer_reason_type_id' => $orderFormFind->transfer_reason_type_id,
+            'transfer_reason_description' => $orderFormFind->transfer_reason_description,
+            'transshipment_indicator' => (bool) $orderFormFind->transshipment_indicator,
+            'port_code' => $orderFormFind->port_code,
+            'unit_type_id' => $orderFormFind->unit_type_id,
+            'total_weight' => $orderFormFind->total_weight,
+            'packages_number' => $orderFormFind->packages_number,
+            'container_number' => $orderFormFind->container_number,
+            'origin' => $orderFormFind->origin,
+            'delivery' => $orderFormFind->delivery,
+            'origin_address_id' => data_get($orderFormFind->origin, 'id'),
+            'delivery_address_id' => data_get($orderFormFind->delivery, 'id'),
+            'driver_id' => $orderFormFind->driver_id,
+            'dispatcher_id' => $orderFormFind->dispatcher_id,
+            'reference_order_form_id' => $orderFormFind->id,
         ];
+
+        $plateNumber = data_get($orderFormFind->license_plates, 'license_plate_1');
+        $transport = $plateNumber
+            ? Transport::query()->where('plate_number', $plateNumber)->first()
+            : null;
+        $orderForm['transport_id'] = $transport?->id;
 
         $configuration = Configuration::query()->first();
         foreach ($orderFormFind->items as $items) {
@@ -110,18 +144,26 @@ class OrderFormController extends Controller
 
         }
 
-        if ($pwa) {
-            $orderForm['reference_order_form_id'] = $orderFormFind->id;
-        }
         return view('order::order_forms.create', compact('orderForm'));
     }
 
 
     public function record($id)
     {
-        $record = new OrderFormResource(OrderForm::findOrFail($id));
+        $record = new OrderFormResource($this->visibleOrderForms()->findOrFail($id));
 
         return $record;
+    }
+
+    private function visibleOrderForms()
+    {
+        $query = OrderForm::query()->whereTypeUser();
+        $user = auth()->user();
+        if ($user && $user->type !== 'admin') {
+            $query->where('establishment_id', $user->establishment_id);
+        }
+
+        return $query;
     }
 
     public function store(OrderFormRequest $request) {

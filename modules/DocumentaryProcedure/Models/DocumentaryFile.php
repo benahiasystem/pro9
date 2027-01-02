@@ -8,6 +8,7 @@
     use Carbon\Carbon;
     use Eloquent;
     use App\Tenancy\Traits\UsesTenantConnection;
+    use Modules\DocumentaryProcedure\Services\DocumentaryFileAccess;
     use Illuminate\Database\Eloquent\Builder;
     use Illuminate\Database\Eloquent\Collection;
     use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -194,10 +195,20 @@
             if (empty($documentary_file_office)) $documentary_file_office = new DocumentaryOffice();
             $documentary_process = DocumentaryProcess::find($this->documentary_process_id);
             if (empty($documentary_process)) $documentary_process = new DocumentaryProcess();
-            /*
-                              $documentary_file_archives = DocumentaryFilesArchives::where('documentary_file_id', $this->id)->get();
-
-                              */
+            $data['documentary_file_archives'] = DocumentaryFilesArchives::query()
+                ->where('documentary_file_id', $this->id)
+                ->where(function ($query) {
+                    $query->whereNull('documentary_guides_number_id')->orWhere('documentary_guides_number_id', 0);
+                })
+                ->orderBy('id')
+                ->get()
+                ->filter(function (DocumentaryFilesArchives $archive) {
+                    if ((int) $archive->documentary_file_id !== (int) $this->id) return false;
+                    $officeId = (int) $archive->documentary_office_id ?: (int) $this->documentary_office_id;
+                    return DocumentaryFileAccess::allows(request(), $this, $officeId);
+                })
+                ->map(fn (DocumentaryFilesArchives $archive) => $archive->getCollectionData())
+                ->values();
             $guides =  $this->documentary_guide_number;
             // $data['guides'] =$guides;
             $data['guides'] =$guides->transform(function (DocumentaryGuidesNumber $row){
@@ -218,37 +229,25 @@
             $data['documentary_process'] = $documentary_process->getCollectionData($holiday);
             $data['documentary_process_id'] = (int)$this->documentary_process_id;
 
-            /*
-
-
-                     $data['documentary_file_archives'] = $documentary_file_archives->transform(function (DocumentaryFilesArchives $row) {
-                         return $row->getCollectionData();
-                     });
-                     $lastComplete = [];
-                     $data['observations'] = DocumentaryObservation::where('doc_file_id', $this->id)->get()
-                         ->transform(function (DocumentaryObservation $row) {
-                             return $row->getCollectionData();
-                         });
-
-                     $nextStep = $this->documentary_office_id;
-                     $data['documentary_file_offices'] =
-                         DocumentaryFileOffice::where('documentary_file_id', $this->id)
-                             ->get()
-                             ->transform(function (DocumentaryFileOffice $row) use (&$lastComplete, $nextStep) {
-                                 $data = $row->getCollectionData();
-                                 if (count($lastComplete) == 0) {
-                                     // se guarda el primer proceso
-                                     $lastComplete = $data;
-                                 }
-                                 if ($row->documentary_office_id == $nextStep) {
-                                     $lastComplete = $data;
-                                 }
-
-                                 return $data;
-                             });
-                     */
+            $lastComplete = null;
+            $data['observations'] = DocumentaryObservation::where('doc_file_id', $this->id)
+                ->orderBy('id')
+                ->get()
+                ->map(static fn (DocumentaryObservation $row) => $row->getCollectionData())
+                ->values();
+            $data['documentary_file_offices'] = $this->offices()
+                ->orderBy('id')
+                ->get()
+                ->map(function (DocumentaryFileOffice $row) use (&$lastComplete) {
+                    $stage = $row->getCollectionData();
+                    if ($lastComplete === null || (int) $row->documentary_office_id === (int) $this->documentary_office_id) {
+                        $lastComplete = $stage;
+                    }
+                    return $stage;
+                })
+                ->values();
+            $data['last_complete'] = $lastComplete;
             $data['person'] = $person->getCollectionData();
-            // $data['last_complete'] = $lastComplete;
             $requirement_array = [];
             foreach ($this->getRequirements() as $requirement) {
                 /* para el-checkbox se requiere el id del elemento => true para estar seleccionado*/

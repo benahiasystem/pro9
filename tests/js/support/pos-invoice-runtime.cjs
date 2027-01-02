@@ -5,11 +5,11 @@ const pos=load(path.resolve('resources/js/helpers/pos-invoice-line.js'))
 const {calculateRowItem}=load(path.resolve('resources/js/helpers/functions.js'))
 const {ensurePosRate}=load(path.resolve('resources/js/helpers/pos-exchange-rate.js'))
 const cart=load(path.resolve('resources/js/mixins/pos-cart-additions.js')).default
-function methods(file,names) {
+function methods(file,names,bindings={}) {
     const c=compiler.parseComponent(fs.readFileSync('resources/js/views/tenant/pos/'+file+'.vue','utf8'))
     const tree=parser.parse(c.script.content,{sourceType:'module'})
     const entries=tree.program.body.find(n=>n.type==='ExportDefaultDeclaration').declaration.properties.find(n=>n.key?.name==='methods').value.properties
-    const result=vm.runInNewContext(`({${entries.filter(n=>names.includes(n.key?.name)).map(n=>generate(n).code).join(',')}})`,{...math,...pos,ensurePosRate,calculateRowItem,_:require('lodash')})
+    const result=vm.runInNewContext(`({${entries.filter(n=>names.includes(n.key?.name)).map(n=>generate(n).code).join(',')}})`,{...math,...pos,ensurePosRate,calculateRowItem,_:require('lodash'),...bindings})
     assert.deepEqual(compiler.compile(c.template.content).errors,[])
     return result
 }

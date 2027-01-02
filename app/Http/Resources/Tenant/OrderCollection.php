@@ -70,6 +70,7 @@ class OrderCollection extends ResourceCollection
                 'has_sale_note' => !is_null($row->sale_note),
                 'sale_note_number_full' => optional($row->sale_note)->number_full,
                 'sale_note_id' => optional($row->sale_note)->id,
+                'stock_discounted' => (bool) $row->stock_discounted,
             ];
         });
 

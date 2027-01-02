@@ -421,6 +421,7 @@ class SaleNoteController extends Controller
             // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
             if (!$isUpdate) {
                 \App\Services\Payments\QuotationReceiptsRequired::assertPresent($inputs['quotation_id'] ?? null, $inputs['payments'] ?? []);
+                \App\Services\Payments\TechnicalServiceReceiptsRequired::assertPresent($inputs['technical_service_id'] ?? null, $inputs['payments'] ?? []);
             }
             // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
             $rates = app(\App\Services\ExchangeRates\SalesExchangeRateService::class);
@@ -1098,7 +1099,9 @@ class SaleNoteController extends Controller
         }
 
 
-        $this->uploadFile($this->document->filename, $pdf->output('', 'S'), 'sale_note');
+        $bytes = $pdf->output('', 'S');
+        if ($output === 'string') return $bytes;
+        $this->uploadFile($this->document->filename, $bytes, 'sale_note');
     }
 
 

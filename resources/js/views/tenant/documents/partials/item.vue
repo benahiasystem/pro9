@@ -1160,6 +1160,8 @@ export default {
             form: {},
             all_items: [],
             items: [],
+            tablesLoaded: false,
+            tablesPromise: null,
             operation_types: [],
             all_affectation_igv_types: [],
             aux_items: [],
@@ -1220,7 +1222,7 @@ export default {
             this.itemSearchTerm = ''
         });
         this.$eventHub.$on("establishmentChanged", () => {
-            this.getTables();
+            this.getTables(true);
         });
         if (this.displayDiscount !== undefined) {
             if (this.displayDiscount == true) {
@@ -1432,8 +1434,11 @@ export default {
         ItemOptionDescriptionView(item) {
             return ItemOptionDescription(item);
         },
-        getTables() {
-            this.$http.get(`/${this.resource}/item/tables`).then(response => {
+        getTables(force = false) {
+            if (this.tablesLoaded && !force) return Promise.resolve();
+            if (this.tablesPromise && !force) return this.tablesPromise;
+
+            this.tablesPromise = this.$http.get(`/${this.resource}/item/tables`).then(response => {
                 let data = response.data;
                 this.all_items = data.items;
                 this.operation_types = data.operation_types;
@@ -1476,7 +1481,11 @@ export default {
                 }
                 this.$store.commit("setConfiguration", data.configuration);
                 this.filterItems();
+                this.tablesLoaded = true;
+            }).finally(() => {
+                this.tablesPromise = null;
             });
+            return this.tablesPromise;
         },
         canCreateProduct() {
             if (this.typeUser === "admin") {
@@ -1781,6 +1790,8 @@ export default {
         // },
         async create() {
 
+            await this.getTables();
+
             // const inputEl = this.$refs.inputQuantity.$el.querySelector('input');
             // console.log('Input interno:', inputEl);
             this.extra_temp = undefined;
@@ -1792,6 +1803,10 @@ export default {
             let operation_type = await _.find(this.operation_types, {
                 id: this.operationTypeId
             });
+            if (!operation_type) {
+                this.$message.error("No se pudo cargar el tipo de operación del documento. Intente de nuevo.");
+                return;
+            }
             this.affectation_igv_types = await _.filter(
                 this.all_affectation_igv_types,
                 { exportation: operation_type.exportation }

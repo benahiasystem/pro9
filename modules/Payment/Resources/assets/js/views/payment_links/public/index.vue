@@ -64,7 +64,7 @@
 
             </dl>
 
-            <div class="pl-note" v-if="!is_paid">
+            <div class="pl-note" v-if="!is_paid && checkout_available">
                 <p class="pl-note__title">Antes de pagar sigue estas recomendaciones</p>
                 <ul class="pl-note__list">
                     <li v-for="(recommendation, index) in recommendations" :key="index">{{ recommendation }}</li>
@@ -75,7 +75,7 @@
 
                 <div class="pl-actions">
                     <p class="text-danger" role="alert" v-if="amount_error">{{ amount_error }}</p>
-                    <checkout-tenant v-else :form="form" @submit="onPaymentSubmit">
+                    <checkout-tenant v-else :form="form" @availability="onCheckoutAvailability" @submit="onPaymentSubmit">
                     </checkout-tenant>
                 </div>
 
@@ -108,6 +108,7 @@
                 // se marca al confirmar el pago sin recargar la página
                 paid: false,
                 amount_error: null,
+                checkout_available: false,
             }
         },
         created() {
@@ -175,6 +176,9 @@
                 }
 
             },
+            onCheckoutAvailability(result) {
+                this.checkout_available = !!(result && result.available)
+            },
             formatNumber(value) {
                 return exactAmount(value ?? 0).final(2)
             },
@@ -187,9 +191,7 @@
             onPaymentSubmit(response) {
 
 
-                let paid = !!(response && response.data && response.data.paid)
-
-                paid = true
+                const paid = !!(response && response.data && response.data.paid)
 
                 if (!paid) return this.$message.error('El pago no fue aprobado')
 

@@ -41,9 +41,10 @@
                     {{ archive.public_name }}
                 </td>
                 <td>
-                    <el-button type="primary"
-                               @click.prevent="downloadFile(archive.public_url)">Descargar
-                    </el-button>
+                    <a class="el-button el-button--primary"
+                       :href="archive.public_url"
+                       target="_blank"
+                       rel="noopener">Descargar</a>
                     <el-button :loading="borrando" type="danger"
                                @click.prevent="removeFile(archive.id, archive.documentary_file_id)">Borrar
 
@@ -77,13 +78,10 @@ export default {
 
     },
     methods: {
-        downloadFile(url) {
-            window.open(url, '_blank');
-        },
         removeFile(id,documentary_file_id) {
             this.borrando = true;
             this.$http
-                .get(`/documentary-procedure/file/remove/${id}`)
+                .post(`/documentary-procedure/file/remove/${id}`)
                 .then((result) => {
                     //reload
                     this.updateFile(documentary_file_id)

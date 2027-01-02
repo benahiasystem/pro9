@@ -30,8 +30,10 @@ class SaleEffects
                         $this->finish($sale, $effect, $print['reason'] === 'error' ? 'failed' : 'confirmed', $print);
                     });
                 } else {
-                    $this->execute($sale, $effect);
-                    $this->finish($sale, $effect, 'confirmed');
+                    $outcome = $this->execute($sale, $effect);
+                    $ticketHash = $effect === 'pdf' && is_string($outcome) && preg_match('/^[a-f0-9]{64}$/D', $outcome)
+                        ? $outcome : null;
+                    $this->finish($sale, $effect, 'confirmed', ticketHash: $ticketHash);
                 }
             } catch (\Throwable $exception) {
                 // PDF rendering is idempotent and may be recovered. SMTP and
@@ -46,6 +48,10 @@ class SaleEffects
     protected function execute(SellnowSale $sale, string $effect)
     {
         $actions = SaleOperations::actions($sale->envelope['payload']);
+        if ($effect === 'pdf' && !empty($sale->effects['pdf']['deferred']) && $actions['format_pdf'] === 'ticket') {
+            $document = $sale->kind === 'document' ? Document::findOrFail($sale->document_id) : SaleNote::findOrFail($sale->sale_note_id);
+            return app(DeferredTicket::class)->render($document, ($sale->effects['pdf']['ticket_width'] ?? null) === 58);
+        }
         if ($sale->kind === 'document') {
             $document = Document::findOrFail($sale->document_id);
             $fact = new Facturalo();
@@ -94,19 +100,26 @@ class SaleEffects
             } elseif (!in_array($state, ['pending','failed'], true)) {
                 return false;
             }
-            $effects[$effect] = ['status'=>'processing','started_at'=>time()];
+            $deferred = !empty($effects[$effect]['deferred']);
+            $effects[$effect] = ['status'=>'processing','started_at'=>time()]
+                + array_intersect_key($effects[$effect], ['ticket_width'=>true]);
+            if ($deferred) $effects[$effect]['deferred'] = true;
             $locked->update(['effects'=>$effects]);
             return true;
         });
     }
 
-    private function finish(SellnowSale $sale, string $effect, string $status, ?array $print = null, ?string $message = null): void
+    private function finish(SellnowSale $sale, string $effect, string $status, ?array $print = null, ?string $message = null, ?string $ticketHash = null): void
     {
-        DB::connection('tenant')->transaction(function () use ($sale, $effect, $status, $print, $message) {
+        DB::connection('tenant')->transaction(function () use ($sale, $effect, $status, $print, $message, $ticketHash) {
             $locked = SellnowSale::query()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
             $effects = $locked->effects;
             if (($effects[$effect]['status'] ?? '') === 'confirmed' && $status !== 'confirmed') return;
-            $effects[$effect] = ['status'=>$status,'finished_at'=>time()];
+            $deferred = !empty($effects[$effect]['deferred']);
+            $effects[$effect] = ['status'=>$status,'finished_at'=>time()]
+                + array_intersect_key($effects[$effect], ['ticket_width'=>true]);
+            if ($deferred && $status !== 'confirmed') $effects[$effect]['deferred'] = true;
+            if ($deferred && $ticketHash !== null) $effects[$effect]['ticket_hash'] = $ticketHash;
             if ($message) $effects[$effect]['message'] = $message;
             $values = ['effects'=>$effects];
             if ($print) {

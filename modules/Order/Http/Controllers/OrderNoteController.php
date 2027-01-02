@@ -157,7 +157,9 @@
                                     ->where('total_canceled', $request->state_payment)
                                     ->pluck('order_note_id');
 
-                $union = $documents->union($sale_note);
+                // Collection::union preserves keys, so overlapping numeric
+                // indexes from the two plucks can silently discard IDs.
+                $union = $documents->concat($sale_note)->unique()->values();
 
                 $records = OrderNote::whereIn('id', $union)
                                     ->whereTypeUser()
@@ -214,6 +216,21 @@
                 'documents' => ['required', 'array', 'min:1'],
                 'documents.*.document_type_id' => ['required', 'in:01,80'],
             ]);
+
+            foreach ($request->input('documents', []) as $index => $row) {
+                if (($row['document_type_id'] ?? null) !== '01') continue;
+
+                $series = Series::where('id', $row['series_id'] ?? null)
+                    ->where('establishment_id', $row['establishment_id'] ?? null)
+                    ->where('document_type_id', '01')
+                    ->first();
+
+                if (!$series || $series->contingency) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        "documents.{$index}.series_id" => 'Seleccione una serie ordinaria de factura para el pedido.',
+                    ]);
+                }
+            }
             // ######### FIN CAMBIO FACTURAS Y NOTAS DE VENTA EN PEDIDOS
 
             DB::connection('tenant')->transaction(function () use ($request) {
@@ -222,16 +239,23 @@
 
                     if ($row['document_type_id'] === "80") {
 
-                        app(SaleNoteController::class)->store(new SaleNoteRequest($row));
+                        $result = app(SaleNoteController::class)->store(new SaleNoteRequest($row));
 
                     } else {
 
                         $data_val = DocumentValidation::validation($row);
 
-                        app(DocumentController::class)->store(new DocumentRequest(DocumentInput::set($data_val)));
+                        $result = app(DocumentController::class)->storeFromOrderConversion(new DocumentRequest(DocumentInput::set($data_val)));
 
                     }
 
+                    if (!is_array($result) || empty($result['success'])) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'documents' => is_array($result) && !empty($result['message'])
+                                ? $result['message']
+                                : 'No se pudo generar el comprobante del pedido.',
+                        ]);
+                    }
                 }
 
             });
@@ -480,7 +504,7 @@
                 return ['data' => ['id' => $order->id, 'order_note' => $data]];
             }
             $record = new OrderNoteResource(
-                OrderNote::with(['payment_method_type'])->findOrFail($id)
+                OrderNote::with(['payment_method_type'])->whereTypeUser()->findOrFail($id)
             );
 
             return $record;
@@ -502,7 +526,7 @@
                 return ['data' => ['id' => $order->id, 'external_id' => $order->external_id,
                     'identifier' => $order->identifier, 'order_note' => $data]];
             }
-            $record = new OrderNoteResource(OrderNote::findOrFail($id));
+            $record = new OrderNoteResource(OrderNote::whereTypeUser()->findOrFail($id));
 
             return $record;
         }

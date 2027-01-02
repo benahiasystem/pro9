@@ -24,20 +24,21 @@
           <tr>
             <th class="text-center" style="width: 70px;">Activo</th>
             <th>Sucursal</th>
+            <th>Establecimiento / inventario</th>
             <th>Dirección</th>
             <th class="text-end" style="width: 80px;">Opciones</th>
           </tr>
         </thead>
         <tbody v-if="loading">
           <tr>
-            <td colspan="4" class="text-center py-3">
+            <td colspan="5" class="text-center py-3">
               <i class="fa fa-spinner fa-spin"></i> Cargando...
             </td>
           </tr>
         </tbody>
         <tbody v-else-if="branches.length === 0">
           <tr>
-            <td colspan="4" class="text-center py-3 text-muted">
+            <td colspan="5" class="text-center py-3 text-muted">
               No hay sucursales registradas. Sincroniza los establecimientos o agrega una manualmente.
             </td>
           </tr>
@@ -51,6 +52,21 @@
               ></el-switch>
             </td>
             <td>{{ branch.name }}</td>
+            <td>
+              <el-select
+                :value="branch.establishment_id"
+                placeholder="Seleccionar establecimiento"
+                size="small"
+                @change="linkEstablishment(branch, $event)"
+              >
+                <el-option
+                  v-for="establishment in establishments"
+                  :key="establishment.id"
+                  :label="establishment.description"
+                  :value="establishment.id"
+                ></el-option>
+              </el-select>
+            </td>
             <td class="text-muted">{{ branch.address || '—' }}</td>
             <td class="text-end">
               <button
@@ -77,6 +93,20 @@
           <tr>
             <td class="text-center">
               <el-switch v-model="newRow.active"></el-switch>
+            </td>
+            <td>
+              <el-select
+                v-model="newRow.establishment_id"
+                placeholder="Seleccionar establecimiento"
+                size="small"
+              >
+                <el-option
+                  v-for="establishment in establishments"
+                  :key="establishment.id"
+                  :label="establishment.description"
+                  :value="establishment.id"
+                ></el-option>
+              </el-select>
             </td>
             <td>
               <el-input
@@ -116,12 +146,14 @@ export default {
   data() {
     return {
       branches: [],
+      establishments: [],
       loading: false,
       saving: false,
       syncing: false,
       newRow: {
         name: '',
         address: '',
+        establishment_id: null,
         active: true,
       },
     };
@@ -135,6 +167,7 @@ export default {
       try {
         const res = await this.$http.get('/ecommerce/pickup-branches/records');
         this.branches = res.data.data || [];
+        this.establishments = res.data.establishments || [];
       } catch (e) {
         this.$message.error('Error al cargar las sucursales.');
       } finally {
@@ -147,15 +180,20 @@ export default {
         this.$message.warning('El nombre de la sucursal es obligatorio.');
         return;
       }
+      if (!this.newRow.establishment_id) {
+        this.$message.warning('Selecciona el establecimiento donde se preparará y entregará el pedido.');
+        return;
+      }
       this.saving = true;
       try {
         const res = await this.$http.post('/ecommerce/pickup-branches', {
           name: this.newRow.name.trim(),
           address: this.newRow.address.trim() || null,
+          establishment_id: this.newRow.establishment_id,
         });
         if (res.data.success) {
           this.branches.push(res.data.data);
-          this.newRow = { name: '', address: '', active: true };
+          this.newRow = { name: '', address: '', establishment_id: null, active: true };
           this.$message.success(res.data.message || 'Sucursal creada.');
         }
       } catch (e) {
@@ -175,6 +213,21 @@ export default {
         }
       } catch (e) {
         this.$message.error('Error al actualizar el estado.');
+      }
+    },
+
+    async linkEstablishment(branch, establishmentId) {
+      try {
+        const res = await this.$http.post(`/ecommerce/pickup-branches/${branch.id}`, {
+          establishment_id: establishmentId,
+        });
+        if (res.data.success) {
+          Object.assign(branch, res.data.data);
+          this.$message.success(res.data.message || 'Establecimiento actualizado.');
+        }
+      } catch (e) {
+        this.$message.error(e.response?.data?.message || 'Error al vincular el establecimiento.');
+        await this.fetchRecords();
       }
     },
 

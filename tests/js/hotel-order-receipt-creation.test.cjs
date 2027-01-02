@@ -57,9 +57,9 @@ function component(path) {
         const group = declaration.properties.find(node => node.key.name === 'computed').value
         const entry = group.properties.find(node => node.key?.name === name)
         return vm.runInNewContext(`({${generate(entry).code}})[${JSON.stringify(name)}]`, globals)
-    }, method(name) {
+    }, method(name, context = globals) {
         const entry = methods.properties.find(node => node.key?.name === name)
-        return vm.runInNewContext(`({${generate(entry).code}})[${JSON.stringify(name)}]`, globals)
+        return vm.runInNewContext(`({${generate(entry).code}})[${JSON.stringify(name)}]`, context)
     }}
 }
 const hotel = component('modules/Hotel/Resources/assets/js/views/rooms/Checkout.vue')
@@ -503,4 +503,16 @@ test('order sale note submits received amount and rate without replacing them wi
     assert.equal(posts.length, 1)
     assert.match(errors.at(-1), /destino/)
     assert.deepEqual(compiler.compile(order.source.template.content).errors, [])
+})
+
+test('Checkout muestra una estancia sin datos de entrada y conserva el día y hora de salida', () => {
+    const context = {moment: require('moment')}
+    const date = hotel.method('stayDate', context)
+    const time = hotel.method('stayTime', context)
+    assert.equal(date(null), 'Sin fecha')
+    assert.equal(time(null), 'Sin hora')
+    assert.equal(date('2026-02-30'), 'Sin fecha')
+    assert.match(date('2026-12-30'), /30.*dic.*2026/)
+    assert.match(time('12:00'), /12:00/)
+    assert.equal(time('12:00:00'), time('12:00'))
 })

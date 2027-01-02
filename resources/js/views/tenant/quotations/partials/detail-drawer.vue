@@ -30,7 +30,7 @@
                             {{ stateLabel }}
                         </span>
                         <small class="text-muted">{{ issueDateLabel }}</small>
-                        <small v-if="dueDateLabel" class="text-muted">· Vence: {{ dueDateLabel }}</small>
+                        <small v-if="dueDateLabel" class="text-muted">· {{ dueDateTypeLabel }}: {{ dueDateLabel }}</small>
                     </div>
                     <small class="text-muted">#{{ record.id }}</small>
                 </div>
@@ -378,6 +378,9 @@ export default {
 
             return this.formatDisplayDate(date);
         },
+        dueDateTypeLabel() {
+            return this.isCalendarDate(this.record?.date_of_due) ? 'Vence' : 'Tiempo de validez';
+        },
         validityDaysLabel() {
             const issueDate = this.record?.date_of_issue;
             const dueDate = this.record?.date_of_due;
@@ -386,8 +389,18 @@ export default {
                 return '—';
             }
 
-            const start = moment(issueDate);
-            const end = moment(dueDate);
+            const duration = String(dueDate).trim().match(/^(\d+)\s*(?:d[ií]as?)?$/i);
+            if (duration) {
+                const days = Number(duration[1]);
+                return `${days} día${days === 1 ? '' : 's'}`;
+            }
+
+            if (!this.isCalendarDate(issueDate) || !this.isCalendarDate(dueDate)) {
+                return '—';
+            }
+
+            const start = moment(String(issueDate).slice(0, 10), 'YYYY-MM-DD', true);
+            const end = moment(String(dueDate).slice(0, 10), 'YYYY-MM-DD', true);
 
             if (!start.isValid() || !end.isValid()) {
                 return '—';
@@ -780,8 +793,19 @@ export default {
                 return '—';
             }
 
-            const date = moment(value);
-            return date.isValid() ? date.format('DD-MM-YYYY') : value;
+            if (!this.isCalendarDate(value)) {
+                return value;
+            }
+
+            return moment(String(value).slice(0, 10), 'YYYY-MM-DD', true).format('DD-MM-YYYY');
+        },
+        isCalendarDate(value) {
+            const text = String(value || '');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+                return false;
+            }
+
+            return moment(text.slice(0, 10), 'YYYY-MM-DD', true).isValid();
         },
         handleClosed() {
             this.record = null;

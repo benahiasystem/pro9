@@ -7,6 +7,13 @@ use PHPUnit\Framework\TestCase;
 
 class HkaResponseTest extends TestCase
 {
+    public function test_local_notes_show_the_fiscal_status_in_spanish(): void
+    {
+        self::assertSame('Conflicto de numeración', \App\Services\Fiscal\DocumentEmissionView::statusDescription('uncertain', true));
+        self::assertSame('Sin solicitar', \App\Services\Fiscal\DocumentEmissionView::statusDescription('not_requested'));
+        self::assertSame('Por conciliar', \App\Services\Fiscal\DocumentEmissionView::statusDescription('uncertain'));
+    }
+
     private function identity(): array
     {
         return ['serie' => '', 'tipoDocumento' => '01', 'numeroDocumento' => '21', 'transaccionId' => 'demo-operation'];

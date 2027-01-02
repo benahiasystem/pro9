@@ -104,6 +104,9 @@ return [
 	*/
 
 	'custom' => [
+		'transfer_reason_description' => [
+			'required_if' => 'Describe el motivo de traslado al seleccionar «Otras causas».',
+		],
 		'password' => [
 			'min' => 'La :attribute debe contener más de :min caracteres',
 		],
@@ -215,6 +218,7 @@ return [
 		'delivery.address'        => 'dirección',
 		'origin.address'          => 'dirección',
 		'transfer_reason_type_id' => 'motivo de traslado',
+		'transfer_reason_description' => 'descripción del motivo de traslado',
 		'token_server'            => 'token servidor',
 		'url_server'              => 'url servidor',
 		'is_client'               => 'modo offline',

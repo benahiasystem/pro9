@@ -127,6 +127,10 @@ class DocumentTransform
             $items = [];
             foreach ($inputs['items'] as $row) {
                 $unitType = strtoupper($row['unidad_de_medida']);
+                // En consumo, Mozo conserva el código del primer producto y envía
+                // una etiqueta de impresión en lugar del nombre del catálogo.
+                $consumption = filter_var($row['esFusionado'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                    || strcasecmp(trim((string) $row['descripcion']), 'Por consumo') === 0;
                 $item = [
                     'internal_id' => isset($row['codigo_interno']) ? $row['codigo_interno']:'',
                     'description' => $row['descripcion'],
@@ -171,8 +175,8 @@ class DocumentTransform
                     'charges' => self::charges($row),
                     'additional_information' => Functions::valueKeyInArray($row, 'informacion_adicional'),
                     'lots' => Functions::valueKeyInArray($row, 'lots', []),
-                    'update_description' => Functions::valueKeyInArray($row, 'actualizar_descripcion', true), //variable para determinar si se actualiza la descripcion del item cuando se envia desde api
-                    'name_product_pdf' => Functions::valueKeyInArray($row, 'nombre_producto_pdf'),
+                    'update_description' => !$consumption && Functions::valueKeyInArray($row, 'actualizar_descripcion', true),
+                    'name_product_pdf' => Functions::valueKeyInArray($row, 'nombre_producto_pdf', $consumption ? $row['descripcion'] : null),
                     'additional_data' => Functions::valueKeyInArray($row, 'dato_adicional'),
                     'esFusionado' => Functions::valueKeyInArray($row, 'esFusionado', false),
                 ];

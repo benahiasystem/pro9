@@ -38,20 +38,42 @@ class SellnowSaleController extends Controller
             'client_sale_id'=>'required|uuid','device_id'=>'required|uuid','recorded_at'=>'required|date',
             'cash_id'=>'required|integer|min:1','kind'=>'required|in:document,sale_note','payload'=>'required|array',
         ]);
+        $narrow = $this->ticketWidthPreference($request);
         try {
-            $sale = $operations->submit($envelope);
+            $sale = $operations->submit($envelope, $request->header('X-Benahia-Defer-Pdf') === '1', $narrow ?? false);
         } catch (ConflictHttpException $exception) {
             return response()->json(['success'=>false,'message'=>$exception->getMessage(),'code'=>'SALE_CONFLICT'],409);
         }
+        $operations->schedulePdf($sale);
         $success = $sale->status === 'confirmed';
-        return response()->json(['success'=>$success,'data'=>$operations->view($sale),
+        $response = response()->json(['success'=>$success,'data'=>$operations->view($sale, false, $narrow),
             'message'=>$success ? 'Venta sincronizada.' : $sale->error['message'],
             'code'=>$sale->error['code'] ?? null], $success ? 200 : 422);
+        // Let HTTP clients finish reading even when the development server
+        // keeps the socket open during application termination.
+        if (!empty($sale->effects['pdf']['deferred'])) {
+            $response->headers->set('Content-Length', (string) strlen($response->getContent()));
+        }
+        return $response;
     }
 
-    public function show(string $uuid, SaleOperations $operations)
+    public function show(string $uuid, SaleOperations $operations, Request $request)
     {
-        return ['success'=>true,'data'=>$operations->view($operations->owned($uuid))];
+        $sale = $operations->owned($uuid);
+        $operations->schedulePdf($sale);
+        $includeTicket = $request->isMethod('GET') && $request->header('X-Benahia-Include-Ticket') === '1';
+        $narrow = $this->ticketWidthPreference($request);
+        $body = ['success'=>true,'data'=>$operations->view($sale, $includeTicket, $narrow)];
+        if (isset($body['data']['ticket_pdf_base64'])) {
+            return response()->json($body, 200, ['Cache-Control'=>'private, no-store']);
+        }
+        return $body;
+    }
+
+    private function ticketWidthPreference(Request $request): ?bool
+    {
+        $width = $request->header('X-Benahia-Ticket-Width');
+        return $width === null ? null : $width === '58';
     }
 
     public function cash(string $uuid, Request $request, SaleOperations $operations)

@@ -144,6 +144,11 @@ class SaleNoteController extends Controller
             // ######## FIN MONEDA DEL MEDIO DE COBRO ########
             $existing = $request->input('id') ? SaleNote::query()->lockForUpdate()->findOrFail($request->input('id')) : null;
             $previousCurrency = $existing ? $existing->currency_type_id : null;
+            // Mozo proyecta la base y el IVA con Number. Las líneas determinan esos
+            // campos dentro de la transacción, incluso si el cliente calcula un decimal periódico.
+            if (!$existing && !empty($data['items']) && \App\Support\Exact\Persistence::enabled(new SaleNote())) {
+                unset($data['total_taxed'], $data['total_exonerated'], $data['total_value'], $data['total_igv'], $data['total_taxes']);
+            }
             $this->sale_note = SaleNote::updateOrCreate(
                 ['id' => $request->input('id')],
                 $data

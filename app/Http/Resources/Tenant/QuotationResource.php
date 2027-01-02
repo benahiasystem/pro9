@@ -98,12 +98,28 @@ class QuotationResource extends JsonResource
 
     private function formatDateValue($value): ?string
     {
-        if (empty($value)) {
+        if ($value === null || $value === '') {
             return null;
         }
 
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->format('Y-m-d');
+        }
+
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $date = trim($value);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return $value;
+        }
+
         try {
-            return Carbon::parse($value)->format('Y-m-d');
+            $parsed = Carbon::createFromFormat('!Y-m-d', substr($date, 0, 10));
+            return $parsed && $parsed->format('Y-m-d') === substr($date, 0, 10)
+                ? $parsed->format('Y-m-d')
+                : $value;
         } catch (\Throwable $e) {
             // delivery_date y date_of_due guardan texto libre ("4 dias habiles de
             // fabricacion", "30"), que Carbon no puede parsear. Antes se cortaba a

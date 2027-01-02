@@ -710,6 +710,16 @@ class DispatchController extends Controller
         $affectation_igv_types = AffectationIgvType::whereActive()->get();
         $payment_conditions = PaymentCondition::get();
 
+        // The invoice-generation form needs the dispatch and reference IDs,
+        // but never needs creator or source-document relations. Dispatch
+        // eagerly loads user and reference_document; pricing also loads the
+        // related quotation/sale note/order note. Serializing those relations
+        // would expose account credentials and permissions to tenant users.
+        $dispatch->makeHidden([
+            'user', 'user_id', 'reference_document', 'reference_quotation',
+            'sale_note', 'order_note', 'order_form',
+        ]);
+
         return response()->json([
             'dispatch' => $dispatch,
             'document_types_invoice' => $document_types_invoice,
@@ -784,6 +794,7 @@ class DispatchController extends Controller
             ->where('customer_id', $clientId)
             ->when(auth()->user()->type!=='admin',fn($q)=>$q->where('establishment_id',auth()->user()->establishment_id))
             ->whereNull('reference_document_id')
+            ->whereDoesntHave('order_note', fn ($note) => $note->withActiveReceipt())
             ->whereStateTypeAccepted()
             ->orderBy('series')
             ->orderBy('number', 'desc')
@@ -807,7 +818,7 @@ class DispatchController extends Controller
         $customer=$orders->first()->customer_id;$branch=$orders->first()->establishment_id;
         foreach ($orders as $order) {
             \App\Services\Fiscal\DeliveryOrderInput::authorize((int)$order->establishment_id);
-            if ($order->customer_id!==$customer || $order->establishment_id!==$branch || $order->reference_document_id || in_array($order->state_type_id,['09','11'],true)) \App\Services\Fiscal\FiscalAmounts::error('dispatches_id','Seleccione órdenes vigentes del mismo cliente y sucursal, pendientes de facturación.');
+            if ($order->customer_id!==$customer || $order->establishment_id!==$branch || $order->reference_document_id || $order->hasBilledOrderNote() || in_array($order->state_type_id,['09','11'],true)) \App\Services\Fiscal\FiscalAmounts::error('dispatches_id','Seleccione órdenes vigentes del mismo cliente y sucursal, pendientes de facturación.');
         }
         $items = DispatchItem::withoutEagerLoads()->whereIn('dispatch_id', $request->dispatches_id)
             ->get(['item_id', 'quantity', 'calculation_snapshot'])

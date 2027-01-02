@@ -1603,14 +1603,12 @@ export default {
             this.form.seller_id = (this.sellers.length > 0) ? data.seller_id  :null
 
             this.changeEstablishment();
-            this.changeDateOfIssue();
-            this.changeCurrencyType();
             this.allCustomers();
             this.selectDestinationSale();
             this.setConfigGlobalDiscountType();
             this.changePaymentCondition()
         });
-        await this.getPercentageIgv();
+        await this.changeDateOfIssue();
         this.loading_form = true;
         this.$eventHub.$on("reloadDataPersons", customer_id => {
             this.reloadDataCustomers(customer_id);
@@ -1941,9 +1939,11 @@ export default {
                         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
                         this.form.payment_method_type_id = dato.payment_method_type_id || null;
                         // ######## FIN CLASIFICACION DE COBROS Y CAJA ########
-                        this.form.date_of_due = this.normalizeDate(dato.date_of_due);
+                        // date_of_due es el texto de vigencia y puede ser una fecha,
+                        // una cantidad de días o una instrucción libre.
+                        this.form.date_of_due = dato.date_of_due || null;
                         this.form.date_of_issue = this.normalizeDate(dato.date_of_issue) || moment().format('YYYY-MM-DD');
-                        this.form.delivery_date = this.normalizeDate(dato.delivery_date);
+                        this.form.delivery_date = dato.delivery_date || null;
                         this.form.exchange_rate_sale = normalizeExchangeRate(dato.exchange_rate_sale || this.form.exchange_rate_sale || '1');
                         this.form.description = dato.description;
                         this.form.shipping_address = dato.shipping_address;
@@ -2076,17 +2076,10 @@ export default {
             this.form.time_of_issue = moment().format("HH:mm:ss");
             this.form.customer_id = sale_opportunity.customer_id;
             this.form.currency_type_id = window.salesDocumentsVes ? 'VES' : sale_opportunity.currency_type_id;
-            this.form.total_exportation = sale_opportunity.total_exportation;
-            this.form.total_free = sale_opportunity.total_free;
-            this.form.total_taxed = sale_opportunity.total_taxed;
-            this.form.total_unaffected = sale_opportunity.total_unaffected;
-            this.form.total_exonerated = sale_opportunity.total_exonerated;
-            this.form.total_igv = sale_opportunity.total_igv;
-            this.form.total_taxes = sale_opportunity.total_taxes;
-            this.form.total_value = sale_opportunity.total_value;
-            this.form.total = sale_opportunity.total;
-            this.form.items = sale_opportunity.items;
+            this.currency_type = _.find(this.currency_types, c => String(c.id) === String(this.form.currency_type_id));
+            this.form.items = this.onPrepareItems(sale_opportunity.items || []);
             this.form.sale_opportunity_id = sale_opportunity.id;
+            this.calculateTotal();
         },
         getFormatUnitPriceRow(unit_price) {
             return exactAmount(unit_price).decimal();

@@ -77,7 +77,9 @@ use Illuminate\Support\Facades\Mail;
 
             $apps = Module::with('levels')
                 ->where('sort', '>', 13)
-                ->where('value', '!=', 'production_app')
+                ->when(!app()->environment('local'), static function ($query) {
+                    $query->where('value', '!=', 'production_app');
+                })
                 ->orderBy('sort')
                 ->get()
                 ->each(function ($module) {
@@ -625,7 +627,7 @@ use Illuminate\Support\Facades\Mail;
         private function keepLocalAssignments(string $table, string $pivot, string $key, int $userId, array $selected): array
         {
             $visible = DB::connection('system')->table($table);
-            if ($table === 'modules') {
+            if ($table === 'modules' && !app()->environment('local')) {
                 $visible->where('value', '!=', 'production_app');
             }
 
@@ -645,20 +647,57 @@ use Illuminate\Support\Facades\Mail;
         private function tenantPermissions(string $table, array $selected, string $key, int $userId): array
         {
             if (!$selected) {
+                if ($table === 'module_levels') {
+                    return DB::connection('tenant')->table('module_level_user')
+                        ->where('user_id', $userId)
+                        ->distinct()
+                        ->pluck('module_level_id')
+                        ->map(static fn ($id) => [$key => $id, 'user_id' => $userId])
+                        ->all();
+                }
+
                 return [];
             }
 
             $ids = array_unique($selected);
             $values = DB::connection('system')->table($table)->whereIn('id', $ids)->pluck('value');
-            $local = DB::connection('tenant')->table($table)->whereIn('value', $values)->pluck('id');
+            $localRows = DB::connection('tenant')->table($table)
+                ->whereIn('value', $values)
+                ->get(['id', 'value']);
 
-            if ($values->count() !== count($ids) || $local->count() !== $values->count()) {
+            if ($values->count() !== count($ids)) {
                 throw ValidationException::withMessages([
                     $table === 'modules' ? 'modules' : 'levels' => 'Hay permisos que no están disponibles en esta empresa. Revisa el catálogo de módulos antes de guardar.',
                 ]);
             }
 
-            return $local->map(static fn ($id) => [$key => $id, 'user_id' => $userId])->all();
+            if ($localRows->count() !== $localRows->pluck('value')->unique()->count()) {
+                throw ValidationException::withMessages([
+                    $table === 'modules' ? 'modules' : 'levels' => 'Hay permisos duplicados en el catálogo de esta empresa. Revisa el catálogo de módulos antes de guardar.',
+                ]);
+            }
+
+            $missingValues = $values->diff($localRows->pluck('value'))->unique()->values();
+            // advanced_perceptions is a retired central-only permission. It has
+            // no tenant route or consumer, so it must not block the current
+            // catalog from being assigned. Every other selected permission
+            // remains strict; an empty result must never remove level guards.
+            if ($table === 'module_levels') {
+                $missingValues = $missingValues->reject(static fn ($value) => $value === 'advanced_perceptions')->values();
+                if ($localRows->isEmpty() || $missingValues->isNotEmpty()) {
+                    throw ValidationException::withMessages([
+                        'levels' => 'Hay permisos que no están disponibles en esta empresa. Revisa el catálogo de módulos antes de guardar.',
+                    ]);
+                }
+            }
+
+            if ($table === 'modules' && $missingValues->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'modules' => 'Hay módulos que no están disponibles en esta empresa. Revisa el catálogo de módulos antes de guardar.',
+                ]);
+            }
+
+            return $localRows->map(static fn ($row) => [$key => $row->id, 'user_id' => $userId])->all();
         }
 
         public static function EnablePharmacy($user_id = 0): bool

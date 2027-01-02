@@ -14,14 +14,24 @@ final class CashContext
         return self::$cash;
     }
 
-    public static function run(Cash $cash, callable $callback)
+    private static ?\Illuminate\Database\Connection $localInvoice = null;
+
+    public static function localInvoice(): bool
+    {
+        return self::$localInvoice !== null && self::$localInvoice === \Illuminate\Support\Facades\DB::connection('tenant');
+    }
+
+    public static function run(Cash $cash, callable $callback, bool $localInvoice = false)
     {
         $previous = self::$cash;
+        $previousInvoice = self::$localInvoice;
+        self::$localInvoice = $localInvoice ? $cash->getConnection() : null;
         self::$cash = $cash;
         try {
             return $callback();
         } finally {
             self::$cash = $previous;
+            self::$localInvoice = $previousInvoice;
         }
     }
 }

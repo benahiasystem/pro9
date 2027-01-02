@@ -599,12 +599,7 @@ export default {
             this.openDialogNewPerson();
         },
         handleFn113() {
-            const code = this.form.document_type_id
-            // ########## INICIO CAMBIO SOLO FACTURAS Y NOTAS DE VENTA
-            this.form.document_type_id = code == '01' ? '80' : '01'
-            // ######### FIN CAMBIO SOLO FACTURAS Y NOTAS DE VENTA
-
-            this.filterSeries()
+            this.$emit('select-document-type', this.form.document_type_id === '01' ? '80' : '01')
         },
         handleFn115() {
             this.openDialogNewPerson();
@@ -1026,7 +1021,11 @@ export default {
         },
         initDataComponent() {
             this.cleanPayments()
-            // this.filterSeries()
+            this._garageSuggestion = null
+            this.userTouchedAmount = false
+            this.enter_amount = 0
+            this.amount = 0
+            this.difference = 0
         },
         async autoSendPdfMail(document = {}) {
             // Digital invoices send through the shared dialog with an explicit attempt UUID.

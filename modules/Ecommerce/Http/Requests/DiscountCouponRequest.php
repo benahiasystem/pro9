@@ -20,7 +20,7 @@ class DiscountCouponRequest extends FormRequest
         return [
             'code'                  => ['required', 'string', 'max:20'],
             'type'                  => ['required', Rule::in(['percentage', 'fixed'])],
-            'amount'                => ['required', 'numeric', 'min:0'],
+            'amount'                => ['required', 'numeric', $this->boolean('free_shipping') ? 'min:0' : 'gt:0'],
             'has_purchase_limits'   => ['boolean'],
             'min_amount'            => ['nullable', 'numeric', 'min:0'],
             'max_amount'            => ['nullable', 'numeric', 'min:0', 'gte:min_amount'],
@@ -48,6 +48,7 @@ class DiscountCouponRequest extends FormRequest
             'type.in'          => 'El tipo debe ser porcentaje o monto fijo.',
             'amount.required'  => 'El monto del descuento es obligatorio.',
             'amount.numeric'   => 'El monto debe ser un número válido.',
+            'amount.gt'        => 'Indique un descuento mayor que cero o active el envío gratis.',
             'amount.min'       => 'El monto no puede ser negativo.',
             'max_amount.gte'   => 'El monto máximo debe ser mayor o igual al monto mínimo.',
             'expires_at.date'  => 'La fecha de vencimiento no es válida.',

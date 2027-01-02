@@ -355,6 +355,10 @@ export default {
                 this.$eventHub.$emit('reloadData')
             )
         },
+        viewPlanSubscriptions(row) {
+            if (!row || !row.id) return;
+            window.location.href = `/full_suscription/payments?plan_id=${encodeURIComponent(row.id)}`;
+        },
         toggleStatus(row) {
             this.$http.post(`/full_suscription/${this.resource}/${row.id}/status`, {status: row.status})
                 .then(() => { this.$message.success('Estado actualizado correctamente'); })

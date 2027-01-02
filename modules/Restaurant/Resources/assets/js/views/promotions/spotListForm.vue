@@ -140,11 +140,13 @@ export default {
                   }
               })
               .catch(error => {
-                if (error.response.status === 422) {
-                  this.errors = error.response.data;
+                if (error.response && error.response.status === 422) {
+                  this.errors = error.response.data.errors || error.response.data;
                 } else {
                   console.log(error);
-                  this.$message.error(error.response.data.message);
+                  this.$message.error(error.response && error.response.data && error.response.data.message
+                    ? error.response.data.message
+                    : 'No se pudo guardar el anuncio.');
                 }
               })
               .finally(() => {

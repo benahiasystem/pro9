@@ -11,6 +11,7 @@ use Illuminate\Routing\Controller;
 use App\Models\Tenant\Item;
 use Modules\Item\Models\Category;
 use Modules\Inventory\Models\InventoryConfiguration;
+use Modules\Inventory\Models\Warehouse;
 use Modules\Restaurant\Http\Resources\ItemCollection;
 use App\Models\Tenant\Promotion;
 use App\Http\Controllers\Tenant\Api\ServiceController;
@@ -322,7 +323,8 @@ class RestaurantController extends Controller
 
     public function items(Request $request){
 
-        $warehouse_id = auth()->user()->establishment->id;
+        $warehouse_id = Warehouse::where('establishment_id', auth()->user()->establishment_id)
+            ->value('id');
 
         $configuration = Configuration::first();
         $enable_list_product = (bool) optional($configuration)->enable_list_product;

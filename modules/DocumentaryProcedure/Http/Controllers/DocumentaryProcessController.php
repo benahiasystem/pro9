@@ -79,7 +79,9 @@
             $process
                 ->setName($request->name)
                 ->setDescription($request->description)
-                ->setPrice($request->price)
+                // Element UI may serialize an untouched zero price as null.
+                // A missing optional price means a free procedure, not a 500.
+                ->setPrice((float) ($request->input('price') ?? 0))
                 ->setDocumentaryOffices($request->stages)
                 ->setDocumentaryOfficesOrder($request->stages);
             $process->push();
@@ -100,13 +102,12 @@
          * @throws \Exception
          */
         public function setRequirements(&$request, &$process) {
-            $requirements = $request->requirements_id;
+            $requirements = $request->input('requirements_id', []);
+            $query = RequirementsRel::where('doc_processes_id', $process->id);
             if (!empty($requirements)) {
-                $delete = RequirementsRel::
-                where([
-                          'doc_processes_id' => $process->id,
-                      ])->wherenotin('doc_files_requirements_id', $requirements)->delete();
+                $query->whereNotIn('doc_files_requirements_id', $requirements);
             }
+            $query->delete();
             if(!empty($requirements)) {
                 foreach ($requirements as $req) {
                     $requirement = RequirementsRel::firstOrCreate([
@@ -132,7 +133,7 @@
             $process
                 ->setName($request->name)
                 ->setDescription($request->description)
-                ->setPrice($request->price)
+                ->setPrice((float) ($request->input('price') ?? 0))
                 ->setDocumentaryOffices($request->stages)
                 ->setDocumentaryOfficesOrder($request->stages)
                 ->setActive($request->active);

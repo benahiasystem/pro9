@@ -247,7 +247,7 @@ function priceEditor(row, catalogCurrency='VES', purchase='0') {
         exactAmount,exactValue,calculateRowItem,resolveSelectableAffectationType:()=>true,_:require('lodash'),
         ...require('./support/exact-runtime.cjs')('invoice-lots')})
     const emitted=[]
-    const state={...functions,recordItem:row,catalogItemCurrencyTypeId:catalogCurrency,
+    const state={...functions,getTables:async()=>{},recordItem:row,catalogItemCurrencyTypeId:catalogCurrency,
         form:{item:{id:1,description:'Servicio ficticio',currency_type_id:catalogCurrency,currency_type_symbol:catalogCurrency==='VES'?'Bs.':'$',purchase_unit_price:purchase,
             unit_price:'1',lots:[]},quantity:'1',unit_price_value:row.input_unit_price_value,has_igv:true,affectation_igv_type_id:'20',discounts:[],charges:[],attributes:[]},
         config:{condition_sale_purchase_price_to_item:true},configuration:{validate_purchase_sale_unit_price:true},currencyTypeIdActive:'VES',exchangeRateSale:'40',percentageIgv:'0.16',

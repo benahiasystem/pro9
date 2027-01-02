@@ -65,7 +65,7 @@
                         <th class="text-end">
                             Acciones
                         </th>
-                    <tr>
+                    </tr>
                     <tr slot-scope="{ index, row }">
                         <!-- <td>
                             {{ index }}
@@ -85,7 +85,7 @@
                             {{ row.quantity_period }}
                         </td>
                         <td class="text-end">
-                            {{ row.quantity_period * row.total }}
+                            {{ formatSubscriptionTotal(row.quantity_period, row.total) }}
                         </td>
                         <!--
                             <td class="text-right">
@@ -241,6 +241,10 @@ export default {
         },
         clearsuscriptionid(data) {
             this.suscriptionId = null;
+        },
+        formatSubscriptionTotal(quantity, total) {
+            const amount = Number(quantity || 0) * Number(total || 0);
+            return Number.isFinite(amount) ? amount.toFixed(2) : '0.00';
         }
     }
 }

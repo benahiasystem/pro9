@@ -3,6 +3,7 @@
     <div>
         <tenant-checkout-izipay @submit="submitChild" :isTenant="true" :form="_form" :disabled="disabled" v-if="type === 'izipay' && up" />
         <tenant-checkout-mercadopago @submit="submitChild" :isTenant="true" :form="_form" :disabled="disabled" v-else-if="type === 'mercadopago' && up" />
+        <p v-else-if="up && message" class="text-warning" role="status">{{ message }}</p>
     </div>
 
 </template>
@@ -55,6 +56,7 @@ export default {
             resource: '/payment-gateway',
             type: null,
             up: false,
+            message: '',
             isTenant: false
         }
     },
@@ -103,7 +105,12 @@ export default {
                 .then( response => {
                     this.type = response.data.checkout
                     this.isTenant = response.data.is_tenant
+                    this.message = response.data.message || ''
                     this.up = true;
+                    this.$emit('availability', {
+                        available: !!this.type,
+                        message: this.message,
+                    })
                 })
         },
         submitChild(data) {

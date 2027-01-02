@@ -14,6 +14,8 @@
     use App\Models\Tenant\Person;
     use App\Models\Tenant\Quotation;
     use App\Models\Tenant\SaleNote;
+    use App\Support\Exact\Decimal;
+    use App\Support\Exact\SaleNoteBalance;
     use App\Models\Tenant\FiscalEnvironment;
     use App\Models\Tenant\StateType;
     use App\Models\Tenant\User;
@@ -379,6 +381,14 @@
             return $this->hasMany(SaleNote::class);
         }
 
+        public function scopeWithActiveReceipt(Builder $query)
+        {
+            $active = fn ($receipt) => $receipt->whereNotIn('state_type_id', Document::VOIDED_REJECTED_IDS);
+
+            return $query->where(fn ($order) => $order->whereHas('documents', $active)
+                ->orWhereHas('sale_notes', $active));
+        }
+
         /**
          * @return BelongsTo
          */
@@ -689,6 +699,27 @@
         /**
          * @return array
          */
+        public function linkedBalance(): ?string
+        {
+            if ($this->documents->isEmpty() && $this->sale_notes->isEmpty()) {
+                return null;
+            }
+
+            $pending = Decimal::of(0);
+            foreach ($this->documents as $document) {
+                if (!$document->isVoidedOrRejected()) {
+                    $pending = $pending->plus(Decimal::max(0, $document->exactBalance()));
+                }
+            }
+            foreach ($this->sale_notes as $note) {
+                if (!$note->document_id && !$note->isVoidedOrRejected()) {
+                    $pending = $pending->plus(Decimal::max(0, SaleNoteBalance::values($note)['total_difference']));
+                }
+            }
+
+            return Decimal::represent($pending, 2, true);
+        }
+
         public function getCollectionData()
         {
             $btn_generate = (count($this->documents) > 0 || count($this->sale_notes) > 0) ? false : true;
@@ -720,7 +751,8 @@
                     ];
             }
 
-            $documents = $this->documents->transform(function ($row) {
+            $balance = $this->linkedBalance();
+            $documents = $this->documents->map(function ($row) {
                 /** @var Document $row */
                 return [
                     'id' => $row->id,
@@ -733,7 +765,7 @@
             });
             $total_payment_documents = $documents->sum('total_payments');
 
-            $sale_notes = $this->sale_notes->transform(function ($row) {
+            $sale_notes = $this->sale_notes->map(function ($row) {
                 /** @var Document $row */
                 return [
                     'id' => $row->id,
@@ -771,6 +803,7 @@
                 'total' => number_format($this->total, 2),
                 'state_type_id' => $this->state_type_id,
                 'state_type_description' => $state_type_description,
+                'balance' => $balance,
                 'documents' => $documents,
                 'has_payment_documents' => ($total_payment_documents == $this->total),
                 'sale_notes' => $sale_notes,

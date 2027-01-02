@@ -493,13 +493,18 @@ use App\Http\Controllers\Tenant\SaleNoteController;
             return $this->hasPendingPayment() ? 'pendiente_pago' : 'activa';
         }
 
+        private function saleNoteIds(): array
+        {
+            $ids = array_map('trim', explode(',', (string) $this->sale_notes));
+            return array_filter($ids, 'ctype_digit');
+        }
+
         /**
          * Verifica si existe alguna nota de venta asociada no cancelada con fecha vencida.
          */
         private function hasPendingPayment(): bool
         {
-            if (empty($this->sale_notes)) return false;
-            $ids = array_filter(array_map('intval', explode(',', $this->sale_notes)));
+            $ids = $this->saleNoteIds();
             if (empty($ids)) return false;
 
             return SaleNote::whereIn('id', $ids)
@@ -513,8 +518,7 @@ use App\Http\Controllers\Tenant\SaleNoteController;
          */
         public function getNextDueDate(): ?string
         {
-            if (empty($this->sale_notes)) return null;
-            $ids = array_filter(array_map('intval', explode(',', $this->sale_notes)));
+            $ids = $this->saleNoteIds();
             if (empty($ids)) return null;
 
             $note = SaleNote::whereIn('id', $ids)
@@ -527,8 +531,7 @@ use App\Http\Controllers\Tenant\SaleNoteController;
 
         public function getSalesNote()
         {
-            $sl = explode(',', $this->sale_notes);
-            $salesNote = SaleNote::whereIn('id', $sl)->get()->transform(function ($row) {
+            $salesNote = SaleNote::whereIn('id', $this->saleNoteIds())->get()->transform(function ($row) {
                 return $row->getCollectionData();
             });
 
@@ -537,8 +540,7 @@ use App\Http\Controllers\Tenant\SaleNoteController;
 
         public function getInvoice()
         {
-            $sl = explode(',', $this->sale_notes);
-            $salesNote = SaleNote::whereIn('id', $sl)->select('document_id')->get()->pluck('document_id');
+            $salesNote = SaleNote::whereIn('id', $this->saleNoteIds())->whereNotNull('document_id')->pluck('document_id');
             $documents = Document::wherein('id', $salesNote)->get()->transform(function ($row) {
                 return self::getPartialInvoiceData($row);
             });

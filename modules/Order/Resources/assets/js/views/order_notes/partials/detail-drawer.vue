@@ -463,6 +463,7 @@ export default {
             return paymentType ? paymentType.description : '—';
         },
         balanceAmount() {
+            if (this.record?.balance != null) return this.parseAmount(this.record.balance);
             const total = this.parseAmount(this.record?.total);
             return Math.max(total - this.totalPayments, 0);
         },

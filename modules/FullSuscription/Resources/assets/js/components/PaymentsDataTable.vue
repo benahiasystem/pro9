@@ -156,6 +156,12 @@ export default {
         };
     },
     created() {
+        const params = new URLSearchParams(window.location.search);
+        const planId = params.get('plan_id');
+        if (planId) {
+            this.filters.plan_id = Number(planId) || planId;
+            this.isVisible = true;
+        }
         this.loadConfiguration();
 
         this.$eventHub.$on('reloadData', () => {

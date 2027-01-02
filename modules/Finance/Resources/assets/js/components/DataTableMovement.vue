@@ -97,11 +97,11 @@
                 <p>El saldo se acumula por moneda en orden de registro dentro del período consultado.</p>
                 <!-- ######## FIN MONEDA DEL MEDIO DE COBRO ######## -->
                 <div class="ms-auto pull-end col-3">
-                    <el-select v-model="per_page" @change="handleCurrentChange">
-                        <el-option key="10" label="10" value="10"></el-option>
-                        <el-option key="15" label="15" value="15"></el-option>
-                        <el-option key="25" label="25" value="25"></el-option>
-                        <el-option key="50" label="50" value="50"></el-option>
+                    <el-select v-model="per_page" @change="changePageSize">
+                        <el-option key="10" label="10" :value="10"></el-option>
+                        <el-option key="15" label="15" :value="15"></el-option>
+                        <el-option key="25" label="25" :value="25"></el-option>
+                        <el-option key="50" label="50" :value="50"></el-option>
                         <el-option key="todos" label="Todos" value="todos"></el-option>
                     </el-select>
                 </div>
@@ -429,6 +429,10 @@ export default {
                 this.currentPage * this.itemsPerPage
             )
         },
+        changePageSize() {
+            this.currentPage = 1
+            this.handleCurrentChange()
+        },
         /*
         changeFilter() {
             if (this.filter.column !== undefined) {
@@ -530,14 +534,10 @@ export default {
         },
         // ######## INICIO CLASIFICACION DE COBROS Y CAJA ########
         getRecords(init_current_page = false) {
-
-            if (init_current_page) {
-                // this.pagination.current_page = 1
-                this.currentPage = 1
-            }
+            this.pagination.current_page = 1
+            this.currentPage = 1
             this.records = [];
             this.loading_submit = true;
-            this.pagination.current_page = 0;
             return this.$http.get(`/${this.resource}/records?${this.getQueryParameters()}`).then(async (response) => {
                 this.records = response.data.data
                 this.pagination = response.data.meta

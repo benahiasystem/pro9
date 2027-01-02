@@ -163,12 +163,26 @@
             $personController = new PersonController();
 
             $data  =  $personController->store($request);
-            $childrens = $request->childrens;
+            // The parent form can be submitted without children. Treat an omitted
+            // collection as empty so the already stored parent is returned normally.
+            $childrens = $request->input('childrens');
+            if (!is_array($childrens)) $childrens = [];
+
+            $parentAddresses = $request->input('addresses');
+            if (!is_array($parentAddresses)) $parentAddresses = [];
 
             $demo = [];
             foreach($childrens as $child ){
                 $child['parent_id']=$data['id'];
-                $child['addresses']=$request->input('addresses');
+                // A child with no addresses can inherit the parent's locations,
+                // but address IDs belong to the parent and must not be reused.
+                if (!is_array($child['addresses'] ?? null) || empty($child['addresses'])) {
+                    $child['addresses'] = array_map(function ($address) {
+                        if (!is_array($address)) return $address;
+                        unset($address['id']);
+                        return $address;
+                    }, $parentAddresses);
+                }
                 $childRequest = new PersonRequest();
                 $childRequest->merge($child);
                 $demo [] = $personController->store($childRequest);

@@ -32,6 +32,18 @@ test('partial return uses the remaining amount after prior price credit',()=>{
     assert.equal(helper.noteTotal({document_type_id:'07',note_credit_or_debit_type_id:'07',items:[{affected_document_item_id:1,quantity:1}]},
         {items:[{id:1,remaining_quantity:2,remaining_total:'208.80'}]}),'104.4');
 });
+test('serial returns require whole physical quantities matching selected original serials',()=>{
+    const context={items:[{id:1,remaining_quantity:1,remaining_total:58,serials:[{id:10}]}]};
+    const form={document_type_id:'07',note_credit_or_debit_type_id:'07',items:[{affected_document_item_id:1,quantity:'0.5',serial_ids:[10]}]};
+    assert.equal(helper.noteSerialReturnCount(context.items[0],form.items[0].quantity),null);
+    assert.equal(helper.noteCanGenerate(form,context),false);
+    form.items[0].quantity='1';
+    assert.equal(helper.noteCanGenerate(form,context),true);
+    form.items[0].serial_ids=[];
+    assert.equal(helper.noteCanGenerate(form,context),false);
+    const box={id:2,remaining_quantity:1,remaining_total:116,serials:[{id:11},{id:12}]};
+    assert.equal(helper.noteSerialReturnCount(box,'0.5'),1);
+});
 test('monetary adjustment sends the delta once and full credit uses the server limit',()=>{
     assert.equal(helper.noteTotal({document_type_id:'08',note_credit_or_debit_type_id:'02',items:[{adjustment_amount:'11.60'},{adjustment_amount:'0.03'}]}, {items:[]}),'11.63');
     assert.equal(helper.noteTotal({document_type_id:'07',note_credit_or_debit_type_id:'01',items:[]},{items:[],credit_available:232}),232);

@@ -1068,8 +1068,9 @@ export default {
                                     if (row.parent !== null) {
                                         let partentC = row.parent
                                         searchParent = _.find(cCustomer, {'id': partentC.id})
-                                        if (searchParent !== undefined) {
-                                            this.customer.push(partentC)
+                                        if (searchParent === undefined) {
+                                            this.customers.push(partentC)
+                                            cCustomer = this.customers
                                         }
                                     }
                                 }
@@ -1170,6 +1171,7 @@ export default {
                 customer.parent_id = parseInt(customer.parent_id);
                 if (isNaN(customer.parent_id)) customer.parent_id = 0;
                 if (parseInt(customer.parent_id) == 0) {
+                    this.customer = customer
                     this.$store.commit('setParentCustomer', customer)
                 }
                 if (customer.childrens !== undefined) {
@@ -1191,21 +1193,21 @@ export default {
             let customer = _.find(this.childrens, {'id': this.form.children_customer_id});
             if (customer === undefined) {
                 // si no se consigue el hijo en los customer, entonces se busca en los datos del padre
-                customer = _.find(this.parent_customer.childrens, {'id': this.form.children_customer_id});
+                customer = _.find((this.parent_customer && this.parent_customer.childrens) || [], {'id': this.form.children_customer_id});
+            }
+            if (!customer || !customer.parent || !customer.parent.id) {
+                this.$store.commit('setChildrenCustomer', {})
+                this.$message.error('No se pudo determinar el representante asociado al estudiante.')
+                return
             }
             this.$store.commit('setChildrenCustomer', customer)
-            // Se asegura que el hijo tenga un solo padre y el padre tenga solo 1 hijo
-
-            if (this.form.parent_customer_id === null) {
-                let parent = _.find(this.customers, {'id': customer.parent.id});
-                if (parent === undefined) {
-                    this.customers.push(customer.parent)
-                }
-                if (this.form.parent_customer_id != customer.parent.id) {
-                    this.form.parent_customer_id = customer.parent.id;
-                }
+            const parent = _.find(this.customers, {'id': customer.parent.id}) || customer.parent
+            if (!_.find(this.customers, {'id': parent.id})) {
+                this.customers.push(parent)
             }
-
+            this.form.parent_customer_id = parent.id
+            this.customer = parent
+            this.$store.commit('setParentCustomer', parent)
 
         },
         changePlan() {
@@ -1235,10 +1237,15 @@ export default {
                 this.form.items = JSON.parse(JSON.stringify(plan.items || []));
                 this.form.currency_type_id = plan.currency_type_id || (plan.currency_type && plan.currency_type.id) || this.config.currency_type_id;
                 this.currency_type = plan.currency_type || _.find(this.currency_types || [], {id: this.form.currency_type_id});
-                for (const field of ['total_charge', 'total_discount', 'total_exportation', 'total_taxed',
-                    'total_exonerated', 'total_igv', 'total_base_other_taxes', 'total_other_taxes',
-                    'total_taxes', 'total_value', 'total']) {
-                    this.form[field] = plan[field] ?? 0;
+                // Only copy the plan totals when there are billable lines. An
+                // itemless plan must stay free; otherwise its list total and
+                // the generated sale notes disagree (the latter total zero).
+                if (this.form.items.length > 0) {
+                    for (const field of ['total_charge', 'total_discount', 'total_exportation', 'total_taxed',
+                        'total_exonerated', 'total_igv', 'total_base_other_taxes', 'total_other_taxes',
+                        'total_taxes', 'total_value', 'total']) {
+                        this.form[field] = plan[field] ?? 0;
+                    }
                 }
             }
             // ######## FIN PARTIDAS DE MATRICULA ########
