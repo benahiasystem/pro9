@@ -6,7 +6,8 @@ if (getenv('SAB_POSTGRES_TESTS')!=='1') throw new RuntimeException('Requiere el 
 $workloads = ['http_documents', 'pos_catalog', 'sales_report'];
 $requested = array_slice($argv, 1) ?: $workloads;
 $integration = $requested === ['integration'] && getenv('SAB_HTTP_BENCHMARK_COHORT');
-if ($integration) $requested = [];
+$pilot = $requested === ['pilot'] && getenv('SAB_HTTP_BENCHMARK_COHORT');
+if ($integration || $pilot) $requested = [];
 if (array_diff($requested, $workloads) || count($requested) !== count(array_unique($requested))) {
     throw new InvalidArgumentException('Indique cargas de rendimiento válidas y sin duplicados.');
 }
@@ -65,7 +66,14 @@ $barrier = static function (int $documents, string $workload, int $sample) use (
                 $db->table('plans')->insert(['id'=>1,'name'=>'Plan HTTP temporal','limit_documents'=>0]);
                 $db->table('clients')->insert(['hostname_id'=>$hostnameId,'name'=>'Cliente HTTP temporal','plan_id'=>1]);
             } else {
-                \Tests\Support\BenchmarkTenantCohort::register($central, $db, $hostname, $companyMarker, $app);
+                if ($pilot) {
+                    foreach (['sellnow_sales','sellnow_devices','integration_keys','integration_requests','integration_exports'] as $table) {
+                        if (!$db->getSchemaBuilder()->hasTable($table)) {
+                            (require glob(base_path('database/migrations/tenant/*_create_'.$table.'_table.php'))[0])->up();
+                        }
+                    }
+                }
+                $site = \Tests\Support\BenchmarkTenantCohort::register($central, $db, $hostname, $companyMarker, $app);
                 $db->table('companies')->update(['name'=>$companyMarker,'trade_name'=>$companyMarker]);
                 $db->table('persons')->where('id', $input['customer_id'])->update(['name'=>$documentMarker]);
                 $input['customer']['name']=$documentMarker;
@@ -174,6 +182,13 @@ $barrier = static function (int $documents, string $workload, int $sample) use (
                     $db->table('documents')->insert($rows);$db->table('invoices')->insert($invoices);$db->table('document_items')->insert($lines);
                 }
                 if ($db->getDriverName()==='pgsql') {\App\Database\SequenceSynchronizer::sync($db);$db->statement('ANALYZE documents');$db->statement('ANALYZE document_items');}
+                if ($pilot) {
+                    $report['cases'][$count] = [];
+                    if ($count === 10000) {
+                        $report['cases'][$count]['pilot'] = require __DIR__.'/mixed_pilot.php';
+                    }
+                    continue;
+                }
                 if ($integration) {
                     $report['cases'][$count]['integration'] = require __DIR__.'/integration_cohort.php';
                     continue;

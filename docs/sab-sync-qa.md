@@ -137,7 +137,7 @@ SAB parte de develop en 4519a5028 y BenahiaPOS de develop en e049e45. La compara
 
 1. En el piloto, comparar el efecto de cada acción con SAB en dos empresas y dos sucursales. Incluir usuarios con permisos insuficientes, solicitudes concurrentes y recuperación después de perder la respuesta.
 2. Ensayar el registro obligatorio por equipo, la recuperación de ventas pendientes entre operadores y el panel central. Probar desconexión durante un lote, cambio de fecha, vencimiento y revocación. Conciliar UUID, caja, inventario y comprobantes.
-3. Ejecutar en preproducción la ronda de 20 y 30 usuarios durante una hora con dos empresas. Medir p95, RAM por proceso, errores y duración de las colas. Probar la caída y recuperación de Redis y de los trabajadores. Verificar las rutas por dominio antes de activar su caché.
+3. Usar la [hora de carga aislada](#carga-mixta-con-30-usuarios) como referencia para las rondas de 20 y 30 usuarios en preproducción. Medir RAM privada por proceso y edad de las colas. Probar la caída y recuperación de Redis y de los trabajadores. Verificar las rutas por dominio antes de activar su caché.
 4. Contrastar con los contratos venezolanos los resultados impresos en la sucursal y los documentos del proveedor fiscal de ensayo. Validar el formato, las series, el perfil, los impuestos y la conciliación de suscripciones. Conservar la respuesta del proveedor y comprobar el UUID antes de reintentar.
 5. Habilitar el piloto por empresa cuando pasen los controles anteriores. Repetir el procedimiento de recuperación de la sección inicial con una venta a medio sincronizar.
 
@@ -171,6 +171,46 @@ Cada fila conserva el criterio original. La última columna indica la comprobaci
 | C-10 | Suscripciones y perfil fiscal | No modificar planes globales, no cobrar/enviar ni emitir fiscal real; reglas locales | Probar cobros simulados y emisión en el perfil fiscal de ensayo. |
 | C-11 | OpenAPI y contratos | Pruebas respuesta/estatus/esquema; documentación de permisos y errores | Verificar con los consumidores los esquemas de formularios nativos y de error por método. |
 | C-12 | Combinación con jobs/panel/rollback | Worker interrumpido, descarga/retry y versión anterior sin pérdida | Reiniciar los trabajadores y restaurar la versión anterior en QA. |
+
+### Carga mixta con 30 usuarios
+
+El piloto `sab-pgtest-f907af460a9e` terminó correctamente. Cada empresa tuvo su propio dominio, base PostgreSQL 19, 10.000 documentos sintéticos y 15 usuarios autenticados con pausas entre operaciones. Dos usuarios por empresa vendieron en cajas distintas. Los demás consultaron catálogo, Sync, existencias, empresa e informes o exportaron datos. Hubo ventas individuales, búsquedas, existencias, informes y consultas Sync en cada uno de los 60 minutos de ambas empresas. Los accesos cruzados de control recibieron 401.
+
+FastCGI local con PHP 8.2, OPcache, un pool dinámico de seis hijos, dos trabajadores de exportación y tres Redis 7 aislados para caché, sesiones y trabajos. El contenedor PHP tuvo dos CPU y 1.536 MiB. Se mide hasta recibir la respuesta completa, con arranque y espera de FPM. El reloj monotónico cubrió 3.600,03 y 3.600,11 segundos, incluido el cierre de operaciones en curso.
+
+| Indicador | Empresa A | Empresa B |
+| --- | ---: | ---: |
+| Peticiones medidas / errores | 4.353 / 0 | 4.375 / 0 |
+| Ventas individuales / ventas por lotes | 139 / 365 | 143 / 365 |
+| Confirmación individual p50 / p95 / p99 en ms | 646 / 1.139 / 1.493 | 645 / 1.415 / 1.772 |
+| Desde el envío hasta disponer del PDF p95 en ms | 1.723 | 2.088 |
+| Catálogo POS / catálogo Sync p95 en ms | 479 / 371 | 460 / 401 |
+| Existencias / reporte de ventas p95 en ms | 401 / 545 | 408 / 531 |
+| Exportaciones descargadas y verificadas por SHA-256 | 54 | 55 |
+| Solicitud hasta descarga de 10.000 filas p95 en ms | 2.707 | 3.019 |
+| Cobros / IVA en Bs. | 116.928 / 16.128 | 117.856 / 16.256 |
+| Stock inicial / final en unidades | 50.000 / 48.992 | 50.000 / 48.984 |
+
+Las 282 confirmaciones individuales quedaron por debajo del objetivo de 2 s. La disponibilidad del PDF incluye el sondeo posterior. Cada empresa procesó 11 lotes de 5, 11 de 10 y 10 de 20, con repetición íntegra de cada lote. El p95 por petición de 20 fue de 18,67 y 15,39 s. Los lotes incluyen la generación ordinaria del PDF y la venta interactiva lo difiere. La diferencia de tiempos incluye ese trabajo. Las 1.012 notas de venta de tipo 80 conciliaron con caja, pagos, movimientos de almacén y existencias. Cada nota cobró 232 Bs. por dos unidades con base de 200 e IVA de 32. Se mantuvieron los 20.000 documentos iniciales.
+
+FPM alcanzó seis procesos activos y registró cuatro llegadas al límite del pool. La cola llegó a cuatro conexiones, con espera en dos de 719 muestras. El pico de memoria del contenedor PHP fue 655,6 MiB, sin swap ni muertes por falta de memoria. PostgreSQL registró hasta 19 conexiones de 100 y dos muestras con espera de bloqueo, sin interbloqueos. Redis registró cero expulsiones y cero conexiones rechazadas. Las 109 exportaciones terminaron y la conciliación dio cero trabajos de exportación pendientes.
+
+**Tiempos de BenahiaPOS.** La repetición aislada del catálogo dio p95 de 210,26 ms con 1.000 documentos y 222,68 ms con 10.000, con 28 consultas como máximo y la misma huella de respuesta. La [referencia aislada](./sab-v1-revision.md) con 10.000 es 239,18 ms y el presupuesto es 370,90 ms. La carga mixta incluye competencia por FPM y por la base. Falta una hora equivalente de la versión anterior para comparar la variación de p95 bajo esa mezcla.
+
+Con Chromium y QZ simulado durante la carga, seis tickets de 58 mm y seis de 80 mm usaron el PDF incluido. Las medianas desde confirmación hasta orden QZ fueron 380 y 385 ms. Desde PDF disponible hasta orden fueron 29 y 43,5 ms. Los doce casos evitaron la descarga adicional. La referencia de 58 mm era 526,5 y 89,5 ms, respectivamente. Son pruebas independientes de navegador con respuestas simuladas. La impresión física y la emisión fiscal externa quedan fuera del ensayo.
+
+**Reproducción.** Usar el ejecutor de PostgreSQL desechable del repositorio. Requiere Docker Compose con la imagen local fijada en `docker/benchmark/pilot.yml` y Python 3 en la imagen de pruebas. El ejecutor crea una red interna y descarta sus datos al terminar.
+
+~~~bash
+docker pull redis:7-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
+php scripts/test_postgresql.php --pilot-seconds=3600
+~~~
+
+Para una prueba breve usar `--pilot-seconds=65`. El JSON por empresa queda en `informes/evidencias/postgresql_19_implementacion/resultados/<ejecución>-pilot.json`, bajo `cases.10000.pilot`. Consultar `duration_seconds` para la duración y `windows` para la actividad por minuto. El archivo homónimo sin el sufijo `-pilot` registra la huella de fuentes, el código de salida y la limpieza. El SHA-256 del resultado de la hora fue `aacab02588df2536c7efd65da2253fa11d7fe138b451d060b872badc242b0fac`.
+
+Al cierre se cotejaron por SQL el UUID, la nota, el cobro, la caja y el detalle. Después de la hora se automatizó el cruce, se validó la identidad de cada confirmación y se reforzó la comprobación de contenidos y minutos activos. El informe de la hora corresponde al generador previo a estas aserciones adicionales. Se verificaron los 60 intervalos de ambas empresas sobre sus muestras originales. La repetición de 65 segundos `sab-pgtest-97ddf4444667` ejecutó los controles reforzados sobre 162 peticiones y 16 notas conciliadas, con cero errores.
+
+La selección de contratos SAB `sab-pgtest-f7b996290b51` pasó 47 pruebas y 8.439 aserciones. Incluye IGTF, precisión, aislamiento, permisos, repetición de 100 ventas, recuperación de PDF y caja. El catálogo aislado `sab-pgtest-405c2c66b535` pasó sus 26 aserciones. Los cuatro ejecutores terminaron con las fuentes estables y la limpieza confirmada.
 
 ### Plan de rendimiento y dependencias
 

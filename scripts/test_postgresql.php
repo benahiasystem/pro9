@@ -10,8 +10,13 @@ require __DIR__.'/postgresql_source_manifest.php';
 require __DIR__.'/postgresql_junit.php';
 $source=postgresqlSourceManifest($root);
 $arguments=array_slice($argv,1);$suite='all';$phpunit=[];$skipBuild=false;$deferPosPerformance=false;$vesInvoicesOnly=false;$vesDocumentsOnly=false;$withoutAccounting=false;
+$pilot = null;
 while ($arguments) {
     $argument=array_shift($arguments);
+    if (preg_match('/^--pilot-seconds=([1-9][0-9]{0,3})$/D',$argument,$matches)) {
+        $pilot = (int)$matches[1];
+        continue;
+    }
     if ($argument==='--') {$phpunit=$arguments;break;}
     if ($argument==='--without-pos-performance' || $argument==='--without-performance') {$deferPosPerformance=true;continue;}
     if ($argument==='--reuse-reference') {continue;} // Compatibility: the PostgreSQL reference is always reused.
@@ -22,6 +27,7 @@ while ($arguments) {
     if (str_starts_with($argument,'--suite=')) {$suite=substr($argument,8);continue;}
     fwrite(STDERR,'Argumento no válido: '.$argument.PHP_EOL);exit(2);
 }
+if ($pilot !== null && ($pilot < 10 || $pilot > 3600 || $suite !== 'all' || $phpunit || $deferPosPerformance)) exit(2);
 if (!in_array($suite,['install','concurrency','http','backup','performance','accounting','reference','all'],true)) exit(2);
 if ($deferPosPerformance && (!in_array($suite, ['all','performance'], true) || $phpunit)) {
     fwrite(STDERR, "El aplazamiento POS se admite en la batería completa o de rendimiento.\n");
@@ -78,6 +84,11 @@ if ($vesInvoicesOnly) {
 }
 $excludedGroups = ['browser-fixture', 'accounting-attachments'];
 $compose=['docker','--host','unix:///var/run/docker.sock','compose','--env-file','/dev/null','--project-name',$runId,'--file',$root.'/docker-compose.postgresql.test.yml'];
+if ($pilot !== null) {
+    $suite='pilot';
+    $environment['SAB_TEST_CLI_PROFILE']=':/var/www/sab/docker/benchmark';
+    array_push($compose,'--file',$root.'/docker/benchmark/pilot.yml');
+}
 $report=$root.'/informes/evidencias/postgresql_19_implementacion/resultados';if (!is_dir($report)) mkdir($report,0755,true);
 file_put_contents($report.'/'.$runId.'-fuentes.json',json_encode($source,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR).PHP_EOL);
 function command(array $command,array $environment,?string $output=null): int {
@@ -130,7 +141,7 @@ $serverVersion=null;$code=1;$checks=[];$failure=null;$phases=[];
 try {
     if (!$skipBuild && command(array_merge($compose,['build','php']),$environment)!==0) throw new RuntimeException('Falló la construcción PHP.');
     $started=true;
-    if (command(array_merge($compose,['up','--detach','--wait','--wait-timeout','180','postgres']),$environment)!==0) {command(array_merge($compose,['logs','--tail=15','postgres']),$environment);throw new RuntimeException('PostgreSQL temporal no llegó a estar disponible.');}
+    if (command(array_merge($compose,['up','--detach','--wait','--wait-timeout','180','postgres',...($pilot ? ['pilot-cache','pilot-sessions','pilot-jobs'] : [])]),$environment)!==0) {command(array_merge($compose,['logs','--tail=15','postgres']),$environment);throw new RuntimeException('PostgreSQL temporal no llegó a estar disponible.');}
     $versionFile = $cache.'/server-version';
     if (command(array_merge($compose,['exec','-T','postgres','psql','-XAtw','-U','supabase_admin','-d','postgres','-c',
         "SELECT current_setting('server_version_num') WHERE current_setting('sab.test_run') = '".$runId."'"]),$environment,$versionFile)!==0
@@ -142,7 +153,18 @@ try {
     $filters=['install'=>'PostgresImplementationTest|FiscalEmissionSchemaTest::test_fresh|FiscalEmissionSchemaTest::test_central','concurrency'=>'Concurrency|concurrent|parallel','http'=>'ExactHttpAcceptanceTest','backup'=>'PostgresImplementationTest|fixture_snapshot','performance'=>'PostgresPerformanceTest','accounting'=>postgresqlFunctionalFilters()['accounting']];
     $tests=['vendor/bin/phpunit','--exclude-group',implode(',', $excludedGroups),'--printer','Tests\Support\FiscalProgressPrinter'];
     $junitDirectory='/var/www/sab/informes/evidencias/postgresql_19_implementacion/resultados/';
-    if ($suite === 'reference') {
+    if ($pilot !== null) {
+        $destination = $report.'/'.$runId.'-pilot.json';
+        $code = command(array_merge($runtime, ['tests/Support/benchmark_postgresql_tenants.php','--pilot='.$pilot]),$environment,$destination);
+        if ($code === 0) {
+            $outcome = json_decode(file_get_contents($destination),true,512,JSON_THROW_ON_ERROR);
+            foreach ($outcome as $member=>$trial) {
+                $summary = $trial['cases'][10000]['pilot'];
+                unset($summary['resources'],$summary['pg_samples'],$summary['windows'],$summary['batches']);
+                echo 'Empresa '.$member.' '.json_encode($summary,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR).PHP_EOL;
+            }
+        }
+    } elseif ($suite === 'reference') {
         $measurements = [
             'single' => ['benchmark_postgresql_http.php', 'http_documents', 'sales_report'],
             'pos' => ['benchmark_postgresql_http.php', 'pos_catalog'],
@@ -265,7 +287,7 @@ try {
         if (!$phpunit) array_push($tests,'--log-junit',$junitDirectory.$runId.'.xml');
         $code=command(array_merge($runtime,$tests,$phpunit),$environment);
     }
-    if (!$phpunit && $suite !== 'reference') {
+    if (!$phpunit && $suite !== 'reference' && !$pilot) {
         $junit=$report.'/'.$runId.'.xml';
         if (!is_file($junit)) {$code=1;fwrite(STDERR,"Falta el informe de las pruebas obligatorias.\n");}
         else {
