@@ -293,6 +293,7 @@ class FiscalEmissionSchemaTest extends TestCase
             ],
         ];
         $additions['configurations'] += [
+            'sellnow_offline_hours'=>['integer',false,false,'24'],
             'sales_rate_mode'=>['varchar(12)',false,false,'bcv_usd'], 'sales_manual_rate'=>['numeric(18,8)',true,false],
             'sales_rate_version'=>['bigint',false,false,'0'], 'sales_rate_retry_at'=>['timestamp',true,false],
         ];
@@ -308,10 +309,49 @@ class FiscalEmissionSchemaTest extends TestCase
             'source'=>['varchar(24)',false,false], 'issue_date'=>['date',false,false],
             'created_at'=>['timestamp',false,false], 'used_at'=>['timestamp',true,false],
         ];
+        $additions['sellnow_devices']=[
+            'device_id'=>['uuid',false,false], 'user_id'=>['bigint',false,false],
+            'establishment_id'=>['bigint',false,false], 'last_seen_at'=>['timestamp(0) with time zone',false,false],
+            'revoked_at'=>['timestamp(0) with time zone',true,false], 'revoked_by'=>['bigint',true,false],
+        ];
+        $additions['integration_requests']=[
+            'id'=>['bigint',false,true], 'user_id'=>['bigint',false,false],
+            'establishment_id'=>['bigint',false,false], 'request_id'=>['uuid',false,false],
+            'operation'=>['varchar(180)',false,false], 'fingerprint'=>['char(64)',false,false],
+            'response'=>['text',true,false], 'status'=>['smallint',true,false],
+            'created_at'=>['timestamp(0) with time zone',true,false], 'updated_at'=>['timestamp(0) with time zone',true,false],
+        ];
+        $additions['integration_keys']=[
+            'id'=>['uuid',false,false], 'user_id'=>['bigint',false,false],
+            'establishment_id'=>['bigint',false,false], 'label'=>['varchar(80)',false,false],
+            'token_hash'=>['char(64)',false,false], 'scopes'=>['jsonb',false,false],
+            'expires_at'=>['timestamp(0) with time zone',false,false], 'revoked_at'=>['timestamp(0) with time zone',true,false],
+            'created_at'=>['timestamp(0) with time zone',true,false], 'updated_at'=>['timestamp(0) with time zone',true,false],
+        ];
+        $additions['integration_exports']=[
+            'id'=>['bigint',false,true], 'public_id'=>['uuid',false,false],
+            'user_id'=>['bigint',false,false], 'establishment_id'=>['bigint',false,false],
+            'key_id'=>['uuid',true,false], 'report'=>['varchar(32)',false,false],
+            'date_start'=>['date',false,false], 'date_end'=>['date',false,false],
+            'status'=>['varchar(16)',false,false,'queued'], 'rows'=>['bigint',false,false,'0'],
+            'checksum'=>['char(64)',true,false], 'expires_at'=>['timestamp(0) with time zone',false,false],
+            'created_at'=>['timestamp(0) with time zone',true,false], 'updated_at'=>['timestamp(0) with time zone',true,false],
+        ];
+        $additions['integration_transfer_reversals']=[
+            'id'=>['bigint',false,true], 'original_id'=>['bigint',false,false],
+            'compensation_id'=>['bigint',false,false], 'actor_id'=>['bigint',false,false],
+            'reason'=>['varchar(400)',false,false], 'created_at'=>['timestamp(0) with time zone',false,false],
+        ];
+        $additions['integration_payment_reversals']=[
+            'id'=>['bigint',false,true], 'payment_table'=>['varchar(40)',false,false],
+            'payment_id'=>['bigint',false,false], 'parent_id'=>['bigint',false,false],
+            'user_id'=>['bigint',false,false], 'reason'=>['varchar(500)',false,false],
+            'evidence'=>['text',false,false], 'created_at'=>['timestamp(0) with time zone',false,false],
+        ];
         $normalize=static fn(string $type): string=>str_replace(
             ['timestamp(0) without time zone','timestamp without time zone','time(0) without time zone','time without time zone'],
             ['timestamp','timestamp','time','time'],$type);
-        $newTables = ['sales_rate_claims', 'sales_exchange_rates', 'sale_note_change_lines', 'document_change_disbursements', 'sellnow_sales'];
+        $newTables = ['sellnow_devices', 'integration_requests', 'integration_keys', 'integration_exports', 'integration_transfer_reversals', 'integration_payment_reversals', 'sales_rate_claims', 'sales_exchange_rates', 'sale_note_change_lines', 'document_change_disbursements', 'sellnow_sales'];
         $expectedTables=array_merge(array_column($contract['tables'],'table'),$newTables);sort($expectedTables);
         self::assertSame($expectedTables,\App\Database\SchemaInspector::tables($db));$columns=0;$defaults=[];
         foreach ($contract['tables'] as $table) {
@@ -368,9 +408,11 @@ class FiscalEmissionSchemaTest extends TestCase
                 }
             }
         }
-        self::assertSame(82,$extraColumns);
+        self::assertSame(137,$extraColumns);
         $keys=\App\Database\SchemaInspector::foreignKeys($db);
         $extraKeys=[
+            'integration_transfer_compensation_id_fk'=>['compensation_id','inventories_transfer'],
+            'integration_transfer_original_id_fk'=>['original_id','inventories_transfer'],
             'sales_rate_claim_fk'=>['rate_id','sales_exchange_rates'],
             'sale_note_change_note_fk'=>['sale_note_id','sale_notes'],
             'sale_note_change_payment_fk'=>['sale_note_payment_id','sale_note_payments'],
@@ -385,7 +427,7 @@ class FiscalEmissionSchemaTest extends TestCase
         self::assertCount($contract['foreign_keys'],array_filter($keys,static fn($key)=>!isset($extraKeys[$key->name])));
         foreach ($extraKeys as $name=>[$column,$target]) {
             $extra=array_values(array_filter($keys,static fn($key)=>$key->name===$name));self::assertCount(1,$extra,$name);
-            $key=$extra[0];self::assertSame($name === 'sales_rate_claim_fk' ? 'sales_rate_claims' : (str_starts_with($name,'sale_note_change_') ? 'sale_note_change_lines' : 'document_change_disbursements'),$key->table);
+            $key=$extra[0];self::assertSame(str_starts_with($name,'integration_transfer_') ? 'integration_transfer_reversals' : ($name === 'sales_rate_claim_fk' ? 'sales_rate_claims' : (str_starts_with($name,'sale_note_change_') ? 'sale_note_change_lines' : 'document_change_disbursements')),$key->table);
             self::assertSame($column,$key->column);self::assertSame($target,$key->reference_table);
             self::assertSame('id',$key->reference_column);self::assertSame($name === 'sale_note_change_payment_fk' ? 'c' : 'r',$key->delete_action);self::assertSame('a',$key->update_action);
         }

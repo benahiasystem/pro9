@@ -1104,10 +1104,14 @@ return new class extends Migration
         DB::statement('ALTER TABLE "weighted_average_costs" ADD CONSTRAINT "weighted_average_costs_item_id_foreign" FOREIGN KEY ("item_id") REFERENCES "items" ("id")  DEFERRABLE INITIALLY IMMEDIATE');
         \App\Database\ForeignKeyIndexes::ensure(DB::connection(), 'workers', ['identity_document_type_id'], 'workers_identity_document_type_id_foreign');
         DB::statement('ALTER TABLE "workers" ADD CONSTRAINT "workers_identity_document_type_id_foreign" FOREIGN KEY ("identity_document_type_id") REFERENCES "cat_identity_document_types" ("id")  DEFERRABLE INITIALLY IMMEDIATE');
+        DB::statement('ALTER TABLE "integration_transfer_reversals" ADD CONSTRAINT "integration_transfer_original_id_fk" FOREIGN KEY ("original_id") REFERENCES "inventories_transfer" ("id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE');
+        DB::statement('ALTER TABLE "integration_transfer_reversals" ADD CONSTRAINT "integration_transfer_compensation_id_fk" FOREIGN KEY ("compensation_id") REFERENCES "inventories_transfer" ("id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE');
     }
 
     public function down(): void
     {
+        DB::statement('ALTER TABLE "integration_transfer_reversals" DROP CONSTRAINT IF EXISTS "integration_transfer_compensation_id_fk"');
+        DB::statement('ALTER TABLE "integration_transfer_reversals" DROP CONSTRAINT IF EXISTS "integration_transfer_original_id_fk"');
         DB::statement('ALTER TABLE "document_change_disbursements" DROP CONSTRAINT IF EXISTS "document_change_currency_fk"');
         \App\Database\ForeignKeyIndexes::remove(DB::connection(), 'document_change_currency_fk');
         DB::statement('ALTER TABLE "document_change_disbursements" DROP CONSTRAINT IF EXISTS "document_change_method_fk"');

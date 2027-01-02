@@ -13,6 +13,28 @@ use Symfony\Component\HttpFoundation\Response;
 /** Shared persistence entry: retain the production transform, validation and policies. */
 class ApiSaleCreation
 {
+    public const INVOICE_RULES = [
+        'serie_documento'=>'present|nullable|string','numero_documento'=>'required|in:#',
+        'codigo_tipo_documento'=>'required|in:01','codigo_tipo_moneda'=>'required|in:VES,USD',
+        'codigo_tipo_operacion'=>'required|string','fecha_de_vencimiento'=>'required|date',
+        'fecha_de_emision'=>'required|date','datos_del_cliente_o_receptor'=>'required|array','totales'=>'required|array',
+    ];
+
+    /** Validate the native SAB invoice before the existing input.request middleware transforms it. */
+    public function authorizeInvoice(Request $request): array
+    {
+        $request->validate(self::INVOICE_RULES + [
+            'items'=>'required|array|min:1|max:500','items.*'=>'required|array',
+            'items.*.descripcion'=>'required|string','items.*.unidad_de_medida'=>'required|string',
+            'items.*.actualizar_descripcion'=>'sometimes|boolean',
+            'pagos'=>'sometimes|array|max:100','pagos.*'=>'required|array',
+            'pagos.*.codigo_metodo_pago'=>'required|string|size:2',
+            'pagos.*.codigo_destino_pago'=>'present|nullable',
+            'pagos.*.monto'=>['required',new \App\Rules\ExactDecimal('0',true)],
+        ]);
+        return $this->authorizedSeries($request,'01');
+    }
+
     public function persistDocument(array $prepared): Facturalo
     {
         return (new Facturalo())->save($prepared);
@@ -29,12 +51,7 @@ class ApiSaleCreation
             'items'=>'required|array|min:1','items.*'=>'required|array',
             'control_number'=>'prohibited','numero_control'=>'prohibited','issuer'=>'prohibited',
         ];
-        $rules += $kind === 'document' ? [
-            'serie_documento'=>'present|nullable|string','numero_documento'=>'required|in:#',
-            'codigo_tipo_documento'=>'required|in:01','codigo_tipo_moneda'=>'required|in:VES,USD',
-            'codigo_tipo_operacion'=>'required|string','fecha_de_vencimiento'=>'required|date',
-            'fecha_de_emision'=>'required|date','datos_del_cliente_o_receptor'=>'required|array','totales'=>'required|array',
-        ] : [
+        $rules += $kind === 'document' ? self::INVOICE_RULES : [
             'series_id'=>'required|integer|min:1','customer_id'=>'required|integer|min:1',
             'currency_type_id'=>'required|in:VES,USD','date_of_issue'=>'required|date',
         ];

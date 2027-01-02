@@ -132,9 +132,11 @@ class EstablishmentController extends Controller
                 $warehouse->description = 'Almacén - '.$establishment->description;
                 $warehouse->save();
 
-                $establishment->addresses()->delete();
-                foreach ($addresses as $row) {
-                    $establishment->addresses()->updateOrCreate(['id' => $row['id']], $row);
+                if (!$request->attributes->get('integration.preserve_addresses')) {
+                    $establishment->addresses()->delete();
+                    foreach ($addresses as $row) {
+                        $establishment->addresses()->updateOrCreate(['id' => $row['id']], $row);
+                    }
                 }
             }
 

@@ -77,7 +77,7 @@ final class BenchmarkTenantCohort
         return ['connection' => $configuration, 'key' => $key];
     }
 
-    public static function register(array $cohort, Connection $tenant, string $hostname, string $name, Container $app): void
+    public static function register(array $cohort, Connection $tenant, string $hostname, string $name, Container $app): int
     {
         $control = self::control();
         $database = $tenant->getDatabaseName();
@@ -105,6 +105,7 @@ final class BenchmarkTenantCohort
         $central->table('clients')->insert(['hostname_id' => $hostnameId, 'name' => $name, 'plan_id' => 1]);
         $central->disconnect();
         $control->disconnect();
+        return (int)$website;
     }
 
     public static function clean(array $cohort): void

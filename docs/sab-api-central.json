@@ -1,0 +1,178 @@
+[
+    {
+        "order": 218,
+        "domain": null,
+        "method": "GET",
+        "uri": "api/generate_token",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\Tenant\\Api\\MobileController@getSeries",
+        "middleware": [],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 219,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/whatsapp-notify/text",
+        "name": "api.whatsapp_notify.text",
+        "handler": "App\\Http\\Controllers\\System\\Api\\WhatsAppNotifyApiController@text",
+        "middleware": [
+            "throttle:30,1"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 220,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/whatsapp-notify/media",
+        "name": "api.whatsapp_notify.media",
+        "handler": "App\\Http\\Controllers\\System\\Api\\WhatsAppNotifyApiController@media",
+        "middleware": [
+            "throttle:30,1"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 221,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/whatsapp-notify/pdf",
+        "name": "api.whatsapp_notify.pdf",
+        "handler": "App\\Http\\Controllers\\System\\Api\\WhatsAppNotifyApiController@pdf",
+        "middleware": [
+            "throttle:30,1"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 222,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/login",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\AuthController@login",
+        "middleware": [],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 223,
+        "domain": null,
+        "method": "GET",
+        "uri": "api/plans",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\PlanController@records",
+        "middleware": [],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 224,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/reseller/detail",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\ResellerController@resellerDetail",
+        "middleware": [
+            "auth:system_api"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 225,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/reseller/lockedAdmin",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\ResellerController@lockedAdmin",
+        "middleware": [
+            "auth:system_api"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 226,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/reseller/lockedTenant",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\ResellerController@lockedTenant",
+        "middleware": [
+            "auth:system_api"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 227,
+        "domain": null,
+        "method": "GET",
+        "uri": "api/reseller/detailsLimitReseller",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\ResellerController@detailsLimitReseller",
+        "middleware": [
+            "auth:system_api"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 228,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/tenants",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\TenantController@store",
+        "middleware": [
+            "auth:system_api"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 229,
+        "domain": null,
+        "method": "GET",
+        "uri": "api/restaurant/partner/list",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\RestaurantPartnerController@list",
+        "middleware": [
+            "auth:system_api"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 230,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/restaurant/partner/store",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\RestaurantPartnerController@store",
+        "middleware": [
+            "auth:system_api"
+        ],
+        "parameters": [],
+        "constraints": []
+    },
+    {
+        "order": 231,
+        "domain": null,
+        "method": "POST",
+        "uri": "api/restaurant/partner/search",
+        "name": null,
+        "handler": "App\\Http\\Controllers\\System\\Api\\RestaurantPartnerController@search",
+        "middleware": [
+            "auth:system_api"
+        ],
+        "parameters": [],
+        "constraints": []
+    }
+]

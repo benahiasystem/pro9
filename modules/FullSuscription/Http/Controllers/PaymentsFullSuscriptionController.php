@@ -293,6 +293,10 @@ use Modules\FullSuscription\Models\Tenant\SuscriptionPlan;
                     ]);
                 }
 
+                if ($request->is('api/v1/subscriptions*')) {
+                    return ['success'=>true,'data'=>['id'=>$plan->id]];
+                }
+
                 return [
                     'success' => true,
                     'message' => $id ? 'Suscripción actualizada con éxito' : 'Suscripción registrada con éxito',

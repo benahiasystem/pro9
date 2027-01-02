@@ -1,0 +1,19 @@
+# Temporary, internal-only load profile. The runner destroys the project and its volumes.
+services:
+  pilot-cache: &private
+    image: redis:7-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
+    networks: [test]
+    pull_policy: never
+    mem_limit: 160m
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    command: ["redis-server","--save","","--maxmemory","96mb","--maxmemory-policy","allkeys-lru"]
+  pilot-sessions:
+    <<: *private
+    command: ["redis-server","--save","","--maxmemory","96mb","--maxmemory-policy","noeviction"]
+  pilot-jobs:
+    <<: *private
+    command: ["redis-server","--appendonly","yes","--appendfsync","always","--maxmemory","96mb","--maxmemory-policy","noeviction"]

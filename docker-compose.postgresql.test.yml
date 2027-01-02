@@ -33,6 +33,7 @@ services:
     tmpfs:
       - /sab-backup-faults:rw,nosuid,noexec,size=1m,mode=1777
     environment:
+      PHP_INI_SCAN_DIR: /usr/local/etc/php/conf.d${SAB_TEST_CLI_PROFILE:-}
       APP_ENV: testing
       SAB_INITIAL_ADMIN_EMAIL: admin@example.test
       SAB_INITIAL_ADMIN_PASSWORD: ${SAB_POSTGRES_INITIAL_PASSWORD:?Falta clave de administrador de prueba}

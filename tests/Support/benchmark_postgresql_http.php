@@ -5,6 +5,9 @@ require dirname(__DIR__,2).'/vendor/autoload.php';
 if (getenv('SAB_POSTGRES_TESTS')!=='1') throw new RuntimeException('Requiere el ejecutor temporal.');
 $workloads = ['http_documents', 'pos_catalog', 'sales_report'];
 $requested = array_slice($argv, 1) ?: $workloads;
+$integration = $requested === ['integration'] && getenv('SAB_HTTP_BENCHMARK_COHORT');
+$pilot = $requested === ['pilot'] && getenv('SAB_HTTP_BENCHMARK_COHORT');
+if ($integration || $pilot) $requested = [];
 if (array_diff($requested, $workloads) || count($requested) !== count(array_unique($requested))) {
     throw new InvalidArgumentException('Indique cargas de rendimiento válidas y sin duplicados.');
 }
@@ -63,7 +66,14 @@ $barrier = static function (int $documents, string $workload, int $sample) use (
                 $db->table('plans')->insert(['id'=>1,'name'=>'Plan HTTP temporal','limit_documents'=>0]);
                 $db->table('clients')->insert(['hostname_id'=>$hostnameId,'name'=>'Cliente HTTP temporal','plan_id'=>1]);
             } else {
-                \Tests\Support\BenchmarkTenantCohort::register($central, $db, $hostname, $companyMarker, $app);
+                if ($pilot) {
+                    foreach (['sellnow_sales','sellnow_devices','integration_keys','integration_requests','integration_exports'] as $table) {
+                        if (!$db->getSchemaBuilder()->hasTable($table)) {
+                            (require glob(base_path('database/migrations/tenant/*_create_'.$table.'_table.php'))[0])->up();
+                        }
+                    }
+                }
+                $site = \Tests\Support\BenchmarkTenantCohort::register($central, $db, $hostname, $companyMarker, $app);
                 $db->table('companies')->update(['name'=>$companyMarker,'trade_name'=>$companyMarker]);
                 $db->table('persons')->where('id', $input['customer_id'])->update(['name'=>$documentMarker]);
                 $input['customer']['name']=$documentMarker;
@@ -83,6 +93,7 @@ $barrier = static function (int $documents, string $workload, int $sample) use (
             $cookie=$encrypter->encrypt(\Illuminate\Cookie\CookieValuePrefix::create($cookieName,str_repeat('k',32)).$sessionId,false);
             $private=$temp.'/fixture.json';$profileSql=getenv('SAB_POSTGRES_QUERY_PROFILE')==='1';
             $configuration=['connection'=>$db->getConfig(),'storage'=>$temp,'profile_sql'=>$profileSql];
+            if ($integration) $configuration['integration_test'] = true;
             if ($central !== null) $configuration += ['benchmark_central'=>$central['connection'],'benchmark_tenancy_key'=>$central['key']];
             file_put_contents($private,json_encode($configuration,JSON_THROW_ON_ERROR));chmod($private,0600);
             $socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);
@@ -171,6 +182,17 @@ $barrier = static function (int $documents, string $workload, int $sample) use (
                     $db->table('documents')->insert($rows);$db->table('invoices')->insert($invoices);$db->table('document_items')->insert($lines);
                 }
                 if ($db->getDriverName()==='pgsql') {\App\Database\SequenceSynchronizer::sync($db);$db->statement('ANALYZE documents');$db->statement('ANALYZE document_items');}
+                if ($pilot) {
+                    $report['cases'][$count] = [];
+                    if ($count === 10000) {
+                        $report['cases'][$count]['pilot'] = require __DIR__.'/mixed_pilot.php';
+                    }
+                    continue;
+                }
+                if ($integration) {
+                    $report['cases'][$count]['integration'] = require __DIR__.'/integration_cohort.php';
+                    continue;
+                }
                 $routes=['http_documents'=>'/documents/records?column=series&value=FF01',
                     'pos_catalog'=>'/pos/items?input=MOCK',
                     'sales_report'=>'/reports/sales/records?period=month&month_start=2026-09&month_end=2026-09&document_type_id=01&establishment_id='.$input['establishment_id']];
@@ -183,6 +205,15 @@ $barrier = static function (int $documents, string $workload, int $sample) use (
                         $elapsed=(hrtime(true)-$start)/1000000;
                         if ($status!==200) throw new \RuntimeException($label.' HTTP '.$status.': '.substr($response,0,1800));
                         $payload=json_decode($response,true,512,JSON_THROW_ON_ERROR);
+                        if ($label === 'pos_catalog') {
+                            $ids = array_map('intval',array_column($payload['data'] ?? [],'id'));
+                            if (!in_array((int)$input['items'][0]['item_id'],$ids,true)) {
+                                throw new RuntimeException('El catálogo POS no devolvió el producto de referencia.');
+                            }
+                            if ($hash !== null && $hash !== hash('sha256',$response)) {
+                                throw new RuntimeException('La respuesta del catálogo cambió entre muestras.');
+                            }
+                        }
                         if ($central !== null && (($payload['meta']['total'] ?? null) !== $count || empty($payload['data'])
                             || array_unique(array_column($payload['data'],'customer_name')) !== [$documentMarker])) {
                             throw new RuntimeException('El conjunto devuelto no coincide con la carga de '.$hostname.' '.$count.' '.$label.'.');

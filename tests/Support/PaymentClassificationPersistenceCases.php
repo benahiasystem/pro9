@@ -378,7 +378,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('1.5',\App\Support\Exact\Decimal::represent($invoice->fresh()->exactValue('total')));
     }
 
-    private function assertConvertedFreeFormInvoicePdf(\App\Models\Tenant\Document $invoice, string $label): void
+    private function assertConvertedFreeFormInvoicePdf(\App\Models\Tenant\Document $invoice, string $label, int $installment = 182): void
     {
         $app=app();
         $viewDirectory=sys_get_temp_dir().'/'.$this->database.'/conversion-pdf-views';
@@ -396,7 +396,7 @@ trait PaymentClassificationPersistenceCases
         self::assertStringContainsString('Aplicado VES 50.00',$text);
         self::assertStringContainsString('Crédito',$text);
         self::assertMatchesRegularExpression('/FECHA VENC\.\s*:\s*2026-11-26/u',$text);
-        self::assertMatchesRegularExpression('/Cuota #1\s*\/ Fecha: 26-11-2026\s*\/ Monto:\s*Bs\.\s*182(?:\.00)?\b/u',$text);
+        self::assertMatchesRegularExpression('/Cuota #1\s*\/ Fecha: 26-11-2026\s*\/ Monto:\s*Bs\.\s*'.$installment.'(?:\.00)?\b/u',$text);
         self::assertMatchesRegularExpression('/TOTAL A PAGAR:\s*Bs\.\s*232\.00/u',$text);
         $pdf=(new \App\CoreFacturalo\Facturalo())->createPdf($invoice,'invoice','a4','string');
         self::assertStringStartsWith('%PDF-',$pdf);
@@ -6315,6 +6315,12 @@ trait PaymentClassificationPersistenceCases
         self::assertTrue($paymentController->store($secondDirectRequest)['success']);
         $directRows=\Modules\Sale\Models\TechnicalService::findOrFail($serviceIds[0])->getCollectionData()['payments']->values()->all();
         self::assertCount(2,$directRows);
+        // Ambos abonos deben registrarse antes de desactivar el medio de cobro.
+        $secondChainRequest=\Modules\Sale\Http\Requests\TechnicalServicePaymentRequest::create('/', 'POST', [
+            'technical_service_id'=>$serviceIds[1],'date_of_payment'=>'2026-10-26','payment_method_type_id'=>'13',
+            'payment_destination_id'=>$bank->id,'payment'=>'30','currency_type_id'=>'USD','original_amount'=>'3','exchange_rate'=>'10',
+        ]);
+        self::assertTrue($paymentController->store($secondChainRequest)['success']);
         $frozen=$sources[0]->payment_method_snapshot;
         $db->table('payment_method_types')->where('id','13')->update(['currency_type_id'=>'VES','description'=>'Cambio posterior','is_active'=>0]);
         $input['exchange_rate_sale']='10';
@@ -6333,7 +6339,7 @@ trait PaymentClassificationPersistenceCases
         self::assertSame($fiscalMode,$document->fiscal_emission_mode);
         self::assertSame('232',\App\Support\Exact\Decimal::represent($document->exactValue('total')));
         self::assertSame('152',\App\Support\Exact\Decimal::represent($document->fresh()->exactBalance()));
-        if ($fiscalMode==='free_form') $this->assertConvertedFreeFormInvoicePdf($document,'servicio-directo');
+        if ($fiscalMode==='free_form') $this->assertConvertedFreeFormInvoicePdf($document,'servicio-directo',152);
         $applied=$document->payments()->firstOrFail();
         self::assertSame(\Modules\Sale\Models\TechnicalServicePayment::class,$applied->payment_method_snapshot['receipt_origin']['type']);
         self::assertSame($frozen['description'],$applied->payment_method_snapshot['description']);
@@ -6341,14 +6347,14 @@ trait PaymentClassificationPersistenceCases
         self::assertSame('5',$applied->original_amount);
         self::assertSame('50',$applied->payment);
         self::assertNull($applied->global_payment);
-        self::assertSame(3,$db->table('global_payments')->count());
+        self::assertSame(4,$db->table('global_payments')->count());
         $latePayment=\Modules\Sale\Http\Requests\TechnicalServicePaymentRequest::create('/', 'POST', [
             'technical_service_id'=>$serviceIds[0],'date_of_payment'=>'2026-10-26','payment_method_type_id'=>'13',
             'payment_destination_id'=>$bank->id,'payment'=>'10','currency_type_id'=>'USD','original_amount'=>'1','exchange_rate'=>'10',
         ]);
         try { $paymentController->store($latePayment); self::fail('Los pagos posteriores a la conversión deben registrarse en la factura.'); }
         catch (\Illuminate\Validation\ValidationException $error) { self::assertArrayHasKey('technical_service_id',$error->errors()); }
-        self::assertSame(3,$db->table('global_payments')->count());
+        self::assertSame(4,$db->table('global_payments')->count());
         try { $paymentController->destroy($sources[0]->id); self::fail('El origen aplicado no puede eliminarse.'); }
         catch (\Illuminate\Validation\ValidationException $error) { self::assertArrayHasKey('source_technical_service_payment_id',$error->errors()); }
         $duplicate=$input; $duplicate['external_id']=(string)\Illuminate\Support\Str::uuid();
@@ -6359,16 +6365,13 @@ trait PaymentClassificationPersistenceCases
         $url->method('to')->willReturn('http://fiscal-schema.example.test');
         $app->instance(\Illuminate\Contracts\Routing\UrlGenerator::class,$url);
         $controller=$this->getMockBuilder(\App\Http\Controllers\Tenant\SaleNoteController::class)->onlyMethods(['createPdf'])->getMock();
-        $secondChainRequest=\Modules\Sale\Http\Requests\TechnicalServicePaymentRequest::create('/', 'POST', [
-            'technical_service_id'=>$serviceIds[1],'date_of_payment'=>'2026-10-26','payment_method_type_id'=>'13',
-            'payment_destination_id'=>$bank->id,'payment'=>'30','currency_type_id'=>'USD','original_amount'=>'3','exchange_rate'=>'10',
-        ]);
-        self::assertTrue($paymentController->store($secondChainRequest)['success']);
         $chainRows=\Modules\Sale\Models\TechnicalService::findOrFail($serviceIds[1])->getCollectionData()['payments']->values()->all();
         self::assertCount(2,$chainRows);
         $staleSaleInput=array_replace($input,['id'=>null,'technical_service_id'=>$serviceIds[1],'series'=>'NV01','document_type_id'=>'80','prefix'=>'NV','payments'=>[$rows[1]]]);
-        try { $controller->storeWithData($staleSaleInput); self::fail('La conversión a nota debe exigir todos los cobros actuales del servicio.'); }
-        catch (\Illuminate\Validation\ValidationException $error) { self::assertArrayHasKey('payments',$error->errors()); }
+        $rejected=$controller->storeWithData($staleSaleInput);
+        self::assertFalse($rejected['success']);
+        self::assertStringContainsString('La conversión debe conservar todos los cobros registrados del servicio técnico.', $rejected['message']);
+        self::assertSame(0, $db->table('sale_notes')->where('technical_service_id',$serviceIds[1])->count());
         $saleInput=array_replace($input,['id'=>null,'technical_service_id'=>$serviceIds[1],'series'=>'NV01','document_type_id'=>'80','prefix'=>'NV',
             'fee'=>[['date'=>'2026-11-26','currency_type_id'=>'VES','amount'=>'152']],'payments'=>$chainRows]);
         $result=$controller->storeWithData($saleInput);
@@ -6391,8 +6394,8 @@ trait PaymentClassificationPersistenceCases
         self::assertSame($fiscalMode,$invoice->fiscal_emission_mode);
         self::assertSame('232',\App\Support\Exact\Decimal::represent($invoice->exactValue('total')));
         self::assertSame('152',\App\Support\Exact\Decimal::represent($invoice->fresh()->exactBalance()));
-        self::assertSame(3,$db->table('global_payments')->count());
-        if ($fiscalMode==='free_form') $this->assertConvertedFreeFormInvoicePdf($invoice,'servicio-nota');
+        self::assertSame(4,$db->table('global_payments')->count());
+        if ($fiscalMode==='free_form') $this->assertConvertedFreeFormInvoicePdf($invoice,'servicio-nota',152);
     }
 
     public function test_simultaneous_technical_receipt_applications_allow_only_one_sale_note(): void
@@ -6405,11 +6408,6 @@ trait PaymentClassificationPersistenceCases
             'currency_type_id'=>'VES','exchange_rate_sale'=>'10','total'=>'232'];
         $serviceId=$db->table('technical_services')->insertGetId($common+['cellphone'=>'','description'=>'Servicio',
             'state'=>'','reason'=>'','serial_number'=>'TS-RACE','cost'=>'0']);
-        $noteIds=[];
-        foreach ([1,2] as $number) $noteIds[]=$db->table('sale_notes')->insertGetId($common+[
-            'establishment'=>json_encode($input['establishment']),'state_type_id'=>'01',
-            'external_id'=>(string)\Illuminate\Support\Str::uuid(),'prefix'=>'NV','document_type_id'=>'80',
-            'number'=>$number,'technical_service_id'=>$serviceId]);
         $bank=BankAccount::create(['bank_id'=>$db->table('banks')->value('id'),'description'=>'USD','number'=>'TS-RACE','currency_type_id'=>'USD','initial_balance'=>'0']);
         $db->table('payment_method_types')->where('id','13')->update(['bank_account_id'=>$bank->id]);
         $request=\Modules\Sale\Http\Requests\TechnicalServicePaymentRequest::create('/', 'POST', [
@@ -6418,6 +6416,11 @@ trait PaymentClassificationPersistenceCases
         ]);
         (new \Modules\Sale\Http\Controllers\TechnicalServicePaymentController())->store($request);
         $row=\Modules\Sale\Models\TechnicalService::findOrFail($serviceId)->getCollectionData()['payments']->first();
+        $noteIds=[];
+        foreach ([1,2] as $number) $noteIds[]=$db->table('sale_notes')->insertGetId($common+[
+            'establishment'=>json_encode($input['establishment']),'state_type_id'=>'01',
+            'external_id'=>(string)\Illuminate\Support\Str::uuid(),'prefix'=>'NV','document_type_id'=>'80',
+            'number'=>$number,'technical_service_id'=>$serviceId]);
         $workers=[];
         $db->beginTransaction();
         try {

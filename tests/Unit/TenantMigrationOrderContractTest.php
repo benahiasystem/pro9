@@ -12,6 +12,8 @@ class TenantMigrationOrderContractTest extends TestCase
         $root = dirname(__DIR__, 2) . '/database/migrations/tenant/';
         $files = glob($root . '*.php');
         sort($files, SORT_STRING);
+        self::assertSame('2026_12_31_160000_add_establishment_to_ecommerce_pickup_branches.php', basename(array_pop($files)));
+        self::assertSame('2026_12_30_150000_create_hka_local_simulations.php', basename(array_pop($files)));
         self::assertSame('2026_12_24_140000_add_sales_exchange_rates.php', basename(array_pop($files)));
         self::assertSame('2026_12_24_130000_create_sale_note_change_lines.php', basename(array_pop($files)));
         self::assertSame('2026_12_24_120000_add_cash_reconciliation.php', basename(array_pop($files)));

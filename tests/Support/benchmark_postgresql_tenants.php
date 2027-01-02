@@ -23,17 +23,30 @@ try {
     $private = $directory.'/central.json';
     file_put_contents($private, json_encode($central, JSON_THROW_ON_ERROR));
     chmod($private, 0600);
+    $workloads = in_array('--v1',$argv,true) ? ['integration'] : ['http_documents','sales_report'];
+    $pilot = preg_match('/^--pilot=([1-9][0-9]{0,3})$/D',$argv[1] ?? '',$seconds) ? (int)$seconds[1] : 0;
+    if ($pilot) $workloads = ['pilot'];
+    $deadline = hrtime(true)+($pilot+900)*1_000_000_000;
     foreach (['a', 'b'] as $member) {
         $workers[$member] = new Process(
-            [PHP_BINARY, '-d', 'memory_limit=384M', $root.'/tests/Support/benchmark_postgresql_http.php', 'http_documents', 'sales_report'],
+            [PHP_BINARY, '-d', 'memory_limit=384M', $root.'/tests/Support/benchmark_postgresql_http.php', ...$workloads],
             $root,
-            ['SAB_HTTP_BENCHMARK_COHORT' => $directory, 'SAB_HTTP_BENCHMARK_MEMBER' => $member]
+            ['SAB_HTTP_BENCHMARK_COHORT' => $directory, 'SAB_HTTP_BENCHMARK_MEMBER' => $member, 'SAB_PILOT_SECONDS'=>(string)$pilot]
         );
-        $workers[$member]->setTimeout(900);
+        $workers[$member]->setTimeout($pilot ? null : 900);
         $workers[$member]->start();
     }
 
+    $nextReport = 0;
     do {
+        if ($pilot && hrtime(true)>$deadline) throw new RuntimeException('Se agotó el plazo monotónico del piloto.');
+        if ($pilot && time() >= $nextReport) {
+            foreach (['a','b'] as $slug) {
+                $progress=$directory.'/status-'.$slug;
+                if (is_file($progress)) fwrite(STDERR,'Empresa '.$slug.' '.file_get_contents($progress).PHP_EOL);
+            }
+            $nextReport = time()+30;
+        }
         $running = false;
         foreach ($workers as $member => $worker) {
             if ($worker->isRunning()) {

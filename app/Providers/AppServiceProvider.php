@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Console\CacheExistingViews;
+use App\Routing\BootstrapRouteCollection;
+use Illuminate\Routing\RouteCollection;
+use Illuminate\Routing\Router;
 use App\Models\System\PaymentOrder;
 use App\Models\Tenant\Document;
 use App\Models\Tenant\Purchase;
@@ -84,6 +87,16 @@ class AppServiceProvider extends ServiceProvider
 
 	public function register()
 	{
+		// The route set belongs to this request's hostname. Never reuse it across tenants.
+		if (!$this->app->runningInConsole() && !$this->app->routesAreCached()) {
+			$this->app->extend('router', static function (Router $router) {
+				$routes = $router->getRoutes();
+				if (get_class($routes) === RouteCollection::class && count($routes) === 0) {
+					$router->setRoutes(new BootstrapRouteCollection());
+				}
+				return $router;
+			});
+		}
 		$this->app->singleton(\App\Services\CentrifugoService::class);
 		$this->app->extend(ViewCacheCommand::class, static fn () => new CacheExistingViews());
 	}

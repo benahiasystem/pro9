@@ -77,6 +77,15 @@ $app->afterBootstrapping(\Illuminate\Foundation\Bootstrap\LoadConfiguration::cla
         'view.compiled'=>$fixture['storage'].'/framework/views',
         'logging.default'=>'single','logging.channels.single.path'=>$fixture['storage'].'/logs/laravel.log',
     ]);
+    if (($fixture['integration_test'] ?? false) && getenv('SAB_POSTGRES_TESTS') === '1') {
+        $app['config']->set(['integration.enabled'=>true, 'integration.user_tokens'=>true, 'integration.subscriptions'=>true,
+            'integration.fiscal'=>($fixture['invoice_test'] ?? false) === true,
+            'integration.exports'=>true, 'queue.default'=>'database', 'queue.connections.database.connection'=>'system',
+             'filesystems.disks.local.root'=>$fixture['storage'].'/private']);
+    }
+    if (($fixture['pilot'] ?? false) && $benchmarkCentral !== null && getenv('SAB_POSTGRES_TESTS') === '1') {
+        require __DIR__.'/pilot_config.php';
+    }
     if ($benchmarkCentral !== null) {
         $app['config']->set([
             'database.connections.system'=>$benchmarkCentral,
@@ -118,6 +127,11 @@ $queries=0;$sqlMs=0;$queryProfile=[];$profileSql=($fixture['profile_sql'] ?? fal
     if ($profileSql) $queryProfile[]=['sql'=>$event->sql,'ms'=>$event->time];
 });
 $handlerCpuStart=$cpuMilliseconds();
+if (PHP_SAPI === 'cli' && !empty($fixture['pilot']) && $benchmarkCentral !== null
+    && getenv('SAB_PILOT_WORKER') === '1' && getenv('SAB_POSTGRES_TESTS') === '1') {
+    $options = new \Illuminate\Queue\WorkerOptions(sleep: 1, maxTries: 2, timeout: 120, memory: 240);
+    exit($app['queue.worker']->daemon('redis','integration-reports',$options));
+}
 $handleStart=hrtime(true);$response=$kernel->handle($request);
 $handlerCpuMs=$cpuMilliseconds()-$handlerCpuStart;
 if (getenv('SAB_BROWSER_FIXTURE') === '1' && $response->getStatusCode() >= 400) {
@@ -140,3 +154,8 @@ if ($profileSql) file_put_contents($fixture['storage'].'/query-profile.json',jso
         'opcache'=>function_exists('opcache_get_status') ? opcache_get_status(false) : false],JSON_THROW_ON_ERROR));
 $response->send();
 $kernel->terminate($request,$response);
+
+if (($fixture['integration_test'] ?? false) && getenv('SAB_POSTGRES_TESTS') === '1'
+    && empty($fixture['pilot']) && $request->is('api/v1/reports/*/export') && $response->getStatusCode() === 202) {
+    $app['queue.worker']->runNextJob('database','integration-reports',new \Illuminate\Queue\WorkerOptions(sleep: 0));
+}

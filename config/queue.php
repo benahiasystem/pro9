@@ -38,7 +38,7 @@ return [
             'driver' => 'database',
             'table' => 'jobs',
             'queue' => 'default',
-            'retry_after' => 2000,
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 2000),
         ],
 
         'beanstalkd' => [
@@ -61,8 +61,8 @@ return [
             'driver' => 'redis',
             'connection' => 'default',
             'queue' => 'default',
-            'retry_after' => 90,
-            'block_for' => null,
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
+            'block_for' => env('REDIS_QUEUE_BLOCK_FOR'),
         ],
 
     ],
